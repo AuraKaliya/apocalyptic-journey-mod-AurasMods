@@ -12,23 +12,15 @@ namespace AuraTools.Presentation
     internal sealed partial class WorkshopPanel
     {
         private enum ArtTool { Brush, Fill, Move, Pick }
-        private static readonly uint[] palette={
-            0x00000000, 0x171820FF, 0xFFFFFFFF, 0xD9D6CFFF,
-        0x9B9A94FF, 0x606168FF, 0xB82E35FF, 0xE85A44FF,
-        0xF38B3BFF, 0xF2B544FF, 0xF6DD6AFF, 0x9B5A37FF,
-        0x6A3C2AFF, 0xD6A06FFF, 0xECE0C5FF, 0x66762CFF,
-        0x8FAA45FF, 0xBBD273FF, 0x2F6A50FF, 0x47A878FF,
-        0x78CFB1FF, 0x28506FFF, 0x3579A8FF, 0x62A9D1FF,
-        0x9DD7E8FF, 0x313C87FF, 0x4D57B7FF, 0x777DDAFF,
-        0x59347CFF, 0x8652A1FF, 0xB879B4FF, 0xE7A9C5FF
-        };
+        private static readonly uint[] palette=WorkshopPalette.Colors.ToArray();
+        private readonly PixelCanvasViewport artViewport=new();
         private bool advanced;
         private int FrameLimit => advanced?24:8;
         private static byte[] PaletteColors()=>palette.SelectMany(color=>new[]{
             (byte)(color>>24),(byte)(color>>16),(byte)(color>>8),(byte)color}).ToArray();
         private readonly WorkshopArtHistory history = new WorkshopArtHistory();
         private int frame, width = 16, height = 16;
-        private uint brush = 0xDDA04EFF;
+        private uint brush = palette[9];
         private ArtTool tool;
         private IWorkshopReferenceImage? reference;
         private IDisposable? choosing;
@@ -43,6 +35,7 @@ namespace AuraTools.Presentation
         {
             choosing?.Dispose(); choosing = null;
             reference?.Dispose(); reference = null;
+            artViewport.Reset();
             history.Clear(); frame = offsetX = offsetY = 0; scale = 100; opacity = 45; tool = ArtTool.Brush;
         }
 
@@ -57,16 +50,23 @@ namespace AuraTools.Presentation
         private void DrawArt(List<ViewComponent> rows)
         {
             var art = draft!.Content.Art;
-            rows.Add(Row("History", Button("UndoArt", "撤销", editing?.CanUndo ?? history.CanUndo), Button("RedoArt", "重做", editing?.CanRedo ?? history.CanRedo)));
+            if(draft.Kind==WorkKind.PixelEmoji)rows.Add(Row("History", Button("UndoArt", "撤销", editing?.CanUndo ?? history.CanUndo), Button("RedoArt", "重做", editing?.CanRedo ?? history.CanRedo)));
             if(draft.Kind==WorkKind.PixelEmoji)
                 rows.Add(GuiControls.Switch("Advanced","高级制作",advanced,art==null||art.Width==24&&art.Height==24&&art.Frames.Count<=8));
-            if(advanced||draft.Kind==WorkKind.Card)rows.Add(Row("Dimensions", Input("Width", width.ToString(), "宽"), Input("Height", height.ToString(), "高"),
+            if(draft.Kind==WorkKind.Card)
+            {
+                rows.Add(GuiControls.Section("CanvasSize","画布尺寸"));
+                rows.Add(GuiControls.Segments("Dimensions",GuiControls.Choice("Size64","64 × 64",art?.Width==64&&art.Height==64),
+                    GuiControls.Choice("Size128","128 × 128",art?.Width==128&&art.Height==128)));
+                if(workshop is IWorkshopImageFiles)rows.Add(Button("ImportImage","导入图片",choosing==null));
+            }
+            else if(advanced)rows.Add(Row("Dimensions", Input("Width", width.ToString(), "宽"), Input("Height", height.ToString(), "高"),
                 Button("Resize", art == null ? "新建画布" : "调整尺寸")));
             if (art == null) return;
             if (!Editable(art, draft.Kind))
             { rows.Add(Label("InvalidFrames", "草稿像素数据不完整。")); rows.Add(Button("ResetCanvas", "新建空白画布")); return; }
             frame = Math.Max(0, Math.Min(frame, art.Frames.Count - 1));
-            rows.Add(Label("Size", art.Width + " × " + art.Height + "　帧 " + (frame + 1) + " / " + art.Frames.Count));
+            if(draft.Kind==WorkKind.PixelEmoji)rows.Add(Label("Size", art.Width + " × " + art.Height + "　帧 " + (frame + 1) + " / " + art.Frames.Count));
             var pixels = art.Frames[frame].Rgba;
             if (reference != null)
             {
@@ -75,12 +75,16 @@ namespace AuraTools.Presentation
                 else rows.Add(Label("ReferenceError", layer.Error.Message));
             }
             var gesture = tool == ArtTool.Move ? PixelCanvasGesture.Move : tool is ArtTool.Fill or ArtTool.Pick ? PixelCanvasGesture.Point : PixelCanvasGesture.Brush;
-            rows.Add(new ViewComponent("Paint", new PixelCanvas(art.Width, art.Height, pixels, brush, gesture), accessibleName: "像素画布"));
-            if(draft.Kind==WorkKind.PixelEmoji)
-                rows.Add(new ViewComponent("Swatches",new PixelCanvas(8,4,PaletteColors(),brush,PixelCanvasGesture.Point),accessibleName:"选择画笔颜色"));
-            if(advanced||draft.Kind==WorkKind.Card)rows.Add(Input("Brush", brush.ToString("X8"), "画笔 RGBA"));
+            rows.Add(new ViewComponent("Paint", new PixelCanvas(art.Width, art.Height, pixels, brush, gesture,draft.Kind==WorkKind.Card?artViewport:null), accessibleName: "像素画布"));
+            rows.Add(new ViewComponent("Swatches",new PixelCanvas(8,4,PaletteColors(),brush,PixelCanvasGesture.Point),accessibleName:"选择画笔颜色"));
+            if(advanced&&draft.Kind==WorkKind.PixelEmoji)rows.Add(Input("Brush", brush.ToString("X8"), "画笔 RGBA"));
             rows.Add(GuiControls.Segments("Palette",GuiControls.Choice("Pencil","铅笔",tool==ArtTool.Brush),
                 GuiControls.Choice("Flood","填充",tool==ArtTool.Fill),GuiControls.Choice("Picker","吸色",tool==ArtTool.Pick)));
+            if(draft.Kind==WorkKind.Card)
+            {
+                rows.Add(GuiControls.TableRow("Ink",Button("Erase","橡皮"),Button("ExportPng","导出 PNG",workshop is IWorkshopImageFiles)));
+                return;
+            }
             rows.Add(GuiControls.TableRow("Ink",Button("White","白色"),Button("Black","黑色"),Button("Erase","橡皮")));
             if (workshop is IWorkshopImageFiles)
             {
@@ -100,7 +104,7 @@ namespace AuraTools.Presentation
                 rows.Add(Row("Timing", Input("Duration", art.Frames[frame].DurationMs.ToString(), "帧时长（毫秒）"),
                     Button("Playback", art.PlayOnce ? "播放一次" : "循环播放")));
             }
-            else rows.Add(Button("UseGameIcon", "改用游戏卡图"));
+
         }
 
         // Source-over with straight alpha. Only the returned preview contains the reference image.
@@ -150,7 +154,13 @@ namespace AuraTools.Presentation
                     foreach (var old in art!.Frames)
                     {
                         var copy = new byte[width * height * 4];
-                        for (int y = 0; y < Math.Min(height, art.Height); y++)
+                        if(work.Kind==WorkKind.Card)
+                        {
+                            for(int y=0;y<height;y++)
+                            for(int x=0;x<width;x++)
+                                Buffer.BlockCopy(old.Rgba,((y*art.Height/height)*art.Width+x*art.Width/width)*4,copy,(y*width+x)*4,4);
+                        }
+                        else for (int y = 0; y < Math.Min(height, art.Height); y++)
                             Buffer.BlockCopy(old.Rgba, y * art.Width * 4, copy, y * width * 4, Math.Min(width, art.Width) * 4);
                         next.Frames.Add(new PixelFrame { Rgba = copy, DurationMs = old.DurationMs });
                     }
@@ -189,7 +199,7 @@ namespace AuraTools.Presentation
                     if (current.DurationMs == duration) return Refresh();
                     RememberArt(art); current.DurationMs = duration; break;
                 case "Playback": RememberArt(art); art.PlayOnce = !art.PlayOnce; break;
-                case "UseGameIcon": RememberArt(art); work.Content.Art = null; frame = 0; break;
+
                 case "ChooseReference":
                     if (!(workshop is IWorkshopImageFiles images)) return Message("图像文件服务尚未就绪。");
                     var selected = images.ChooseReference(work, result =>

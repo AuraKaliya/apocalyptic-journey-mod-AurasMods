@@ -7,7 +7,6 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Workshop;
 using Aura.Core.Content.Resources;
-using Aura.Core.Presentation.Media;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -19,6 +18,7 @@ namespace Aura.Core.Workshop
         private readonly Dictionary<PublishedResourceRef, WorkKind> available = new Dictionary<PublishedResourceRef, WorkKind>();
         private readonly Dictionary<PublishedResourceRef, CoreError> localFailures = new Dictionary<PublishedResourceRef, CoreError>();
         private readonly HashSet<PublishedResourceRef> projected = new HashSet<PublishedResourceRef>();
+        private readonly Dictionary<PublishedResourceRef, WorkshopImageRedirect> imageRedirects = new();
         private bool loadedArchive, projecting, projectAgain;
         private string? currentAuthor;
 
@@ -34,6 +34,36 @@ namespace Aura.Core.Workshop
             { return Result<WorkPublication>.Failure(new CoreError(CoreErrorCode.InvalidInput, ex.GetBaseException().Message, "work", null, new[] { reference.ToString() })); }
         }
 
+        private void RestoreAuthorIndex(ICollection<PublishedResource> owned)
+        {
+            var opened = files.Open(WorkshopFiles.Index, "library");
+            if (opened.IsSuccess)
+            {
+                using var index = opened.Value;
+                foreach (var row in Entries(index, "releases").Properties())
+                {
+                    try
+                    {
+                        var item = IndexedRelease(row.Value);
+                        if (row.Name != item.Identity.Id + "@" + item.Identity.Version || !WorkFormat.IsWork(item))
+                            throw new InvalidDataException("作者索引与作品身份不符。");
+                        if (catalog.ProductVersion(item.Identity.Id.Provider.Value) == null) continue;
+                        var restored = RestoreOriginal(item, WorkFormat.RequiredText(row.Value, "document"));
+                        if (restored.IsSuccess) owned.Add(item);
+                        else
+                        {
+                            localFailures[item.Identity] = restored.Error;
+                            Diag.For(log, "work.original-unavailable")?.Write(("release", item.Identity), ("reason", restored.Error.Message));
+                        }
+                    }
+                    catch (Exception ex) when (Recoverable(ex))
+                    { Diag.For(log, "work.index-entry-unavailable")?.Write(("entry", row.Name), ("reason", ex.GetBaseException())); }
+                }
+            }
+            else if (!WorkshopFiles.Missing(opened.Error))
+            { Diag.For(log, "work.index-unavailable")?.Write(("reason", opened.Error.Message)); }
+        }
+
         internal void RecoverProfile()
         {
             var owned = new List<PublishedResource>();
@@ -41,6 +71,7 @@ namespace Aura.Core.Workshop
             string? author = storage.HasLocalPlayer ? storage.LocalPlayer.Id : null;
             if (currentAuthor != author)
             {
+                foreach (var reference in crafted.Values.ToArray()) WithdrawCraft(reference);
                 exchangeGeneration++;
                 authorChanged?.Invoke();
                 currentAuthor = author;
@@ -50,32 +81,9 @@ namespace Aura.Core.Workshop
             if (storage.HasLocalPlayer)
             {
                 files.Recover();
-                var opened = files.Open(WorkshopFiles.Index, "library");
-                if (opened.IsSuccess)
-                {
-                    using var index = opened.Value;
-                    foreach (var row in Entries(index, "releases").Properties())
-                    {
-                        try
-                        {
-                            var item = IndexedRelease(row.Value);
-                            if (row.Name != item.Identity.Id + "@" + item.Identity.Version || !WorkFormat.IsWork(item))
-                                throw new InvalidDataException("作者索引与作品身份不符。");
-                            if (catalog.ProductVersion(item.Identity.Id.Provider.Value) == null) continue;
-                            var restored = RestoreOriginal(item, WorkFormat.RequiredText(row.Value, "document"));
-                            if (restored.IsSuccess) owned.Add(item);
-                            else
-                            {
-                                localFailures[item.Identity] = restored.Error;
-                                Diag.For(log, "work.original-unavailable")?.Write(("release", item.Identity), ("reason", restored.Error.Message));
-                            }
-                        }
-                        catch (Exception ex) when (Recoverable(ex))
-                        { Diag.For(log, "work.index-entry-unavailable")?.Write(("entry", row.Name), ("reason", ex.GetBaseException())); }
-                    }
-                }
-                else if (!WorkshopFiles.Missing(opened.Error))
-                { Diag.For(log, "work.index-unavailable")?.Write(("reason", opened.Error.Message)); return; }
+                try { RestoreAuthorIndex(owned); }
+                catch (Exception ex) when (Recoverable(ex))
+                { Diag.For(log, "work.index-unavailable")?.Write(("reason", ex.GetBaseException())); }
             }
             if (!loadedArchive)
             {
@@ -95,6 +103,9 @@ namespace Aura.Core.Workshop
                 loadedArchive = true;
             }
             catalog.ResourceStore.SetLocalWorks(owned);
+            // A receipt may depend on another work published by this author. Resolve it only
+            // after that index is active. An unreadable library still permits independent cards.
+            RestoreCrafts();
             ProjectEffective();
         }
 
@@ -168,10 +179,13 @@ namespace Aura.Core.Workshop
                         }
                         if (had) available.Remove(prior);
                         available[reference] = parsed.Value.Release.Kind;
+                        if (parsed.Value.Program.Blueprint != null) IndexSharedCraft(parsed.Value);
                         localFailures.Remove(reference);
                     }
                     if (previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
                     {
+                        foreach (var pair in sharedCraftSources.ToArray())
+                            if (!available.ContainsKey(pair.Value.Item.Identity)) sharedCraftSources.Remove(pair.Key);
                         presenter?.InvalidateTiles();
                         availabilityChanged?.Invoke();
                     }
@@ -183,9 +197,8 @@ namespace Aura.Core.Workshop
         private Result<Unit> ValidateGameIcon(WorkPublication publication)
         {
             var value = publication.Release;
-            if (catalog.NativeGame && value.Kind == WorkKind.Card && value.Content.Art == null &&
-                NativeMediaSource.Sprite(value.Content.GameIcon) == null)
-                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "游戏未找到卡图 " + value.Content.GameIcon);
+            if (catalog.NativeGame && value.Kind == WorkKind.Card && value.Content.Art == null)
+                return ReadGameIcon(value.Content.GameIcon, _ => Unit.Value);
             return Result<Unit>.Success(Unit.Value);
         }
 
@@ -194,6 +207,7 @@ namespace Aura.Core.Workshop
             if (publication.Release.Kind != WorkKind.Card) return Result<Unit>.Success(Unit.Value);
             var valid = ValidateGameIcon(publication);
             if (!valid.IsSuccess) return valid;
+            WorkshopImageRedirect? pending = null;
             if (publication.Release.Content.Art is PixelArt art)
             {
                 if (catalog.NativeGame)
@@ -207,19 +221,28 @@ namespace Aura.Core.Workshop
                             try { AtomicFileStore.Write(image, texture.EncodeToPNG()); }
                             finally { UnityEngine.Object.Destroy(texture); }
                         }
-                        ResourceLoader.RedirectPath(WorkFormat.CardIcon(publication.Release), "Raw:" + image);
+                        if (!imageRedirects.TryGetValue(publication.Item.Identity, out var held) || !held.Current)
+                            pending = new WorkshopImageRedirect(WorkFormat.CardIcon(publication.Release), image);
                     }
                     catch (Exception ex) when (Recoverable(ex))
                     { return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable, "卡图无法载入 " + ex.GetBaseException().Message); }
                 }
             }
-            var ready = catalog.ProjectCard(publication, current);
-            if (ready.IsSuccess)
+            try
             {
+                var ready = catalog.ProjectCard(publication, current);
+                if (!ready.IsSuccess) return ready;
                 projected.Add(publication.Item.Identity);
-                if (publication.Program.Blueprint != null) publishedBlueprints[publication.Release.NativeCardId!] = publication;
+                if (publication.Program.Blueprint != null)
+                    publishedBlueprints[publication.Release.NativeCardId!] = publication;
+                if (pending != null)
+                {
+                    imageRedirects[publication.Item.Identity] = pending;
+                    pending = null;
+                }
+                return ready;
             }
-            return ready;
+            finally { pending?.Dispose(); }
         }
     }
 

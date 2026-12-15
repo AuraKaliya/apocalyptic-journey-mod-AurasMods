@@ -26,8 +26,103 @@ namespace Aura.Content.Tests
             Check(Ok(choices.Read(handle)).Status==ChoiceStatus.Submitted,"A finished interaction lost its receipt.");
             return weak;
         }
+        private static void CheckDiagram()
+        {
+            foreach (var (width,height) in new[]{(520,610),(1040,420),(1300,384),(2560,960)})
+            {
+                var canvas = new Aura.Core.Presentation.DiagramViewport(width,height);
+                Check(Math.Abs(canvas.Width*canvas.Scale-width)<.01 && Math.Abs(canvas.Height*canvas.Scale-height)<.01,
+                    "A studio canvas must occupy the full allocated viewport.");
+                Check(canvas.Left>=-.01 && canvas.Top>=-.01 &&
+                    Math.Abs(canvas.Left+ViewDiagram.ViewWidth*.5-canvas.Width*.5)<.01 &&
+                    Math.Abs(canvas.Top+ViewDiagram.ViewHeight*.5-canvas.Height*.5)<.01,
+                    "Opening a sidebar changed the world point at the center, or cropped the fitted graph.");
+                foreach (var zoom in new[]{.001,1,1.65,3})
+                {
+                    double px=canvas.ToX(57,-173,zoom), py=canvas.ToY(281,46,zoom);
+                    Check(Math.Abs(canvas.FromX(px,-173,zoom)-57)<.00001 && Math.Abs(canvas.FromY(py,46,zoom)-281)<.00001,
+                        "Socket hit testing no longer agrees with node placement after zoom/pan.");
+                }
+            }
+            var number = new DiagramPort("out","数值",true,"#FFFF00","Number");
+            var amount = new DiagramPort("in","伤害值",false,"#FF00FF","Number");
+            var execution = new DiagramPort("in","执行",false,"#FFFF00","Execution");
+            Check(number.Accepts(amount) && amount.Accepts(number) && !number.Accepts(execution) && !number.Accepts(number),
+                "Wire previews must match direction and signal kind, independently of color.");
+        }
+        private static void CheckPixelBoard(RoundServices world,IViewApi api,ScopeRef scope,MountSpec mount)
+        {
+            var camera=new PixelCanvasViewport();
+            var rgba=new byte[4*4*4];
+            var brush=new PixelCanvas(4,4,rgba,0x123456ff,PixelCanvasGesture.Brush,camera);
+            var swatch=new PixelCanvas(4,4,rgba,0,PixelCanvasGesture.Point);
+            var crop=new PixelCanvas(4,4,rgba,0,PixelCanvasGesture.Move);
+            rgba[0]=77;
+            Check(brush.Rgba[0]==0 && swatch.Viewport==null && crop.Viewport==null && camera.ShowGrid,
+                "The drawing camera leaked into a swatch, a crop interaction or the immutable pixels.");
+            camera.Restore(double.NaN,double.PositiveInfinity,double.NegativeInfinity);
+            Check(camera.Zoom==1 && camera.PanX==0 && camera.PanY==0,"Invalid camera coordinates survived recovery.");
+            camera.Restore(1,.25,-.125);
+            camera.ZoomBy(1);
+            Check(Math.Abs(camera.Zoom-1.2)<1e-9 && Math.Abs(camera.PanX-.3)<1e-9 && Math.Abs(camera.PanY+.15)<1e-9,
+                "Zooming lost the image position at the center.");
+            camera.ZoomBy(int.MaxValue);
+            Check(camera.Zoom==8,"The editor allowed unlimited magnification.");
+            camera.ZoomBy(int.MinValue);
+            Check(camera.Zoom==.5,"The editor allowed a vanishing camera.");
+            camera.ShowGrid=false;
+            camera.Reset();
+            Check(!camera.ShowGrid && camera.PanX==0 && camera.PanY==0 && camera.Zoom==1,
+                "Fitting the drawing reset the author's grid choice.");
+            var stroke=new Aura.Core.Presentation.PixelStroke();
+            var painted=new List<int>();
+            void Paint(int x,int y)=>painted.Add(y*4+x);
+            stroke.Add(brush,0,0,Paint);
+            stroke.Add(brush,1,1,Paint);
+            stroke.Add(brush,0,0,Paint);
+            string? line=stroke.Complete(brush);
+            Check(line=="0,5,10,15" && painted.SequenceEqual(new[]{0,5,10,15}) && stroke.Complete(brush)==null,
+                "A fast diagonal skipped cells, revisited the same pixels or submitted twice.");
+            stroke.Add(brush,0,0,Paint);stroke.Add(brush,-.1,.1,Paint);stroke.Add(brush,1,0,Paint);
+            Check(stroke.Complete(brush)=="0,3","Leaving and reentering drew across an unpainted region.");
+            stroke.Add(brush,double.NaN,0,Paint);
+            Check(!stroke.Started,"An invalid pointer became a stroke.");
+            stroke.Add(brush,.5,.5,Paint);stroke.Clear();
+            Check(stroke.Complete(brush)==null,"A cancelled stroke survived pointer release.");
+            painted.Clear();
+            stroke.Add(swatch,1,0,Paint);stroke.Add(swatch,0,1,Paint);
+            Check(stroke.Complete(swatch)=="3","A point gesture failed to keep the first touched cell.");
+            stroke.Add(crop,1,0,Paint);stroke.Add(crop,0,1,Paint);
+            Check(stroke.Complete(crop)=="-3,3" && painted.Count==0,"A crop or swatch gesture painted the canvas.");
+
+            var received=new List<string>();
+            ViewComponent Render(ViewContext ctx)=>new ViewComponent("Sheet",ComponentKind.Column,children:new[]
+            {
+                new ViewComponent("Draw",new PixelCanvas(4,4,rgba,0,PixelCanvasGesture.Brush,camera)),
+                new ViewComponent("Disabled",swatch,false)
+            });
+            var registration=Ok(api.RegisterView(new ViewDefinition("Board","1",ScopeKind.Battle,mount),Render,
+                (_,action)=>{received.Add(action.Value!);return Result<Unit>.Success(Unit.Value);}));
+            var board=world.Views.Visible(ViewSurface.BattleHud).Single(v=>v.Id.Equals(registration.Id));
+            var first=Ok(world.Views.Mount(board,scope));
+            camera.Restore(2,.25,-.25);
+            Error(world.Views.Input(first,"Disabled","1"),CoreErrorCode.NotAuthorized);
+            Error(world.Views.Input(first,"Draw"),CoreErrorCode.NotAuthorized);
+            Ok(world.Views.Input(first,"Draw",line));
+            Ok(api.Refresh(registration));
+            var next=Ok(world.Views.Mount(board,scope));
+            Error(world.Views.Input(first,"Draw","3"),CoreErrorCode.ScopeClosed);
+            var rebound=next.Components["Draw"].Pixels!.Viewport!;
+            Check(rebound.Zoom==2 && rebound.PanX==.25 && rebound.PanY==-.25 && !rebound.ShowGrid,
+                "Rebinding a stroke reset the camera.");
+            world.Views.Unmount(next);
+            Error(world.Views.Input(next,"Draw","4"),CoreErrorCode.ScopeClosed);
+            Ok(api.Unregister(registration));
+            Check(received.SequenceEqual(new[]{"0,5,10,15"}),"A retired drawing surface submitted a late stroke.");
+        }
         internal static void Run(string root)
         {
+            CheckDiagram();
             var anchor=new ViewComponent("Status",ComponentKind.Text,"状态");
             var row=new[]{"one","value"};
             var table=new Aura.Core.Api.GUI.HoverTable("详情",new[]{"名称","效果"},new[]{row});
@@ -54,6 +149,7 @@ namespace Aura.Content.Tests
             var run=world.Scopes.Root;var fight=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,"one");
             var va=Ok(a.GetService<IViewApi>());var vb=Ok(b.GetService<IViewApi>());
             var first=new MountSpec(ViewSurface.BattleHud,new ViewRect(.1f,.2f,.4f,.9f),"Left");
+            CheckPixelBoard(world,va,fight,first);
             var second=new MountSpec(ViewSurface.BattleHud,new ViewRect(1,1,1,1,-200,-82,16,-4),"ClockBoard");
             var ordinary=GuiControls.Action("regular","应用").WithAction(GuiActionRole.Standard,true,true,GuiControlSize.Large);
             Check(Aura.Core.Presentation.CommonControls.UsesTemplate(ordinary,false,false)&&

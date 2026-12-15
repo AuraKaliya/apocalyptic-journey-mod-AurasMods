@@ -51,7 +51,7 @@ namespace Aura.Core.Workshop
 
         internal static WorkCompilation Compile(WorkKind kind, WorkContent content,
             Func<string, string, IReadOnlyList<WorkNode>?> scheme, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
-            Func<string, string?>? statusSource = null)
+            Func<string, string?>? statusSource = null, Func<string, string?>? statusName = null)
         {
             var result = new WorkCompilation();
             if (string.IsNullOrWhiteSpace(content.Name) || content.Name.Length > 128)
@@ -78,13 +78,12 @@ namespace Aura.Core.Workshop
                 return result;
             }
             if(content.Note==null||content.Note.Length>4096)result.Reject("note","作者备注须为最多 4096 个字符的文本。");
-            if (string.IsNullOrWhiteSpace(content.Description) || content.Description.Length > 2048)
+            if (content.Description == null || content.Description.Length > 2048 ||
+                content.Blueprint == null && string.IsNullOrWhiteSpace(content.Description))
                 result.Reject("description", "卡牌说明须包含 1–2048 个字符。");
             if (content.Cost < 0 || content.Cost > 99) result.Reject("cost", "费用须介于 0 到 99。");
-            if (content.Rarity < 1 || content.Rarity > 4) result.Reject("rarity", "请选择 1 到 4 阶。");
-            if (content.Art == null && (content.GameIcon == null || !content.GameIcon.StartsWith("Icon/", StringComparison.Ordinal) ||
-                content.GameIcon.Length > 256 || content.GameIcon.Any(char.IsControl) || System.IO.Path.HasExtension(content.GameIcon) ||
-                !GameMedia.TryResolveAddress("game:sprite/" + content.GameIcon, out _, out _)))
+            if (content.Rarity < 1 || content.Rarity > 3) result.Reject("rarity", "请选择一阶、二阶或三阶。");
+            if (content.Art == null && !WorkshopGameArtwork.IsGameIcon(content.GameIcon))
                 result.Reject("gameIcon", "请选择游戏 Icon 目录中的卡图。");
             if (content.Blueprint != null)
             {
@@ -101,6 +100,14 @@ namespace Aura.Core.Workshop
                 var graph = Graph.BlueprintPalette.Compile(content.Blueprint, OriginalSource);
                 result.Blueprint = graph;
                 result.BlueprintTargeted = content.Blueprint.Targeted;
+                if (graph.Success)
+                {
+                    graph.Description = string.IsNullOrWhiteSpace(content.Description)
+                        ? new Graph.CustomCardDescription(statusName).DescribeRules(graph.Program)
+                        : content.Description!;
+                    if (graph.Description.Length > 2048 && string.IsNullOrWhiteSpace(content.Description))
+                        result.Reject("description", "生成的卡面说明过长，请在卡牌属性中填写简短说明。");
+                }
                 foreach (var issue in graph.Issues)
                     result.Reject("blueprint." + issue.NodeId + (issue.PortId == "" ? "" : "." + issue.PortId), issue.Message);
                 return result;

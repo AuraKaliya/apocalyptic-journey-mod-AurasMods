@@ -55,6 +55,10 @@ description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制�
 - 按 [角色](../../../src/Mods/Terrias/Presentation/WitchArchive.cs) 和 [使魔](../../../src/Mods/Terrias/Companions/FamiliarArchive.cs) 的例子声明同一提供者包中的根预制体、书签键及顺序。记录用稳定的 `ArchiveLine.Key` 跨书签关联，昵称仅用于显示和检索。`Value.Name`、`Value.Note`、`Value.Count` 由 Core 提供，其余 `Value.<字段>` 取自详情。头像用 `Art.Avatar`，插图用 `Art.0` 等数字索引，跳转按钮用 `Jump.<章节>`。插图缺失时首图回退到头像。使用已登记的图片或原生精灵地址，保持原生资源的所有权。
 - Terrias 的 `spiritarchive.bundle` 兼容原文件名，共用三本档案的嵌套依赖。增加新书时同步维护 [打包与重读](../../../src/resource/UnityProject/Assets/Editor/SpiritBookPackage.cs) 的入口集合和章节结构，保持角色及使魔专属绘画归 Terrias，预览场景和示例数据只留在编辑器。
 
+## 检查成组后的外观
+
+把同一模板的单开关、单入口、双操作及展开状态放回实宽页面比较。确认图标指向功能本身，摘要可以读完，边框没有重复包裹。用真实主题和文字查看交互态，检查缩放后边线、字面上下间距、点击区域以及图层遮挡。记录复用的原生资源、实际组件和编辑器替代项。
+
 ## 判断结果和交接
 
 - 查看 `build/gui/Unity-*.log` 中的有效区域、实际放置尺寸、切片、资源包重读结果及退出状态。摘要不符先核对原稿，绑定缺失先核对预制体层级。保留手工编辑。

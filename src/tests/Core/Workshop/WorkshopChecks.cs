@@ -17,6 +17,9 @@ internal static class WorkshopChecks
 
     internal static void Run(string root)
     {
+        WorkshopArtworkChecks.Run(Path.Combine(root, "CardArtwork"));
+        WorkshopBlueprintImportChecks.Run(Path.Combine(root, "BlueprintImport"));
+        WorkshopCraftChecks.Run(Path.Combine(root, "CardCraft"));
         using (var author = new WorkshopContext(root))
         {
             var draft = Take(author.Api.OpenDraft(WorkKind.Card, "alpha", true));

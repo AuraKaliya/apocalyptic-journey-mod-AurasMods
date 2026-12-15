@@ -49,7 +49,7 @@ internal sealed partial class UnityViewHost
         graphic.color=new Color(.87f,.78f,.59f);
     }
     private static bool IsSettingsRow(ViewComponent node)=>node.Kind==ComponentKind.Row&&
-        node.Resource is "settings.row" or "settings.resource";
+        node.Resource is "settings.row" or "settings.resource" or "tool.actions" or "tool.header";
     private static void SizeSettingsCell(GameObject cell,ViewComponent data,int index)
     {
         if(!cell.activeSelf)return;
@@ -226,6 +226,18 @@ internal sealed class SettingsListPosition : MonoBehaviour
             {
                 if(!child.gameObject.activeSelf)continue;
                 if(child.name==target){row=child;break;}
+                if(child.TryGetComponent<ToolCardSurface>(out _))
+                {
+                    // A field can be inside an expanded module. Select the requested control, not the module switch.
+                    foreach(var field in child.GetComponentsInChildren<RectTransform>())
+                    {
+                        if(field.name!=target)continue;
+                        row=field;
+                        exact=field.GetComponent<Selectable>();
+                        break;
+                    }
+                    if(row!=null)break;
+                }
                 if(!child.TryGetComponent<AdaptiveSettingsRow>(out _))continue;
                 foreach(RectTransform cell in child)
                 {

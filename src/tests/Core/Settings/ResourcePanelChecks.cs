@@ -108,7 +108,9 @@ internal static class ResourcePanelChecks
             ViewComponent Option(string label)=>Node("ResourceOptions").Children.Single(c=>c.Text.StartsWith(label,StringComparison.Ordinal));
             void NoIds()=>Require(current().Components.Values.All(c=>!c.Text.Contains("PanelArt/")&&!c.AccessibleName.Contains("PanelArt/")),
                 "A setting exposed a resource address as player-facing text.");
-            Press("Category/gameplay");Press("Open/page:materials");
+            Press("Category/gameplay");
+            Require(!Has("Open/page:materials")&&!Has("Open/tool:AuraTools/PublishedWorks"),"Workshop leaked secondary routes into settings.");
+            Press("Category/system");Press("Open/page:sources");Press("BrowseMaterials");
             Press("ResourceSearch","插图");
             Require(Node("ResourceOptions").Children.Count==1&&!Has("ResourceConfirm")&&!Has("Media"),
                 "The workshop included an internal dependency, allowed a save, or started a preview automatically.");
@@ -117,7 +119,7 @@ internal static class ResourcePanelChecks
             Press("MaterialSounds");Require(!Has("Media"),"Switching media types retained the previous preview.");
             Press(Option("铃声").Key);Require(!Has("Media"),"The creative browser auto-played a sound.");
             Press("MaterialPlay");Require(Node("Media").Resource=="PanelArt/Bell","The selected sound did not play.");
-            Press("Back");Require(!Has("Media")&&Value(voice)==null,"Leaving the browser kept media or changed a setting.");
+            Press("Back");Require(Has("BrowseMaterials")&&!Has("Media")&&Value(voice)==null,"Leaving the browser kept media or changed a setting.");
             Press("Category/extensions");
             var searchSession=Node("DirectorySearch").Resource;
             Press("DirectorySearch","插图");

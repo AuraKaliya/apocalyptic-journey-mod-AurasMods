@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Aura.Core.Api.Presentation;
 
-public enum DiagramGestureKind { Select, Box, Move, Connect, Pan, Zoom, Copy, Paste, Delete, Undo, Redo, Fit, Cancel }
+public enum DiagramGestureKind { Select, Box, Move, Connect, Pan, Zoom, Copy, Paste, Delete, Undo, Redo, Fit, Cancel, ChooseInput, ChooseOutput }
 
 /// <summary>Coordinates are in diagram space, increasing to the right and down. Select, Move and Connect identify the original item.</summary>
 public sealed class DiagramGesture
@@ -42,8 +42,12 @@ public sealed class DiagramPort
     public string Label { get; }
     public bool Output { get; }
     public string Color { get; }
-    public DiagramPort(string id, string label, bool output, string color)
-    { Id = id; Label = label; Output = output; Color = color; }
+    /// <summary>Matching nonempty signal types enable the connection preview. The caller still validates the graph.</summary>
+    public string SignalType { get; }
+    public DiagramPort(string id, string label, bool output, string color, string signalType = "")
+    { Id = id; Label = label; Output = output; Color = color; SignalType = signalType; }
+    public bool Accepts(DiagramPort other) => Output != other.Output &&
+        (SignalType.Length == 0 || other.SignalType.Length == 0 || SignalType == other.SignalType);
 }
 
 public sealed class DiagramNode

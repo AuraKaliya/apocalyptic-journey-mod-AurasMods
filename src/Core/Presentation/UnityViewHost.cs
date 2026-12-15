@@ -616,7 +616,7 @@ namespace Aura.Core.Presentation
                 bool scroll=node.Kind==ComponentKind.Scroll;
                 if(scroll)
                 {
-                    if(binding==null||binding.View.Definition.WindowKind==GuiWindowKind.MapWindow||binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail or ViewSurface.FloatingDetail)background.raycastTarget=true;
+                    if(binding==null||binding.Root.Resource==GuiControls.WorkspaceLayout||binding.View.Definition.WindowKind==GuiWindowKind.MapWindow||binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail or ViewSurface.FloatingDetail)background.raycastTarget=true;
                     var allocation=parts?.Size??obj.AddComponent<LayoutElement>();allocation.flexibleHeight=1;allocation.minHeight=theme.FontSize*2;
                     // ScrollRect must not request the height of its content or a frame sprite.
                     allocation.layoutPriority=4;allocation.preferredHeight=allocation.minHeight;
@@ -658,6 +658,8 @@ namespace Aura.Core.Presentation
                     layout.padding=new RectOffset(0,0,3,3);
                     if(!scroll)background.color=Color.clear;
                 }
+                if(StudioLayout.IsRegion(node.Resource))StudioLayout.Apply(node.Resource,layout,background);
+                else if(scroll&&obj.GetComponentInParent<StudioPanes>(true)!=null)StudioLayout.PaneList(layout,background);
                 int cell=0;
                 foreach(var child in node.Children)
                 {
@@ -667,7 +669,11 @@ namespace Aura.Core.Presentation
                 return obj;
             }
             var size=parts?.Size??obj.AddComponent<LayoutElement>();size.minHeight=Math.Max(style?.ControlHeight??24,theme.FontSize+6);size.flexibleWidth=1;
-            if(node.Kind==ComponentKind.NativePortrait)
+            if(node.Kind==ComponentKind.CardPreview&&node.Card is {} proof)
+            {
+                DrawProof(obj,proof,theme,size);
+            }
+            else if(node.Kind==ComponentKind.NativePortrait)
             {
                 size.minHeight=165;size.preferredHeight=190;
                 if(widget!=null)DrawNativePortrait(widget,theme);else Text(obj,node.Text,theme,true);
@@ -680,6 +686,7 @@ namespace Aura.Core.Presentation
             {
                 var fill=parts?.Background??obj.AddComponent<Image>();fill.color=ColorOf(theme.Accent,new Color(.4f,.32f,.28f));
                 var button=obj.AddComponent<BoundButton>();button.targetGraphic=fill;button.interactable=node.Enabled&&!node.Waiting;
+                if(StudioLayout.IsCommand(obj.transform.parent))StudioLayout.Availability(obj,button.interactable);
                 if(style!=null)
                 {
                     var colors=button.colors;colors.highlightedColor=ColorOf(style.Highlight,Color.white);
@@ -723,25 +730,29 @@ namespace Aura.Core.Presentation
             {
                 size.minHeight=190;size.preferredHeight=ViewDiagram.ViewHeight;
                 var surface=Node("DiagramViewport",obj.transform);Stretch(surface);
-                var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
-                fit.aspectRatio=(float)ViewDiagram.ViewWidth/ViewDiagram.ViewHeight;
                 var background=surface.AddComponent<Image>();background.color=ColorOf(theme.Background,new Color(.10f,.12f,.15f));
                 surface.AddComponent<RectMask2D>();
-                var diagram=surface.AddComponent<DiagramCanvasView>();diagram.targetGraphic=background;
+                var owner=widget!;
+                var diagram=owner.Diagram=surface.AddComponent<DiagramCanvasView>();diagram.targetGraphic=background;
                 var font=surface.GetComponentInParent<Canvas>()?.GetComponentInChildren<TMP_Text>(true)?.font;
-                bool InFront()=>surface!=null&&surface.activeInHierarchy&&views.IsCurrent(binding)&&modal==null&&choices.Active==null&&
-                    (!overlayOwnsInput||overlayFocus!=null&&surface.transform.IsChildOf(overlayFocus.transform));
+                bool InFront()=>surface!=null&&surface.activeInHierarchy&&Live(owner)&&choices.Active==null;
                 diagram.Bind(node.Key,model,node.Enabled,font,ColorOf(theme.Foreground,Color.white),ColorOf(theme.Accent,Color.cyan),InFront,
-                    gesture=>{if(!InFront())return false;var reply=views.Input(binding,node.Key,diagram:gesture);Result(reply);return reply.IsSuccess;});
+                    gesture=>{if(!InFront())return false;var reply=views.Input(owner.Binding,owner.Data.Key,diagram:gesture);Result(reply);return reply.IsSuccess;});
             }
             else if(node.Kind==ComponentKind.PixelCanvas && node.Pixels!=null && binding!=null)
             {
                 size.minHeight=140;size.preferredHeight=220;
-                var background=obj.AddComponent<Image>();background.color=new Color(.28f,.28f,.29f);background.raycastTarget=false;
+                var background=obj.AddComponent<Image>();
+                background.color=node.Pixels.Viewport!=null?new Color32(12,10,34,255):new Color(.28f,.28f,.29f);
+                background.raycastTarget=false;
                 var surface=Node("Pixels",obj.transform);Stretch(surface);
-                var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
-                fit.aspectRatio=(float)node.Pixels.Width/node.Pixels.Height;
-                surface.AddComponent<PixelCanvasView>().Bind(node.Pixels,node.Enabled,value=>Result(views.Input(binding,node.Key,value)));
+                if(node.Pixels.Viewport==null)
+                {
+                    var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
+                    fit.aspectRatio=(float)node.Pixels.Width/node.Pixels.Height;
+                }
+                var drawing=widget!.Pixels=surface.AddComponent<PixelCanvasView>();
+                drawing.Bind(node.Pixels,node.Enabled,value=>Result(views.Input(binding,node.Key,value)));
             }
             else if(node.Kind==ComponentKind.Bitmap && node.Bitmap is ViewBitmap bitmap)
             {
@@ -764,7 +775,7 @@ namespace Aura.Core.Presentation
                 input.richText=false;input.lineType=TMP_InputField.LineType.SingleLine;
                 input.SetTextWithoutNotify(node.Text);input.interactable=node.Enabled;
                 bool search=node.Kind==ComponentKind.Search;
-                if(settings||roster||search)
+                if(settings||panel||roster||search)
                 {
                     StyleInput(input,background,size,viewport,search);
                     ControlFeedback.Mount(input,parts?.Focus,log:log,kind:FeedbackKind.Input,frame:parts?.Frame).Refresh();
@@ -826,7 +837,10 @@ namespace Aura.Core.Presentation
                     {
                         size.ignoreLayout=false;
                         size.minHeight=size.preferredHeight=48;
-                        Text(obj,new GuiText("预览暂不可用","預覽暫不可用","Preview unavailable","プレビューできません").Resolve(views.Language),theme,true);
+                        if(node.Key.StartsWith("Emblem/",StringComparison.Ordinal)&&node.AccessibleName.Length>0&&
+                            obj.GetComponentInParent<ToolCardSurface>()!=null)
+                            Text(obj,System.Globalization.StringInfo.GetNextTextElement(node.AccessibleName),theme,true);
+                        else Text(obj,new GuiText("预览暂不可用","預覽暫不可用","Preview unavailable","プレビューできません").Resolve(views.Language),theme,true);
                     }
                     else Text(obj,string.IsNullOrEmpty(node.Text)?error:node.Text,theme,false);
                 }

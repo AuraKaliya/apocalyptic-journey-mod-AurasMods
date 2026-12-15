@@ -124,9 +124,17 @@ function Invoke-CaseStep([string]$Step,[string]$Directory,[int]$Expected=0) {
 }
 
 function Invoke-TestSteps($item,[string]$sandbox,[string]$log) {
-    if($item.Runner -eq 'Special'){
+    if($item.Name -eq 'unity-studio'){
+        $assembly="$root/build/bin/Aura.$($item.Runner).Tests/$Configuration/netstandard2.1/Aura.$($item.Runner).Tests.dll"
+        $saved=$env:AURA_STUDIO_GALLERY
+        try {
+            $env:AURA_STUDIO_GALLERY='1'
+            Invoke-CaseStep card-studio $sandbox
+        } finally { $env:AURA_STUDIO_GALLERY=$saved }
+    }
+    if($item.Runner -eq 'Special' -or $item.Name -eq 'unity-studio'){
         $parameters=@('-NoProfile','-File',"$root/tools/Test/Special.ps1",$item.Name,$sandbox,$GameManagedDir,$DotNet)
-        if($item.Name -eq 'unity-resources'){$parameters+=@('-Configuration',$Configuration)}
+        if($item.Name -in 'unity-resources','unity-studio'){$parameters+=@('-Configuration',$Configuration)}
         if($item.Fixture -eq 'Editor' -and $DesktopSession){$parameters+='-DesktopSession'}
         if($item.Name -eq 'experience' -and $InstalledMods){$parameters+=@('-InstalledMods',$InstalledMods)}
         $result=Invoke-TestProcess $pwsh $parameters $log $Timeout

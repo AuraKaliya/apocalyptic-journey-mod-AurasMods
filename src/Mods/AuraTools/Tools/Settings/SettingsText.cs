@@ -66,6 +66,8 @@ internal sealed partial class SettingsPanel
         "天选模式"=>T(title,"天選模式","Random selection","ランダム選択"),
         "卡牌工坊"=>T(title,"卡牌工坊","Card workshop","カード工房"),
         "卡牌刷新"=>T(title,"卡牌刷新","Reward rerolls","報酬の再抽選"),
+        "刷新次数（0 为不限）"=>T(title,"重新整理次數（0 表示不限）","Rerolls (0 for unlimited)","再抽選回数（0 で無制限）"),
+        "每批食物上限"=>T(title,"每批食物上限","Dishes per batch","一度の食事数の上限"),
         "一键美餐"=>T(title,"一鍵美餐","One-click meal","まとめて食事"),
         "随身保险箱"=>T(title,"隨身保險箱","Safe shortcut","金庫"),
         "卡牌视觉"=>T(title,"卡牌視覺","Card visuals","カード外観"),

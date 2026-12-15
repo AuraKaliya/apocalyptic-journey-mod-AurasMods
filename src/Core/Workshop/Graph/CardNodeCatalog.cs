@@ -76,7 +76,9 @@ internal static partial class CardNodeCatalog
         CardNodeKind.Effect when IsSelection(n.Effect)=>"使用者选择卡牌；完成后继续，取消会结束本次流程。",
         CardNodeKind.Effect when n.Effect==CardEffectKind.Shuffle=>"重洗使用者牌堆，沿用原生洗牌规则。",
         CardNodeKind.Effect when n.Effect==CardEffectKind.Draw=>"使用者抽取指定张数，入手完成后继续。",
-        CardNodeKind.Effect=>string.Format(System.Globalization.CultureInfo.InvariantCulture, "对{0}执行{1}；数量非负并向下取整。", (FixedOwner(n)?"使用者":n.ManyTargets?"指定集合":"指定角色"), CustomCardNames.Name(n.Effect,CustomCardNames.Effects)),
+        CardNodeKind.Effect when n.Effect==CardEffectKind.Damage=>"先扣除护盾，再扣除生命。伤害值向下取整。",
+        CardNodeKind.Effect=>FixedOwner(n)?"对使用者生效。数量向下取整，最低为 0。":
+            n.ManyTargets?"对选定的每个角色分别生效。数量向下取整，最低为 0。":"对指定角色生效。数量向下取整，最低为 0。",
         _=>"请替换当前不支持的节点。"
     };
     public static bool IsSelection(CardEffectKind e)=>e==CardEffectKind.Discard||e==CardEffectKind.Burn||e==CardEffectKind.SelectFromDeck||e==CardEffectKind.SelectFromDiscard;

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','VerifyComponents','VerifyMedia')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','PreviewStudio','VerifyComponents','VerifyMedia')][string]$Task='Build',
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
     [switch]$DesktopSession
 )
@@ -20,12 +20,13 @@ $method=switch($Task){
     Components {'CoreCommonBuilder.Build'}
     VerifyMedia {'MediaResourceChecks.Verify'}
     VerifyComponents {'CoreCommonBuilder.Verify'}
+    PreviewStudio {'CoreCommonBuilder.PreviewStudio'}
     PreviewComponents {'CoreCommonBuilder.Preview'}
     default {"LibrarySearchBuilder.$Task"}
 }
-$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents'){'-force-d3d11'}else{'-nographics'}
+$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents','PreviewStudio'){'-force-d3d11'}else{'-nographics'}
 $cmdline='-batchmode '+$graphics+' -quit -buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
-if($Task -eq 'VerifyMedia'){$cmdline+=' -auraConfiguration '+$Configuration}
+if($Task -in 'VerifyMedia','PreviewStudio'){$cmdline+=' -auraConfiguration '+$Configuration}
 # Unity arbitrates project access. A previous failed batch can leave an unowned lock file.
 Write-Output "Unity $version / $Task / $log"
 if($DesktopSession){

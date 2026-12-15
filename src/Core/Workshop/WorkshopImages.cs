@@ -15,6 +15,13 @@ namespace Aura.Core.Workshop
     internal sealed partial class WorkshopService
     {
         private event Action? authorChanged;
+
+        internal IDisposable WatchAuthor(Action cancel)
+        {
+            authorChanged += cancel;
+            return new ReleaseAction(() => authorChanged -= cancel);
+        }
+
         private sealed partial class Api : IWorkshopImageFiles
         {
             private IDisposable? picker;
@@ -71,7 +78,7 @@ namespace Aura.Core.Workshop
 
             public Result<IDisposable> ChooseReference(WorkDraft draft, Action<Result<IWorkshopReferenceImage>> completed) =>
                 Pick("选择参考图片", "PNG / JPEG\0*.png;*.jpg;*.jpeg\0\0", Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
-                    () => owner.CheckDraft(access, draft), path => ReferenceImage.Load(access, path), completed);
+                    () => owner.CheckDraft(access, draft), path => ReferenceImage.Load(owner, access, draft.Kind, path), completed);
 
             public Result<string> ExportFrames(WorkDraft draft) => Run(true, () =>
             {

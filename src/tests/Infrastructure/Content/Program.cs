@@ -24,6 +24,7 @@ namespace Aura.Content.Tests
                 switch(args[0])
                 {
                     case "views-and-input":PresentationContractChecks.Run(root);break;
+                    case "card-studio":CardStudioChecks.Run(root,Assembly.LoadFrom(args[2]));break;
                     case "settings":Assembly.LoadFrom(args[2]);SettingsContractChecks.Run(root);break;
                     case "difficulties":DifficultyChecks.Run(root,Assembly.LoadFrom(args[2]));break;
                     case "content":ContentContractChecks.Run(root);break;

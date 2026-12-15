@@ -46,7 +46,7 @@ internal sealed partial class WorkshopPanel
         WorkPortKind.Actor => "#A0D49C", _ => "#B9A9E7"
     };
 
-    private void DrawDiagram(List<ViewComponent> rows, WorkBlueprint graph, IReadOnlyDictionary<string, WorkNodeDefinition> catalog)
+    private ViewComponent DrawDiagram(WorkBlueprint graph, IReadOnlyDictionary<string, WorkNodeDefinition> catalog)
     {
         var originals = graph.Nodes.GroupBy(n => n.Id, StringComparer.Ordinal).Select(g => g.First()).ToDictionary(n => n.Id, StringComparer.Ordinal);
         diagramSelection.IntersectWith(originals.Keys);
@@ -57,6 +57,8 @@ internal sealed partial class WorkshopPanel
         var nodes = new List<DiagramNode>();
         var links = new List<DiagramLink>();
         var displayed = originals.Values.GroupBy(Item, StringComparer.Ordinal).ToArray();
+        var inputs = graph.Edges.Select(e => (e.To, e.Input)).ToHashSet();
+        var ordinals = originals.Keys.Select((id,i)=>(id,i)).ToDictionary(p=>p.id,p=>p.i+1,StringComparer.Ordinal);
         var endpoints = new Dictionary<(string Node, string Port, bool Output), string>();
         var external = new HashSet<(string Node, string Port, bool Output)>();
         foreach (var edge in graph.Edges)
@@ -78,16 +80,19 @@ internal sealed partial class WorkshopPanel
                     var address = (member.Id, port.Id, port.Output);
                     if (collapsed && !external.Contains(address)) continue;
                     string visible = collapsed ? member.Id + "/" + port.Id : port.Id;
-                    pins.Add(new DiagramPort(visible, collapsed ? (graph.Nodes.IndexOf(member)+1) + " · " + port.Label : port.Label, port.Output, PortColor(port.Kind)));
+                    string caption = collapsed ? ordinals[member.Id]+" · "+port.Label : port.Label;
+                    if (!port.Output && !inputs.Contains((member.Id,port.Id)) && port.Required) caption += " *";
+                    pins.Add(new DiagramPort(visible,caption,port.Output,PortColor(port.Kind),port.Kind.ToString()));
                     diagramPorts[(item.Key,visible,port.Output)] = (member.Id,port.Id);
                     endpoints[address] = visible;
                 }
             }
             string title = collapsed ? group!.Name : catalog.TryGetValue(first.TypeId, out var type) ? type.Title : "节点不可用";
-            string detail = collapsed ? members.Length + " 个节点" : first.TypeId == "node.Note" ? first.Label : "节点 "+(graph.Nodes.IndexOf(first)+1);
+            string detail = collapsed ? members.Length + " 个节点" :
+                first.TypeId=="node.Note" ? first.Label : NodeSummary(first,catalog,inputs);
             int lines = Math.Max(pins.Count(p => p.Output), pins.Count(p => !p.Output));
             double width = first.TypeId == "node.Note" && !collapsed ? Math.Clamp(first.NoteWidth, 180, 1400) : 216;
-            double height = Math.Max(68 + lines * 24, first.TypeId == "node.Note" && !collapsed ? Math.Clamp(first.NoteHeight, 96, 1400) : 80);
+            double height = Math.Max(78 + lines * 28, first.TypeId == "node.Note" && !collapsed ? Math.Clamp(first.NoteHeight, 96, 1400) : 80);
             diagramMembers[item.Key] = members.Select(m => m.Id).ToArray();
             nodes.Add(new DiagramNode(item.Key, title, detail, members.Min(m => m.X), members.Min(m => m.Y),
                 width, height, members.Any(m => diagramSelection.Contains(m.Id)), pins));
@@ -102,12 +107,89 @@ internal sealed partial class WorkshopPanel
         }
         if (diagram == null && !restoredDiagramPosition) FitDiagram(nodes);
         diagram = new ViewDiagram(nodes, links, diagramX, diagramY, diagramScale, IWorkshopBlueprintEditingApi.Prefix);
-        rows.Add(new ViewComponent("Diagram", diagram, accessibleName: "蓝图节点与连线"));
-        rows.Add(Row("Diagram.Selection", Button("D/Fit", "全图"), Button("D/Copy", "复制选区", diagramSelection.Count > 0),
-            Button("D/Paste", "粘贴选区", copiedFragment.Length > 0), Button("D/Delete", "删除选区", diagramSelection.Count > 0)));
-        rows.Add(Row("Diagram.Groups", Input("D/Name", groupName, "分组名称"), Button("D/Group", "建立分组", diagramSelection.Count > 0),
-            Button("D/Fold", "折叠或展开", graph.Nodes.Any(n => n.Group.Length > 0 && diagramSelection.Contains(n.Id))),
-            Button("D/Ungroup", "解除分组", graph.Nodes.Any(n => n.Group.Length > 0 && diagramSelection.Contains(n.Id)))));
+        return new ViewComponent("Diagram",diagram,accessibleName:"蓝图节点与连线");
+    }
+
+    private string NodeSummary(WorkBlueprintNode node,IReadOnlyDictionary<string,WorkNodeDefinition> types,
+        HashSet<(string To,string Input)> inputs)
+    {
+        if (!types.TryGetValue(node.TypeId,out var type))return "请替换此节点";
+        var parts = new List<string>();
+        if (type.DefaultActors.Count>0) parts.Add(inputs.Contains((node.Id,"object"))?"已连接目标":ActorLabel(node.Actor));
+        if (node.VariableName.Length>0) parts.Add(node.VariableName);
+        foreach (var operand in node.Numbers.OrderBy(p=>p.Key,StringComparer.Ordinal))
+        {
+            string input = operand.Key=="a" && type.Ports.Any(p=>p.Id=="value") ? "value" : operand.Key;
+            if (inputs.Contains((node.Id,input))) parts.Add("连线值");
+            else if (operand.Value.Filled) parts.Add(FormatOperand(operand.Value));
+        }
+        if(type.RequiresStatus)parts.Add(node.StatusId.Length==0?"待选状态":ResolveStatus(node.StatusId)?.Name??"状态已失效");
+        return parts.Count>0 ? string.Join("  ·  ",parts) : type.Category;
+    }
+
+    private static string ActorLabel(string id) => id switch
+    {
+        "Target"=>"选中目标", "Current"=>"遍历对象", "Self"=>"使用者", "All"=>"全场角色",
+        "Friends"=>"所有友方", "Enemies"=>"所有敌方", _=>"角色"
+    };
+
+    private static void ArrangeNodes(WorkBlueprint graph)
+    {
+        // The longest upstream path gives each step its column. A partial draft can contain
+        // disconnected islands, so every island participates, including isolated annotations.
+        var nodes = graph.Nodes.ToDictionary(n=>n.Id,StringComparer.Ordinal);
+        var sources = graph.Edges.Where(e=>nodes.ContainsKey(e.From) && nodes.ContainsKey(e.To)).ToArray();
+        var pending = sources.ToLookup(e=>e.To,StringComparer.Ordinal);
+        var forward = sources.ToLookup(e=>e.From,StringComparer.Ordinal);
+        var count = nodes.Keys.ToDictionary(id=>id,id=>pending[id].Count(),StringComparer.Ordinal);
+        var depth = nodes.Keys.ToDictionary(id=>id,_=>0,StringComparer.Ordinal);
+        var ready = new Queue<string>(nodes.Keys.Where(id=>count[id]==0));
+        while (ready.Count>0)
+        {
+            var id = ready.Dequeue();
+            foreach(var edge in forward[id])
+            {
+                depth[edge.To]=Math.Max(depth[edge.To],depth[id]+1);
+                if(--count[edge.To]==0)ready.Enqueue(edge.To);
+            }
+        }
+        double x=0;
+        foreach (var layer in graph.Nodes.GroupBy(n=>depth[n.Id]).OrderBy(g=>g.Key))
+        {
+            double y=0,w=216;
+            foreach(var n in layer.OrderByDescending(n=>n.TypeId.StartsWith("entry.",StringComparison.Ordinal)))
+            {
+                n.X=x; n.Y=y;
+                if(n.TypeId=="node.Note")w=Math.Max(w,Math.Clamp(n.NoteWidth,180,1400));
+                y+=n.TypeId=="node.Note"?Math.Clamp(n.NoteHeight,106,1400)+48:246;
+            }
+            x+=w+72;
+        }
+    }
+
+    private void PositionNewNode(WorkBlueprint graph,WorkBlueprintNode added,WorkBlueprintNode? current)
+    {
+        var origin = graph.Nodes.FirstOrDefault(n=>n.Id==fromNode) ?? current;
+        double x = origin == null ? diagramX + ViewDiagram.ViewWidth*.5/diagramScale-108 :
+            origin.X + (origin.TypeId=="node.Note"?Math.Clamp(origin.NoteWidth,180,1400):216)+72;
+        double y = origin?.Y ?? diagramY + ViewDiagram.ViewHeight*.5/diagramScale-70;
+        x = Math.Clamp(x,-998000,998000);
+        double nodeWidth = added.TypeId=="node.Note"?added.NoteWidth:216;
+        for(int pass=0;pass<=graph.Nodes.Count;pass++)
+        {
+            var collision = graph.Nodes.FirstOrDefault(n=>
+                x<n.X+(n.TypeId=="node.Note"?n.NoteWidth:216)+20 && n.X<x+nodeWidth+20 &&
+                y<n.Y+(n.TypeId=="node.Note"?n.NoteHeight:196)+20 && n.Y<y+216);
+            if(collision==null)break;
+            y=collision.Y+(collision.TypeId=="node.Note"?collision.NoteHeight:196)+48;
+            if(y>998000){x-=nodeWidth+72;y=origin?.Y??0;}
+        }
+        added.X = Math.Clamp(x,-1000000,1000000);
+        added.Y = Math.Clamp(y,-1000000,1000000);
+        // Pan only when the new node would fall outside the visible safe area.
+        diagramScale = Math.Min(diagramScale,2);
+        diagramX = Math.Clamp(diagramX,added.X+nodeWidth+28-ViewDiagram.ViewWidth/diagramScale,added.X-28);
+        diagramY = Math.Clamp(diagramY,added.Y+202-ViewDiagram.ViewHeight/diagramScale,added.Y-8);
     }
 
     private void FitDiagram(IReadOnlyList<DiagramNode> nodes)
@@ -115,7 +197,7 @@ internal sealed partial class WorkshopPanel
         if (nodes.Count == 0) { diagramX = diagramY = -20; diagramScale = 1; return; }
         double x = nodes.Min(n => n.X) - 18, y = nodes.Min(n => n.Y) - 18;
         double w = nodes.Max(n => n.X + n.Width) + 18 - x, h = nodes.Max(n => n.Y + n.Height) + 18 - y;
-        diagramScale = Math.Clamp(Math.Min(ViewDiagram.ViewWidth / w, ViewDiagram.ViewHeight / h), .0001, 2);
+        diagramScale = Math.Clamp(Math.Min(ViewDiagram.ViewWidth / w, ViewDiagram.ViewHeight / h), .0001, 1.65);
         diagramX = x - (ViewDiagram.ViewWidth / diagramScale - w) / 2;
         diagramY = y - (ViewDiagram.ViewHeight / diagramScale - h) / 2;
     }
@@ -128,6 +210,7 @@ internal sealed partial class WorkshopPanel
             case DiagramGestureKind.Select:
                 if (diagramMembers.TryGetValue(g.Item, out var members)) ChangeSelection(members, g.Additive);
                 else if (!g.Additive) SelectInDiagram("");
+                if (inspector!=GraphPane.Edit && !inspectorHidden) Inspect(GraphPane.Parameters);
                 return Refresh();
             case DiagramGestureKind.Box:
                 var hits = diagram.Nodes.Where(n => n.X <= Math.Max(g.X,g.EndX) && n.X + n.Width >= Math.Min(g.X,g.EndX)
@@ -139,10 +222,19 @@ internal sealed partial class WorkshopPanel
                 if (!diagramMembers.TryGetValue(g.Item, out var moved)) return Message("所选节点已退出。");
                 if (!moved.All(diagramSelection.Contains)) ChangeSelection(moved, g.Additive);
                 return EditSelection("Move", g.EndX - g.X, g.EndY - g.Y);
+            case DiagramGestureKind.ChooseInput:
+            case DiagramGestureKind.ChooseOutput:
+                bool output=g.Kind==DiagramGestureKind.ChooseOutput;
+                if (!diagramPorts.TryGetValue((g.Item,g.Port,output),out var port)) return Message("此端口已移除。");
+                SelectInDiagram(port.Node);
+                Inspect(GraphPane.Parameters);
+                if (!output && fromNode.Length==0) return Refresh();
+                return EditBlueprint((output?"B/From/":"B/To/")+port.Port,"");
             case DiagramGestureKind.Connect:
                 if (!diagramPorts.TryGetValue((g.Item,g.Port,true),out var from) || !diagramPorts.TryGetValue((g.EndItem,g.EndPort,false),out var to))
                     return Message("请将出口连接到另一个节点的入口。");
                 fromNode = from.Node; chosenOutput = from.Port; SelectInDiagram(to.Node);
+                if(!inspectorHidden)Inspect(GraphPane.Parameters);
                 return EditBlueprint("B/To/" + to.Port, "");
             case DiagramGestureKind.Pan:
                 diagramX -= g.EndX - g.X; diagramY -= g.EndY - g.Y; return Refresh();
@@ -189,7 +281,7 @@ internal sealed partial class WorkshopPanel
         if (!result.IsSuccess) return Fault(result.Error);
         RememberGraph(draft!.Content.Blueprint!); draft.Content.Blueprint = result.Value.Graph;
         diagramSelection.Clear(); diagramSelection.UnionWith(result.Value.Inserted); selectedNode = result.Value.Inserted[0];
-        copiedFragment = text; return Edited();
+        copiedFragment = text; if (!inspectorHidden) Inspect(GraphPane.Parameters); return Edited();
     }
 
     private Result<Unit> EditSelection(string action, double dx = 0, double dy = 0)
@@ -231,6 +323,7 @@ internal sealed partial class WorkshopPanel
         var activeGroups = graph.Nodes.Select(n => n.Group).ToHashSet(StringComparer.Ordinal);
         graph.Groups.RemoveAll(g => !activeGroups.Contains(g.Id));
         RememberGraph(draft.Content.Blueprint); draft.Content.Blueprint = graph;
+        if (inspector==GraphPane.Issues || inspector==GraphPane.States && action=="Delete") Inspect(GraphPane.Parameters);
         return Edited();
     }
 

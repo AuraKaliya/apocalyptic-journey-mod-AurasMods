@@ -59,12 +59,23 @@ internal static class BlueprintFormat
         var groups = token["groups"] == null ? new JArray() : WorkFormat.Array(token, "groups");
         if (list.Count > 1024 || edges.Count > 4096 || groups.Count > 128) throw new InvalidDataException("蓝图节点、连线或分组清单超出范围。");
         var graph = new WorkBlueprint { Targeted = Flag(token, "targeted", true) };
+        // Loading must yield an addressable canvas. Unfinished wiring, missing
+        // providers and other repairable gameplay errors belong to ValidateDraft.
+        var nodeIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var n in list)
         {
+            if (n is not JObject) throw new InvalidDataException("蓝图包含损坏的节点。");
             var node = new WorkBlueprintNode { Id = WorkFormat.RequiredText(n, "id"), TypeId = WorkFormat.RequiredText(n, "type"),
                 Version = WorkFormat.Integer(n, "version"), Actor = Text(n, "actor", "Self"), StatusId = Text(n, "status"),
                 Label = Text(n, "label"), VariableName = Text(n, "variable"), X = Number(n, "x", 0), Y = Number(n, "y", 0),
                 NoteWidth = Number(n, "width", 320), NoteHeight = Number(n, "height", 160), Group = Text(n, "group") };
+            if (!BlueprintPalette.Identifier(node.Id) || !nodeIds.Add(node.Id))
+                throw new InvalidDataException("蓝图节点标识无效或重复。");
+            if (string.IsNullOrWhiteSpace(node.TypeId)) throw new InvalidDataException("蓝图节点缺少类型。");
+            if (Math.Abs(node.X) > 1_000_000 || Math.Abs(node.Y) > 1_000_000)
+                throw new InvalidDataException("蓝图节点位置超出画布范围。");
+            if (node.TypeId == "node.Note" && (node.NoteWidth is < 180 or > 1400 || node.NoteHeight is < 96 or > 1400))
+                throw new InvalidDataException("蓝图注释尺寸无效，宽度应为 180–1400，高度应为 96–1400。");
             if (n["numbers"] != null)
             {
                 if (n["numbers"] is not JObject numbers || numbers.Count > 3) throw new InvalidDataException("节点数字端口无效。");
@@ -78,10 +89,26 @@ internal static class BlueprintFormat
             }
             graph.Nodes.Add(node);
         }
-        graph.Edges = edges.Select(e => new WorkEdge { From = WorkFormat.RequiredText(e, "from"), To = WorkFormat.RequiredText(e, "to"),
-            Input = WorkFormat.RequiredText(e, "input"), Output = WorkFormat.RequiredText(e, "output") }).ToList();
-        graph.Groups = groups.Select(g => new WorkBlueprintGroup { Id = WorkFormat.RequiredText(g, "id"), Name = WorkFormat.RequiredText(g, "name"),
-            Collapsed = Flag(g, "collapsed") }).ToList();
+        foreach (var e in edges)
+        {
+            if (e is not JObject) throw new InvalidDataException("蓝图包含损坏的连线。");
+            var edge = new WorkEdge { From = WorkFormat.RequiredText(e, "from"), To = WorkFormat.RequiredText(e, "to"),
+                Input = WorkFormat.RequiredText(e, "input"), Output = WorkFormat.RequiredText(e, "output") };
+            if (!BlueprintPalette.Identifier(edge.From) || !BlueprintPalette.Identifier(edge.To) ||
+                string.IsNullOrWhiteSpace(edge.Input) || string.IsNullOrWhiteSpace(edge.Output))
+                throw new InvalidDataException("蓝图连线缺少有效的节点或端口。");
+            graph.Edges.Add(edge);
+        }
+        var groupIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var g in groups)
+        {
+            if (g is not JObject) throw new InvalidDataException("蓝图包含损坏的分组。");
+            var group = new WorkBlueprintGroup { Id = WorkFormat.RequiredText(g, "id"), Name = WorkFormat.RequiredText(g, "name"),
+                Collapsed = Flag(g, "collapsed") };
+            if (!BlueprintPalette.Identifier(group.Id) || !groupIds.Add(group.Id))
+                throw new InvalidDataException("蓝图分组标识无效或重复。");
+            graph.Groups.Add(group);
+        }
         return graph;
     }
 }

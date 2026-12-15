@@ -15,6 +15,9 @@ public sealed class WorkPort
     public bool Required { get; internal set; }
 }
 
+/// <summary>Literal unit accepted before wiring. Mixed operations also check the other inputs on compilation.</summary>
+public enum WorkNumberUnit { Either, Amount, Ratio }
+
 public sealed class WorkNodeDefinition
 {
     public string TypeId { get; internal set; } = "";
@@ -23,6 +26,7 @@ public sealed class WorkNodeDefinition
     public string Description { get; internal set; } = "";
     public int Version { get; internal set; }
     public bool RequiresStatus { get; internal set; }
+    public WorkNumberUnit NumberUnit { get; internal set; }
     public IReadOnlyList<WorkPort> Ports { get; internal set; } = Array.Empty<WorkPort>();
     public IReadOnlyList<string> DefaultActors { get; internal set; } = Array.Empty<string>();
 }

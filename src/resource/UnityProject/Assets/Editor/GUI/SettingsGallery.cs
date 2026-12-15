@@ -97,9 +97,9 @@ namespace Aura.Gui.Editor
             foreach (var category in menu.categories)
             {
                 var tab = Caption(rail, "Tab", "Category-" + category.id, category.title, 52);
-                tab.Find("Selection").gameObject.SetActive(category.id == "content");
+                tab.Find("Selection").gameObject.SetActive(category.id == "extensions");
             }
-            Caption(body, "Heading", "Heading", menu.categories.Single(c => c.id == "content").title, 56);
+            Caption(body, "Heading", "Heading", menu.categories.Single(c => c.id == "extensions").title, 56);
             Search(body, false);
             var list = Add(body, "Scroll", "Options", 0).GetComponent<ScrollRect>().content;
             var stack = list.GetComponent<VerticalLayoutGroup>();

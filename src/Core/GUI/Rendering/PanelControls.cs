@@ -19,6 +19,13 @@ internal sealed partial class UnityViewHost
     // Applied on both initial mount and keyed replacement. Width is allocated before TMP measures wrapped heights.
     private static void SizePanelChild(ViewComponent parent,GameObject item,ViewComponent child,int index)
     {
+        if(StudioLayout.IsRegion(parent.Resource))
+        {
+            StudioLayout.Cell(parent.Resource,item,index,child.Kind==ComponentKind.Text,child.Text);
+            return;
+        }
+        if(ToolCardSurface.Cell(parent.Resource,item,index,child.Resource=="tool.actions"
+            ?child.Children.Take(2).Count(c=>c.Kind!=ComponentKind.Hidden):0))return;
         if(IsSettingsRow(parent)){SizeSettingsCell(item,child,index);return;}
         bool cell=parent.Kind==ComponentKind.Row&&parent.Resource==GuiControls.TableLayout;
         if(!cell&&(parent.Kind!=ComponentKind.Column||parent.Resource!=GuiControls.WorkspaceLayout))return;
@@ -32,7 +39,7 @@ internal sealed partial class UnityViewHost
         else
         {
             size.flexibleHeight=index==1?1:0;
-            if(index==1&&child.Kind==ComponentKind.SplitColumns)size.minHeight=size.preferredHeight=48;
+            if(index==1&&(child.Kind==ComponentKind.SplitColumns||StudioLayout.IsRegion(child.Resource)||child.Kind is ComponentKind.Diagram or ComponentKind.PixelCanvas))size.minHeight=size.preferredHeight=48;
         }
     }
     private Transform? SettingsArt(string path)=>nativeSlots.SettingsSession.Template(path);
@@ -42,6 +49,15 @@ internal sealed partial class UnityViewHost
     private static readonly Color PanelInk=new(.045f,.035f,.14f,.99f);
     private void StylePanel(ViewComponent node,HorizontalOrVerticalLayoutGroup layout,Image background,bool settings)
     {
+        if(ToolCardSurface.Panel(node.Resource,layout,background))
+        {
+            if(layout is AdaptiveSettingsRow tool)
+            {
+                tool.ToolHeader=node.Resource=="tool.header";
+                tool.ToolActions=node.Resource=="tool.actions";
+            }
+            return;
+        }
         if(node.Resource=="settings.caption")
         {
             background.color=Color.clear;layout.padding=new RectOffset(2,4,1,1);layout.spacing=3;
@@ -116,6 +132,25 @@ internal sealed partial class UnityViewHost
         label.overflowMode=TextOverflowModes.Overflow;
         label.fontSize=node.ControlSize switch {GuiControlSize.Compact=>20,GuiControlSize.Large=>26,_=>22};
         label.color=PanelGold;
+        if(node.Resource=="diagram.group"||node.Resource.StartsWith("diagram.item/",StringComparison.Ordinal))
+        {
+            bool heading=node.Resource=="diagram.group";
+            DiagramPaletteStyle.Apply(button.gameObject,heading?"":node.Resource.Substring("diagram.item/".Length),heading,node.Selected);
+            if(heading&&widget!=null)widget.Toggle=expanded=>DiagramPaletteStyle.Point(button.gameObject,expanded);
+            var palette=ControlFeedback.Mount(button,parts?.Focus,parts?.Selection,parts?.Busy,log);
+            palette.Refresh(node.Selected,node.Waiting);
+            return palette;
+        }
+        if(node.Resource is "tool.disclosure" or "tool.restore")
+        {
+            label.gameObject.SetActive(false);
+            var symbol=ToolCardSurface.Symbol(fill,node.Resource=="tool.restore",node.Selected);
+            if(widget!=null)widget.Toggle=show=>ToolCardSurface.Point(symbol,show);
+            var glyphFeedback=ControlFeedback.Mount(button,parts?.Focus,parts?.Selection,parts?.Busy,log,
+                kind:FeedbackKind.Checkbox,frame:symbol);
+            glyphFeedback.Refresh(node.Selected,node.Waiting);
+            return glyphFeedback;
+        }
         bool standalone=node.ActionRole==GuiActionRole.Switch&&!button.transform.parent.TryGetComponent<AdaptiveSettingsRow>(out _);
         if(node.ActionRole!=GuiActionRole.Switch||standalone)
             button.gameObject.AddComponent<FloatingCaptionLayout>().Caption=label;
@@ -151,6 +186,13 @@ internal sealed partial class UnityViewHost
             default:
                 FocusTint(button);
                 bool primary=node.ActionRole is GuiActionRole.Primary or GuiActionRole.Danger;
+                if(StudioLayout.IsCommand(button.transform.parent))
+                {
+                    bool danger=node.ActionRole==GuiActionRole.Danger;
+                    StudioLayout.Command(fill,label,primary,danger);
+                    if(danger)label.color=new Color(1,.73f,.64f);
+                    break;
+                }
                 ButtonSurface(fill,primary,node.ActionRole==GuiActionRole.Danger,parts?.Focus);
                 if(primary)label.fontStyle=FontStyles.Bold;
                 if(node.ActionRole==GuiActionRole.Danger)label.color=new Color(1,.73f,.64f);

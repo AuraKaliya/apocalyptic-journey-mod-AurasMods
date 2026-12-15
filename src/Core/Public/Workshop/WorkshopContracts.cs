@@ -53,6 +53,8 @@ namespace Aura.Core.Api.Workshop
     public sealed class WorkContent
     {
         public string Name { get; set; } = "";
+        /// <summary>Leave blank on a blueprint to derive the face from its compiled rules.
+        /// A crafted card or public edition contains the resolved text at the time of creation.</summary>
         public string Description { get; set; } = "";
         public string GameIcon { get; set; } = "Icon/Card/卡面占位";
         public int Cost { get; set; } = 1;
@@ -146,6 +148,12 @@ namespace Aura.Core.Api.Workshop
         Result<EmojiDelivery> SendEmoji(PublishedResourceRef reference);
         /// <summary>Uses the same isolated single-step rules as a battle preview. A null snapshot uses a private sample encounter.</summary>
         Result<SimulationStep> PreviewCard(WorkDraft draft, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets);
+    }
+
+    public interface IWorkshopDescriptionApi
+    {
+        /// <summary>Reads the current editor content. Never writes generated text back to the draft.</summary>
+        Result<string> DescribeCard(WorkDraft draft);
     }
 
     public interface IWorkshopTriggerPreview

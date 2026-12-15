@@ -32,7 +32,6 @@ internal sealed partial class SettingsPanel
         detailPages.Add("page:import",("导入预设",true,Presets,()=>PresetAction("ChoosePreset")));
         detailPages.Add("page:sources",("来源查询",false,rows=>Sources(rows,context,query),null));
         detailPages.Add("page:unavailable",("失效的设置",false,UnavailableFields,null));
-        detailPages.Add("page:materials",("创作素材",false,DrawMaterials,()=>LoadMaterials(false)));
     }
     private IGuiSettingsDirectory directory=null!;
     private ViewRegistration? inspectorPanel;
@@ -125,6 +124,7 @@ internal sealed partial class SettingsPanel
                 else if(detailId=="page:shared")Presets(content);
                 if(detailId=="page:sources"&&content.Count>0&&content[0].Kind==ComponentKind.Search)
                 {right.Add(content[0]);content.RemoveAt(0);}
+                if(detailId=="page:sources")content.Insert(0,Button("BrowseMaterials",MenuText("创作素材")));
                 if(status.Length>0)content.Insert(0,Label("Notice",status));
                 if(!content.Any(row=>row.Key=="NameActions"))right.Add(backButton);
                 if(detailId=="page:presets")
@@ -147,9 +147,11 @@ internal sealed partial class SettingsPanel
             else
             {
                 var results=menuItems.Values.Where(Matches).OrderBy(i=>i.Position.Order).ThenBy(i=>i.Title,StringComparer.Ordinal).ToArray();
+                var modules=new HashSet<string>(StringComparer.Ordinal);
                 foreach(var item in results)
                 {
                     var group=item.Position.Group;
+                    if((item.Key==group.Entry||item.Key==group.Toggle)&&!modules.Add(ModuleId(item)))continue;
                     string caption=MenuText(group.Title);
                     if(item.Key!=group.Entry&&item.Key!=group.Toggle)caption+="  ›  "+MenuText(item.Title);
                     rows.Add(Button("Find/"+item.Key,caption+"  ›"));
@@ -160,7 +162,7 @@ internal sealed partial class SettingsPanel
             string focus=focusItem.Length==0?"":"Row/"+focusItem;
             if(menuItems.TryGetValue(focusItem,out var target)&&(focusItem==target.Position.Group.Entry||focusItem==target.Position.Group.Toggle))
                 focus="Module/"+ModuleId(target);
-            if(focusItem.StartsWith("Module/",StringComparison.Ordinal))focus=focusItem;
+            if(focusItem.StartsWith("Fold/",StringComparison.Ordinal))focus=focusItem;
             if(focusItem==resourceReturnField&&focusItem.StartsWith("field:",StringComparison.Ordinal))
                 focus=displayedFields.Keys.FirstOrDefault(k=>k.StartsWith("Select/"+focusItem.Substring(6)+"@",StringComparison.Ordinal))??focus;
             right.Add(new ViewComponent(scrollKey,ComponentKind.Scroll,children:rows,resource:focus));
@@ -249,7 +251,7 @@ internal sealed partial class SettingsPanel
             if(!menuItems.Values.Any(i=>ModuleId(i)==id))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该工具已退出。");
             StopMedia();string fold=category+"/"+id;
             if(!expanded.Add(fold))expanded.Remove(fold);
-            focusItem="Module/"+id;return Refresh();
+            focusItem=key;return Refresh();
         }
         if(key=="ShowScopes"){chooseContext=!chooseContext;return Refresh();}
         if(key.StartsWith("Scope/",StringComparison.Ordinal)){searchSession++;chooseContext=false;return Click(ctx,action);}
@@ -258,7 +260,17 @@ internal sealed partial class SettingsPanel
             searchSession++;LeaveDetail();category=key.Substring(9);focusItem=searchText=returnQuery=status="";return Refresh();
         }
         if(resourceEditor!=null)return ResourceInput(resourceEditor,action);
-        if(materials!=null&&key!="Back")return MaterialsInput(materials,action);
+        if(materials!=null)
+        {
+            if(key!="Back")return MaterialsInput(materials,action);
+            StopMedia();materials=null;status="";editGeneration++;
+            return Refresh();
+        }
+        if(key=="BrowseMaterials"&&detailId=="page:sources")
+        {
+            var loaded=LoadMaterials(false);
+            return loaded.IsSuccess?Refresh():ResourceError(loaded.Error.Code);
+        }
         if(key=="DirectorySearch")
         {StopMedia();if(detailId.Length>0)LeaveDetail();searchText=action.Value??"";focusItem=returnQuery=status="";return Refresh();}
         if(key=="Results"){searchSession++;StopMedia();searchText=returnQuery;returnQuery=focusItem="";return Refresh();}

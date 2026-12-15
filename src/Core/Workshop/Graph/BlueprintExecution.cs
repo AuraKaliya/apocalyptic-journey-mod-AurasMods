@@ -100,6 +100,7 @@ internal sealed partial class BlueprintRuntime : IDisposable
     internal readonly IChoiceApi Choices;
     internal readonly Action<string> Log;
     internal readonly Dictionary<string,WorkPublication> Published;
+    private readonly Func<string,WorkPublication?> deliverySource;
     private readonly HashSet<BlueprintExecution> pending = new();
     private readonly Queue<Action> ready = new();
     private readonly Harmony hooks = new("Aura.Core.Workshop.OriginalCard");
@@ -119,9 +120,11 @@ internal sealed partial class BlueprintRuntime : IDisposable
         throw new MissingFieldException(typeof(FightManager).FullName,"lastConsumedActionIntentBatchRevision");
     internal static int PhaseBatch(FightManager fight)=>(int)consumedBatch.GetValue(fight);
     internal BlueprintRuntime(ScopeCatalog scopes,CombatCardService cards,CareerRuleService careers,NetworkActionService network,IChoiceApi choices,
-        Dictionary<string,WorkPublication> published,Aura.Core.Companions.CompanionProjectionService companions,Action<string> log)
+        Dictionary<string,WorkPublication> published,Func<string,WorkPublication?> deliverySource,
+        Aura.Core.Companions.CompanionProjectionService companions,Action<string> log)
     {
         Scopes=scopes; Cards=cards; Careers=careers; Network=network; Choices=choices; Published=published; Companions=companions;Log=log;
+        this.deliverySource=deliverySource;
         var exact=AccessTools.Method(typeof(CardItem),"$Rougamo_RunScript",new[]{typeof(string)}) ?? throw new InvalidOperationException("找不到原卡脚本入口。");
         hooks.Patch(exact,new HarmonyMethod(typeof(BlueprintRuntime),nameof(Enter)),finalizer:new HarmonyMethod(typeof(BlueprintRuntime),nameof(Leave)));
         var draw=AccessTools.Method(typeof(CommonCardItem),"$Rougamo_DrawEffect",Type.EmptyTypes)??throw new MissingMethodException("CommonCardItem.DrawEffect");

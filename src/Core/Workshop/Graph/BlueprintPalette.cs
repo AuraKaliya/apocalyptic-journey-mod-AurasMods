@@ -16,6 +16,13 @@ internal static class BlueprintPalette
     {
         TypeId = CardNodeCatalog.Identity(node), Title = CardNodeCatalog.Title(node), Category = CardNodeCatalog.Category(node),
         Description = CardNodeCatalog.Description(node), Version = node.Version, RequiresStatus = CardNodeCatalog.RequiresState(node),
+        NumberUnit = node.Kind switch
+        {
+            CardNodeKind.Effect or CardNodeKind.Repeat => WorkNumberUnit.Amount,
+            CardNodeKind.Value when node.ValueKind == CardValueKind.AsRatio => WorkNumberUnit.Amount,
+            CardNodeKind.Value when node.ValueKind is CardValueKind.AsNumber or CardValueKind.PercentPoints => WorkNumberUnit.Ratio,
+            _ => WorkNumberUnit.Either
+        },
         DefaultActors = Array.AsReadOnly(CardNodeCatalog.ObjectDefaults(node).Select(value => value.ToString()).ToArray()),
         Ports = Array.AsReadOnly(CardNodeCatalog.Ports(node).Select(p => new WorkPort
         { Id = p.Id, Label = p.Name, Kind = (WorkPortKind)p.Type, Output = p.Output, Required = p.Required }).ToArray())

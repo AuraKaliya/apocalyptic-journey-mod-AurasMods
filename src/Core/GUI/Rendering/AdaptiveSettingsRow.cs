@@ -37,6 +37,7 @@ internal sealed class AdaptiveSettingsRow : HorizontalOrVerticalLayoutGroup
 {
     private bool stacked;
     internal bool ResourceSelector { get; set; }
+    internal bool ToolHeader,ToolActions;
     public override void CalculateLayoutInputHorizontal()
     {
         base.CalculateLayoutInputHorizontal();
@@ -45,7 +46,7 @@ internal sealed class AdaptiveSettingsRow : HorizontalOrVerticalLayoutGroup
     }
     public override void SetLayoutHorizontal()
     {
-        stacked=SettingsLayout.Stack(rectTransform.rect.width,rectChildren.Count,ResourceSelector);
+        stacked=ToolHeader?rectTransform.rect.width<540:!ToolActions&&SettingsLayout.Stack(rectTransform.rect.width,rectChildren.Count,ResourceSelector);
         if(!stacked)CalcAlongAxis(0,false);
         SetChildrenAlongAxis(0,stacked);
     }

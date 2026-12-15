@@ -319,6 +319,33 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 第九阶段提供 `Workshop.Works`。第三方模块从自己的会话取得 `IWorkshopApi`。草稿身份包含调用提供者、当前本机作者、作品种类和本地 ID。新建只取得修订 0 的草稿，`SaveDraft` 比较打开时的修订并返回已保存的新修订。接口在宿主线程返回结果。节点或连线未完成时仍可保存，发布会重新打开原修订并拒绝尚未保存的修改。[工坊 SDK](../../src/Core/Public/Workshop/WorkshopContracts.cs)
 
+#### 卡面预览与再创作
+
+在宿主线程从同一 `IWorkshopApi` 取得 [IWorkshopArtworkApi 和 IWorkshopImageFiles](../../src/Core/Public/Workshop/WorkshopImageContracts.cs)。浏览素材只显示预览。转换返回独立的单帧 `PixelArt`，调用方接受转换结果后再通过编辑历史替换卡面，取消时保留原稿。
+
+| 来源 | 选择与转换 |
+| --- | --- |
+| 游戏卡面 | 通过当前 `GetCardTable` 普通目录和 `WorkshopGameArtwork.IsCandidate` 浏览确有卡牌使用的游戏图像。选择「再创作」时调用 `RecreateCardArt(nativeCardId, expectedIcon, width, height)`，传入卡牌原生 ID 和当时的 `Effective["Icon"]`。Core 重新核对目录中该行及图像地址，卡牌被移除或图像变化时返回 `StaleRevision`。沿预览共用的媒体池借用原图，按当前画布宽高各 1–128 像素等比居中、透明补边。读图后立即归还租约。 |
+| 本人选择的文件 | `ChooseReference` 读取本人选择的 PNG 或 JPEG。卡牌图片最多 8 MB，宽高分别不超过 4096 像素。`IWorkshopReferenceImage.ConvertArt(size, fit, zoomPercent, offsetX, offsetY)` 输出 64 或 128 像素方形预览。`Contain` 等比完整显示，`Cover` 等比填满并允许 100%–800% 缩放，`Stretch` 拉伸填满。偏移按目标画布像素计算，向右、向下为正，限制在相应布局的边界内。更换来源或结束编辑时调用 `Dispose`，换档或会话关闭时 Core 释放图像。表情参考图沿用 `Sample`。 |
+
+两种转换均保留原有透明边距，采用透明度加权双线性采样。8 位透明通道小于等于 76 时取透明色，其余映射到 `WorkshopPalette.Colors` 中 RGB 最接近的 31 种不透明色之一。返回的数据从左上角逐行排列，不包含原文件路径、图集或宿主纹理。
+
+#### 卡面说明与个人制卡
+
+从当前会话取得的 `IWorkshopApi` 可以转换为 [IWorkshopDescriptionApi](../../src/Core/Public/Workshop/WorkshopContracts.cs) 和 [IWorkshopCraftApi](../../src/Core/Public/Workshop/WorkshopCraft.cs)。两个操作都在宿主线程核对提供者和本机作者，只接受本人的卡牌草稿。
+
+| 玩家的操作 | 调用与结果 |
+| --- | --- |
+| 预览效果说明 | `DescribeCard(draft) → Result<string>` 读取当前编辑内容。蓝图的 `WorkContent.Description` 留空时，由[编译后的规则](../../src/Core/Workshop/Graph/CustomCardDescription.cs)生成说明，状态使用显示名。手写说明优先，清空后随蓝图变化。自动模式随草稿保存，预览不写回。蓝图未完成或生成文字超过 2048 字符时，自动预览返回失败。 |
+| 制作到仓库 | `CraftCard(draft, operationId) → Result<string>` 冻结当前有效的编辑内容，允许尚未主动保存的修改。成功后本机账号仓库增加一张实牌，返回成品原生定义 ID。每次有意再制一张须使用新的操作 ID，多个实例可以共用同一份定义。作品库、公开候选、商店和战斗奖励均保持原状。 |
+| 保存或发布 | 保存只更新作品库。发布需要已保存的修订和显式版本。制作和发布分别冻结当时的卡面、效果说明与可执行规则。后续编辑不会改写既有成品。 |
+
+[制作流程](../../src/Core/Workshop/WorkshopCraft.cs)先校验蓝图、卡图、状态来源和依赖，保存作者私有原件。[原生仓库](../../src/Core/Workshop/WorkshopWarehouse.cs)将卡牌实例和操作回执一起写入账号存档。操作 ID 须为 1 至 128 个字符，不能全为空白或含控制字符。重试须使用同一操作 ID 和原内容，内容变化返回冲突。原实牌已被取走或消耗时也不会重发。遇到 `NeedsReconciliation` 应先核对原仓库和回执，避免通过新操作重复授予。
+
+重开时凭本机回执恢复成品的卡图与战斗定义。原件不可用时保留原记录，禁止用较新的草稿替代。个人制作不会自动发布或传输草稿。联机时，受益方执行跨玩家蓝图步骤，需要持有匹配的成品定义，或已通过显式发布取得同一作者、作品、内容与依赖的原件。仅凭卡名相同无法核验。
+
+#### 作品管理与发布
+
 | 调用 | 生效时点与失败结果 |
 | --- | --- |
 | `RegisterScheme`、`ValidateDraft`、`PreviewCard` | 提供者登记具名版本的声明式效果，同一版本内容不等返回冲突。校验指出具体字段、节点或端口。每个使用、抽到、丢弃入口可以串联伤害、护盾、治疗或具名节点，每条路径最多展开 64 个效果。旧入口默认使用时触发。`PreviewCard` 使用本机快照或工坊样例、目标和已知随机结果，返回用牌差量或首个规则缺口。 |
@@ -1101,6 +1128,14 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 使魔在原敌状态与死亡后的收益
 
 `IFamiliarTrainingApi.RegisterStatusReaction` 登记本人出发方案中的具名效果。`MultiplyOriginalGrant` 修饰已确认的同提供者原特性收益；`FirstResolutionEachTurn` 在受益者本人每轮的第一次原状态结算追加份额；`TransferAtDefeat` 读取实际退场前的层数并在房主确认死亡后选择幸存者。显式更新和撤销带原修订，在途状态与身体凭据保持原版本。查阅[状态反应契约](../../src/Core/Public/Companions/Familiars/FamiliarStatusReaction.cs)及[暮火业务](../Terrias内容/使魔个人培养与最终祝福.md#暮火的余烬与死亡转移)。
+
+### 工坊工作区与作品库
+
+卡牌编辑器通过 [IWorkLibrary](../../src/Core/Public/Workshop/WorkLibrary.cs) 对当前工作区另存副本或删除本人已保存稿。副本由独立身份开始，删除会校验当前工作区与保存修订，设计稿、目录、恢复记录及最近编辑指向在一次提交中处理。已发行原件与仓库中的实牌独立保留。
+
+[GuiControls.Studio](../../src/Core/Public/GUI/Studio.cs) 声明工作台的侧栏与画布。[CardProof](../../src/Core/Public/Presentation/CardProof.cs) 只提供展示字段，预览不注册新卡。节点的数字输入按目录中的 `WorkNumberUnit` 声明数量或比例限制。百分比与比例小数以相同的实际数值传递，格式切换保留该值。
+
+[PixelCanvasViewport](../../src/Core/Public/Presentation/ViewContracts.cs) 由编辑器按作品持有，选择启用后支持画布平移、网格和缩放。视口操作不写入像素帧。确认笔画时按当前绑定一次提交，更换作者或撤回窗口后拒绝旧回调。
 
 ### 个人工坊的图像文件与画布输入
 

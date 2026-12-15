@@ -54,6 +54,8 @@ namespace Aura.Core.Workshop
 
         private static Result<WorkDraft> ReadDraft(WorkshopFiles.Document document, ResourceId id, WorkKind kind, string localId)
         {
+            if ((bool?)document.Data["deleted"] == true)
+                return Result<WorkDraft>.Failure(CoreErrorCode.SourceUnavailable,"此作品已从作品库移除。");
             if ((string?)document.Data["id"] != id.ToString() || (string?)document.Data["kind"] != kind.ToString() || (string?)document.Data["local"] != localId)
                 return Result<WorkDraft>.Failure(CoreErrorCode.Conflict, "草稿文件与请求身份不同。");
             var content = WorkFormat.ReadContent(document.Data["content"]!, kind);
@@ -196,7 +198,7 @@ namespace Aura.Core.Workshop
             var prior = releases[key] as JObject;
             if (prior != null && (long?)prior["draftRevision"] == document.Revision.Value)
                 return Result<PublishedResourceRef>.Success(IndexedRelease(prior).Identity);
-            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency, StatusSource);
+            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency, StatusSource, StatusName);
             if (!prepared.IsSuccess) return Result<PublishedResourceRef>.Failure(prepared.Error);
             var item = prepared.Value.Item;
             if (prior != null)

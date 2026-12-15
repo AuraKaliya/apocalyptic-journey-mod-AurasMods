@@ -20,6 +20,7 @@ namespace Aura.Core.Workshop
     internal sealed class WorkshopFiles
     {
         internal const string Index = "Workshop.Library", Draft = "Workshop.Draft", Original = "Workshop.Original", Editor = "Workshop.Editor", Recent = "Workshop.Recent";
+        internal const string Crafted = "Workshop.Crafted";
         private readonly SessionAccess storage;
         private readonly ISystemFileApi files;
         private readonly IOperationApi operations;
@@ -38,7 +39,7 @@ namespace Aura.Core.Workshop
 
         private Result<Unit> Register()
         {
-            foreach (string kind in new[] { Index, Draft, Original, Editor, Recent })
+            foreach (string kind in new[] { Index, Draft, Original, Editor, Recent, Crafted })
             {
                 var result = files.RegisterSystemFile(new SystemFileSchema(kind, 1, new[] { new SystemFileField("data", FileValueKind.Object) }));
                 if (!result.IsSuccess) return result;

@@ -182,7 +182,7 @@ namespace Aura.Core.Presentation
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.SplitColumns&&node.Children.Count!=2||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
                         node.Kind==ComponentKind.Prefab && (node.Template==null||!Gui.Valid(selected.Key,node.Template)||node.Values.Count!=node.Template.Spec.Slots.Count) ||
-                        node.Kind==ComponentKind.Bitmap && node.Bitmap==null || node.Kind==ComponentKind.Diagram && node.Diagram==null ||
+                        node.Kind==ComponentKind.CardPreview && node.Card==null || node.Kind==ComponentKind.Bitmap && node.Bitmap==null || node.Kind==ComponentKind.Diagram && node.Diagram==null ||
                         double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Invalid or duplicate component key.");
                     if(node.Template is {} template)(templates??=new()).Add((template.Registration.Provider,template.Registration.Id));

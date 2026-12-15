@@ -43,15 +43,18 @@ namespace Aura.Gui.Editor
                 ConfirmationGuide(root.transform);
                 PresetGuide(library, root.transform, temporary);
                 SettingsGuide(library, root.transform, temporary);
+                ToolCardGuide(library, root.transform, temporary);
                 // Measure the same layouts the host styles, including nested and scrollable buttons.
                 foreach (Transform page in root.transform) page.gameObject.SetActive(true);
+                // An active RectMask2D cannot cull font-free TMP labels even for the first measure pass.
+                PreviewText(root, temporary);
                 Canvas.ForceUpdateCanvases();
                 foreach (RectTransform page in root.transform) LayoutRebuilder.ForceRebuildLayoutImmediate(page);
                 ApplyGuide(root, temporary);
-                foreach (var page in new[] { "Controls", "Dialogs", "Presets", "Settings" })
+                foreach (var page in new[] { "Controls", "Dialogs", "Presets", "Settings", "ToolCards" })
                 {
                     foreach (Transform child in root.transform) child.gameObject.SetActive(child.name == page);
-                    if (page is "Presets" or "Settings") Render(camera, canvas, "Core" + page, 1024, 936);
+                    if (page is "Presets" or "Settings" or "ToolCards") Render(camera, canvas, "Core" + page, 1024, 936);
                     else Render(camera, canvas, page == "Dialogs" ? "CoreDialogs" : "CoreCommon");
                 }
             }
@@ -122,6 +125,7 @@ namespace Aura.Gui.Editor
             Debug.Log($"[CoreCommon] Local reference textures available {textures.Count}/5");
             foreach (var image in root.GetComponentsInChildren<Image>(true))
             {
+                if(image.transform.Find("CommandTrim")||image.transform.Find("NodeType")||image.transform.Find("Disclosure"))continue;
                 bool buttonRoot = image.transform.Find("Busy");
                 bool wide = image.rectTransform.rect.width >= 312 || image.rectTransform.rect.height > 80;
                 Sprite sprite = image.name switch
@@ -166,7 +170,6 @@ namespace Aura.Gui.Editor
                 }
             }
 
-            PreviewText(root, temporary);
         }
 
         static void PreviewText(GameObject root, List<Object> temporary)
@@ -191,14 +194,15 @@ namespace Aura.Gui.Editor
                 label.fontSize = text.name == "Message" ? 28 : text.transform.parent.name is "Cancel" or "Confirm" ? 26 : Mathf.RoundToInt(text.fontSize);
                 label.fontStyle = text.fontStyle.HasFlag(FontStyles.Bold) ? FontStyle.Bold : FontStyle.Normal;
                 label.alignByGeometry = true;
-                label.alignment = text.alignment == TextAlignmentOptions.MidlineLeft ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+                label.alignment = text.alignment == TextAlignmentOptions.MidlineLeft ? TextAnchor.MiddleLeft :
+                    text.alignment == TextAlignmentOptions.MidlineRight ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
                 label.color = text.transform.parent.name == "Disabled" ? Color.gray : text.color;
                 label.raycastTarget = false;
                 label.supportRichText = false;
             }
         }
 
-        static void Render(Camera camera, Canvas canvas, string name, int width = 1920, int height = 1080)
+        static void Render(Camera camera, Canvas canvas, string name, int width = 1920, int height = 1080, Action<Texture2D> verify = null)
         {
             var prior = RenderTexture.active;
             var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
@@ -214,6 +218,8 @@ namespace Aura.Gui.Editor
                 RenderTexture.active = target;
                 pixels.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
                 pixels.Apply();
+                verify?.Invoke(pixels);
+                if (string.IsNullOrEmpty(name)) return;
                 var path = Path.Combine(Output, name + ".png");
                 LibraryArtwork.WriteChanged(path, pixels.EncodeToPNG());
                 Debug.Log("[CoreCommon] Rendered " + path);

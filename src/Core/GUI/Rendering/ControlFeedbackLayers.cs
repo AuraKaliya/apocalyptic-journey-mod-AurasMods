@@ -60,7 +60,11 @@ internal sealed partial class ControlFeedback
     {
         surface=control!.targetGraphic;
         if(corners!=surface)focus.Bind(corners);
-        if(fill!=surface)selection.Bind(fill);
+        if(fill!=surface)
+        {
+            if(fill!=null)fill.transform.SetAsFirstSibling();
+            selection.Bind(fill);
+        }
         if(waiting!=null&&waiting!=surface)
         {
             busy=waiting;
@@ -106,6 +110,7 @@ internal sealed partial class ControlFeedback
         if(appearance.Selection&&selection.Image==null)
         {
             var fill=Decoration("Selection",new Color(.94f,.84f,.61f,.14f));
+            fill.transform.SetAsFirstSibling();
             Stretch(fill.rectTransform);
             fill.canvasRenderer.SetAlpha(0);
             selection.Bind(fill);

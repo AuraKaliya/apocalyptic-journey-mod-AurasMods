@@ -56,9 +56,12 @@ internal sealed partial class WorkshopService
                 return Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"原工作区的版本或状态损坏，已保留原件。");
             doc.Data.RemoveAll(); doc.Data.Merge(WorkEditorLedger.Empty(draft));
             ledger = new WorkEditorLedger(draft.Kind,doc.Data);
-            ledger.Current = ledger.Add(draft.Content);
+            // An unsaved work has no authoritative library entry yet. Freeze the supplied
+            // title and blueprint only on the first open, after ownership and revision checks.
+            var initial = draft.Revision.Value == 0 ? request.Content : draft.Content;
+            ledger.Current = ledger.Add(initial);
             ledger.Baseline = ledger.Current;
-            doc.Data["view"] = WorkEditorLedger.ViewData(new WorkEditorView());
+            doc.Data["view"] = WorkEditorLedger.ViewData(new WorkEditorView { Page = initial.Blueprint == null ? "Card" : "Graph" });
             ledger.Compact();
             var stored = redirect ? owner.files.Commit("BeginEditor",doc,pointer) : owner.files.Commit("BeginEditor",doc);
             return stored.IsSuccess ? Result<WorkEditSession>.Success(ledger.State(draft,new Revision(doc.Revision.Value + 1))) :

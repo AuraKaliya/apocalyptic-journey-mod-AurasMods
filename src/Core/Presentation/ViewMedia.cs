@@ -87,6 +87,8 @@ namespace Aura.Core.Presentation
                             var sprite=file.Picture();
                             var display=gameObject.AddComponent<Image>();
                             display.raycastTarget=false;display.preserveAspect=true;display.sprite=sprite;
+                            if(transform.parent!=null&&transform.parent.name.StartsWith("Emblem/",StringComparison.Ordinal)&&
+                               GetComponentInParent<ToolCardSurface>()!=null)display.color=ToolCardSurface.Ivory;
                         }
                         loading=false;
                         break;

@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
@@ -45,19 +44,13 @@ namespace Aura.Core.Content.Catalog
             string id = release.NativeCardId!;
             var body = release.Content;
             bool selected = program.TargetFor(WorkTrigger.Use) == SimulationTarget.Selected;
-            var fields = new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                ["Name"] = body.Name, ["Description"] = body.Description,
-                ["Expend"] = body.Cost.ToString(CultureInfo.InvariantCulture), ["Rarity"] = body.Rarity.ToString(CultureInfo.InvariantCulture),
-                ["Type"] = selected ? "攻击牌" : "技能牌", ["Icon"] = icon,
-                ["PackBelong"] = admitted ? "cardpack_1" : WorkFormat.HistoryPack,
-                ["InitScript"] = selected ? "self.Vars:set_Item(\"BaseScript\", \"AttackCardItem\");" : "self.Vars:set_Item(\"BaseScript\", \"CommonCardItem\");",
-                ["UseScript"] = program.Script(WorkTrigger.Use)
-            };
+            var fields = WorkshopCardFace.Fields(body, selected, id, icon);
+            fields.Remove("Id"); // The catalog, not a contributed field, owns the definition's identity.
+            fields["PackBelong"] = admitted ? "cardpack_1" : WorkFormat.HistoryPack;
+            fields["InitScript"] = selected ? "self.Vars:set_Item(\"BaseScript\", \"AttackCardItem\");" : "self.Vars:set_Item(\"BaseScript\", \"CommonCardItem\");";
+            fields["UseScript"] = program.Script(WorkTrigger.Use);
             if (program.Has(WorkTrigger.Draw)) fields["DrawScript"] = program.Script(WorkTrigger.Draw);
             if (program.Has(WorkTrigger.Discard)) fields["DropScript"] = program.Script(WorkTrigger.Discard);
-            if (body.Burnout || body.Retain) fields["Tag"]=(body.Burnout?"Burnout,":"")+(body.Retain?"Retain,":"");
-            if(body.Note.Length>0)fields["Note"]=body.Note;
             var definition = new ContentDefinition(id, ContentKind.Card, fields);
             var key = (ContentKind.Card, id);
             if (workCards.TryGetValue(id, out var current) && CatalogRules.Equal(current.Value, definition))
@@ -67,6 +60,22 @@ namespace Aura.Core.Content.Catalog
             var handle = new CatalogHandle(current?.Handle.Lease ?? Guid.NewGuid(), release.Reference.Id.Provider, CatalogDeclarationKind.Definition, id, Next());
             var declaration = new CatalogDeclarations<ContentDefinition>.Entry(id, definition, handle, new HashSet<SessionAccess>());
             return ApplyWorkDeclaration(id, declaration, admitted, body.Art,release.Reference);
+        }
+
+        internal Result<Unit> WithdrawPrivateCard(PublishedResourceRef reference)
+        {
+            string id = WorkFormat.NativeCardId(reference);
+            if (!workCards.TryGetValue(id, out var current)) return Result<Unit>.Success(Unit.Value);
+            if (current.Value.Fields["PackBelong"] != WorkFormat.HistoryPack)
+                return Result<Unit>.Failure(CoreErrorCode.Conflict, "当前卡牌不是私有成品。");
+            var removed = Apply((ContentKind.Card, id), null, null, Array.Empty<CatalogDeclarations<CardTableOverride>.Entry>());
+            if (!removed.IsSuccess) return removed;
+            (native as GameContentBoundary)?.SetHistorical(id, false);
+            workCards.Remove(id);
+            string icon = current.Value.Fields["Icon"];
+            if (workImages.TryGetValue(icon, out var artwork) && artwork.Reference.Equals(reference)) workImages.Remove(icon);
+            Changed();
+            return Result<Unit>.Success(Unit.Value);
         }
 
         internal void ClearWorkCards()

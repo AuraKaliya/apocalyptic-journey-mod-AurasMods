@@ -22,8 +22,9 @@ internal sealed partial class WorkshopService
     {
         if(catalog.NativeGame&&runningBlueprints==null)
         {
-            runningBlueprints=new BlueprintRuntime(scopes,cards,careers,network,choices.Bind(storage),publishedBlueprints,companions,log);
+            runningBlueprints=new BlueprintRuntime(scopes,cards,careers,network,choices.Bind(storage),publishedBlueprints,DeliverySource,companions,log);
             companions.NeedsWorkshopBodies=()=>publishedBlueprints.Count>0;
+            AttachWarehouse(new NativeWorkshopWarehouse());
         }
     }
     private sealed partial class Api : IWorkshopBlueprintApi

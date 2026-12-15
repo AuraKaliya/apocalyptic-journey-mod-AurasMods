@@ -16,7 +16,7 @@ namespace Aura.Gui.Editor
             public string id = "", title = "", icon = "";
             public Group[] groups = Array.Empty<Group>();
         }
-        [Serializable] sealed class Group { public MenuEntry[] items = Array.Empty<MenuEntry>(); }
+        [Serializable] sealed class Group { public string id="", title="", icon="", toggle="", entry=""; public MenuEntry[] items = Array.Empty<MenuEntry>(); }
         [Serializable] sealed class MenuEntry { public string key = "", title = ""; }
 
         // Only the disposable preview scene sees these values. It never loads a player profile.

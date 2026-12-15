@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.164",
+  "productVersion": "0.1.165",
   "requiredApi": {
-    "minInclusive": "0.1.164",
+    "minInclusive": "0.1.165",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -458,6 +458,24 @@
     }
   ],
   "resources": [
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/intelligence.png", "target": "Resources/GUI/Icons/intelligence.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/card-refresh.png", "target": "Resources/GUI/Icons/card-refresh.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/feast.png", "target": "Resources/GUI/Icons/feast.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/safe-box.png", "target": "Resources/GUI/Icons/safe-box.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/skin.png", "target": "Resources/GUI/Icons/skin.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/feast-cg.png", "target": "Resources/GUI/Icons/feast-cg.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/battle-bgm.png", "target": "Resources/GUI/Icons/battle-bgm.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/card-use-audio.png", "target": "Resources/GUI/Icons/card-use-audio.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/pixel-emoji.png", "target": "Resources/GUI/Icons/pixel-emoji.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/skill-cg.png", "target": "Resources/GUI/Icons/skill-cg.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/card-use-cg.png", "target": "Resources/GUI/Icons/card-use-cg.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/battle-replay.png", "target": "Resources/GUI/Icons/battle-replay.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/folder.png", "target": "Resources/GUI/Icons/folder.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/lobby-status.png", "target": "Resources/GUI/Icons/lobby-status.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/multiplayer.png", "target": "Resources/GUI/Icons/multiplayer.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/preset-library.png", "target": "Resources/GUI/Icons/preset-library.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/mod-health.png", "target": "Resources/GUI/Icons/mod-health.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/system.png", "target": "Resources/GUI/Icons/system.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/mod-sync.png", "target": "Resources/GUI/Icons/mod-sync.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/adventure-archive.png", "target": "Resources/GUI/Icons/adventure-archive.png"},
     {"source": "src/resource/AuraTools/GUI/Map/vault.png", "target": "Resources/GUI/Icons/vault.png"},

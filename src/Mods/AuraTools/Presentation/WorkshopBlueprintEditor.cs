@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Workshop;
@@ -19,123 +20,51 @@ internal sealed partial class WorkshopPanel
     private void ResetGraphEditor()
     {
         ResetDiagram(); graphUndo.Clear(); graphRedo.Clear();
+        Inspect(GraphPane.Parameters);
+        nodeCategory = "Effect"; paletteHidden = false;
+        graphIssues = Array.Empty<WorkDiagnostic>();
+        previewUnits.Clear(); previewTarget = knownTargets = "";
         filter = fromNode = chosenOutput = selectedNode = ""; palettePage = nodePage = 0;
     }
 
-    private static string ActorLabel(string actor) => actor switch
+    private Result<Unit> EnsureBlueprint()
     {
-        "Self" => "使用者", "Target" => "使用时选中目标", "Current" => "当前遍历对象",
-        "Enemies" => "所有敌人", "Friends" => "所有友方", "All" => "所有角色", _ => actor
-    };
-
-    private void DrawBlueprint(List<ViewComponent> rows)
-    {
-        var graph = draft!.Content.Blueprint!;
-        if (workshop is not IWorkshopBlueprintApi api) { rows.Add(Label("NoBlueprint", "缺少节点目录。")); return; }
-        var read = api.GetNodeCatalog();
-        if (!read.IsSuccess) { rows.Add(Label("BlueprintError", read.Error.Message)); return; }
-        var catalog = read.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
-        DrawDiagram(rows, graph, catalog);
-        string DisplayNode(string id,string? port=null)
-        {
-            var node=graph.Nodes.FirstOrDefault(n=>n.Id==id);
-            if(node==null||!catalog.TryGetValue(node.TypeId,out var model))return "节点不可用";
-            string title=(graph.Nodes.IndexOf(node)+1)+"　"+model.Title;
-            return port==null?title:title+" · "+(model.Ports.FirstOrDefault(p=>p.Id==port)?.Label??"失效端口");
-        }
-        var palette = read.Value.Where(d => (d.Title + " " + d.TypeId + " " + d.Category).IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0).ToArray();
-        rows.Add(Row("GraphTools", Button("B/Undo", "撤销", editing?.CanUndo ?? graphUndo.Count > 0), Button("B/Redo", "重做", editing?.CanRedo ?? graphRedo.Count > 0),
-            Button("B/Targeted", graph.Targeted ? "使用时选择目标" : "使用时无需目标")));
-        rows.Add(Input("B/Filter", filter, "按节点名称、类别或 ID 查找"));
-        palettePage = ClampPage(palettePage, palette.Length);
-        for (int i = palettePage * PageSize; i < Math.Min(palette.Length, (palettePage + 1) * PageSize); i++)
-        {
-            var def = palette[i];
-            rows.Add(Button("B/Add/" + def.TypeId, "＋ " + def.Title + "　" + def.Category, graph.Nodes.Count < 1024 &&
-                (!def.TypeId.StartsWith("entry.", StringComparison.Ordinal) || !graph.Nodes.Any(n => n.TypeId == def.TypeId))));
-        }
-        rows.Add(Pager("Palette", palettePage, palette.Length));
-        nodePage = ClampPage(nodePage, graph.Nodes.Count);
-        for (int i = nodePage * PageSize; i < Math.Min(graph.Nodes.Count, (nodePage + 1) * PageSize); i++)
-        {
-            var node = graph.Nodes[i];
-            rows.Add(Button("B/Node/" + node.Id, DisplayNode(node.Id), node.Id != selectedNode));
-        }
-        rows.Add(Pager("Nodes", nodePage, graph.Nodes.Count));
-        var current = graph.Nodes.FirstOrDefault(n => n.Id == selectedNode);
-        if (current == null || !catalog.TryGetValue(current.TypeId, out var spec)) return;
-        rows.Add(Label("NodeDescription", DisplayNode(current.Id) + "　" + spec.Description));
-        if (spec.DefaultActors.Count > 0)
-            rows.Add(Row("DefaultObject", spec.DefaultActors.Select(a => Button("B/Actor/" + a, ActorLabel(a), current.Actor != a)).ToArray()));
-        if (spec.RequiresStatus) rows.Add(Input("B/Status", current.StatusId, "已发布的原生状态 ID"));
-        if (current.TypeId == "node.Note") rows.Add(Input("B/Note", current.Label, "注释正文"));
-        if (current.TypeId.StartsWith("node.Capture", StringComparison.Ordinal) || current.TypeId.StartsWith("node.Pick", StringComparison.Ordinal))
-            rows.Add(Input("B/Variable", current.VariableName, "结果名称"));
-        foreach (var pair in current.Numbers.OrderBy(p => p.Key, StringComparer.Ordinal))
-        {
-            var operand = pair.Value;
-            string text = operand.Filled ? (operand.Value * (operand.Percent ? 100 : 1)).ToString("G15", CultureInfo.InvariantCulture) + (operand.Percent ? "%" : "") : "";
-            rows.Add(Input("B/Number/" + pair.Key, text, NumericLabel(spec, pair.Key)));
-            rows.Add(Button("B/Ratio/" + pair.Key, operand.Ratio ? "比例值（切换为普通数值）" : "普通数值（切换为比例）"));
-        }
-        foreach (var port in spec.Ports)
-        {
-            if (port.Output)
-            {
-                string ends = string.Join("、", graph.Edges.Where(e => e.From == current.Id && e.Output == port.Id).Select(e => DisplayNode(e.To,e.Input)));
-                rows.Add(Button("B/From/" + port.Id, port.Label + (ends.Length > 0 ? " → " + ends : "　选择出口"), fromNode != current.Id || chosenOutput != port.Id));
-            }
-            else
-            {
-                var edge = graph.Edges.FirstOrDefault(e => e.To == current.Id && e.Input == port.Id);
-                string previous = edge == null ? (port.Required ? "（必接）" : "") : " ← " + DisplayNode(edge.From,edge.Output);
-                var from = graph.Nodes.FirstOrDefault(n => n.Id == fromNode);
-                bool matches = from != null && from.Id != current.Id && catalog.TryGetValue(from.TypeId, out var source) &&
-                    source.Ports.Any(p => p.Output && p.Id == chosenOutput && p.Kind == port.Kind);
-                rows.Add(Row("Port." + port.Id, Button("B/To/" + port.Id, port.Label + previous, matches),
-                    Button("B/Detach/" + port.Id, "断开", edge != null)));
-            }
-        }
-        if (fromNode.Length > 0) rows.Add(Label("WireOrigin", "待连接出口　" + DisplayNode(fromNode,chosenOutput)));
-        rows.Add(Button("B/Delete", "删除此节点与相连边"));
+        if (draft?.Kind != WorkKind.Card || draft.Content.Blueprint != null) return Result<Unit>.Success(Unit.Value);
+        if (workshop is not IWorkshopBlueprintApi api) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"节点库暂不可用。");
+        var result = api.ConvertGraph(draft);
+        if (!result.IsSuccess) return Result<Unit>.Failure(result.Error);
+        var graph = result.Value;
+        if (draft.Revision.Value==0 && graph.Nodes.Count==1 && graph.Nodes[0].TypeId=="entry.Use")graph.Targeted=true;
+        draft.Content.Blueprint = graph;
+        draft.Content.Nodes.Clear(); draft.Content.Edges.Clear();
+        ArrangeNodes(graph);
+        SelectInDiagram(graph.Nodes.FirstOrDefault()?.Id ?? "");
+        return Result<Unit>.Success(Unit.Value);
     }
 
     private static int ClampPage(int pageNumber, int count) => Math.Max(0, Math.Min(pageNumber, Math.Max(0, count - 1) / PageSize));
     private static ViewComponent Pager(string name, int number, int count) =>
-        Row(name + ".Pages", Button("B/" + name + "Prev", "上一页", number > 0),
-            Label(name + ".Page", (number + 1) + " / " + (Math.Max(0, count - 1) / PageSize + 1)),
-            Button("B/" + name + "Next", "下一页", (number + 1) * PageSize < count));
-    private static string NumericLabel(WorkNodeDefinition def, string key)
+        GuiControls.TableRow(name+".Pages", GraphAction("B/"+name+"Prev","上页",number>0),
+            Label(name+".Page",(number+1)+"/"+(Math.Max(0,count-1)/PageSize+1)),
+            GraphAction("B/"+name+"Next","下页",(number+1)*PageSize<count));
+
+    private Result<Unit> FocusNode(WorkBlueprint graph,string id)
     {
-        var name = def.Ports.FirstOrDefault(p => !p.Output && (p.Id == key || key == "a" && p.Id == "value"))?.Label;
-        return (name ?? key) + "　输入数字或百分数，可留空";
+        var node = graph.Nodes.FirstOrDefault(n=>n.Id==id);
+        if(node == null)return Message("此节点已移除。");
+        SelectInDiagram(id);
+        Inspect(GraphPane.Parameters);
+        var projected = diagram?.Nodes.FirstOrDefault(n=>diagramMembers.TryGetValue(n.Id,out var ids) && ids.Contains(id));
+        diagramScale = Math.Clamp(diagramScale,1,1.6);
+        diagramX = (projected?.X??node.X)+(projected?.Width??216)*.5 - ViewDiagram.ViewWidth*.5/diagramScale;
+        diagramY = (projected?.Y??node.Y)+(projected?.Height??150)*.5 - ViewDiagram.ViewHeight*.5/diagramScale;
+        return Refresh();
     }
 
-    private Result<Unit> EditBlueprint(string key, string value)
+    private Result<Unit> EditBlueprint(string key,string value)
     {
-        if (workshop is not IWorkshopBlueprintApi api || draft == null) return Message("节点目录不可用。");
-        if (key == "Blueprint")
-        {
-            if (draft.Content.Blueprint != null) return Refresh();
-            var result = api.ConvertGraph(draft);
-            if (!result.IsSuccess) return Fault(result.Error);
-            ResetGraphEditor();
-            draft.Content.Blueprint = result.Value; draft.Content.Nodes.Clear(); draft.Content.Edges.Clear();
-            // A three-chain draft had no stored layout. Arrange those newly converted nodes once.
-            if (result.Value.Nodes.All(n => n.X == 0 && n.Y == 0))
-            {
-                int column = 0, row = -1;
-                foreach (var node in result.Value.Nodes)
-                {
-                    if (row < 0 || node.TypeId.StartsWith("entry.", StringComparison.Ordinal)) { row++; column = 0; }
-                    node.X = column++ * 260; node.Y = row * 265;
-                }
-            }
-            SelectInDiagram(result.Value.Nodes.FirstOrDefault()?.Id ?? "");
-            return Edited();
-        }
-        var graph = draft.Content.Blueprint;
-        if (graph == null) return Message("该蓝图已关闭。");
+        if (workshop is not IWorkshopBlueprintApi api || draft?.Content.Blueprint is not {} graph)
+            return Message("这张蓝图已关闭。");
         var parts = key.Split('/');
         if (parts.Length < 2) return Message("该控件已失效。");
         string action = parts[1], arg = parts.Length == 3 ? parts[2] : "";
@@ -150,12 +79,35 @@ internal sealed partial class WorkshopPanel
         }
         switch (action)
         {
-            case "Filter": filter = value.Trim(); palettePage = 0; return Refresh();
+            case "Filter": filter=value; palettePage=0; return Refresh();
+            case "Palette": paletteHidden=!paletteHidden; return Refresh();
+            case "Inspector":
+                if (inspector == GraphPane.Parameters && !inspectorHidden) inspectorHidden=true;
+                else Inspect(GraphPane.Parameters);
+                return Refresh();
             case "PalettePrev": palettePage--; return Refresh();
             case "PaletteNext": palettePage++; return Refresh();
             case "NodesPrev": nodePage--; return Refresh();
             case "NodesNext": nodePage++; return Refresh();
-            case "Node": SelectInDiagram(arg); return Refresh();
+            case "StatesPrev": statePage--; return Refresh();
+            case "StatesNext": statePage++; return Refresh();
+            case "Category": nodeCategory = nodeCategory==arg ? "" : arg; return Refresh();
+            case "StateSearch": statusQuery=value; statePage=0; return Refresh();
+            case "States": return OpenStates();
+            case "CancelWire": fromNode=chosenOutput=""; return Refresh();
+            case "Node": return FocusNode(graph,arg);
+            case "Locate":
+                if (!int.TryParse(arg,out int index) || index<0 || index>=graphIssues.Count) return Message("请重新检查作品。");
+                var path=graphIssues[index].Path.Split('.');
+                return path.Length>1 ? FocusNode(graph,path[1]) : Message("请重新检查作品。");
+            case "Edit": case "Nodes": case "Guide": case "Practice": case "Back":
+                var pane = action switch
+                {
+                    "Edit"=>GraphPane.Edit,"Nodes"=>GraphPane.Nodes,"Guide"=>GraphPane.Guide,"Practice"=>GraphPane.Practice,
+                    _=>GraphPane.Parameters
+                };
+                Inspect(inspector==pane && !inspectorHidden ? GraphPane.Parameters : pane);
+                return Refresh();
         }
         var lookup = api.GetNodeCatalog(); if (!lookup.IsSuccess) return Fault(lookup.Error);
         var definitions = lookup.Value.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
@@ -164,9 +116,13 @@ internal sealed partial class WorkshopPanel
         if (action == "From")
         {
             if (current != null && spec != null && spec.Ports.Any(p => p.Output && p.Id == arg))
-            { fromNode = current.Id; chosenOutput = arg; }
+            {
+                if (fromNode == current.Id && chosenOutput == arg) fromNode = chosenOutput = "";
+                else { fromNode = current.Id; chosenOutput = arg; paletteHidden = false; }
+            }
             return Refresh();
         }
+        if(action=="State" && current!=null && spec?.RequiresStatus==true) return PickState(arg,current);
         WorkBlueprint? before = null;
         if (editing == null)
         {
@@ -176,54 +132,82 @@ internal sealed partial class WorkshopPanel
         switch (action)
         {
             case "Targeted": graph.Targeted = !graph.Targeted; break;
+            case "Arrange":
+                ArrangeNodes(graph); diagram=null; restoredDiagramPosition=false; break;
             case "Add":
                 if (graph.Nodes.Count >= 1024 || arg.StartsWith("entry.", StringComparison.Ordinal) && graph.Nodes.Any(n => n.TypeId == arg))
                     return Message("节点已满或该入口已存在。");
                 int number = 1; while (graph.Nodes.Any(n => n.Id == "n" + number)) number++;
                 var added = api.CreateNode(arg, "n" + number); if (!added.IsSuccess) return Fault(added.Error);
-                added.Value.X = current == null ? Math.Clamp(diagramX + 30, -1000000, 1000000) : Math.Clamp(current.X + 254, -1000000, 1000000);
-                added.Value.Y = current == null ? Math.Clamp(diagramY + 30, -1000000, 1000000) : current.Y;
-                graph.Nodes.Add(added.Value); SelectInDiagram(added.Value.Id); nodePage = (graph.Nodes.Count - 1) / PageSize; break;
+                PositionNewNode(graph,added.Value,current);
+                graph.Nodes.Add(added.Value);
+                if (fromNode.Length>0 && workshop is IWorkshopBlueprintEditingApi editor &&
+                    graph.Nodes.FirstOrDefault(n=>n.Id==fromNode) is {} source && definitions.TryGetValue(source.TypeId,out var sourceType) &&
+                    definitions.TryGetValue(arg,out var nodeType))
+                {
+                    var output = sourceType.Ports.FirstOrDefault(p=>p.Output && p.Id==chosenOutput);
+                    var inputs = nodeType.Ports.Where(p=>!p.Output && p.Kind==output?.Kind).ToArray();
+                    // Only one legal destination is unambiguous. Multiple ports remain an explicit player choice.
+                    if(inputs.Length==1)
+                    {
+                        var link=editor.ConnectNodes(draft,new WorkEdge {From=fromNode,Output=chosenOutput,To=added.Value.Id,Input=inputs[0].Id});
+                        if(!link.IsSuccess){graph.Nodes.Remove(added.Value);return Fault(link.Error);}
+                        draft.Content.Blueprint=link.Value.Graph;fromNode=chosenOutput="";
+                    }
+                }
+                SelectInDiagram(added.Value.Id);
+                Inspect(GraphPane.Parameters);
+                nodePage=(graph.Nodes.Count-1)/PageSize;
+                if(arg.StartsWith("entry.",StringComparison.Ordinal) && Enum.TryParse<WorkTrigger>(arg.Substring(6),out var trigger))previewTrigger=trigger;
+                break;
             default:
                 if (current == null || spec == null) return Message("所选节点已失效。");
                 if (action == "To")
                 {
-                    if (workshop is not IWorkshopBlueprintEditingApi editor) return Message("缺少蓝图连线服务。");
+                    if (workshop is not IWorkshopBlueprintEditingApi connector) return Message("缺少蓝图连线服务。");
                     var proposed = new WorkEdge { From = fromNode, Output = chosenOutput, To = current.Id, Input = arg };
-                    var connected = editor.ConnectNodes(draft, proposed);
+                    var connected = connector.ConnectNodes(draft, proposed);
                     if (!connected.IsSuccess) return Fault(connected.Error);
                     fromNode = chosenOutput = "";
                     if (!connected.Value.Changed) return Refresh();
                     draft.Content.Blueprint = connected.Value.Graph;
                 }
                 else if (action == "Detach") graph.Edges.RemoveAll(e => e.To == current.Id && e.Input == arg);
-                else if (action == "Delete")
-                {
-                    graph.Nodes.Remove(current); graph.Edges.RemoveAll(e => e.From == current.Id || e.To == current.Id);
-                    if (fromNode == current.Id) fromNode = chosenOutput = "";
-                    SelectInDiagram(graph.Nodes.FirstOrDefault()?.Id ?? "");
-                }
-                else if (action == "Status" && spec.RequiresStatus) current.StatusId = value.Trim();
                 else if (action == "Actor" && spec.DefaultActors.Contains(arg)) current.Actor = arg;
                 else if (action == "Note" && current.TypeId == "node.Note") current.Label = value;
                 else if (action == "Variable") current.VariableName = value.Trim();
-                else if ((action == "Number" || action == "Ratio") && current.Numbers.TryGetValue(arg, out var operand))
+                else if ((action is "Number" or "Ratio" or "Percent" or "Amount") && current.Numbers.TryGetValue(arg, out var operand))
                 {
-                    if (action == "Ratio") { operand.Ratio = !operand.Ratio; operand.Percent = false; }
+                    if (action != "Number")
+                    {
+                        operand.Ratio = action!="Amount";
+                        operand.Percent = action=="Percent";
+                    }
                     else
                     {
-                        string literal = value.Trim(); bool percent = literal.EndsWith("%", StringComparison.Ordinal);
-                        if (percent) literal = literal.Substring(0, literal.Length - 1);
+                        string literal=value.Trim().Replace('％','%');
+                        if(literal==FormatOperand(operand))return Refresh();
+                        bool suffix=literal.EndsWith("%",StringComparison.Ordinal);
+                        bool percent=suffix||operand.Percent;
+                        if(percent&&spec.NumberUnit==WorkNumberUnit.Amount)return Message("此处需要实际数量。");
+                        if (suffix)
+                        {
+                            literal = literal.Substring(0,literal.Length-1);
+                            if(string.IsNullOrWhiteSpace(literal))return Message("请先输入数字。");
+                        }
                         double n = 0;
                         if (literal.Length > 0 && (!double.TryParse(literal, NumberStyles.Float, CultureInfo.InvariantCulture, out n) ||
                             double.IsNaN(n) || double.IsInfinity(n) || Math.Abs(percent ? n / 100 : n) > 1000000)) return Message("数值须为范围内的有限数字。");
                         operand.Filled = literal.Length > 0; operand.Value = percent ? n / 100 : n;
-                        operand.Percent = percent; if (percent) operand.Ratio = true;
+                        operand.Percent=percent;
+                        operand.Ratio=percent||spec.NumberUnit==WorkNumberUnit.Ratio||
+                            operand.Ratio&&spec.NumberUnit!=WorkNumberUnit.Amount;
                     }
                 }
                 else return Message("该节点属性已失效。");
                 break;
         }
+        if (inspector is GraphPane.Issues or GraphPane.States) Inspect(GraphPane.Parameters);
         if (before != null) RememberGraph(before);
         return Edited();
     }

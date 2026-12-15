@@ -151,6 +151,11 @@ namespace Aura.Core.Content.Resources
             return roomCurrent.TryGetValue(id,out var item)?RoomRelease(item.Identity,new HashSet<PublishedResourceRef>()):
                 Missing(id.ToString(),"No verified effective resource in this room.");
         }
+        // Only an explicitly selected root may stand in for another player's private card.
+        // Active alone falls back to local authorship when no room is bound.
+        internal bool IsVerifiedRoomRoot(PublishedResourceRef reference) =>
+            roomCurrent != null && roomCurrent.TryGetValue(reference.Id, out var root) && root.Identity.Equals(reference) &&
+            RoomRelease(reference, new HashSet<PublishedResourceRef>()).IsSuccess;
         internal void SetRoomResources(IReadOnlyList<PublishedResource>? resources, IEnumerable<PublishedResourceRef>? roots = null)
         {
             if(resources==null && roomReleases==null)return;

@@ -29,8 +29,13 @@ internal sealed class WorkshopContext : IDisposable
     internal PublishedSprite? RecordWorkImage(string address,string card)=>catalog.RecordWorkImage(address,card);
     internal bool MatchesWorkImage(string address,PublishedSprite recorded)=>catalog.MatchesWorkImage(address,recorded);
     internal bool HasWorkshopImage(string address) => catalog.HasWorkshopImage(address);
+    internal void AttachWarehouse(IWorkshopWarehouse warehouse) => service.AttachWarehouse(warehouse);
+    internal string? DeliverySource(string card) => service.DeliverySource(card)?.Release.NativeCardId;
+    internal WorkPublication? DeliveryProgram(string card) => service.DeliverySource(card);
+    internal void SetRoom(IReadOnlyList<PublishedResource>? entries, IEnumerable<PublishedResourceRef>? roots = null) =>
+        catalog.SetRoomResources(entries, roots);
 
-    internal WorkshopContext(string root, string author = "A")
+    internal WorkshopContext(string root, string author = "A", IWorkshopWarehouse? initialWarehouse = null, bool earlyProfile = false)
     {
         var scopes = new ScopeCatalog("workshop", 1, Console.WriteLine)
         {
@@ -40,13 +45,16 @@ internal sealed class WorkshopContext : IDisposable
         var coordinator = new OperationCoordinator(root, Console.WriteLine);
         Operations = coordinator.Bind(access);
         catalog = new ContentCatalog(root, Console.WriteLine);
-        catalog.AddPackage(access.Provider.Value, new Version(1, 0, 0), root, new Dictionary<string, PublishedFile>());
         Content = catalog.Bind(access);
         Resources = catalog.BindResources(access);
         service = new WorkshopService(root, scopes, catalog, new SystemFileStore(root, coordinator),
             coordinator, new SimulationService(scopes), Console.WriteLine);
         Api = service.Bind(access);
-        service.RecoverProfile();
+        if (earlyProfile) service.RecoverProfile();
+        else if (initialWarehouse != null) service.AttachWarehouse(initialWarehouse);
+        catalog.AddPackage(access.Provider.Value, new Version(1, 0, 0), root, new Dictionary<string, PublishedFile>());
+        if (earlyProfile && initialWarehouse!=null) service.AttachWarehouse(initialWarehouse);
+        else service.RecoverProfile();
     }
 
     public void Dispose()

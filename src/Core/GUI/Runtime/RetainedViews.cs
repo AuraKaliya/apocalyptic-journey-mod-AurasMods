@@ -23,6 +23,8 @@ internal sealed partial class UnityViewHost
         internal Action<bool>? Toggle;
         internal Action<string>? SearchState;
         internal ViewMedia? Media;
+        internal DiagramCanvasView? Diagram;
+        internal PixelCanvasView? Pixels;
         internal GUI.GuiResourceSet<string,Sprite>? SelectionArt;
         internal Widget(ViewComponent data,ViewHost.Instance binding,GameObject root)
         {Data=data;Binding=binding;Object=root;Content=root.transform;}
@@ -58,8 +60,10 @@ internal sealed partial class UnityViewHost
             // Retire an edited field before it can submit yesterday's value against a newer snapshot.
             ComponentKind.Input or ComponentKind.ConfirmedInput=>old.Enabled==next.Enabled &&
                 (!(existing.Draft?.Changed(next.Text)??(old.Text!=next.Text))||!existing.Object.GetComponent<TMP_InputField>().isFocused),
+            ComponentKind.CardPreview=>Equals(old.Card,next.Card),
             ComponentKind.Bitmap=>ReferenceEquals(old.Bitmap,next.Bitmap),
-            ComponentKind.PixelCanvas or ComponentKind.Diagram=>false,
+            ComponentKind.PixelCanvas=>false,
+            ComponentKind.Diagram=>existing.Diagram!=null,
             _=>true
         };
     }
@@ -89,6 +93,11 @@ internal sealed partial class UnityViewHost
             previous.Remove(node.Key);tree.Widgets.Add(node.Key,w);reused++;
             var old=w.Data;w.Binding=next;w.Data=node;
             if(w.Media!=null)w.Media.TryBegin();
+            if(node.Kind==ComponentKind.Diagram)
+            {
+                w.Diagram!.Rebind(node.Diagram!,node.Enabled);
+                changed++;
+            }
             var go=w.Object;
             if(node.Hover!=null&&!ReferenceEquals(old.Hover,node.Hover))
                 go.GetComponent<HoverTableAnchor>().Bind(node.Hover);
@@ -97,6 +106,8 @@ internal sealed partial class UnityViewHost
             {
                 if(go.TryGetComponent<Selectable>(out var control))control.interactable=node.Enabled&&!node.Waiting;
                 if(go.TryGetComponent<ControlFeedback>(out var feedback))feedback.Refresh(node.Selected,node.Waiting);
+                if(node.Kind==ComponentKind.Button&&StudioLayout.IsCommand(go.transform.parent))
+                    StudioLayout.Availability(go,node.Enabled&&!node.Waiting);
                 if(old.Selected!=node.Selected)w.Toggle?.Invoke(node.Selected);
                 if(old.Waiting!=node.Waiting&&node.ActionRole is Api.GUI.GuiActionRole.Standard or
                     Api.GUI.GuiActionRole.Primary or Api.GUI.GuiActionRole.Danger or Api.GUI.GuiActionRole.Choice)
@@ -254,6 +265,9 @@ internal sealed partial class UnityViewHost
         if(!overlayOwnsInput&&views.Gui.Expanded!=null){FloatingBack();return;}
         var top=mounted.Values.FirstOrDefault(m=>m.Root==overlayFocus);
         if(top==null||!views.IsCurrent(top.Instance))return;
+        foreach(var widget in top.Widgets.Values)
+            if(widget.Diagram!=null&&widget.Diagram.CancelActiveGesture()||
+                widget.Pixels!=null&&widget.Pixels.CancelActiveGesture())return;
         var keys=top.Definition.BackKey is string key?new[]{key}:new[]{"Back","Close","close","CloseLibrary","Cancel"};
         foreach(var name in keys)
             if(top.Instance.Components.TryGetValue(name,out var target)&&target.Enabled&&!target.Waiting&&target.Kind==ComponentKind.Button)

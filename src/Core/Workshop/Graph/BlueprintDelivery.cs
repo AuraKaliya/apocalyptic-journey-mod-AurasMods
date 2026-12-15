@@ -137,16 +137,22 @@ internal sealed partial class BlueprintRuntime
         switch(msg.Kind)
         {
             case "ask" when room.IsHost && msg.Order is BlueprintOrder order && order.Id==msg.Id && order.Source==received.PlayerId:
-                if(!Admissible(scope,order))return;
+                if(!BoundEnvelope(scope,order))return;
                 string hash=Signature(order);
                 if(hostOrders.TryGetValue(order.Id,out var prior))
                 {
                     if(prior.Hash==hash&&prior.State=="Done")FinishHost(prior,prior.Result!);
                     return;
                 }
-                if(hostOrders.Count>=16384)return;
-                if(FightManager.Instance==null||OriginalPhase(FightManager.Instance) is not FightUnit incomingPhase)return;
-                hostOrders.Add(order.Id,new HostOrder{Order=order,Phase=incomingPhase,Hash=hash,Challenge=Guid.NewGuid().ToString("N"),Until=Deadline()});
+                if(hostOrders.Count>=16384 || FightManager.Instance==null || OriginalPhase(FightManager.Instance) is not FightUnit incomingPhase)
+                {
+                    Send(order.Source,new Message{Kind="done",Id=order.Id,Reply=Incomplete("原行动阶段或房主处理容量已失效。")});
+                    return;
+                }
+                var incoming=new HostOrder{Order=order,Phase=incomingPhase,Hash=hash,Challenge=Guid.NewGuid().ToString("N"),Until=Deadline()};
+                hostOrders.Add(order.Id,incoming);
+                var refused=BlueprintAdmission.Refusal(order,HostWindow(scope,incoming),deliverySource);
+                if(refused!=null)FinishHost(incoming,refused);
                 break;
             case "challenge" when received.IsFromHost && NetworkCommandWire.Nonce(msg.Challenge):
                 if(calls.TryGetValue(msg.Id,out var source)&&source.Execution.Active&&source.Execution.Contains(source.Target)&&
@@ -164,15 +170,19 @@ internal sealed partial class BlueprintRuntime
                 break;
             case "prepare" when received.IsFromHost && msg.Order is BlueprintOrder proposed && proposed.Id==msg.Id &&
                 proposed.Writer==room.LocalMember && NetworkCommandWire.Nonce(msg.Challenge):
-                if(!Admissible(scope,proposed))return;
-                if(!ExactBodies(scope,proposed)||OriginalPhase(FightManager.Instance) is not FightUnit actual)
+                if(!BoundEnvelope(scope,proposed))return;
+                var actual=FightManager.Instance==null?null:OriginalPhase(FightManager.Instance);
+                if(actual==null||BlueprintAdmission.Refusal(proposed,ExactBodies(scope,proposed),deliverySource)!=null)
                 {
                     Send(room.HostMember,new Message{Kind="decline",Id=msg.Id,Challenge=msg.Challenge});return;
                 }
                 string bound=Signature(proposed)+"/"+msg.Challenge;
                 if(!writerWindows.TryGetValue(msg.Id,out var remembered))
                 {
-                    if(writerWindows.Count>=16384)return;
+                    if(writerWindows.Count>=16384)
+                    {
+                        Send(room.HostMember,new Message{Kind="decline",Id=msg.Id,Challenge=msg.Challenge});return;
+                    }
                     writerWindows.Add(msg.Id,(bound,actual));
                 }
                 else if(remembered.Hash!=bound||!ReferenceEquals(remembered.Phase,actual))return;
@@ -181,14 +191,16 @@ internal sealed partial class BlueprintRuntime
             case "ready" or "decline" when room.IsHost:
                 if(!hostOrders.TryGetValue(msg.Id,out var ready)||ready.State!="Preparing"||ready.Order.Writer!=received.PlayerId||
                     ready.Challenge!=msg.Challenge)return;
-                if(msg.Kind=="decline"||ready.Until<DateTime.UtcNow.Ticks||!HostWindow(scope,ready))
+                if(msg.Kind=="decline")
+                {FinishHost(ready,Incomplete("受益端无法核验该卡牌原件或当前战斗阶段。"));return;}
+                if(ready.Until<DateTime.UtcNow.Ticks||!HostWindow(scope,ready))
                 {FinishHost(ready,Incomplete("受益人或房主已离开原生行动阶段。"));return;}
                 ready.State="Issued";
                 Send(ready.Order.Writer,new Message{Kind="apply",Id=msg.Id,Challenge=msg.Challenge,Order=ready.Order});
                 break;
             case "apply" when received.IsFromHost && msg.Order is BlueprintOrder write && write.Id==msg.Id && write.Writer==room.LocalMember &&
                 NetworkCommandWire.Nonce(msg.Challenge):
-                if(!Admissible(scope,write))return;
+                if(!BoundEnvelope(scope,write))return;
                 string identity=Signature(write)+"/"+msg.Challenge;
                 if(!applied.TryGetValue(msg.Id,out var existing))
                 {
@@ -196,7 +208,12 @@ internal sealed partial class BlueprintRuntime
                     var answer=Incomplete("原生处理器已进入，等待核对。");
                     applied.Add(msg.Id,(identity,answer));
                     if(writerWindows.TryGetValue(msg.Id,out var held)&&held.Hash==identity)
-                        Apply(scope,write,answer,held.Phase);
+                    {
+                        var refusal=BlueprintAdmission.Refusal(write,ExactBodies(scope,write)&&
+                            ReferenceEquals(OriginalPhase(FightManager.Instance),held.Phase),deliverySource);
+                        if(refusal!=null)answer.Reason=refusal.Reason;
+                        else Apply(scope,write,answer,held.Phase);
+                    }
                     else answer.Reason="本机未收到该原生阶段的授权。";
                     existing=(identity,answer);
                 }
@@ -217,31 +234,8 @@ internal sealed partial class BlueprintRuntime
         return o.Play.Length>0&&o.Step.StartsWith(prefix,StringComparison.Ordinal)&&int.TryParse(o.Step.Substring(prefix.Length),
             NumberStyles.None,CultureInfo.InvariantCulture,out int step)&&step>0&&Cards.AcceptedBlueprintStep(scope,o.Source,o.Card,o.Play,step);
     }
-    private bool Admissible(ScopeRef scope,BlueprintOrder o)
-    {
-        var room=Network.CurrentMembership;
-        if(!NetworkCommandWire.Nonce(o.Activation)||!NetworkCommandWire.Digest(o.SourceStamp)||!NetworkCommandWire.Digest(o.TargetStamp)||
-            !NetworkCommandWire.Local(o.Node)||!NetworkCommandWire.Part(o.Card,256)||!NetworkCommandWire.Part(o.Target)||
-            !room.Members.Contains(o.Source)||!room.Members.Contains(o.Writer)||o.Generation!=room.Generation||o.Room!=room.RoomId||
-            o.Battle!=Network.WorkshopBattleToken(scope)||o.Serial is <=0 or >131072||o.Id!=o.Key()||!o.Parameters()||
-            !Enum.TryParse<CardRuleTrigger>(o.Trigger,out var trigger)||trigger.ToString()!=o.Trigger||
-            !Published.TryGetValue(o.Card,out var work)||work.Program.Blueprint is not CustomCardCompilation program)return false;
-        var block=program.Program.Where(r=>r.Trigger==trigger).SelectMany(r=>Walk(r.Blocks)).FirstOrDefault(b=>b.Id==o.Node);
-        if(block==null)return false;
-        if(o.Method=="Read")
-        {
-            var reads=Values(block.Value).Concat(Values(block.Condition));
-            return reads.Any(v=>v.Kind==CardValueKind.Read&&v.Field.ToString()==o.Field&&v.ResourceId==o.Buff);
-        }
-        return block.Kind==CardBlockKind.Effect&&block.Effect is CardEffectKind.Damage or CardEffectKind.TrueDamage or CardEffectKind.Heal or
-            CardEffectKind.Shield or CardEffectKind.MaxHealth or CardEffectKind.AddBuff or CardEffectKind.RemoveBuff&&
-            BlueprintOrder.MethodName(block.Effect)==o.Method&&block.ResourceId==o.Buff&&
-            (!CustomCardNames.HasAmount(block.Effect)||block.Value.Kind!=CardValueKind.Number|| (int)Math.Floor(block.Value.Number)==o.Input);
-    }
-    private static IEnumerable<CardRuleBlock> Walk(IEnumerable<CardRuleBlock> blocks)
-    {foreach(var b in blocks){yield return b;foreach(var child in Walk(b.Then.Concat(b.Else)))yield return child;}}
-    private static IEnumerable<CardValue> Values(CardValue v)
-    {yield return v;foreach(var child in v.Inputs)foreach(var item in Values(child))yield return item;}
+    private bool BoundEnvelope(ScopeRef scope, BlueprintOrder order) =>
+        BlueprintAdmission.Bound(order, Network.CurrentMembership, Network.WorkshopBattleToken(scope));
     private bool ExactBodies(ScopeRef scope,BlueprintOrder o)
     {
         var fight=FightManager.Instance;
@@ -262,7 +256,9 @@ internal sealed partial class BlueprintRuntime
         int Layers()=>o.Buff.Length==0?0:target.GetBuff(o.Buff)?.buffConfig.Level??0;
         try
         {
-            if(o.Buff.Length>0&&(!Published[o.Card].Program.Blueprint!.BuffReferences.TryGetValue(o.Buff,out var stamp)||
+            var source=deliverySource(o.Card);
+            if(source?.Program.Blueprint==null){report.Reason="卡牌原件已不可用。";return;}
+            if(o.Buff.Length>0&&(!source.Program.Blueprint.BuffReferences.TryGetValue(o.Buff,out var stamp)||
                 !Careers.OpeningBuffMatches(target,o.Buff,stamp))){report.Reason="原状态的实际来源已变化。";return;}
             report.HpBefore=target.CurHp;report.MaxBefore=target.MaxHp;report.ShieldBefore=target.Defend;report.BuffBefore=Layers();
             if(o.Method=="Read")
@@ -273,8 +269,9 @@ internal sealed partial class BlueprintRuntime
             }
             else
             {
-                var item=new DataConfig(o.Card,DataType.Card);
-                if(item.data.GetValueOrDefault("Id","")!=o.Card||item.scriptExecutor is not ScriptExecutor original)
+                var nativeId=source.Release.NativeCardId!;
+                var item=new DataConfig(nativeId,DataType.Card);
+                if(item.data.GetValueOrDefault("Id","")!=nativeId||item.scriptExecutor is not ScriptExecutor original)
                     throw new InvalidOperationException("该发布的原生卡数据不可用。");
                 original.Self=actor;original.status=target;original.Target=target;original.Object=new List<IStatusManager>{target};
                 if(!OriginalWindow()||!NativeCompanions.IsRoleWriter(target))throw new InvalidOperationException("写前原生阶段或身体已经换手。");

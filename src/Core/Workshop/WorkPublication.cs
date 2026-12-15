@@ -23,7 +23,7 @@ namespace Aura.Core.Workshop
 
         internal static Result<WorkPublication> Prepare(WorkDraft saved, Version version, Version providerVersion,
             Func<string, string, IReadOnlyList<WorkNode>?> lookup, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
-            Func<string, string?>? statusSource = null)
+            Func<string, string?>? statusSource = null, Func<string, string?>? statusName = null)
         {
             var schemes = new SortedDictionary<string, JToken>(StringComparer.Ordinal);
             IReadOnlyList<WorkNode>? Freeze(string scheme, string revision)
@@ -32,7 +32,7 @@ namespace Aura.Core.Workshop
                 if (effects != null) schemes[scheme + "@" + revision] = new JArray(effects.Select(WorkFormat.Node));
                 return effects;
             }
-            var program = WorkCompiler.Compile(saved.Kind, saved.Content, Freeze, resolve, statusSource);
+            var program = WorkCompiler.Compile(saved.Kind, saved.Content, Freeze, resolve, statusSource, statusName);
             if (program.Diagnostics.Count > 0) return Invalid(program.Diagnostics[0]);
             var envelope = new JObject
             {
@@ -42,7 +42,10 @@ namespace Aura.Core.Workshop
                 ["schemes"] = new JObject(schemes.Select(p => new JProperty(p.Key, p.Value)))
             };
             if (program.Blueprint != null)
+            {
+                envelope["content"]!["description"] = program.Blueprint.Description;
                 envelope["statusSources"] = new JObject(program.Blueprint.BuffReferences.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new JProperty(p.Key, p.Value)));
+            }
             byte[] bytes = WorkFormat.Encode(envelope);
             var reference = new PublishedResourceRef(saved.Resource, version, AtomicFileStore.Digest(bytes));
             var descriptor = new ResourceDescriptor(saved.Resource.LocalId, saved.Kind == WorkKind.Card ? ResourceKind.AuthoredCard : ResourceKind.PixelEmoji,
@@ -99,7 +102,8 @@ namespace Aura.Core.Workshop
         internal static void ValidateShape(int schema,WorkContent content,JObject data)
         {
             if (schema != Schema) throw new InvalidDataException("不支持此作品格式版本。");
-            if(content.Blueprint!=null&&data["statusSources"] is not JObject)throw new InvalidDataException("蓝图缺少当时发布的状态来源清单。");
+            if (content.Blueprint != null && (data["statusSources"] is not JObject || string.IsNullOrWhiteSpace(content.Description)))
+                throw new InvalidDataException("蓝图缺少当时发布的状态来源清单或卡面说明。");
             if(data["schemes"]!=null&&data["schemes"] is not JObject)throw new InvalidDataException("具名方案清单损坏。");
         }
 

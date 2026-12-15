@@ -14,33 +14,42 @@ namespace Aura.Core.Workshop
         private readonly SessionAccess access;
         private readonly OwnerRef player;
         private Texture2D? texture;
+        private WorkshopRaster? raster;
+        private readonly IDisposable authorLease;
         private readonly SynchronizationContext dispatch;
 
-        private ReferenceImage(SessionAccess access, Texture2D texture)
+        private ReferenceImage(WorkshopService owner, SessionAccess access, Texture2D texture)
         {
             this.access = access; dispatch = SynchronizationContext.Current!; player = access.LocalPlayer; this.texture = texture;
+            authorLease = owner.WatchAuthor(Dispose);
             access.OnClose(Dispose);
         }
 
-        internal static Result<IWorkshopReferenceImage> Load(SessionAccess access, string path)
+        internal static Result<IWorkshopReferenceImage> Load(WorkshopService owner, SessionAccess access, WorkKind kind, string path)
         {
             using var input = File.OpenRead(path);
-            if (input.Length < 24 || input.Length > 32 * 1024 * 1024)
-                return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, "请选择不超过 32 MB 的 PNG 或 JPEG。");
+            int limit = kind == WorkKind.Card ? 8 : 32;
+            int dimension = kind == WorkKind.Card ? WorkshopRaster.SourceLimit : 8192;
+            if (input.Length < 24 || input.Length > limit * 1024 * 1024)
+                return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, $"请选择不超过 {limit} MB 的 PNG 或 JPEG。");
             using var reader = new BinaryReader(input);
             var data = reader.ReadBytes((int)input.Length);
             var (width, height) = Dimensions(data);
-            if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
-                return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, "参考图损坏或尺寸超过 8192 像素。");
+            if (width <= 0 || height <= 0 || width > dimension || height > dimension)
+                return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, $"参考图损坏或尺寸超过 {dimension} 像素。");
             var loaded = new Texture2D(2, 2, TextureFormat.RGBA32, false);
             try
             {
                 if (!ImageConversion.LoadImage(loaded, data) || loaded.width != width || loaded.height != height)
                     return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, "参考图无法解码。");
                 loaded.wrapMode = TextureWrapMode.Clamp;
-                var image = new ReferenceImage(access, loaded);
+                var image = new ReferenceImage(owner, access, loaded);
                 loaded = null!;
                 return Result<IWorkshopReferenceImage>.Success(image);
+            }
+            catch (UnityException)
+            {
+                return Result<IWorkshopReferenceImage>.Failure(CoreErrorCode.InvalidInput, "参考图无法解码。");
             }
             finally { if (loaded != null) UnityEngine.Object.Destroy(loaded); }
         }
@@ -69,6 +78,28 @@ namespace Aura.Core.Workshop
                 pos += length;
             }
             return (0, 0);
+        }
+
+        public Result<PixelArt> ConvertArt(int size, ArtworkFit fit, int zoomPercent, int offsetX, int offsetY)
+        {
+            var permission = access.CheckRead(access.Runtime);
+            if (!permission.IsSuccess) return Result<PixelArt>.Failure(permission.Error);
+            var source = texture;
+            if (source == null || !access.HasLocalPlayer || !player.Equals(access.LocalPlayer))
+                return Result<PixelArt>.Failure(CoreErrorCode.ScopeClosed, "参考图所属的编辑会话已结束。");
+            if (size is not (64 or 128) || !Enum.IsDefined(typeof(ArtworkFit), fit) || zoomPercent is < 100 or > 800)
+                return Result<PixelArt>.Failure(CoreErrorCode.InvalidInput, "卡面尺寸、布局或缩放超出范围。");
+            if (source.width > WorkshopRaster.SourceLimit || source.height > WorkshopRaster.SourceLimit)
+                return Result<PixelArt>.Failure(CoreErrorCode.InvalidInput, "请选择不超过 4096 × 4096 的卡面。");
+            try
+            {
+                raster ??= WorkshopSprite.ReadableCopy(source);
+                return Result<PixelArt>.Success(raster.Convert(size, size, fit, zoomPercent, offsetX, offsetY));
+            }
+            catch (Exception ex) when (ex is UnityException or InvalidOperationException or ArgumentException)
+            {
+                return Result<PixelArt>.Failure(CoreErrorCode.SourceUnavailable, "无法读取参考图，请重新选择。");
+            }
         }
 
         public Result<byte[]> Sample(int width, int height, int scalePercent, int offsetX, int offsetY)
@@ -104,9 +135,15 @@ namespace Aura.Core.Workshop
         {
             var prior = Interlocked.Exchange(ref texture, null);
             if (ReferenceEquals(prior, null)) return;
-            access.RemoveCleanup(Dispose);
-            if (ReferenceEquals(SynchronizationContext.Current, dispatch)) UnityEngine.Object.Destroy(prior);
-            else dispatch.Post(_ => UnityEngine.Object.Destroy(prior), null);
+            void Release()
+            {
+                authorLease.Dispose();
+                access.RemoveCleanup(Dispose);
+                raster = null;
+                UnityEngine.Object.Destroy(prior);
+            }
+            if (ReferenceEquals(SynchronizationContext.Current, dispatch)) Release();
+            else dispatch.Post(_ => Release(), null);
         }
     }
 }

@@ -11,7 +11,6 @@ internal sealed partial class WorkshopPanel
 {
     private WorkImportFile? importFile;
     private IDisposable? workPicker;
-    private string importAs="";
     private int importPage;
     private void DrawImportDetails(List<ViewComponent> rows,WorkContent content)
     {
@@ -24,28 +23,32 @@ internal sealed partial class WorkshopPanel
         {
             if(i<content.ImportReview.Count){rows.Add(Label("ImportReview."+i,content.ImportReview[i]));continue;}
             int slot=i-content.ImportReview.Count;var item=content.OriginalReferences[slot];
-            rows.Add(Label("ReviewSource."+i,item.Id+"　"+item.Name+"　"+item.OwnerId+"　"+item.OwnerName+"　"+item.ObservedVersion));
             if(item.Kind=="PublishedStatus")
-                rows.Add(Button("RebindStatus/"+slot+"/"+item.ObservedVersion,"采用 "+item.Id+" 的当前来源"));
+            {
+                var live=ResolveStatus(item.Id);
+                rows.Add(Label("ReviewSource."+i,live==null?"原状态已不可用":live.Name+"　"+StatusOwner(live)));
+                if(live!=null)rows.Add(Button("RebindStatus/"+slot+"/"+item.ObservedVersion,"采用「"+live.Name+"」的当前来源"));
+            }
+            else rows.Add(Label("ReviewSource."+i,item.Name+"　"+item.OwnerName));
         }
     }
     private void CloseExchange()
-    {workPicker?.Dispose();workPicker=null;importFile=null;importAs="";}
+    {workPicker?.Dispose();workPicker=null;importFile=null;}
     private void DrawExchange(List<ViewComponent> rows)
     {
         if(workshop is not IWorkshopExchangeApi)return;
         rows.Add(Button("ChooseWorkFile","导入作品",!dirty));
         if(importFile==null)return;
-        rows.Add(Label("FileSummary","待导入作品　"+importFile.Rows.Count));
-        rows.Add(Input("ImportAs",importAs,"另存草稿 ID（留空沿用原 ID）"));
+        rows.Add(Label("FileSummary","待导入作品　"+importFile.Rows.Count(e=>e.Kind==kind)));
+
         rows.Add(Button("ExportImportOriginal","导出所选完整原文件"));
-        foreach(var e in importFile.Rows)
+        foreach(var e in importFile.Rows.Where(e=>e.Kind==kind))
         {
             string title=e.Name.Length>0?e.Name:"第 "+(e.Index+1)+" 项";
             if(e.Issue.Length>0){rows.Add(Label("FileIssue."+e.Index,title+"　"+e.Issue));continue;}
-            string target=importAs.Length==0?e.SuggestedId:importAs;
+
             string source=e.OriginalRelease.HasValue?"　"+e.OriginalRelease.Value.Version:"";
-            rows.Add(Button("ImportWork/"+importFile.Sha256+"/"+e.Index,title+source+"　保存为 "+target,!dirty));
+            rows.Add(Button("ImportWork/"+importFile.Sha256+"/"+e.Index,title+source+"　导入副本",!dirty));
         }
     }
     private Result<Unit>? ExchangeAction(string key,string value)
@@ -66,20 +69,21 @@ internal sealed partial class WorkshopPanel
         Result<Unit> PathResult(Result<string> result)=>result.IsSuccess?Message("已导出至 "+result.Value):Fault(result.Error);
         if(key=="ChooseWorkFile")
         {
-            if(dirty)return Message("请先保存当前编辑，或在作品信息页放弃编辑。");
+            if(dirty)return Message("请先保存当前编辑。");
             var original = scopes.LocalPlayer;
             var selected=api.ChooseWorkFile(result=>
             {
                 workPicker = null;
                 if (!visible || page != Page.Library || !scopes.HasLocalPlayer || !scopes.LocalPlayer.Equals(original)) return;
                 if(!result.IsSuccess){Fault(result.Error);return;}
-                importFile=result.Value;importAs="";
-                Message("已读取 "+result.Value.Rows.Count+" 项。请选择要保存的草稿。");
+                importFile=result.Value;
+                int matches=result.Value.Rows.Count(e=>e.Kind==kind);
+                Message(matches>0?"已读取 "+matches+" 项，请选择要导入的作品。":
+                    kind==WorkKind.Card?"没有卡牌作品，表情文件请在「像素表情」中导入。":"没有表情作品，卡牌文件请在「卡牌工坊」中导入。");
             });
             if(!selected.IsSuccess)return Fault(selected.Error);
-            importFile = null; importAs = ""; workPicker = selected.Value; return Message("请选择作品文件。");
+            importFile = null; workPicker = selected.Value; return Message("请选择作品文件。");
         }
-        if(key=="ImportAs"){importAs=value.Trim();return Refresh();}
         if(key=="ExportImportOriginal"&&importFile!=null)return PathResult(api.ExportOriginal(importFile));
         if(key=="ExportWork"&&draft!=null)return PathResult(api.ExportDraft(draft));
         if(key=="ExportDraftOriginal"&&draft!=null)return PathResult(api.ExportImportedOriginal(draft));
@@ -94,9 +98,10 @@ internal sealed partial class WorkshopPanel
         if(dirty||importFile==null||parts.Length!=3||parts[1]!=importFile.Sha256||!int.TryParse(parts[2],out int i)||i<0||i>=importFile.Rows.Count)
             return Message("原文件选择已更换或当前草稿尚未保存。");
         var entry=importFile.Rows[i];
-        var imported=api.ImportWork(importFile,i,importAs.Length>0?importAs:entry.SuggestedId);
+        if(entry.Kind!=kind)return Message("请在对应的工坊中导入这份作品。");
+        var imported=api.ImportWork(importFile,i,"w"+Guid.NewGuid().ToString("N"));
         if(!imported.IsSuccess)return Fault(imported.Error);
-        importAs = "";
+        CloseExchange();
         return ActivateDraft(imported.Value, "已打开草稿　"+imported.Value.Content.Name);
     }
 }

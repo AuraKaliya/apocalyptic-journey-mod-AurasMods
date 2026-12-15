@@ -4,6 +4,7 @@ using System.Linq;
 using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Operations;
 using Aura.Core.Hosting.Modules;
+using Aura.Core.State.Files;
 using Aura.Foundation.Storage;
 using Data.Save;
 using HarmonyLib;
@@ -178,7 +179,7 @@ namespace Aura.Core.Adventure.Modes
             p.Observed=actual;
             if(!actual.SameAwards(p.After)||actual.Runs!=p.Before.Runs)
             {Unresolved(p,"The native wallet, experience, truth or play count differed after the award.");throw new InvalidDataException(p.Reason);}
-            EndingProfileFile.Replace(screen.gameRuntimeData);p.NativeGrantSaved=true;p.Status="AssetsSaved";World.WritePayment(p);
+            NativeProfileFile.Replace(screen.gameRuntimeData);p.NativeGrantSaved=true;p.Status="AssetsSaved";World.WritePayment(p);
         }
         private void CompleteClosing(GameExitUI screen,EndingPayment p,bool original)
         {
@@ -190,7 +191,7 @@ namespace Aura.Core.Adventure.Modes
             if(actual.Runs==p.After.Runs&&p.Stash.Actual(profile)!=p.Stash.After)
             {Unresolved(p,"The original run count advanced without matching original safebox evidence.");throw new InvalidDataException(p.Reason);}
             p.Stash.Apply(profile,original);
-            profile.playCount=p.After.Runs;EndingProfileFile.Replace(profile);
+            profile.playCount=p.After.Runs;NativeProfileFile.Replace(profile);
             p.Observed=EndingBalance.Read(profile);p.Status="Completed";p.Reason="Original native award, safebox and play count were durably recorded before leaving.";
             World.WritePayment(p);ExitClosed.SetValue(screen,false);
         }

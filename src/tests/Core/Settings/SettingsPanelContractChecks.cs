@@ -63,18 +63,59 @@ namespace Aura.Content.Tests
                 var missing=expected.Where(key=>!cards.ContainsKey("Module/"+key)).ToArray();
                 Require(missing.Length==0&&cards.Keys.Count(k=>k.StartsWith("Module/",StringComparison.Ordinal)&&
                     !k.StartsWith("Module/extensions/",StringComparison.Ordinal))==25,"Unexpected fixed tool cards: "+string.Join(",",missing));
-                Require(cards["Fold/gameplay/meal"].Text.Contains("64")&&cards["Fold/gameplay/refresh"].Text.Contains("1 次")&&
-                    cards["Fold/records/data"].Text.Contains("详细"),"module summaries lost the live configuration");
+                Require(expected.All(k=>cards["Module/"+k].Resource=="tool.card"&&
+                    cards["Module/"+k].Children.First()==cards["Header/"+k]&&
+                    cards["ModuleTitle/"+k+"/Title"].Text.Length>0&&cards["ModuleTitle/"+k+"/Hint"].Text.Length>0&&
+                    cards["Actions/"+k].Children.Count==3&&cards["Emblem/"+k].Kind==ComponentKind.Image),
+                    "A feature was rendered as a loose row or lost an action slot, summary or icon.");
+                Require(expected.Select(k=>cards["Emblem/"+k].Resource).Distinct(StringComparer.Ordinal).Count()==expected.Length,
+                    "The module list repeated a category icon in place of the tool icon.");
+                Require(cards["ModuleTitle/gameplay/meal/Hint"].Text.Contains("64")&&cards["ModuleTitle/gameplay/refresh/Hint"].Text.Contains("1 次")&&
+                    cards["ModuleTitle/records/data/Hint"].Text.Contains("详细"),"module summaries lost the live configuration");
+                Require(cards["Actions/gameplay/cards"].Children.Count(node=>node.Kind==ComponentKind.Button)==1&&
+                    cards["Actions/gameplay/cards"].Children[0].Key=="Open/tool:AuraTools/Workshop"&&
+                    !cards.ContainsKey("Fold/gameplay/cards")&&!cards.ContainsKey("Open/page:materials")&&
+                    !cards.ContainsKey("Open/tool:AuraTools/PublishedWorks"),"Card creation must have a single workshop entrance.");
+                Require(cards["Actions/gameplay/start"].Children[1].ActionRole==GuiActionRole.Switch&&
+                    cards["Actions/gameplay/start"].Children[0].Key=="Open/tool:AuraTools/OrdinaryStart"&&
+                    cards["Actions/gameplay/random"].Children[1].ActionRole==GuiActionRole.Switch&&
+                    cards["Actions/gameplay/random"].Children[0].Kind==ComponentKind.Hidden&&
+                    !cards.ContainsKey("Fold/gameplay/start")&&!cards.ContainsKey("Fold/gameplay/random")&&!cards.ContainsKey("Fold/gameplay/vault"),
+                    "Single-switch and configurable tools lost their separate main actions.");
                 Require(cards.ContainsKey("Open/tool:Core/ModSync")&&cards.ContainsKey("Open/tool:AuraTools/PixelEmoji")&&
                     cards.ContainsKey("Open/tool:AuraTools/OrdinaryStart")&&cards.Keys.Count(k=>k.StartsWith("Category/",StringComparison.Ordinal))==7,
                     "Settings omitted a disabled module entry, an on-demand sync action or a category.");
                 Category("gameplay");
+                const string random="Actions/gameplay/random";
+                var toggle=Current().Components[random].Children[1];
+                Ok(world.Views.Input(Current(),toggle.Key));
+                var updated=Current().Components[random].Children;
+                Require(updated[1].ActionRole==GuiActionRole.Switch&&updated[1].Selected!=toggle.Selected&&
+                    updated[2].Resource=="tool.restore"&&updated[2].Key.StartsWith("Reset/",StringComparison.Ordinal)&&
+                    !Current().Components.ContainsKey("Fold/gameplay/random"),"A single switch grew a false disclosure or lost reset.");
+                Ok(world.Views.Input(Current(),updated[2].Key));
+                Require(Current().Components[random].Children[1].Selected==toggle.Selected&&
+                    Current().Components[random].Children[2].Kind!=ComponentKind.Button,"Restore did not restore the original setting and layout.");
+                const string disclosure="Fold/gameplay/refresh";
+                const string field="Row/field:AuraTools/Tools.RefreshLimit";
+                Require(!Current().Components.ContainsKey(field)&&Current().Components[disclosure].ActionRole!=GuiActionRole.Category,
+                    "A collapsed tool leaked fields or reused the category action.");
+                Ok(world.Views.Input(Current(),disclosure));
+                var openCard=Current().Components;
+                Require(openCard[disclosure].Selected&&openCard["Module/gameplay/refresh"].Children.Last().Children.Contains(openCard[field])&&
+                    !openCard["CategoryItems/gameplay"].Children.Contains(openCard[field])&&
+                    !openCard["Actions/gameplay/refresh"].Children[1].Selected,"Disclosure changed a switch or created a sibling row.");
+                Ok(world.Views.Input(Current(),disclosure));
+                Require(!Current().Components.ContainsKey(field),"Collapse left a hidden field active.");
                 var wonder=Current();
                 Require(wonder.Components["Open/tool:AuraTools/OrdinaryStart"].Enabled&&wonder.Components.ContainsKey("Module/gameplay/start")&&wonder.Components.ContainsKey("Module/gameplay/random"),"The pre-departure setup is missing from Wonder Tools");
                 var lobby=world.Scopes.Open(ScopeKind.Lobby,runtime,OwnerRef.System,"setup-room");
                 var toolbar=world.Views.Gui.Routes(Aura.Core.Api.GUI.GuiArea.Toolbox).Select(r=>r.Entry.Id).ToArray();
                 Require(toolbar.Contains("LobbyDpt")&&toolbar.Contains("LobbyJourney")&&!toolbar.Contains("OrdinaryStart"),"The lobby did not expose the two record readers independently of pre-departure setup");
                 world.Scopes.Close(lobby);
+                Ok(world.Views.Input(Current(),"DirectorySearch","自定义开局"));
+                Require(Current().Components["SearchResults"].Children.Count(item=>item.Text.TrimEnd(' ','›')=="自定义开局")==1,
+                    "Module search returned one identical entry per action.");
                 Ok(world.Views.Input(Current(),"DirectorySearch","保险箱"));
                 Ok(world.Views.Input(Current(),"Find/field:AuraTools/Tools.SafeBox"));
                 Require(Current().Components["PageTitle"].Text=="游戏体验","Search failed to navigate across categories.");

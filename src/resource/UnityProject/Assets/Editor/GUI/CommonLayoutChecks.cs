@@ -28,6 +28,7 @@ namespace Aura.Gui.Editor
                 ConfirmationGuide(frame);
                 PresetGuide(library, frame, temporary);
                 SettingsGuide(library, frame, temporary);
+                ToolCardGuide(library, frame, temporary);
                 foreach (Transform page in frame) page.gameObject.SetActive(true);
                 PreviewText(root, temporary);
                 var presets = frame.Find("Presets");
@@ -47,9 +48,10 @@ namespace Aura.Gui.Editor
                     Rebuild(frame);
                     // The preview uses a local font. Measure after horizontal layout and reserve
                     // vertical space for wrapping, just as FloatingCaptionLayout does at runtime.
-                    var japanese = Stress(rail.Find("Category-workshop"), "ワークショップ");
+                    CheckToolCards(frame.Find("ToolCards"));
+                    var japanese = Stress(rail.Find("Category-media"), "ワークショップ");
                     Stress(rail.Find("Category-records"), "記録とリプレイ");
-                    Stress(rail.Find("Category-advanced"), "Advanced & diagnostics");
+                    Stress(rail.Find("Category-system"), "Advanced & diagnostics");
                     Stress(list.content.Find("Preset4"), "星海远行 · An adventure with friends · " +
                         "旅の記録を残しながら仲間と探索するための長いプリセット名 · 多行文字排版与滚动检查");
                     Rebuild(frame);

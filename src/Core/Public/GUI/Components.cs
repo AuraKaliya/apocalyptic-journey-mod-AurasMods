@@ -11,7 +11,7 @@ public enum GuiActionRole { Standard, Primary, Danger, Choice, Switch, Category,
 public enum GuiControlSize { Standard, Compact, Large }
 
 /// <summary>Composable controls. Item keys come from the business identity and survive reordering.</summary>
-public static class GuiControls
+public static partial class GuiControls
 {
     internal const string WorkspaceLayout="gui.workspace";
     internal const string TableLayout="gui.table-row";
@@ -50,16 +50,33 @@ public static class GuiControls
         resource:"settings.category/"+icon,fraction:active?1:0).WithAction(GuiActionRole.Category,active);
     public static ViewComponent SettingsRow(string key,params ViewComponent[] controls)=>new(key,ComponentKind.Row,
         children:controls,resource:"settings.row");
-    /// <summary>Compose an independent module header. Expanding a summary never toggles or launches its feature.</summary>
-    public static ViewComponent ToolCard(string id,string title,string icon,bool? expanded,ViewComponent? toggle,ViewComponent? action)
+    /// <summary>A tool has a stable identity, summary, three independent action slots and an optional detail body.</summary>
+    public static ViewComponent ToolCard(string id,string title,string summary,string icon,bool? expanded,
+        ViewComponent? toggle,ViewComponent? action,IEnumerable<ViewComponent> body,string disclosureName,ViewComponent? restore=null)
     {
-        var controls=new List<ViewComponent>();
-        if(expanded.HasValue)
-            controls.Add(Category("Fold/"+id,(expanded.Value?"▾  ":"▸  ")+title,expanded.Value,icon));
-        else controls.Add(SettingsLabel("ModuleTitle/"+id,title));
-        if(toggle!=null)controls.Add(toggle);
-        if(action!=null)controls.Add(action);
-        return SettingsRow("Module/"+id,controls.ToArray());
+        if(string.IsNullOrWhiteSpace(id)||string.IsNullOrWhiteSpace(title)||string.IsNullOrWhiteSpace(icon)||
+            toggle!=null&&(toggle.Kind!=ComponentKind.Button||toggle.ActionRole!=GuiActionRole.Switch)||
+            action!=null&&action.Kind!=ComponentKind.Button||!expanded.HasValue&&toggle==null&&action==null||
+            restore!=null&&(restore.Kind!=ComponentKind.Button||expanded.HasValue))
+            throw new ArgumentException("Invalid tool card.");
+        ViewComponent Missing(string slot)=>new("Slot/"+slot+"/"+id,ComponentKind.Hidden);
+        var identity=new ViewComponent("Identity/"+id,ComponentKind.Row,resource:"tool.identity",children:new[]{
+            new ViewComponent("Emblem/"+id,ComponentKind.Image,resource:icon,accessibleName:title),
+            SettingsLabel("ModuleTitle/"+id,summary.Length==0?title:title+"\n"+summary)
+        });
+        var disclosure=expanded.HasValue?new ViewComponent("Fold/"+id,ComponentKind.Button,resource:"tool.disclosure",
+            accessibleName:disclosureName).WithAction(GuiActionRole.Standard,expanded.Value,size:GuiControlSize.Compact):
+            restore!=null?new ViewComponent(restore.Key,ComponentKind.Button,resource:"tool.restore",enabled:restore.Enabled,
+                accessibleName:restore.AccessibleName).WithAction(GuiActionRole.Standard,size:GuiControlSize.Compact):
+            new ViewComponent("Slot/Disclosure/"+id,ComponentKind.Column,resource:"tool.slot");
+        var actions=new ViewComponent("Actions/"+id,ComponentKind.Row,resource:"tool.actions",children:new[]{
+            action??Missing("Entry"),toggle??Missing("Toggle"),disclosure
+        });
+        var header=new ViewComponent("Header/"+id,ComponentKind.Row,resource:"tool.header",children:new[]{identity,actions});
+        var sections=new List<ViewComponent>{header};
+        var details=body.ToArray();
+        if(details.Length!=0)sections.Add(new ViewComponent("Details/"+id,ComponentKind.Column,resource:"tool.details",children:details));
+        return new ViewComponent("Module/"+id,ComponentKind.Column,resource:"tool.card",children:sections);
     }
     public static ViewComponent SettingsToggle(string key,bool on,bool enabled=true)=>
         Switch(key,on?"开启":"关闭",on,enabled);

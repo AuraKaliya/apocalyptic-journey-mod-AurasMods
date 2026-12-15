@@ -18,6 +18,7 @@ switch ($Name) {
     }
     'components' {& ./src/tests/Core/Presentation/ComponentPackage.ps1}
     'unity-resources' {& ./tools/Build/Build-Gui.ps1 -Task VerifyMedia -Configuration $Configuration -DesktopSession:$DesktopSession}
+    'unity-studio' {& ./tools/Build/Build-Gui.ps1 -Task PreviewStudio -Configuration $Configuration -DesktopSession:$DesktopSession}
     'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
     'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify -DesktopSession:$DesktopSession}
     default {throw "No special check $Name"}

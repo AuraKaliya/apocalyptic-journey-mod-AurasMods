@@ -25,6 +25,7 @@ namespace Aura.Core.Workshop
         private readonly WorkshopFiles files;
         private readonly ContentCatalog catalog;
         private readonly IResourceApi resources;
+        private readonly IContentApi content;
         private readonly SimulationService simulation;
         private readonly string imageRoot;
         private readonly string exportRoot;
@@ -44,6 +45,7 @@ namespace Aura.Core.Workshop
             storage = new SessionAccess(scopes, "Core.Workshop", "Storage", log);
             files = new WorkshopFiles(storage, store, operations);
             resources = catalog.BindResources(storage);
+            content = catalog.Bind(storage);
             catalog.ResourcesChanged += ProjectEffective;
         }
 
@@ -53,7 +55,13 @@ namespace Aura.Core.Workshop
             authorChanged?.Invoke(); authorChanged = null;
             CloseEmoji();
             runningBlueprints?.Dispose(); runningBlueprints = null;
+            sharedCraftSources.Clear();
+            publishedBlueprints.Clear();
+            crafted.Clear();
+            warehouse = null;
             catalog.ResourcesChanged -= ProjectEffective;
+            foreach (var redirect in imageRedirects.Values) redirect.Dispose();
+            imageRedirects.Clear();
             catalog.ClearWorkCards();
             schemes.Clear();
             availabilityChanged = null;
@@ -93,7 +101,7 @@ namespace Aura.Core.Workshop
             return Result<IDisposable>.Success(token);
         }
 
-        private sealed partial class Api : IWorkshopApi, IWorkshopTriggerPreview
+        private sealed partial class Api : IWorkshopApi, IWorkshopTriggerPreview, IWorkshopDescriptionApi
         {
             private readonly WorkshopService owner;
             private readonly SessionAccess access;
@@ -109,6 +117,19 @@ namespace Aura.Core.Workshop
             public Result<IReadOnlyList<DraftSummary>> ListDrafts(WorkKind kind) => Run(false, () => owner.ListDrafts(access, kind));
             public Result<WorkDraft> OpenDraft(WorkKind kind, string localId, bool create = false) => Run(false, () => owner.OpenDraft(access, kind, localId, create));
             public Result<WorkDraft> SaveDraft(WorkDraft draft) => Run(true, () => owner.SaveDraft(access, draft));
+            public Result<string> DescribeCard(WorkDraft draft) => Run(false, () =>
+            {
+                var guard = owner.CheckDraft(access, draft);
+                if (!guard.IsSuccess) return Result<string>.Failure(guard.Error);
+                if (draft.Kind != WorkKind.Card) return Result<string>.Failure(CoreErrorCode.InvalidInput, "请选择卡牌作品。");
+                var manual = draft.Content.Description;
+                if (!string.IsNullOrWhiteSpace(manual) && manual.Length <= 2048) return Result<string>.Success(manual);
+                var program = owner.Compile(draft);
+                var generated = program.Blueprint?.Description;
+                return !string.IsNullOrWhiteSpace(generated) && generated!.Length <= 2048
+                    ? Result<string>.Success(generated)
+                    : Result<string>.Failure(CoreErrorCode.InvalidInput, "效果尚未完成，或说明过长。");
+            });
             public Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft) => Run(false, () =>
             {
                 var guard = owner.CheckDraft(access, draft);
@@ -164,7 +185,13 @@ namespace Aura.Core.Workshop
             try { return runningBlueprints?.Careers.OpeningBuffVersion(id) ?? catalog.OpeningSource(DataType.Buff, id); }
             catch (InvalidOperationException) { return null; }
         }
-        private WorkCompilation Compile(WorkDraft draft) => WorkCompiler.Compile(draft.Kind, draft.Content, Lookup, catalog.ResourceStore.Dependency, StatusSource);
+        private string? StatusName(string id)
+        {
+            var entry = content.ResolveNative(ContentKind.Buff, id, storage.Runtime);
+            return entry.IsSuccess ? entry.Value.Name : null;
+        }
+        private WorkCompilation Compile(WorkDraft draft) => WorkCompiler.Compile(draft.Kind, draft.Content, Lookup,
+            catalog.ResourceStore.Dependency, StatusSource, StatusName);
 
         private Result<Unit> CheckDraft(SessionAccess access, WorkDraft draft)
         {

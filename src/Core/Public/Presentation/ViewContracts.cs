@@ -8,7 +8,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Presentation
 {
     public enum ViewSurface { Menu, Settings, BattleHud, Codex, Overlay, Lobby, BattleRewards, RewardChoice, Shop, Vault, Rest, Map, MapTopBar, SettingsPage, SettingsDetail, FloatingDetail }
-    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap, Diagram, Prefab, SettingsColumns, Search, ConfirmedInput, SplitColumns, NativePortrait }
+    public enum ComponentKind { Column, Row, Text, Button, Input, Progress, Image, Scroll, Audio, Hidden, PixelCanvas, Slider, Bitmap, Diagram, Prefab, SettingsColumns, Search, ConfirmedInput, SplitColumns, NativePortrait, CardPreview }
 
     /// <summary>Unity-style normalized anchors and pixel offsets in the requested native or custom container.</summary>
     public readonly struct ViewRect
@@ -150,6 +150,9 @@ namespace Aura.Core.Api.Presentation
         public IReadOnlyList<ViewComponent> Children { get; }
         public PixelCanvas? Pixels { get; }
         public ViewBitmap? Bitmap { get; }
+        public CardProof? Card { get; }
+        public ViewComponent(string key,CardProof card)
+            : this(key,ComponentKind.CardPreview,card.Name,enabled:false) => Card = card;
         public ViewDiagram? Diagram { get; }
         public ViewComponent(string key,ComponentKind kind,string text="",IEnumerable<ViewComponent>? children=null,
             bool enabled=true,double fraction=0,string resource="",string? accessibleName=null)
@@ -168,6 +171,37 @@ namespace Aura.Core.Api.Presentation
 
     public enum PixelCanvasGesture { Brush, Point, Move }
 
+    /// <summary>
+    /// A visual camera owned by one editor. Reuse it across redraws, never across authors.
+    /// Pan is measured in fitted image widths/heights from the center, positive to the right and up.
+    /// Changes to the camera do not edit pixels or create undo steps.
+    /// </summary>
+    public sealed class PixelCanvasViewport
+    {
+        public bool ShowGrid { get; set; } = true;
+        public double Zoom { get; private set; } = 1;
+        public double PanX { get; private set; }
+        public double PanY { get; private set; }
+
+        public void Reset() => Restore(1,0,0);
+        public void Restore(double zoom,double panX,double panY)
+        {
+            Zoom = double.IsFinite(zoom) ? Math.Clamp(zoom,.5,8) : 1;
+            // Always leave part of the image within reach, even in a narrow, resized viewport.
+            double extent = Zoom*.5;
+            PanX = double.IsFinite(panX) ? Math.Clamp(panX,-extent,extent) : 0;
+            PanY = double.IsFinite(panY) ? Math.Clamp(panY,-extent,extent) : 0;
+        }
+        public void ZoomBy(int steps) => ZoomAt(steps,0,0);
+        internal void ZoomAt(double steps,double x,double y)
+        {
+            if (!double.IsFinite(steps)) return;
+            double zoom = Math.Clamp(Zoom*Math.Pow(1.2,steps),.5,8);
+            double ratio = zoom/Zoom;
+            Restore(zoom,x-(x-PanX)*ratio,y-(y-PanY)*ratio);
+        }
+    }
+
     /// <summary>Top-left row-major RGBA. A completed brush stroke sends comma-separated pixel indices, Point sends the first touched index, and Move sends a signed column,row delta.</summary>
     public sealed class PixelCanvas
     {
@@ -176,11 +210,16 @@ namespace Aura.Core.Api.Presentation
         public IReadOnlyList<byte> Rgba { get; }
         public uint BrushRgba { get; }
         public PixelCanvasGesture Gesture { get; }
+        /// <summary>Opt in to the checkerboard, grid and navigable drawing surface.</summary>
+        public PixelCanvasViewport? Viewport { get; }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba)
             : this(width, height, rgba, brushRgba, PixelCanvasGesture.Brush) { }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture)
+            : this(width, height, rgba, brushRgba, gesture, null) { }
+        public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture, PixelCanvasViewport? viewport)
         {
             Gesture = gesture;
+            Viewport = viewport;
             if (width < 1 || width > 256 || height < 1 || height > 256 || rgba == null || rgba.Length != width * height * 4)
                 throw new ArgumentException("A 1–256 pixel RGBA canvas is required.");
             Width = width; Height = height; Rgba = Array.AsReadOnly((byte[])rgba.Clone()); BrushRgba = brushRgba;
