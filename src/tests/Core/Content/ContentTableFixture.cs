@@ -42,6 +42,7 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
     private readonly bool readPublishedTables;
     private readonly HashSet<(ContentKind Kind,string Id)> publishedRows=new();
     internal readonly Dictionary<string,string> Careers=new(StringComparer.Ordinal);
+    internal readonly Dictionary<string,string> CareerImages=new(StringComparer.Ordinal);
     internal ContentTableFixture(bool readPublishedTables = false) => this.readPublishedTables = readPublishedTables;
     internal readonly Dictionary<string,IReadOnlyDictionary<string,string>> Live = new Dictionary<string,IReadOnlyDictionary<string,string>>();
     internal bool RejectNext { get; set; }
@@ -54,7 +55,9 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
         foreach(var role in Careers)
         {
             publishedRows.Add((ContentKind.Career,role.Key));
-            yield return new NativeDefinition(ContentKind.Career,role.Key,ContentSource.Game,"Game",Fields("Id",role.Key,"Name",role.Value));
+            var data=Fields("Id",role.Key,"Name",role.Value);
+            if(CareerImages.TryGetValue(role.Key,out var image))data["CareerImage"]=image;
+            yield return new NativeDefinition(ContentKind.Career,role.Key,ContentSource.Game,"Game",data);
         }
         var baseFields=Fields("Id","card_3","Name","原名","Name_en","Original","Name_ja","","Description","第一行\\n第二行","Rarity","1","Type","技能牌","Icon","OldArt");
         Live["card_3"]=baseFields; yield return new NativeDefinition(ContentKind.Card,"card_3",ContentSource.Game,"Game",baseFields);

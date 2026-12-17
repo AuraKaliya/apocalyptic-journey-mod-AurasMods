@@ -55,9 +55,22 @@ internal sealed partial class UnityViewHost
         if(!cell.activeSelf)return;
         var size=cell.GetComponent<LayoutElement>()??cell.AddComponent<LayoutElement>();
         size.layoutPriority=3;
+        if(data.Resource=="tool.restore")
+        {
+            size.flexibleWidth=0;size.minWidth=size.preferredWidth=40;
+            size.minHeight=size.preferredHeight=40;
+            return;
+        }
+        if(data.Resource=="gui.stepper")
+        {
+            size.flexibleWidth=0;
+            size.minWidth=size.preferredWidth=data.Children.Count==4?324:216;
+            return;
+        }
         size.minWidth=index==0?0:data.ActionRole==GuiActionRole.Switch?108:80;
         size.preferredWidth=size.minWidth;
         size.flexibleWidth=index==0?3:1;
+        DetailLayout.AlignField(size,index,data.Resource=="settings.segments");
     }
     private void ReleaseSettingsIcons()=>settingsIcons.Dispose();
     private void SetSettingsFocus()
@@ -82,11 +95,12 @@ internal sealed partial class UnityViewHost
         (node.Resource=="settings.category"||node.Resource.StartsWith("settings.category/",StringComparison.Ordinal));
     private void BindSearch(Widget widget,TMP_InputField input,GameObject viewport,ViewTheme theme,CommonControls.Parts? parts)
     {
-        AddSettingsIcon(input.gameObject,"search",widget,parts?.Icon);
+        if(parts==null||common.Theme==null)AddSettingsIcon(input.gameObject,"search",widget,parts?.Icon);
         var hint=parts?.Hint?.gameObject??Node("Placeholder",viewport.transform);
         Stretch(hint);Text(hint,widget.Data.AccessibleName,theme,false);
         input.placeholder=hint.GetComponent<TMP_Text>();
         input.placeholder.color=new Color(.72f,.68f,.72f);
+        hint.GetComponent<TMP_Text>().fontSize=24;
         var clear=parts?.Clear;
         var button=clear?.Root.gameObject??Node("Clear",input.transform);
         Rect(button,new ViewRect(1,.5f,1,.5f,-46,-21,-4,21));
@@ -94,7 +108,8 @@ internal sealed partial class UnityViewHost
         Text(caption,"×",theme,true);
         var text=caption.GetComponent<TMP_Text>();text.fontSize=28;text.margin=Vector4.zero;
         var hit=clear?.Background??button.AddComponent<Image>();hit.color=Color.clear;
-        var action=button.AddComponent<BoundButton>();action.targetGraphic=text;action.Generation=()=>widget.Binding.Context.Generation;
+        if(clear!=null)common.Theme?.Bind(hit,ControlFace.Clear);
+        var action=button.AddComponent<BoundButton>();action.targetGraphic=hit.GetComponent<CommonSkin>()!=null?hit:text;action.Generation=()=>widget.Binding.Context.Generation;
         FocusTint(action);
         var feedback=ControlFeedback.Mount(action,clear?.Focus,log:log);
         feedback.Refresh();
@@ -107,8 +122,10 @@ internal sealed partial class UnityViewHost
         };
         void ShowClear(string value)
         {
+            bool show=value.Length!=0&&widget.Data.Enabled;
+            if(button.activeSelf!=show)navigationRoot=null;
             action.interactable=widget.Data.Enabled;
-            button.SetActive(value.Length!=0&&widget.Data.Enabled);
+            button.SetActive(show);
         }
         widget.SearchState=ShowClear;
         ShowClear(input.text);
@@ -129,11 +146,23 @@ internal sealed partial class UnityViewHost
         var reset=common.Create(CommonBindings.TextButton.Asset,input.transform,t=>new CommonBindings.TextButton(t));
         var apply=accept?.Root.gameObject??Node("Confirm",input.transform);
         var cancel=reset?.Root.gameObject??Node("Cancel",input.transform);
+        var step=input.transform.parent.GetComponent<DetailStepper>();
         void SetEditing(bool editing)
         {
+            if(!input||!apply||!cancel)return;
+            // The field keeps its width but its neighbours change. Refresh explicit
+            // navigation on entry and exit, not on every character typed.
+            if(apply.activeSelf!=editing||cancel.activeSelf!=editing)navigationRoot=null;
             apply.SetActive(editing);cancel.SetActive(editing);
-            ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-84:-9,0);
+            if(step!=null)
+            {
+                step.Edit((RectTransform)input.transform,(RectTransform)viewport.transform,editing);
+                input.GetComponent<StepLimitDisplay>()?.Edit(editing);
+            }
+            else ((RectTransform)viewport.transform).offsetMax=new Vector2(editing?-84:-9,0);
         }
+        widget.EndDraft=()=>SetEditing(false);
+        var draft=widget.Draft=new DraftInput(widget.Data.Text);
         void Reset(){input.SetTextWithoutNotify(widget.Data.Text);SetEditing(false);}
         void Submit(string value)
         {
@@ -142,14 +171,18 @@ internal sealed partial class UnityViewHost
             {
                 var result=views.Input(widget.Binding,widget.Data.Key,value);Result(result);
                 if(!result.IsSuccess){Reset();return;}
+                draft.Accept(value);
             }
             SetEditing(false);
         }
         void SmallButton(GameObject obj,CommonBindings.TextButton? slot,int right,string caption,Action click)
         {
-            Rect(obj,new ViewRect(1,0,1,1,right-40,2,right,-2));
+            if(step!=null)DetailStepper.AnchorDraft((RectTransform)obj.transform,obj==apply);
+            else Rect(obj,new ViewRect(1,0,1,1,right-40,2,right,-2));
             var graphic=slot?.Background??obj.AddComponent<Image>();
-            ButtonSurface(graphic,slot==accept,false,slot?.Focus);
+            if(step!=null&&slot!=null&&common.Theme!=null)
+                common.Theme.Bind(graphic,obj==apply?ControlFace.AcceptEdit:ControlFace.CancelEdit);
+            else ButtonSurface(graphic,obj==apply,false,slot?.Focus);
             var button=obj.AddComponent<BoundButton>();button.targetGraphic=graphic;
             button.Generation=()=>widget.Binding.Context.Generation;
             FocusTint(button);
@@ -194,18 +227,20 @@ internal sealed partial class UnityViewHost
 internal sealed class SettingsListPosition : MonoBehaviour
 {
     private ScrollRect scroll=null!;
-    private NativeSettingsTab session=null!;
+    private NativeSettingsTab? session;
     private long generation;
     private string key="",target="";
     private float restore;
     internal Func<bool>? CanFocus;
-    internal void Bind(NativeSettingsTab host,ScrollRect list,string identity)
+    internal void Bind(NativeSettingsTab? host,ScrollRect list,string identity)
     {
-        session=host;scroll=list;key=identity;generation=host.Session;
+        session=host;scroll=list;key=identity;
+        if(host==null){restore=1;return;}
+        generation=host.Session;
         restore=host.ScrollPositions.TryGetValue(key,out var saved)?saved:1;
         scroll.onValueChanged.AddListener(_=>{
-            if(!enabled&&generation==session.Session&&gameObject.activeInHierarchy)
-                session.ScrollPositions[key]=scroll.verticalNormalizedPosition;
+            if(!enabled&&generation==host.Session&&gameObject.activeInHierarchy)
+                host.ScrollPositions[key]=scroll.verticalNormalizedPosition;
         });
     }
     internal void Locate(string value)
@@ -215,37 +250,25 @@ internal sealed class SettingsListPosition : MonoBehaviour
     }
     private void LateUpdate()
     {
-        if(session==null||generation!=session.Session||scroll.content==null){enabled=false;return;}
+        if(session!=null&&generation!=session.Session||scroll.content==null){enabled=false;return;}
         Canvas.ForceUpdateCanvases();
         scroll.verticalNormalizedPosition=restore;
         if(target.Length!=0)
         {
             RectTransform? row=null;
             Selectable? exact=null;
-            foreach(RectTransform child in scroll.content)
+            // Actions can live in a grid tile, a table row or an expanded card. Never
+            // move an inner list on behalf of the outer list.
+            foreach(var child in scroll.content.GetComponentsInChildren<RectTransform>())
             {
-                if(!child.gameObject.activeSelf)continue;
-                if(child.name==target){row=child;break;}
-                if(child.TryGetComponent<ToolCardSurface>(out _))
-                {
-                    // A field can be inside an expanded module. Select the requested control, not the module switch.
-                    foreach(var field in child.GetComponentsInChildren<RectTransform>())
-                    {
-                        if(field.name!=target)continue;
-                        row=field;
-                        exact=field.GetComponent<Selectable>();
-                        break;
-                    }
-                    if(row!=null)break;
-                }
-                if(!child.TryGetComponent<AdaptiveSettingsRow>(out _))continue;
-                foreach(RectTransform cell in child)
-                {
-                    if(cell.name!=target||!cell.gameObject.activeSelf||!cell.TryGetComponent<Selectable>(out var match))continue;
-                    row=child;exact=match;break;
-                }
-                if(row!=null)break;
+                if(child==scroll.content||child.name!=target||child.GetComponentInParent<ScrollRect>()!=scroll)continue;
+                row=child;
+                exact=child.GetComponent<Selectable>();
+                break;
             }
+            if(row==null&&scroll.GetComponentInParent<DetailLayout>() is {} frame)
+                exact=frame.GetComponentsInChildren<Selectable>().FirstOrDefault(c=>c.name==target&&
+                    !c.GetComponentInParent<ScrollRect>()&&c.IsInteractable());
             if(row!=null)
             {
                 var viewport=scroll.viewport;
@@ -253,13 +276,17 @@ internal sealed class SettingsListPosition : MonoBehaviour
                 var center=viewport.InverseTransformPoint(row.TransformPoint(row.rect.center));
                 if(height>0&&(center.y-row.rect.height*.5f<viewport.rect.yMin||center.y+row.rect.height*.5f>viewport.rect.yMax))
                     scroll.verticalNormalizedPosition=Mathf.Clamp01(restore+(center.y-viewport.rect.center.y)/height);
-                var control=exact!=null&&exact.IsInteractable()?exact:row.GetComponentsInChildren<Selectable>().FirstOrDefault(c=>c.IsInteractable());
+            }
+            if(row!=null||exact!=null)
+            {
+                var control=exact!=null&&exact.IsInteractable()?exact:row?.GetComponentsInChildren<Selectable>().FirstOrDefault(c=>c.IsInteractable());
                 // A result list may scroll back to the current item after ×. Keep editing in the live field.
                 var selected=EventSystem.current?.currentSelectedGameObject;
                 bool editing=selected!=null&&selected.activeInHierarchy&&selected.TryGetComponent<TMP_InputField>(out var input)&&input.IsInteractable();
                 if(!editing&&control!=null&&CanFocus?.Invoke()==true)EventSystem.current?.SetSelectedGameObject(control.gameObject);
             }
         }
-        enabled=false;session.ScrollPositions[key]=scroll.verticalNormalizedPosition;
+        enabled=false;
+        if(session!=null)session.ScrollPositions[key]=scroll.verticalNormalizedPosition;
     }
 }

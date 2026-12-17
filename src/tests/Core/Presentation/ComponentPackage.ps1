@@ -42,8 +42,44 @@ foreach($part in $manifest.components){
     }
     if(!$slots.Contains('Root') -or !$slots.Contains('Size')){throw "Missing layout slot in $id"}
 }
-$expected='Label','Row','Column','Scroll','TextButton','ToggleButton','InputField','ConfirmDialog','ChoiceDialog','Switch','Tab','Segment','SearchBox','Heading','Section'
+$expected='Label','Row','Column','Scroll','TextButton','ToggleButton','InputField','ConfirmDialog','ChoiceDialog','Switch','Tab','Segment','SearchBox','Heading','Section','ControlTheme'
 if(!$ids.SetEquals([string[]]$expected)){throw 'Component library coverage mismatch'}
+$artFile="$common/Masters/Common/ArtSheet.json"
+$sheet=[IO.File]::ReadAllText($artFile).Replace("`r`n","`n")
+$cards=Get-Content "$common/Masters/ToolCards/ArtSheet.json" -Raw | ConvertFrom-Json
+$cardParts=@($cards.parts | Where-Object owner -ceq 'Core')
+$windowParts=@((Get-Content "$common/Masters/DetailWindows/ArtSheet.json" -Raw | ConvertFrom-Json).parts)
+if(!$windowParts.Count -or ($windowParts | Where-Object owner -cne 'Core')){throw 'Missing Core detail art'}
+$emblems=@($cards.parts | Where-Object owner -ceq 'AuraTools')
+$rows=@(($cardParts+$windowParts) | ForEach-Object {"$($_.id)|$($_.file)|$($_.mode)|$($_.sha256)|$($_.width)x$($_.height)|$($_.design -join ',')|$($_.border -join ',')"})
+$artHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($sheet+"`n"+($rows -join "`n")))).ToLowerInvariant()
+if(!$generated.Contains("Control artwork SHA-256: $artHash")){throw 'Rebuild Common after changing the control art sheet'}
+$art=$sheet|ConvertFrom-Json
+$theme=$manifest.components|Where-Object id -CEQ 'ControlTheme'
+$slots=@($theme.slots|Where-Object type -CEQ Image)
+$parts=@($art.parts)+$cardParts+$windowParts
+if($art.owner -cne 'Core' -or $art.theme -cne 'Common' -or ($slots.name -join ',') -cne ($parts.id -join ',')){throw 'Control theme slots do not match the art sheet'}
+if($emblems.Count -eq 0 -or $emblems.Count+$cardParts.Count -ne $cards.parts.Count){throw 'Unexpected tool card art owner'}
+$bindings=Get-Content "$root/src/Mods/AuraTools/Presentation/BundledGuiIcons.cs" -Raw
+$emblemKeys=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach($part in $emblems){
+    if($part.binding -cnotmatch '^AuraTools/Gui\.([a-z0-9-]+)$' -or $part.file -cne "Icons/$($part.id).png"){throw "Invalid tool emblem $($part.id)"}
+    $key=$Matches[1]
+    $asset="$project/Assets/AuraTools/GUI/Icons/$key.png"
+    if(!$emblemKeys.Add($key) -or !(Test-Path "$asset.meta") -or !$bindings.Contains('("'+$key+'","'+$part.sha256+'")') -or (Test-Path "$root/dist/Terrias/Resources/GUI/Icons/$key.png")){throw "Invalid emblem registration $key"}
+    foreach($file in "$root/src/resource/AuraTools/GUI/Sources/ToolCards/$($part.file)",$asset,"$root/dist/AuraTools/Resources/GUI/Icons/$key.png"){
+        if((Get-FileHash -LiteralPath $file).Hash -ne $part.sha256){throw "Stale emblem $file"}
+    }
+}
+foreach($part in $parts){
+    if($part.file -cnotmatch '^[A-Z][A-Za-z]+/[A-Z][A-Za-z0-9]+\.png$' -or [IO.Path]::GetFileNameWithoutExtension($part.file) -cne $part.id){throw "Invalid control artwork $($part.id)"}
+    $family=if($cardParts.id -ccontains $part.id){'ToolCards'}elseif($windowParts.id -ccontains $part.id){'DetailWindows'}else{'Common'}
+    $source="$common/Sources/$family/$($part.file)"
+    $sprite="$project/Assets/Core/GUI/Common/$($part.file.Replace('/','/Sprites/'))"
+    if(!(Test-Path -LiteralPath "$sprite.meta") -or (Get-FileHash -LiteralPath $source).Hash -ne $part.sha256 -or (Get-FileHash -LiteralPath $sprite).Hash -ne $part.sha256){
+        throw "Missing or stale control artwork $($part.id)"
+    }
+}
 foreach($item in Get-ChildItem -LiteralPath "$project/Assets/Core/GUI/Common" -Recurse -Filter '*.prefab'){
     $asset=[IO.Path]::GetRelativePath($project,$item.FullName).Replace('\','/')
     if(!$paths.Contains($asset)){throw "Undeclared common prefab $asset"}
@@ -65,7 +101,7 @@ foreach($product in 'Terrias','AuraTools'){
         throw "$product must include the pinned common bundle exactly once"
     }
     foreach($asset in Get-ChildItem -LiteralPath "$package/Resources/GUI" -Recurse -File){
-        if($asset.Extension -in '.meta','.prefab','.unity','.cs','.psd' -or $asset.Name -in 'Common.json','CorePresets.png','CoreCommon.png','CoreDialogs.png','CoreSettings.png'){
+        if($asset.Extension -in '.meta','.prefab','.unity','.cs','.psd','.svg' -or $asset.Name -in 'Common.json','ArtSheet.json','CorePresets.png','CoreCommon.png','CoreDialogs.png','CoreSettings.png'){
             throw "Source or preview in $product package: $asset"
         }
     }

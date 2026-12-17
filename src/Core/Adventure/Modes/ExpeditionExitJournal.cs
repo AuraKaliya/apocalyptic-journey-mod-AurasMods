@@ -101,7 +101,7 @@ namespace Aura.Core.Adventure.Modes
         private void RegisterHistory()
         {
             var view=views.RegisterView(new ViewDefinition("ExpeditionExitHistory","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.15f,.88f,.86f)),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"),ctx=>
+                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"),ctx=>
             {
                 if(!historyOpen)return Hidden();
                 var entries=world.RecentExpeditionExitEntries();
@@ -127,7 +127,7 @@ namespace Aura.Core.Adventure.Modes
                 var header=new ViewComponent("Header",ComponentKind.Column,children:headerNodes);
                 var body=GuiControls.List("Body",bodyNodes);
                 var footer=GuiControls.Row("Footer",GuiControls.Action("Refresh","刷新"),GuiControls.Primary("Close","关闭"));
-                return GuiControls.Workspace("ExitHistory",header,body,footer);
+                return GuiControls.Detail("ExitHistory",GuiDetailLayout.Records,header,body,footer);
             },(ctx,action)=>
             {
                 if(action.Key=="Refresh")return views.Refresh(history!);

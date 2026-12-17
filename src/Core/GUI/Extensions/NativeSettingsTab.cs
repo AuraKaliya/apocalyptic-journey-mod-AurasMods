@@ -30,12 +30,11 @@ internal sealed class NativeSettingsTab : IDisposable
     private WindowManager.WindowItem? item;
     private NativeSlotButton? button;
     private SettingsSessionSignal? signal;
-    private RectTransform? page,detail;
+    private RectTransform? page;
     private bool selected,reopen,reported;
     internal readonly Dictionary<string,float> ScrollPositions=new(StringComparer.Ordinal);
     internal long Session {get;private set;}
     internal Transform? Page=>selected&&page!=null&&page.gameObject.activeInHierarchy?page:null;
-    internal Transform? Detail=>Page!=null?detail:null;
     internal NativeSettingsTab(GuiNavigation navigation,Action<Result<Unit>> submit,Action<string> log)
     {this.navigation=navigation;this.submit=submit;this.log=log;}
 
@@ -64,10 +63,6 @@ internal sealed class NativeSettingsTab : IDisposable
                 page.anchorMin=Vector2.zero;page.anchorMax=Vector2.one;page.offsetMin=page.offsetMax=Vector2.zero;
                 root.AddComponent<CanvasGroup>();var animator=root.AddComponent<Animator>();
                 animator.runtimeAnimatorController=animation.runtimeAnimatorController;animator.updateMode=animation.updateMode;
-                var detailSlot=new GameObject("ToolDetail",typeof(RectTransform));detailSlot.layer=root.layer;
-                detail=(RectTransform)detailSlot.transform;detail.SetParent(page,false);
-                detail.anchorMin=new Vector2(.28f,.022f);detail.anchorMax=new Vector2(.982f,.835f);
-                detail.offsetMin=detail.offsetMax=Vector2.zero;
                 var source=(RectTransform)template.transform;
                 button=NativeSlotButton.Create(source,source.parent,"SettingsTab",navigation.TitleIn(Globals.Language??"zh-CN"),null,true);
                 var rect=(RectTransform)button.transform;
@@ -124,6 +119,6 @@ internal sealed class NativeSettingsTab : IDisposable
         if(oldSignal!=null&&oldManager!=null&&oldItem!=null&&!oldManager.gameObject.activeInHierarchy)
             oldSignal.DeferredRemoval=Remove;
         else Remove();
-        item=null;manager=null;owner=null;page=detail=null;button=null;signal=null;reopen=false;
+        item=null;manager=null;owner=null;page=null;button=null;signal=null;reopen=false;
     }
 }

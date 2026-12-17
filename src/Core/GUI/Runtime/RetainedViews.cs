@@ -20,6 +20,7 @@ internal sealed partial class UnityViewHost
         internal Transform Content;
         internal bool Retired;
         internal DraftInput? Draft;
+        internal Action? EndDraft;
         internal Action<bool>? Toggle;
         internal Action<string>? SearchState;
         internal ViewMedia? Media;
@@ -45,11 +46,14 @@ internal sealed partial class UnityViewHost
     private static bool Compatible(Widget existing,ViewComponent next)
     {
         var old=existing.Data;
-        if(existing.Object==null||old.Kind!=next.Kind||(old.Hover==null)!=(next.Hover==null))return false;
+        static bool HasSheet(ViewComponent body)=>body.Children.Count>0&&body.Children[0].Resource=="detail.sheet";
+        if(old.DetailLayout.HasValue&&next.DetailLayout.HasValue&&
+           (old.Children[1].Kind!=next.Children[1].Kind||HasSheet(old.Children[1])!=HasSheet(next.Children[1])))return false;
+        if(existing.Object==null||old.Kind!=next.Kind||old.DetailLayout!=next.DetailLayout||old.GridColumns!=next.GridColumns||old.GridMinimum!=next.GridMinimum||(old.Hover==null)!=(next.Hover==null))return false;
         return next.Kind switch
         {
             ComponentKind.Row or ComponentKind.Column or ComponentKind.Text or ComponentKind.Search=>old.Resource==next.Resource,
-            ComponentKind.Button=>old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&
+            ComponentKind.Button=>old.ControlSlot==next.ControlSlot&&old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&
                 old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
             ComponentKind.Prefab=>old.Template?.Registration==next.Template?.Registration&&old.Values.SequenceEqual(next.Values)&&old.Text==next.Text,
             ComponentKind.Image=>old.Resource==next.Resource&&old.Text==next.Text,
@@ -60,6 +64,7 @@ internal sealed partial class UnityViewHost
             // Retire an edited field before it can submit yesterday's value against a newer snapshot.
             ComponentKind.Input or ComponentKind.ConfirmedInput=>old.Enabled==next.Enabled &&
                 (!(existing.Draft?.Changed(next.Text)??(old.Text!=next.Text))||!existing.Object.GetComponent<TMP_InputField>().isFocused),
+            ComponentKind.SplitColumns=>old.Resource==next.Resource&&old.Fraction==next.Fraction,
             ComponentKind.CardPreview=>Equals(old.Card,next.Card),
             ComponentKind.Bitmap=>ReferenceEquals(old.Bitmap,next.Bitmap),
             ComponentKind.PixelCanvas=>false,
@@ -99,6 +104,9 @@ internal sealed partial class UnityViewHost
                 changed++;
             }
             var go=w.Object;
+            if(node.Resource=="tool.card")go.GetComponent<ToolCardSurface>()?.SetOpen(node.Children.Count>1);
+            if(node.DetailLayout.HasValue&&go.TryGetComponent<DetailLayout>(out var detail))
+                DetailSurface.ReturnHint(detail,node.DetailBackText??new Api.GUI.GuiText("返回","返回","Back","戻る").Resolve(views.Language));
             if(node.Hover!=null&&!ReferenceEquals(old.Hover,node.Hover))
                 go.GetComponent<HoverTableAnchor>().Bind(node.Hover);
             if(go.transform.GetSiblingIndex()!=index){go.transform.SetSiblingIndex(index);navigationChanged=true;}
@@ -109,11 +117,11 @@ internal sealed partial class UnityViewHost
                 if(node.Kind==ComponentKind.Button&&StudioLayout.IsCommand(go.transform.parent))
                     StudioLayout.Availability(go,node.Enabled&&!node.Waiting);
                 if(old.Selected!=node.Selected)w.Toggle?.Invoke(node.Selected);
-                if(old.Waiting!=node.Waiting&&node.ActionRole is Api.GUI.GuiActionRole.Standard or
+                if(old.Waiting!=node.Waiting&&!go.TryGetComponent<CommonSkin>(out _)&&node.ActionRole is Api.GUI.GuiActionRole.Standard or
                     Api.GUI.GuiActionRole.Primary or Api.GUI.GuiActionRole.Danger or Api.GUI.GuiActionRole.Choice)
                 {
                     var caption=go.GetComponentInChildren<TMP_Text>(true);
-                    if(caption!=null)caption.margin=new Vector4(caption.margin.x,3,node.Waiting?30:12,3);
+                    if(caption!=null)caption.margin=new Vector4(caption.margin.x,3,node.Waiting?40:caption.margin.x,3);
                 }
                 changed++;navigationChanged=true;
             }
@@ -135,10 +143,14 @@ internal sealed partial class UnityViewHost
                     {
                         field.SetTextWithoutNotify(node.Text);
                         w.Draft?.Accept(node.Text);
+                        w.EndDraft?.Invoke();
                     }
                 }
                 else if(node.Kind is ComponentKind.Button or ComponentKind.Text or ComponentKind.Progress)
+                {
                     go.GetComponentInChildren<TMP_Text>(true).text=node.Text;
+                    go.GetComponent<CommonSkin>()?.UpdateTitle();
+                }
                 if(node.Kind is ComponentKind.Button or ComponentKind.Text)
                     LayoutRebuilder.MarkLayoutForRebuild((RectTransform)go.transform);
                 changed++;
@@ -153,18 +165,20 @@ internal sealed partial class UnityViewHost
             }
             if(node.Kind==ComponentKind.Scroll&&old.Resource!=node.Resource)
                 go.GetComponent<SettingsListPosition>()?.Locate(node.Resource);
+            int first=w.Content.childCount>0&&w.Content.GetChild(0).name is "WindowFrame" or "Branch" or "FieldLine"?1:0;
             for(int i=0;i<node.Children.Count;i++)
             {
-                var child=node.Children[i];Visit(child,w.Content,i);
-                if(node.Kind==ComponentKind.SplitColumns)PlaceSplitColumn(tree.Widgets[child.Key].Object,i);
+                var child=node.Children[i];Visit(child,w.Content,i+first);
+                if(node.Kind==ComponentKind.SplitColumns&&node.Resource!="gui.detail-split")PlaceSplitColumn(tree.Widgets[child.Key].Object,i);
                 else if(node.Kind==ComponentKind.SettingsColumns)PlaceSettingsColumn(tree.Widgets[child.Key].Object,i);
-                else SizePanelChild(node,tree.Widgets[child.Key].Object,child,i);
+                else ApplyCell(node,tree.Widgets[child.Key].Object,child,i);
             }
         }
         // Settings actions include a revision in their key. Preserve focus on the same field,
         // but never transfer its pointer press or the right to submit the old revision.
         var selected=SelectedObject;
-        var focused=next.View.Definition.Mount.Surface==ViewSurface.SettingsPage&&modal==null&&!overlayOwnsInput&&
+        bool CanRestore()=>modal==null&&(!overlayOwnsInput||overlayFocus==tree.Root);
+        var focused=next.View.Definition.Mount.Surface==ViewSurface.SettingsPage&&CanRestore()&&
             selected!=null&&selected.transform.IsChildOf(tree.Root.transform)&&
             previous.TryGetValue(selected.name,out var active)&&active.Object==selected&&active.Data.Kind==ComponentKind.Button
             ?active:null;
@@ -175,7 +189,7 @@ internal sealed partial class UnityViewHost
             foreach(var lost in previous.Values)
             {
                 if(lost.Object==null||lost.Data.Kind!=ComponentKind.Button||lost.Object.transform.parent is not {} row||
-                    !row.TryGetComponent<AdaptiveSettingsRow>(out _)||
+                    row.GetComponentInParent<AdaptiveSettingsRow>()==null||
                     (lost!=focused&&lost.Data.ActionRole!=Api.GUI.GuiActionRole.Switch))continue;
                 foreach(Transform cell in row)
                 {
@@ -193,7 +207,7 @@ internal sealed partial class UnityViewHost
             foreach(var lost in previous.Values)
             {
                 if(lost.Data.Kind==ComponentKind.ConfirmedInput&&lost.Object!=null&&lost.Object.GetComponent<TMP_InputField>() is {} edit&&
-                    edit.text!=lost.Data.Text&&lost.Data.Key.LastIndexOf('@') is int at&&at>0&&
+                    edit.text!=lost.Data.Text&&lost.Draft?.Changed(edit.text)!=false&&lost.Data.Key.LastIndexOf('@') is int at&&at>0&&
                     next.Components.Keys.Any(key=>key.StartsWith(lost.Data.Key.Substring(0,at+1),StringComparison.Ordinal)))
                     ShowNotice(new Api.GUI.GuiText("设置或作用域已更新，请重新确认。","設定或範圍已更新，請重新確認。",
                         "Settings changed. Please confirm again.","設定が変わりました。もう一度確認してください。").Resolve(next.Context.Language));
@@ -210,7 +224,7 @@ internal sealed partial class UnityViewHost
             if(lost.Object==null)continue;
             lost.Object.SetActive(false);Destroy(lost.Object);retired++;
         }
-        if(restore!=null&&restore.activeInHierarchy&&modal==null&&!overlayOwnsInput)
+        if(restore!=null&&restore.activeInHierarchy&&CanRestore())
             EventSystem.current?.SetSelectedGameObject(restore);
         if(navigationChanged||retired>0)navigationRoot=null;
         if(retired>0||created>0)
@@ -268,10 +282,16 @@ internal sealed partial class UnityViewHost
         foreach(var widget in top.Widgets.Values)
             if(widget.Diagram!=null&&widget.Diagram.CancelActiveGesture()||
                 widget.Pixels!=null&&widget.Pixels.CancelActiveGesture())return;
-        var keys=top.Definition.BackKey is string key?new[]{key}:new[]{"Back","Close","close","CloseLibrary","Cancel"};
-        foreach(var name in keys)
-            if(top.Instance.Components.TryGetValue(name,out var target)&&target.Enabled&&!target.Waiting&&target.Kind==ComponentKind.Button)
-            {Result(views.Input(top.Instance,name));return;}
+        if(top.Definition.Mount.Surface==ViewSurface.FloatingDetail&&top.Instance.Root.DetailBackKey==null)
+        {FloatingBack();return;}
+        var target=ViewHost.BackControl(top.Instance.Root,top.Definition.BackKey,top.Instance.Components);
+        if(target==null||!target.Enabled||target.Waiting)return;
+        if(target.Kind==ComponentKind.Search)
+        {
+            if(top.Widgets.TryGetValue(target.Key,out var search))search.Object.GetComponent<PendingSearch>()?.Cancel();
+            Result(views.Input(top.Instance,target.Key,""));
+        }
+        else Result(views.Input(top.Instance,target.Key));
     }
 }
 

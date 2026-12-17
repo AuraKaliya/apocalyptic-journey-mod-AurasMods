@@ -43,7 +43,7 @@ namespace AuraTools.Presentation
         {
             if(simulations is not ISimulationSamplesApi)return Result<Unit>.Success(Unit.Value);
             var archive=views.RegisterView(new ViewDefinition("SimulationSamples","2",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.19f,.14f,.81f,.86f)),capturesInput:true),RenderLibrary,ClickLibrary);
+                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),capturesInput:true),RenderLibrary,ClickLibrary);
             if(!archive.IsSuccess)return Result<Unit>.Failure(archive.Error);
             samplePanel=archive.Value;
             var watch=lifetime.Observe(()=>{Clear();views.Refresh(samplePanel);});
@@ -173,8 +173,8 @@ namespace AuraTools.Presentation
             footerItems.Add(GuiControls.Action("Reset", "从样本起点重算"));
             footerItems.Add(GuiControls.Action("Close", "返回样本列表"));
 
-            return GuiControls.Workspace("PreviewWorkspace", header,
-                GuiControls.SplitColumns("PreviewSplit", GuiControls.List("PreviewLeft", leftItems), GuiControls.List("PreviewRight", rightItems)),
+            return GuiControls.Detail("PreviewWorkspace",GuiDetailLayout.Editor, header,
+                GuiControls.DetailSplit("PreviewSplit", GuiControls.List("PreviewLeft", leftItems), GuiControls.List("PreviewRight", rightItems)),
                 GuiControls.Row("PreviewFooter", footerItems.ToArray()));
         }
 
@@ -231,7 +231,7 @@ namespace AuraTools.Presentation
                 var capFooter = GuiControls.Row("CaptureFooter",
                     GuiControls.Primary("SaveSample", "保存当前实况"),
                     GuiControls.Action("CloseLibrary", "取消"));
-                return GuiControls.Workspace("CaptureWorkspace", capHeader, GuiControls.List("CaptureBody", capBodyItems), capFooter);
+                return GuiControls.Detail("CaptureWorkspace",GuiDetailLayout.Form, capHeader, GuiControls.List("CaptureBody", capBodyItems), capFooter);
             }
             if (selectedSample.Length > 0) return Render(ctx);
             int keySeq = 0;
@@ -240,8 +240,8 @@ namespace AuraTools.Presentation
 
             var libHeader = new ViewComponent("LibraryHeader", ComponentKind.Column, children: new[]
             {
-                GuiControls.Heading("LibraryTitle", "实况样本库"),
-                Text("选择一个已保存的战斗实况样本以开始试算")
+                GuiControls.DetailHeader("LibraryBar",GuiControls.Heading("LibraryTitle", "实况样本库"),
+                    GuiControls.Action("CloseLibrary","关闭"))
             });
             var rows = new List<ViewComponent>();
             if (samples.Count == 0) rows.Add(new ViewComponent("Empty", ComponentKind.Text, "暂时没有保存的战斗样本。"));
@@ -262,8 +262,8 @@ namespace AuraTools.Presentation
             }
             var libFooterItems = new List<ViewComponent>();
             if (message.Length != 0) libFooterItems.Add(new ViewComponent("Message", ComponentKind.Text, message));
-            libFooterItems.Add(GuiControls.Action("CloseLibrary", "关闭"));
-            return GuiControls.Workspace("SampleLibraryWorkspace", libHeader, GuiControls.List("SampleLibrary", rows), GuiControls.Row("SampleLibraryFooter", libFooterItems.ToArray()));
+
+            return GuiControls.Detail("SampleLibraryWorkspace",GuiDetailLayout.Records, libHeader, GuiControls.List("SampleLibrary", rows), libFooterItems.Count==0?null:GuiControls.Row("SampleLibraryFooter", libFooterItems.ToArray()),"CloseLibrary");
         }
         private Result<Unit> ClickLibrary(ViewContext ctx, ViewAction action)
         {

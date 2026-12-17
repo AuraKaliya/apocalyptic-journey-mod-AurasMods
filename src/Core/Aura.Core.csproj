@@ -3,6 +3,10 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioLayout.cs" Link="GUI/Rendering/StudioLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DiagramPaletteStyle.cs" Link="GUI/Rendering/DiagramPaletteStyle.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/ToolCardSurface.cs" Link="GUI/Rendering/ToolCardSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailLayout.cs" Link="GUI/Rendering/DetailLayout.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailSurface.cs" Link="GUI/Rendering/DetailSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailCard.cs" Link="GUI/Rendering/DetailCard.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/CommonSkin.cs" Link="GUI/Rendering/CommonSkin.cs" />
     <Compile Remove="Public/**/*.cs;Hosting/Bootstrap/**/*.cs" />
     <EmbeddedResource Include="../resource/Core/GUI/Floating/toolbox.png;../resource/Core/GUI/Floating/claim.png" LogicalName="Aura.Core.GUI.Icons.%(Filename).png" />
     <EmbeddedResource Include="../resource/UnityProject/Assets/Core/GUI/Settings/Icons/all.png;../resource/UnityProject/Assets/Core/GUI/Settings/Icons/search.png;../resource/UnityProject/Assets/Core/GUI/Settings/Icons/settings.png" LogicalName="Aura.Core.GUI.Icons.%(Filename).png" />

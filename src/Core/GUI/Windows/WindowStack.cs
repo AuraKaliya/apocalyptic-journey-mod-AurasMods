@@ -21,7 +21,8 @@ internal sealed partial class UnityViewHost
     // Model order and sibling indices may change during a redraw. Only an actual open pushes a window.
     private void ReconcileWindows()
     {
-        bool Captures(Mounted m)=>m.Definition.Mount.Surface==ViewSurface.Overlay&&m.Definition.CapturesInput&&m.Root!=null;
+        bool Captures(Mounted m)=>m.Root!=null&&(UsesDetailWindow(m.Instance)||
+            m.Definition.Mount.Surface==ViewSurface.Overlay&&m.Definition.CapturesInput);
         var was=windows.LastOrDefault();
         var selected=SelectedObject;
         if(was!=null&&selected!=null&&mounted.TryGetValue(was.Key,out var prior)&&prior.Root!=null&&
@@ -40,6 +41,9 @@ internal sealed partial class UnityViewHost
                 inputShield.AddComponent<Image>().color=new Color(0,0,0,.28f);
             }
             var window=mounted[top.Key];
+            // Nested inspections and confirmations must keep the opaque parent backdrop.
+            inputShield.GetComponent<Image>().color=windows.Any(w=>UsesDetailWindow(mounted[w.Key].Instance))
+                ?new Color32(7,6,26,255):new Color(0,0,0,.28f);
             overlayFocus=window.Root;
             inputShield.transform.SetAsLastSibling();
             overlayFocus.transform.SetAsLastSibling();

@@ -41,12 +41,17 @@ internal sealed class AdaptiveSettingsRow : HorizontalOrVerticalLayoutGroup
     public override void CalculateLayoutInputHorizontal()
     {
         base.CalculateLayoutInputHorizontal();
-        // Advertise the single-column minimum so the parent can shrink the row.
-        CalcAlongAxis(0,true);
+        // The header can wrap. Its compact actions must first report their combined width.
+        CalcAlongAxis(0,!ToolActions);
     }
     public override void SetLayoutHorizontal()
     {
-        stacked=ToolHeader?rectTransform.rect.width<540:!ToolActions&&SettingsLayout.Stack(rectTransform.rect.width,rectChildren.Count,ResourceSelector);
+        stacked=ToolHeader
+            ?rectChildren.Count>1&&rectTransform.rect.width<padding.horizontal+spacing+240+LayoutUtility.GetPreferredWidth(rectChildren[1])
+            :!ToolActions&&SettingsLayout.Stack(rectTransform.rect.width,rectChildren.Count,ResourceSelector);
+        if(!ToolHeader&&!ToolActions&&rectChildren.Count>=2&&rectChildren[1].TryGetComponent<LayoutElement>(out var field)
+            &&field.minWidth>=216&&field.flexibleWidth==0)
+            stacked|=rectTransform.rect.width<padding.horizontal+176+field.minWidth+(rectChildren.Count>2?56:8);
         if(!stacked)CalcAlongAxis(0,false);
         SetChildrenAlongAxis(0,stacked);
     }

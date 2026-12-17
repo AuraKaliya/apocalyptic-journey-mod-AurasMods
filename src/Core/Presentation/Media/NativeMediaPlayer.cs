@@ -138,7 +138,7 @@ namespace Aura.Core.Presentation.Media
         }
         private static void Started(Live item){if(!item.Started){item.Started=true;item.StallUntil=Time.realtimeSinceStartup+14;item.Begin();}}
         internal Func<ScopeRef,string,MediaService.Asset,Image,Sprite,Action?>? MaterialPreview;
-        internal bool Play(string id,ScopeRef scope,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,Action begin,Action<bool> end)
+        internal bool Play(string id,ScopeRef scope,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,bool preview,Action begin,Action<bool> end)
         {
             if(live.ContainsKey(id)||!cache.TryGetValue(asset.Identity,out var source)||!source.Good)return false;
             var go=new GameObject("Aura.Core.Media."+slot);go.transform.SetParent(transform,false);
@@ -156,7 +156,8 @@ namespace Aura.Core.Presentation.Media
                 audio.Play();if(audio.isPlaying)Started(instance);return true;
             }
             Push(instance,"visual");
-            var overlay=go.AddComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;overlay.sortingOrder=29000;
+            var overlay=go.AddComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;
+            overlay.sortingOrder=UnityViewHost.OverlayOrder+(preview?1:0);
             var canvasGroup=go.AddComponent<CanvasGroup>();canvasGroup.interactable=false;canvasGroup.blocksRaycasts=false;
             var surface=new GameObject("Artwork",typeof(RectTransform),typeof(AspectRatioFitter));surface.transform.SetParent(go.transform,false);
             var rect=(RectTransform)surface.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;

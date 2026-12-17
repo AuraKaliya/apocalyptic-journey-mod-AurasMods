@@ -29,23 +29,15 @@ internal sealed partial class SettingsPanel
         return Button("Open/"+item.Key,label,reason.Length==0);
     }
 
-    private string Summary(string module,int count)
+    private string DescriptionOf(string module,int count)
     {
-        string Value(string field)=>menuItems.TryGetValue("field:"+field,out var item)?item.Field?.EffectiveJson?.Trim('"')??"":"";
         switch(module)
         {
             case "gameplay/start":return T("设置开局卡牌与遗物","設定開局卡牌與遺物","Choose starting cards and relics","初期カードと遺物を選ぶ");
-            case "gameplay/random":return T("随机选择职业与使魔","隨機選擇職業與使魔","Random class and familiar","職業と使い魔をランダムに選ぶ");
+            case "gameplay/random":return T("在备战时提供「？」选项。选择问号后随机决定职业或使魔。","在備戰時提供「？」選項。選擇問號後隨機決定職業或使魔。","Choose ? during preparation for a random class or familiar.","準備画面の「？」で職業や使い魔をランダムに選べます。");
             case "gameplay/cards":return T("设计效果蓝图与绘制卡面","設計效果藍圖與繪製卡面","Design effects and card art","効果の設計とカードの作画");
-            case "gameplay/refresh":
-                string limit=Value("AuraTools/Tools.RefreshLimit");
-                if(limit.Length==0)return T("刷新战斗奖励","重新整理戰鬥獎勵","Reroll combat rewards","戦闘報酬を再抽選");
-                return limit=="0"?T("战斗奖励不限刷新次数","戰鬥獎勵不限重新整理次數","Unlimited reward rerolls","戦闘報酬の再抽選は無制限"):
-                    T($"每次战斗奖励可刷新 {limit} 次",$"每次戰鬥獎勵可重新整理 {limit} 次",$"Rerolls per battle reward · {limit}",$"戦闘報酬の再抽選は {limit} 回");
-            case "gameplay/meal":
-                string meals=Value("AuraTools/Tools.FeastLimit");
-                return meals.Length==0?T("一次享用多份食物","一次享用多份食物","Eat several dishes at once","まとめて食事"):
-                    T($"一次最多享用 {meals} 份食物",$"一次最多享用 {meals} 份食物",$"Up to {meals} dishes at a time",$"一度に最大 {meals} 食");
+            case "gameplay/refresh":return T("重新抽取战斗奖励中的卡牌。每次结算单独计算刷新次数。","重新抽取戰鬥獎勵中的卡牌。每次結算單獨計算次數。","Reroll card rewards. The limit resets for each battle reward.","戦闘報酬のカードを引き直します。回数は報酬ごとにリセットされます。");
+            case "gameplay/meal":return T("一次享用多份食物，统一结算并播放一次演出。","一次享用多份食物，統一結算並播放一次演出。","Enjoy a batch of meals with one animation.","複数の料理をまとめて食べ、演出を一度だけ再生します。");
             case "gameplay/vault":return T("从冒险地图快捷打开保险箱","從冒險地圖快捷開啟保險箱","Open the safe from the map","冒険マップから金庫を開く");
             case "media/skin":return T("更换角色形象","更換角色形象","Choose character appearances","キャラクターの外見を変更");
             case "media/visual":return T("选择卡框、卡面与动态材质","選擇卡框、卡面與動態材質","Frames, artwork and materials","枠・絵柄・動的素材を設定");
@@ -55,13 +47,7 @@ internal sealed partial class SettingsPanel
             case "media/voice":return T("选择角色语音","選擇角色語音","Choose character voices","ボイスを選ぶ");
             case "media/rolecg":return T("设置技能、美餐与濒死演出","設定技能、美餐與瀕死演出","Skill, meal and near-death scenes","スキル・食事・瀕死時の演出");
             case "media/cardcg":return T("设置出牌演出","設定出牌演出","Choose card animations","カードの演出を選ぶ");
-            case "records/data":
-                string detail=Value("Core/Records.Detail");
-                return detail switch{
-                    "详细"=>T("详细记录","詳細記錄","Detailed recording","詳細記録"),
-                    "完整"=>T("完整记录","完整記錄","Full recording","完全記録"),
-                    "基础"=>T("基础记录","基礎記錄","Basic recording","基本記録"),
-                    _=>T("选择记录内容","選擇記錄內容","Choose recording detail","記録内容を選ぶ")};
+            case "records/data":return T("为冒险历程、战斗统计和回放记录数据。更改记录级别后，从下一场战斗开始使用。","為冒險歷程、戰鬥統計和回放記錄資料。變更記錄等級後，從下一場戰鬥開始使用。","Record adventures, statistics and replays. Detail changes apply to the next battle.","冒険・戦闘統計・リプレイの記録です。記録レベルは次の戦闘から反映されます。");
             case "records/dpt":return T("查看战斗贡献与伤害排行","查看戰鬥貢獻與傷害排行","Combat contributions and damage","戦闘の貢献度とダメージ");
             case "records/history":return T("回顾冒险中的旅程","回顧冒險中的旅程","Browse past adventures","冒険を振り返る");
             case "records/replays":return T("重看战斗与导出视频","重看戰鬥與匯出影片","Watch battles or export video","戦闘の再生と動画の出力");
@@ -76,66 +62,131 @@ internal sealed partial class SettingsPanel
         }
     }
 
+    private readonly HashSet<string> searchExpanded=new(StringComparer.Ordinal);
+    private readonly HashSet<string> searchCollapsed=new(StringComparer.Ordinal);
+    private string categoryFocus="";
+    private readonly HashSet<string> visibleSearchDetails=new(StringComparer.Ordinal);
+
+    private string Summary(string module,bool? enabled)
+    {
+        string Value(string field)=>menuItems.TryGetValue("field:"+field,out var item)?item.Field?.EffectiveJson?.Trim('"')??"":"";
+        string value=module switch
+        {
+            "gameplay/refresh"=>Value("AuraTools/Tools.RefreshLimit"),
+            "gameplay/meal"=>Value("AuraTools/Tools.FeastLimit"),
+            "records/data"=>Value("Core/Records.Detail"),
+            "system/logs"=>Value("Core/Diagnostics.Mode"),
+            _=>""
+        };
+        if(value.Length==0)return "";
+        if(module=="records/data"&&enabled==false)
+            return T("已设为"+MenuText(value)+"，开启后从下场战斗起记录","已設為"+MenuText(value)+"，開啟後從下場戰鬥起記錄",
+                MenuText(value)+" · Next battle after enabling",MenuText(value)+" · 有効化後の次の戦闘から記録");
+        string caption=module switch
+        {
+            "gameplay/refresh"=>value=="0"?T("不限次数","不限次數","Unlimited rerolls","回数無制限"):
+                T($"每次奖励 {value} 次",$"每次獎勵 {value} 次",$"{value} per reward",$"報酬ごとに {value} 回"),
+            "gameplay/meal"=>T($"每批最多 {value} 份",$"每批最多 {value} 份",$"Up to {value} per batch",$"一度に最大 {value} 食"),
+            "records/data"=>T("下场战斗 · ","下場戰鬥 · ","Next battle · ","次の戦闘 · ")+MenuText(value),
+            _=>MenuText(value)
+        };
+        return enabled==false?T("已设为","已設為","Configured · ","設定値 · ")+caption:caption;
+    }
+
+    private HoverTable ModuleHelp(string title,string module,int count,bool? enabled,bool configurable,string reason)
+    {
+        var rows=new List<string[]>{new[]{DescriptionOf(module,count)}};
+        if(module=="records/data")rows.Add(new[]{RetentionWarning});
+        else if(enabled==false&&configurable)
+            rows.Add(new[]{module is "gameplay/start" or "gameplay/refresh" or "gameplay/meal"?
+                T("关闭时也可调整设置，开启后生效。","關閉時也可調整設定，開啟後生效。","Edit while off. Changes apply when enabled.","オフの間も設定でき、オンにすると適用されます。"):
+                T("关闭时也可查看设置。","關閉時也可查看設定。","You can view settings while off.","オフの間も設定を確認できます。")});
+        if(reason.Length!=0)rows.Add(new[]{reason});
+        return new HoverTable(title,new[]{T("功能说明","功能說明","About","機能説明")},rows);
+    }
+
     private void DrawModules(List<ViewComponent> rows,SettingsDirectory.Category active)
     {
-        if(active.Id==layout.Fallback&&!InCategory(active).Any())
+        bool searching=searchText.Length!=0;
+        visibleSearchDetails.Clear();
+        if(!searching&&active.Id==layout.Fallback&&!InCategory(active).Any())
         {
             rows.Add(Label("NoExtensions",T("暂无扩展工具","暫無擴充工具","No extensions available","拡張ツールはありません")));
             return;
         }
-        var modules=InCategory(active).OrderBy(i=>Array.IndexOf(layout.Categories,i.Position.Category))
-            .ThenBy(i=>i.Position.Order).ThenBy(i=>i.Position.Group.Id,StringComparer.Ordinal)
-            .ThenBy(i=>i.Key,StringComparer.Ordinal).GroupBy(ModuleId);
+        var modules=(searching?menuItems.Values.AsEnumerable():InCategory(active))
+            .OrderBy(i=>Array.IndexOf(layout.Categories,i.Position.Category)).ThenBy(i=>i.Position.Order)
+            .ThenBy(i=>i.Position.Group.Id,StringComparer.Ordinal).ThenBy(i=>i.Key,StringComparer.Ordinal).GroupBy(ModuleId);
         string section="";
         foreach(var module in modules)
         {
             var pos=module.First().Position;
             var group=pos.Group;
-            if(active.Id==layout.Initial&&section!=pos.Category.Id)
+            var enabled=module.FirstOrDefault(i=>i.Key==group.Toggle)?.Field;
+            var primary=module.FirstOrDefault(i=>i.Key==group.Entry);
+            var secondary=module.Where(i=>i.Key!=group.Toggle&&i!=primary).ToArray();
+            string heading=MenuText(group.Title);
+            bool? on=enabled==null?null:enabled.EffectiveJson=="true";
+            string summary=Summary(module.Key,on);
+            // A registered editor owns its controls. Keep unmatched, withdrawn or unavailable
+            // items reachable on the card. Searching a field still uses its original row.
+            bool dedicated=group.Entry is "page:records" or "page:logs"||
+                pos.Category.Id=="media"&&primary?.Tool is {Unavailable.Length:0}&&
+                secondary.All(i=>i.Field is {DeclarationAvailable:true} field&&
+                    (field.Key is "Core/Emoji.Share" or "Core/Media.SkillScene.Trigger" or
+                        "Core/Media.MealScene.Enabled" or "Core/Media.LowHealthScene.Enabled"||
+                     field.Key.EndsWith(".Sync",StringComparison.Ordinal)||MediaSetting(field,out _)));
+            bool reveal=false;
+            if(searching)
+            {
+                bool top=SettingsDirectory.Matches(searchText,heading,group.Title,summary,MenuText(pos.Category.Title),
+                    DescriptionOf(module.Key,secondary.Length))||module.Any(i=>(i.Key==group.Entry||i.Key==group.Toggle)&&Matches(i));
+                var matched=secondary.Where(Matches).ToArray();
+                if(!top&&matched.Length==0)continue;
+                reveal=matched.Length!=0&&!SettingsDirectory.Matches(searchText,heading,group.Title,MenuText(pos.Category.Title),pos.Category.Title);
+                if(reveal)secondary=matched;
+            }
+            if((searching||active.Id==layout.Initial)&&section!=pos.Category.Id)
             {
                 section=pos.Category.Id;
                 rows.Add(GuiControls.Section("Section/"+section,MenuText(pos.Category.Title)));
             }
-            var enabled=module.FirstOrDefault(i=>i.Key==group.Toggle)?.Field;
-            var primary=module.FirstOrDefault(i=>i.Key==group.Entry);
             ViewComponent? toggle=null;
             if(enabled!=null&&enabled.Kind==SettingValueKind.Boolean)
             {
                 string key="Toggle/"+enabled.Key+"@"+editGeneration+"/"+enabled.Revision.Value+"/"+enabled.DeclarationRevision.Value;
                 displayedFields.Add(key,enabled);
-                toggle=GuiControls.Switch(key,SettingValue(enabled.Key,enabled.EffectiveJson),enabled.EffectiveJson=="true",
+                toggle=GuiControls.Switch(key,SettingValue(enabled.Key,enabled.EffectiveJson),on==true,
                     enabled.CanWrite||enabled.CanRequestHostChange);
             }
-            var details=module.Where(i=>i.Key!=group.Toggle&&i!=primary).ToArray();
-            // A user override changes the value, never the shape or capabilities of the tool.
-            bool fold=details.Length!=0;
-            bool show=fold&&expanded.Contains(active.Id+"/"+module.Key);
-            string heading=MenuText(group.Title);
+            bool fold=secondary.Length!=0&&(!dedicated||reveal);
+            bool show=fold&&(searching?
+                !searchCollapsed.Contains(module.Key)&&(reveal||searchExpanded.Contains(module.Key)):
+                expanded.Contains(active.Id+"/"+module.Key));
             var body=new List<ViewComponent>();
-            if(primary?.Tool?.Unavailable is {Length:>0} reason)
-                body.Add(GuiControls.SettingsLabel("Unavailable/"+module.Key,reason));
+            if(show&&searching)visibleSearchDetails.Add(module.Key);
+            if(show&&searching&&secondary.Any(i=>IsRecordLimit(i.Field?.Key)))body.Add(Label("RetentionWarning",RetentionWarning));
+            if(show&&searching&&secondary.Any(i=>IsLogLimit(i.Field?.Key)))body.Add(Label("LogRetentionWarning",LogRetentionWarning));
+            if(show)foreach(var item in secondary)DrawSecondary(body,item);
             ViewComponent? restore=null;
-            if(show)
-            {
-                foreach(var item in details)
-                {
-                    if(item.Field!=null)FieldRow(body,item);
-                    else body.Add(GuiControls.SettingsRow("Row/"+item.Key,GuiControls.SettingsLabel("Name/"+item.Key,Caption(item)+
-                        (item.Tool?.Unavailable is {Length:>0} hint?"\n"+hint:"")),Entry(item)));
-                }
-            }
-            if(enabled!=null&&enabled.PlayerJson!=null&&(!fold||show))
+            if(enabled!=null&&enabled.PlayerJson!=null)
             {
                 string key="Reset/"+enabled.Key+"@"+editGeneration+"/"+enabled.Revision.Value+"/"+enabled.DeclarationRevision.Value;
                 displayedFields.Add(key,enabled);
-                var reset=Button(key,ResetText+" · "+heading,enabled.CanWrite||enabled.CanRequestHostChange);
-                if(fold)body.Add(reset);
-                else restore=reset;
+                restore=Button(key,ResetText+" · "+heading,enabled.CanWrite||enabled.CanRequestHostChange);
             }
             string disclosure=show?T("收起","收合","Collapse","閉じる"):T("展开","展開","Expand","開く");
-            rows.Add(GuiControls.ToolCard(module.Key,heading,Summary(module.Key,details.Length),
-                group.Icon.Length!=0?group.Icon:pos.Category.Icon!,fold?show:null,
-                toggle,primary==null?null:Entry(primary),body,disclosure+" "+heading,restore));
+            rows.Add(GuiControls.ToolCard(module.Key,heading,summary,group.Icon.Length!=0?group.Icon:pos.Category.Icon!,fold?show:null,
+                toggle,primary==null?null:Entry(primary),body,disclosure+" "+heading,restore,
+                ModuleHelp(heading,module.Key,secondary.Length,on,primary!=null||fold,primary?.Tool?.Unavailable??"")));
         }
+        if(searching&&rows.Count==0)rows.Add(Label("Empty",T("全部分类中没有匹配项。","所有分類都沒有相符項目。","No matching settings.","該当する設定はありません。")));
+    }
+
+    private void DrawSecondary(List<ViewComponent> body,MenuItem item)
+    {
+        if(item.Field!=null)FieldRow(body,item);
+        else body.Add(GuiControls.SettingsRow("Row/"+item.Key,GuiControls.SettingsLabel("Name/"+item.Key,Caption(item)+
+            (item.Tool?.Unavailable is {Length:>0} hint?"\n"+MenuText(hint):"")),Entry(item)));
     }
 }

@@ -1,0 +1,1203 @@
+{
+  "owner": "Core",
+  "theme": "Common",
+  "family": "DetailWindows",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "sourceRoot": "Sources/DetailWindows/",
+  "partsMaster": "DetailParts.svg",
+  "partsSha256": "34513c81df96e5b3fc8cdadeea349ee44dac0f5f3a9f9dc0d25ada3f997ef9db",
+  "scope": "第一阶段静态美术母版。页面以妙妙工具为例。展示值、可用数量、焦点、权限、来源和翻页均是排样状态。",
+  "license": "新绘矢量原件供本项目使用。既有图案、角色与插图沿用项目原件各自的授权范围，授权不因排样扩大。未附带宿主解包件或字体。",
+  "origin": "沿用已确认的通用控件与功能卡片。窗口、星图、金属切角、表单及列表衬底是新增分层矢量绘制。未生成或改绘角色插图。",
+  "typeface": "Noto Sans SC，预览替代字形。实际游戏字体待接入后核对。",
+  "units": {
+    "design": "逻辑宽高，1 倍画板按 100% 查看",
+    "visible": "源 PNG 的有效区域，Alpha ≥ 16，左、上、宽、高",
+    "border": "两倍分件的源像素，左、下、右、上。null 表示等比使用。",
+    "layer": "分件原稿中图层左上位置与图示缩放，按 x、y、倍率排列。"
+  },
+  "palette": {
+    "background": "0e0d2b",
+    "night": "0a0926",
+    "panelTop": "201e41",
+    "panelBase": "171433",
+    "text": "f1eddf",
+    "gold": "ebd49c",
+    "shine": "ffe5a1",
+    "muted": "c8c2d8",
+    "jade": "73e0c3",
+    "warning": "edc492"
+  },
+  "layout": {
+    "window": [
+      14,
+      14,
+      1892,
+      1052
+    ],
+    "header": [
+      38,
+      38,
+      1844,
+      72
+    ],
+    "close": [
+      1818,
+      42,
+      64,
+      64
+    ],
+    "footerCenterY": 1014,
+    "shortForm": {
+      "panel": [
+        400,
+        224,
+        1120,
+        584
+      ],
+      "labelX": 456,
+      "controlX": 736
+    },
+    "log": {
+      "groups": [
+        246,
+        210,
+        312,
+        604
+      ],
+      "panel": [
+        586,
+        210,
+        1088,
+        604
+      ],
+      "labelX": 634,
+      "controlX": 918
+    },
+    "roles": {
+      "content": [
+        192,
+        154,
+        1536,
+        706
+      ],
+      "grid": [
+        3,
+        1
+      ],
+      "card": [
+        496,
+        480
+      ],
+      "picture": [
+        464,
+        312
+      ],
+      "columnGap": 24,
+      "focusOutset": 4
+    },
+    "selection": {
+      "preview": [
+        120,
+        132,
+        1040,
+        826
+      ],
+      "choices": [
+        1184,
+        132,
+        616,
+        826
+      ],
+      "item": [
+        556,
+        150
+      ],
+      "thumbnail": [
+        132,
+        122
+      ]
+    },
+    "gallery": {
+      "grid": [
+        4,
+        3
+      ],
+      "tile": [
+        408,
+        240
+      ],
+      "thumbnail": [
+        392,
+        164
+      ],
+      "gap": [
+        16,
+        14
+      ],
+      "start": [
+        120,
+        211
+      ],
+      "large": [
+        240,
+        132,
+        1440,
+        810
+      ]
+    }
+  },
+  "usage": {
+    "WindowFrame": "以切角为保护区。星轨和星迹独立叠加，不延展刻度和星点。",
+    "Portrait": "图片等比，缩略图按对象调整视野。大图保留完整构图。",
+    "Candidate": "当前项使用玉色勾形，待应用项使用暖色底板和金色菱形。焦点独立使用基础控件的四角。",
+    "Card": "角色和素材的图片与说明属于同一个入口。两种卡片共用次级底板。"
+  },
+  "artwork": [
+    {
+      "name": "Window",
+      "desc": "公共外框与页头",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/Window.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/Window.png",
+      "vectorSha256": "77f6f9c18565e219a19ce7ad0257c5a71e02442745b503eaaa44c6b0a21126e9",
+      "pngSha256": "f31942a2fc784858108c59a50b7a24074360637ab3fd57807b951ec37c2bdc54",
+      "references": [
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close"
+      ]
+    },
+    {
+      "name": "DataRecord",
+      "desc": "数据记录",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/DataRecord.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/DataRecord.png",
+      "vectorSha256": "e3603c82aee50dd8bd905ccdd2073b784e20eb6a45d71c5fbddc38c0607b219e",
+      "pngSha256": "5ba37409d16e54efd0a1ecce20747fe9f101326c20d394a6aed6711ca5ab0898",
+      "references": [
+        "SectionLozenge",
+        "SegmentWell",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "StepLeft",
+        "StepWell",
+        "StepRight",
+        "Minus",
+        "Plus",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close"
+      ]
+    },
+    {
+      "name": "FileLog",
+      "desc": "文件日志 · 写入内容",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/FileLog.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/FileLog.png",
+      "vectorSha256": "38c915bc9884c6160de267f42cbc583f8561d30325c928594201e3c4651fb318",
+      "pngSha256": "448b37d3be18d557d176cbfc913d59a0fdaa2bab158fc0bb47cd55b4264ce34c",
+      "references": [
+        "SectionLozenge",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "SegmentWell",
+        "SwitchTrack",
+        "SwitchHandle",
+        "SwitchGemOff",
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close"
+      ]
+    },
+    {
+      "name": "EngineLog",
+      "desc": "文件日志 · 引擎日志",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/EngineLog.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/EngineLog.png",
+      "vectorSha256": "7c25eb4ef584003b3ceda00e52c6a58c731be0300426a6b28620d8a388bdb3bc",
+      "pngSha256": "6bdba3e39e44e814775123390bd01061e1d953d33bca3620971381eb52804551",
+      "references": [
+        "SectionLozenge",
+        "SegmentWell",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "SwitchTrack",
+        "SwitchHandle",
+        "SwitchGemOff",
+        "CheckSocket",
+        "CheckMark",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close"
+      ]
+    },
+    {
+      "name": "RoleOverview",
+      "desc": "角色皮肤 · 角色总览",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/RoleOverview.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/RoleOverview.png",
+      "vectorSha256": "650b93b08c5642f3cc460a71c8976e2690c699391c44f3631ba284653105bd63",
+      "pngSha256": "899caa68e6b6a61a005e13984516fc90b2016e367374abc3195c937f8489a820",
+      "references": [
+        "SwitchTrack",
+        "SwitchHandle",
+        "SwitchGemOn",
+        "SegmentWell",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "SearchWell",
+        "SearchLens",
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "FocusCorners",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "Amelia",
+        "Career",
+        "Col"
+      ]
+    },
+    {
+      "name": "SkinChoice",
+      "desc": "角色皮肤 · 乌娜",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/SkinChoice.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/SkinChoice.png",
+      "vectorSha256": "de8961cfb11fa4fe3d0f9451f38cb72492e4bd26731740d463de4afaceec9ab6",
+      "pngSha256": "d77b01f918fe150fe590408f0f0c0af9f19dad97a6774930510b8c7c9a405cfe",
+      "references": [
+        "SectionLozenge",
+        "SelectedLozenge",
+        "ToolDisclosure",
+        "ButtonFace",
+        "ButtonRim",
+        "PrimaryFace",
+        "PrimaryRim",
+        "PrimaryFloret",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "Wuna",
+        "Career"
+      ]
+    },
+    {
+      "name": "Materials",
+      "desc": "创作素材 · 浏览",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/Materials.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/Materials.png",
+      "vectorSha256": "503746b38d913114fe18fe64f4e1fdf1e9473f176fbaaa145a87809cb13e1d28",
+      "pngSha256": "e5d41837d4f27c8cd001383a11d3959458c38fe33234344a9ca4b4ede8ca5ea2",
+      "references": [
+        "SegmentSelected",
+        "SelectedLozenge",
+        "SegmentWell",
+        "SearchWell",
+        "SearchLens",
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "FocusCorners",
+        "WuNawhitesunprayer",
+        "Loneermorningstarprayer",
+        "Columbinahomesickness",
+        "OlimyaFeast",
+        "ColumbinaFeast",
+        "LoneerFeast",
+        "WuNaFeast",
+        "meal1",
+        "meal2",
+        "meal3",
+        "meal5",
+        "meal6"
+      ]
+    },
+    {
+      "name": "MaterialPreview",
+      "desc": "创作素材 · 查看大图",
+      "width": 1920,
+      "height": 1080,
+      "source": "Core/GUI/Masters/DetailWindows/MaterialPreview.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/MaterialPreview.png",
+      "vectorSha256": "fad8a737b17d7aebcb0ce58c3b7a1e727536e0e4a9cb68d8d03ef0f9b2928940",
+      "pngSha256": "768b52c29f1e6ca57db66db1da8c2afba63e554b40fdf69f2209ec4889695f29",
+      "references": [
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "Columbinahomesickness"
+      ]
+    },
+    {
+      "name": "Parts",
+      "desc": "详情窗口分件",
+      "width": 1920,
+      "height": 1280,
+      "source": "Core/GUI/Sources/DetailWindows/DetailParts.svg",
+      "preview": "Core/GUI/Masters/DetailWindows/Parts.png",
+      "vectorSha256": "34513c81df96e5b3fc8cdadeea349ee44dac0f5f3a9f9dc0d25ada3f997ef9db",
+      "pngSha256": "6fc100155aa8bc4013daf52945432d0e986dfbe8f58575bfd86a32985f745095",
+      "references": [
+        "TitleCrest",
+        "TitleFillet",
+        "SectionLozenge"
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "Amelia",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Skins/career_1/summer_cool/Character.png",
+      "sha256": "c93e04aeb484710a38c274d8a588b1c237af1fd8006cf811f513f5870ce1c5d3"
+    },
+    {
+      "id": "ButtonFace",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "id": "ButtonRim",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "id": "Career",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Characters/Wuna/CareerPortrait.png",
+      "sha256": "cd116b121ce7f9850c0058c6a27111494551654560436ec7fdd25f4e284a11d6"
+    },
+    {
+      "id": "CheckMark",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "id": "CheckSocket",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "id": "Close",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "id": "CloseFrame",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "id": "Col",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
+      "sha256": "4116e2855aebac42a7130405630dd823b51c91b8f9188da6565c7d090f8022ef"
+    },
+    {
+      "id": "ColumbinaFeast",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/ColumbinaFeast.png",
+      "sha256": "2fb25ee3bac24cd418a2f767c6974133d2996f29f1e225120ea7c0117801631b"
+    },
+    {
+      "id": "Columbinahomesickness",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/Columbinahomesickness.png",
+      "sha256": "cb4181f47e69da8109f04d0834ce7bc0a808fd837fc5caf50c7885cb3c5305ad"
+    },
+    {
+      "id": "FocusCorners",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "id": "LoneerFeast",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/LoneerFeast.png",
+      "sha256": "4221d4b031706a3186636738e6623a52b0f64f46df195a541c72e2f95f38437c"
+    },
+    {
+      "id": "Loneermorningstarprayer",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/Loneermorningstarprayer.png",
+      "sha256": "213c0451c8e1aed9966fa4557cffc31c130e0d7bc7527e71f8a8b40fc7d633c4"
+    },
+    {
+      "id": "meal1",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png",
+      "sha256": "bc9e3b89a94da61ae4c9ac11f62ea7f32d83ba2c90143411506962ebf81e496c"
+    },
+    {
+      "id": "meal2",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png",
+      "sha256": "53e725a91932bb1e42c9f8bc17dcfd608778e93a272ade7e3926d4662cb52199"
+    },
+    {
+      "id": "meal3",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png",
+      "sha256": "7bc8935848a7bbb83d563d4913dcea425f02d3b04d3e07a22029f3323a24ef90"
+    },
+    {
+      "id": "meal5",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png",
+      "sha256": "61333a5947aabd2402ae8883a53c647ebc05c916387c251d76c27c61bc94dc05"
+    },
+    {
+      "id": "meal6",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png",
+      "sha256": "03499e8f7a7327c4f961083c1d00caa667c48281aee8e57d7f6acdf8391884ef"
+    },
+    {
+      "id": "Minus",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "id": "OlimyaFeast",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/OlimyaFeast.png",
+      "sha256": "bce366713fdf88bd762cdf3521c6ba3a3bc69466e9f9430d5efa9edae4b90979"
+    },
+    {
+      "id": "Plus",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "id": "PrimaryFace",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "id": "PrimaryFloret",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "id": "PrimaryRim",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "id": "SearchLens",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "id": "SearchWell",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "id": "SectionLozenge",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "id": "SegmentSelected",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "id": "SegmentWell",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "id": "SelectedLozenge",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "id": "StepLeft",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/StepLeft.png",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "id": "StepRight",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/StepRight.png",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "id": "StepWell",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/StepWell.png",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "id": "SwitchGemOff",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+      "sha256": "18a3ab44e53fbfe5c8caf8149026ba81ee1466ac196080210d94fae487dbaea6"
+    },
+    {
+      "id": "SwitchGemOn",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+      "sha256": "798d3a49fc6c427fd5c617100c7c1a8c160acf5bd1583aa889b422a0fe519b47"
+    },
+    {
+      "id": "SwitchHandle",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+      "sha256": "96f9cd383fde92954d126a8772028da5c5aebdc24436c0e912afe0755418727d"
+    },
+    {
+      "id": "SwitchTrack",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+      "sha256": "f34a7bf414f8035536f8f529f70bc29781ba562de6964144922e5626b2b43696"
+    },
+    {
+      "id": "TitleCrest",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "id": "TitleFillet",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "id": "ToolDisclosure",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+      "sha256": "15af2c53d34255c2ec551ccdc95644246b704fbc7a29c7a42e82f0e5d7b490c8"
+    },
+    {
+      "id": "ToolEntry",
+      "owner": "Core",
+      "use": "已有控件",
+      "file": "Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+      "sha256": "796306a4926a7da13f771de9c68a0a182366cf6f25d1c50d8adcbb736090bfdf"
+    },
+    {
+      "id": "Wuna",
+      "owner": "AuraTools",
+      "use": "排样插图",
+      "file": "AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
+      "sha256": "022fa8d2f848f4390c65f689bffefe9582e4bc99ef32fc887248f674d8f9bfa0"
+    },
+    {
+      "id": "WuNaFeast",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/WuNaFeast.png",
+      "sha256": "a69ea2de8832380bbf3f01bd09f4d0098541cddb2881a33ae8762f400bdbe047"
+    },
+    {
+      "id": "WuNawhitesunprayer",
+      "owner": "Terrias",
+      "use": "排样插图",
+      "file": "Terrias/Resources/Media/Scenes/WuNawhitesunprayer.png",
+      "sha256": "c715786fbc1e4634f75d6742da24f9cf7cb6b95f2f7a56643dbd4c50e23705af"
+    }
+  ],
+  "parts": [
+    {
+      "id": "WindowField",
+      "owner": "Core",
+      "file": "Surfaces/WindowField.png",
+      "design": [
+        388,
+        164
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        44,
+        44,
+        44,
+        44
+      ],
+      "use": "窗体内衬",
+      "width": 776,
+      "height": 328,
+      "visible": [
+        0,
+        0,
+        776,
+        328
+      ],
+      "layer": [
+        75,
+        196,
+        1
+      ],
+      "sha256": "ba9732c94eb52b67d6397b872ed4d2d512e38f222d6728ed05524993a7213d61"
+    },
+    {
+      "id": "WindowFrame",
+      "owner": "Core",
+      "file": "Frames/WindowFrame.png",
+      "design": [
+        436,
+        232
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        228,
+        228,
+        228,
+        228
+      ],
+      "use": "切角金边",
+      "width": 872,
+      "height": 464,
+      "visible": [
+        0,
+        0,
+        872,
+        464
+      ],
+      "layer": [
+        83.7,
+        446.4,
+        0.85
+      ],
+      "sha256": "29e4f7f9760488995b165f1a31f292bec84e5497113950a6f67fb47e3db88bc8"
+    },
+    {
+      "id": "AstralDial",
+      "owner": "Core",
+      "file": "Decorations/AstralDial.png",
+      "design": [
+        324,
+        324
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "border": null,
+      "use": "周天刻度",
+      "width": 648,
+      "height": 648,
+      "visible": [
+        8,
+        8,
+        632,
+        632
+      ],
+      "layer": [
+        168.56,
+        711.56,
+        0.62
+      ],
+      "sha256": "051010ed23264b759635a3c528073edde153ba5171021c363d3ef7cb0f1938b7"
+    },
+    {
+      "id": "StarTrail",
+      "owner": "Core",
+      "file": "Decorations/StarTrail.png",
+      "design": [
+        240,
+        350
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "border": null,
+      "use": "星迹",
+      "width": 480,
+      "height": 700,
+      "visible": [
+        21,
+        20,
+        404,
+        634
+      ],
+      "layer": [
+        200.6,
+        979.25,
+        0.57
+      ],
+      "sha256": "1807cc9b35a3d3a68ebf11ae9eccff72eec7fee80da167984857d2c23244470f"
+    },
+    {
+      "id": "Sheet",
+      "owner": "Core",
+      "file": "Surfaces/Sheet.png",
+      "design": [
+        372,
+        156
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        116,
+        56,
+        116,
+        56
+      ],
+      "use": "内容底板",
+      "width": 744,
+      "height": 312,
+      "visible": [
+        0,
+        0,
+        744,
+        312
+      ],
+      "layer": [
+        543,
+        200,
+        1
+      ],
+      "sha256": "5080c626c86f731d24d48ee5d8c4cb014d278c7c3ca123db0511b643faf714c1"
+    },
+    {
+      "id": "SubtleSheet",
+      "owner": "Core",
+      "file": "Surfaces/SubtleSheet.png",
+      "design": [
+        372,
+        156
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "use": "次级底板",
+      "width": 744,
+      "height": 312,
+      "visible": [
+        0,
+        0,
+        744,
+        312
+      ],
+      "layer": [
+        543,
+        467,
+        1
+      ],
+      "sha256": "6a359c1df86fcf9fd42a16d46a04ec6e2774b62dba0290048fb81d488c8cb502"
+    },
+    {
+      "id": "Inset",
+      "owner": "Core",
+      "file": "Surfaces/Inset.png",
+      "design": [
+        372,
+        156
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        24,
+        24,
+        24,
+        24
+      ],
+      "use": "从属设置衬底",
+      "width": 744,
+      "height": 312,
+      "visible": [
+        0,
+        0,
+        744,
+        312
+      ],
+      "layer": [
+        543,
+        734,
+        1
+      ],
+      "sha256": "6b6ec5689bbe7198802afda96e4ee2cc684ef5b0ea600e7ec506e77da631689d"
+    },
+    {
+      "id": "Branch",
+      "owner": "Core",
+      "file": "Decorations/Branch.png",
+      "design": [
+        38,
+        66
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        0,
+        20,
+        0,
+        16
+      ],
+      "use": "父项与子项之间的连接",
+      "width": 76,
+      "height": 132,
+      "visible": [
+        4,
+        4,
+        62,
+        118
+      ],
+      "layer": [
+        710,
+        1046,
+        1
+      ],
+      "sha256": "cafc6615238da45766eed75288a590c2af4592ee47ec036c4205be53fc641370"
+    },
+    {
+      "id": "Candidate",
+      "owner": "Core",
+      "file": "Surfaces/Candidate.png",
+      "design": [
+        372,
+        150
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "use": "候选常态",
+      "width": 744,
+      "height": 300,
+      "visible": [
+        0,
+        0,
+        744,
+        300
+      ],
+      "layer": [
+        1003,
+        203,
+        1
+      ],
+      "sha256": "49334460dc4b3deec6e95b593a939b3f938cf8f737b5f55008c79f3ac47391f6"
+    },
+    {
+      "id": "CandidateSelected",
+      "owner": "Core",
+      "file": "Surfaces/CandidateSelected.png",
+      "design": [
+        372,
+        150
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "use": "已选中的候选",
+      "width": 744,
+      "height": 300,
+      "visible": [
+        0,
+        0,
+        744,
+        300
+      ],
+      "layer": [
+        1003,
+        470,
+        1
+      ],
+      "sha256": "9ebe665504c5978ffd88cd7a06cd1a8af1d145ec6a66285a130f8b4ae9f57d59"
+    },
+    {
+      "id": "PortraitFrame",
+      "owner": "Core",
+      "file": "Frames/PortraitFrame.png",
+      "design": [
+        372,
+        156
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        120,
+        72,
+        120,
+        72
+      ],
+      "use": "等比预览边饰",
+      "width": 744,
+      "height": 312,
+      "visible": [
+        0,
+        0,
+        744,
+        312
+      ],
+      "layer": [
+        1003,
+        734,
+        1
+      ],
+      "sha256": "d7f4e359e124af9f0b299fc7298811de4f36ac0dffa95921d123e7cb4fe116dc"
+    },
+    {
+      "id": "PortraitFade",
+      "owner": "Core",
+      "file": "Surfaces/PortraitFade.png",
+      "design": [
+        372,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "use": "卡片下缘渐隐",
+      "width": 744,
+      "height": 104,
+      "visible": [
+        0,
+        8,
+        744,
+        96
+      ],
+      "layer": [
+        1003,
+        1053,
+        1
+      ],
+      "sha256": "aa8337d206725b9815df033de201a617437c6d5071650b67899da6a1a8304154"
+    },
+    {
+      "id": "CurrentMark",
+      "owner": "Core",
+      "file": "Marks/CurrentMark.png",
+      "design": [
+        24,
+        20
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "border": null,
+      "use": "正在使用",
+      "width": 48,
+      "height": 40,
+      "visible": [
+        6,
+        6,
+        34,
+        30
+      ],
+      "layer": [
+        1637,
+        268,
+        1
+      ],
+      "sha256": "a4152698381896a9a5cdd1f1a8ca2dfd49dc170d6b9a12b3c456c2da252cbe37"
+    },
+    {
+      "id": "KeyCap",
+      "owner": "Core",
+      "file": "Marks/KeyCap.png",
+      "design": [
+        58,
+        32
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "use": "按键轮廓",
+      "width": 116,
+      "height": 64,
+      "visible": [
+        0,
+        0,
+        116,
+        64
+      ],
+      "layer": [
+        1620,
+        529,
+        1
+      ],
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "id": "SectionLine",
+      "owner": "Core",
+      "file": "Decorations/SectionLine.png",
+      "design": [
+        364,
+        3
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        44,
+        0,
+        8,
+        0
+      ],
+      "use": "分组分隔线",
+      "width": 728,
+      "height": 6,
+      "visible": [
+        0,
+        2,
+        728,
+        2
+      ],
+      "layer": [
+        1467,
+        810.5,
+        1
+      ],
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "id": "FieldLine",
+      "owner": "Core",
+      "file": "Decorations/FieldLine.png",
+      "design": [
+        364,
+        3
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "use": "字段分隔线",
+      "width": 728,
+      "height": 6,
+      "visible": [
+        4,
+        2,
+        720,
+        2
+      ],
+      "layer": [
+        1467,
+        1077.5,
+        1
+      ],
+      "sha256": "8c119d2a728515365aa50491b2337563c976c6856bac5695efa2ea4595e01891"
+    }
+  ]
+}

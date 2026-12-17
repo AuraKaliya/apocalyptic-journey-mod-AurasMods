@@ -22,8 +22,13 @@ namespace Aura.Gui.Editor
         {
             public string Key,Kind,Role,Size,Resource,Text,AccessibleName;
             public bool Selected,Enabled;
+            public string Layout,DetailBackText;
+            public int GridColumns,GridMinimum;
+            public float Fraction;
             public string[] ChildKeys;
             [NonSerialized] public StudioPart[] Children;
+            [NonSerialized] public bool HeaderClose,HeaderBack;
+            [NonSerialized] public string Example;
             public GraphSample Diagram;
         }
         [Serializable] sealed class GraphSample
@@ -42,6 +47,230 @@ namespace Aura.Gui.Editor
         [Serializable] sealed class PortSample {public string Id,Label,Color,SignalType;public bool Output;}
         [Serializable] sealed class WireSample {public string From,Output,To,Input;}
 #pragma warning restore 649
+
+        // Build the same disposable uGUI elements in the interactive scene and in batch captures.
+        static RectTransform DrawModel(Library library,Transform container,List<Object> temporary,string filename,
+            StudioPart root,Dictionary<string,StudioPart> map,Dictionary<string,RectTransform> nodes,out GraphSample canvasGraph)
+        {
+            GraphSample graph=null;
+            RectTransform Add(Transform parent,StudioPart data)
+            {
+                bool section=data.Resource=="settings.section",heading=data.Resource=="settings.heading";
+                bool detail=!string.IsNullOrEmpty(root.Layout);
+                bool directory=root.Kind=="SettingsColumns"||root.Resource=="tool.card";
+                bool custom=data==root&&detail||data.GridColumns>0||DetailCard.IsCard(data.Resource)||DetailStrip.Uses(data.Resource)||data.Resource is "detail.header" or "detail.sheet"||
+                    data.Kind is "SplitColumns" or "Image" or "SettingsColumns" or "Hidden";
+                string id=custom?null:data.Kind switch
+                {
+                    "Button"=>data.Role switch {"Category"=>"Tab","Switch"=>"Switch","Segment"=>"Segment","CheckBox"=>"ToggleButton",_=>"TextButton"},
+                    "Search"=>"SearchBox","Input" or "ConfirmedInput"=>"InputField","Text"=>heading?"Heading":section?"Section":"Label",
+                    "Diagram"=>null,_=>data.Kind
+                };
+                var go=id==null?Rect(data.Key,parent).gameObject:Object.Instantiate(library.Prefab(id),parent,false);
+                go.name="Studio."+data.Key;go.SetActive(true);
+                var rect=nodes[data.Key]=(RectTransform)go.transform;
+                var size=go.GetComponent<LayoutElement>()??go.AddComponent<LayoutElement>();
+                size.minWidth=size.preferredWidth=0;size.flexibleWidth=1;
+                if(data.Kind=="Hidden"){go.SetActive(false);return rect;}
+                if(data.Kind=="SettingsColumns")
+                {
+                    rect.sizeDelta=new Vector2(962,874);
+                    Anchor(Add(rect,data.Children[0]),.018f,.02f,.265f,.975f);
+                    Anchor(Add(rect,data.Children[1]),.28f,.02f,.982f,.975f);
+                    return rect;
+                }
+                if(data.Kind=="Image"&&data.Key.StartsWith("Emblem/",StringComparison.Ordinal))
+                {
+                    var emblem=go.AddComponent<Image>();
+                    if(!SetIcon(rect,data.Resource,temporary))throw new InvalidDataException("Unknown module icon "+data.Resource);
+                    emblem.preserveAspect=true;emblem.raycastTarget=false;emblem.color=Color.white;
+                    return rect;
+                }
+                if(data.Kind=="Image")
+                {
+                    // The isolated records contain addresses only. Use an editor-only
+                    // marker, not a substitute registered as player artwork.
+                    var plate=go.AddComponent<Image>();
+                    plate.color=new Color32(39,36,76,255);
+                    if(detail)DetailSurface.Picture(go,Theme(library));
+                    if(!string.IsNullOrEmpty(data.Example))
+                    {
+                        ExamplePicture(rect,data.Example,temporary);
+                        size.minHeight=size.preferredHeight=DetailLayout.ImageHeight(rect,root.Layout=="Objects");
+                        return rect;
+                    }
+                    var icon=Rect("MediaSlot",rect);
+                    Anchor(icon,.5f,.5f,.5f,.5f,-30,-30,30,30);
+                    icon.gameObject.AddComponent<Image>();
+                    SetIcon(icon,filename.StartsWith("Role",StringComparison.Ordinal)?"AuraTools/Gui.skin":"AuraTools/Gui.presentation",temporary);
+                    size.minHeight=size.preferredHeight=DetailLayout.ImageHeight(rect,root.Layout=="Objects");
+                    return rect;
+                }
+                if(data.GridColumns>0||data.Kind=="SplitColumns")
+                {
+                    if(data.GridColumns>0)
+                    {
+                        var grid=go.AddComponent<DetailGridLayout>();
+                        grid.Limit=data.GridColumns;grid.Minimum=data.GridMinimum;
+                        if(data.Children.Length>0&&data.Children[0].Resource=="detail.subject")grid.Gap=24;
+                    }
+                    else
+                    {
+                        var panes=go.AddComponent<DetailPanes>();
+                        panes.Ratio=data.Fraction;
+                        panes.Portrait=data.Children[1].Resource=="detail.inspector";
+                        panes.Gap=panes.Portrait?24:go.GetComponentInParent<DetailLayout>(true)?.Log==true?28:16;
+                    }
+                    foreach(var child in data.Children)Add(rect,child);
+                    return rect;
+                }
+                if(data.Kind=="Diagram")
+                {
+                    graph=data.Diagram;
+                    go.AddComponent<Image>().color=new Color32(13,11,50,255);
+                    go.AddComponent<RectMask2D>();return rect;
+                }
+                if(data.Kind=="Column"||data.Kind=="Row"||data.Kind=="Scroll")
+                {
+                    if(data.Resource=="gui.detail-header"&&data.Children.Length>0)
+                    {
+                        data.Children[^1].HeaderClose=true;
+                        if(data.Children.Length==3)data.Children[0].HeaderBack=true;
+                    }
+                    var fill=go.GetComponent<Image>()??go.AddComponent<Image>();
+                    if(DetailCard.IsCard(data.Resource))go.AddComponent<DetailCard>();
+                    else if(DetailStrip.Uses(data.Resource))go.AddComponent<DetailStrip>();
+                    else if(data.Resource=="detail.header")go.AddComponent<DetailHeaderStack>();
+                    else if(data.Resource=="detail.sheet")go.AddComponent<DetailSheet>();
+                    else if(custom)go.AddComponent<DetailLayout>();
+                    bool scroll=data.Kind=="Scroll",row=data.Kind=="Row";
+                    Transform body=scroll?go.GetComponent<ScrollRect>().content:rect;
+                    var group=body.GetComponent<HorizontalOrVerticalLayoutGroup>();
+                    group.padding=data==root?new RectOffset(16,16,16,16):new RectOffset(0,0,3,3);
+                    group.spacing=row?8:scroll?5:8;
+                    group.childControlHeight=group.childControlWidth=group.childForceExpandWidth=true;
+                    group.childForceExpandHeight=false;
+                    group.childAlignment=scroll?TextAnchor.UpperLeft:TextAnchor.MiddleLeft;
+                    fill.color=data==root?new Color32(18,15,42,255):scroll?new Color32(16,14,41,255):Color.clear;
+                    if(scroll)size.minHeight=size.preferredHeight=44;
+                    if(StudioLayout.IsRegion(data.Resource))StudioLayout.Apply(data.Resource,group,fill);
+                    else if(scroll&&go.GetComponentInParent<StudioPanes>(true)!=null)StudioLayout.PaneList(group,fill);
+                    if(group is DetailLayout frame)
+                    {
+                        var page=root.Children[1];
+                        frame.Configure(root.Layout,page.Children.Length>0?page.Children[0].Resource:page.Resource,page.Kind=="SplitColumns",fill,Theme(library));
+                    }
+                    else if(parent.TryGetComponent<DetailGridLayout>(out _))DetailLayout.Tile(group,fill);
+                    else if(data.Resource=="gui.detail-header"||data.Resource=="gui.detail-tools")
+                    {
+                        group.childForceExpandWidth=false;group.spacing=16;
+                        group.padding=new RectOffset();
+                    }
+                    else if(data.Resource=="settings.caption")group.spacing=3;
+                    if(directory||detail)ReviewPanel(data,group,fill,size,directory,Theme(library));
+                    if(detail)DetailSurface.Panel(data.Resource,group,fill,Theme(library));
+                    int i=0;
+                    foreach(var child in data.Children)
+                    {
+                        var obj=Add(body,child).gameObject;
+                        var cell=obj.GetComponent<LayoutElement>();
+                        bool reviewed=(directory||detail)&&ReviewCell(data,child,obj,i);
+                        if(detail)DetailSurface.Cell(data.Resource,child.Resource,obj,i,child.Selected,child.Role=="Switch");
+                        if(reviewed){i++;continue;}
+                        if(StudioLayout.IsRegion(data.Resource))
+                            StudioLayout.Cell(data.Resource,obj,i,child.Kind=="Text",child.Text);
+                        else if(data.Resource=="gui.workspace")
+                        {
+                            cell.flexibleHeight=i==1?1:0;
+                            if(i==1)cell.minHeight=cell.preferredHeight=48;
+                            else if(detail)cell.minHeight=i==0?64:56;
+                        }
+                        else if(data.Resource=="gui.detail-tools")
+                            DetailLayout.ToolCell(cell,i,data.Children.Length);
+                        else if(data.Resource=="gui.detail-header")
+                            DetailLayout.HeaderCell(cell,i,data.Children.Length,child.HeaderClose);
+                        i++;
+                    }
+                    if(group is DetailLayout owner)DetailSurface.ReturnHint(owner,string.IsNullOrEmpty(root.DetailBackText)?"返回":root.DetailBackText);
+                    return rect;
+                }
+                bool search=data.Kind=="Search";
+                if(search||data.Kind is "Input" or "ConfirmedInput")
+                {
+                    var field=go.GetComponent<TMP_InputField>();field.enabled=false;
+                    size.minHeight=size.preferredHeight=52;
+                    var text=rect.Find(search?"Viewport/Hint":"Viewport/Value").GetComponent<TMP_Text>();
+                    text.text=search?data.AccessibleName:data.Text;
+                    if(!search)rect.Find("Viewport/Hint").GetComponent<TMP_Text>().text="";
+                    text.fontSize=20;text.color=new Color32(205,196,211,255);
+                    return rect;
+                }
+                var label=go.GetComponentInChildren<TMP_Text>(true);
+                label.text=data.Text;
+                label.color=Gold;
+                if((directory||detail)&&ReviewLabel(data,rect,label,size,temporary,Theme(library)))return rect;
+                if(data.Kind=="Button"&&StudioLayout.IsCommand(parent))StudioLayout.Availability(go,data.Enabled);
+                if(data.Role=="Switch")
+                {
+                    go.GetComponent<Image>().color=Color.clear;
+                    label.gameObject.SetActive(!(directory||detail)||map[parent.name.Substring("Studio.".Length)].Resource is not ("settings.row" or "tool.actions"));
+                    label.alignment=TextAlignmentOptions.MidlineLeft;
+                    label.fontSize=22;label.margin=new Vector4(10,4,120,4);
+                    var track=(RectTransform)rect.Find("Track");
+                    track.anchorMin=track.anchorMax=new Vector2(1,.5f);
+                    track.anchoredPosition=new Vector2(-54,0);
+                    if(!label.gameObject.activeSelf)
+                    {
+                        track.anchorMin=track.anchorMax=new Vector2(.5f,.5f);
+                        track.anchoredPosition=Vector2.zero;
+                    }
+                    var handle=(RectTransform)track.Find("Travel/Handle");
+                    handle.anchorMin=handle.anchorMax=new Vector2(data.Selected?1:0,.5f);
+                    handle.anchoredPosition=Vector2.zero;
+                    if(data.Selected)handle.Find("Gem").GetComponent<Image>().color=GemOn;
+                    size.minHeight=size.preferredHeight=CommonSkin.Standard;
+                    return rect;
+                }
+                if(data.Kind=="Text")
+                {
+                    label.alignment=TextAlignmentOptions.MidlineLeft;
+                    label.fontSize=heading?32:section?26:data.Resource=="settings.hint"?19:22;
+                    if(!section&&!heading)label.color=new Color32(229,219,210,255);
+                    size.minHeight=size.preferredHeight=heading?56:section?48:Math.Max(32,data.Text.Length>15&&data.Key=="NodeDescription"?90:32);
+                }
+                else
+                {
+                    bool compact=data.Size=="Compact";
+                    label.fontSize=compact?22:data.Size=="Large"?26:24;
+                    size.minHeight=size.preferredHeight=compact?CommonSkin.Small:data.Size=="Large"?CommonSkin.Large:CommonSkin.Standard;
+                    if(detail)
+                    {
+                        label.margin=new Vector4(12,3,12,3);
+                        label.textWrappingMode=TextWrappingModes.Normal;
+                        if(DetailLayout.IsTileAction(rect)&&!parent.TryGetComponent<DetailCard>(out _))DetailLayout.TileAction(go.GetComponent<Image>(),label);
+                        DetailLayout.MeasureCaption(go,label);
+                    }
+                    rect.Find("Selection")?.gameObject.SetActive(data.Selected);
+                    if(data.Selected&&rect.Find("Selection"))
+                    {
+                        var selection=rect.Find("Selection");
+                        selection.SetAsFirstSibling();
+                    }
+                    if(StudioLayout.IsCommand(parent)&&data.Role!="Segment"&&!data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
+                        StudioLayout.Command(go.GetComponent<Image>(),label,data.Role=="Primary",data.Role=="Danger");
+                    if(data.Role=="Danger")label.color=new Color32(244,163,155,255);
+                    if(data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
+                        DiagramPaletteStyle.Apply(go,data.Resource.Split('/').Last(),data.Resource=="diagram.group",data.Selected);
+                }
+                return rect;
+            }
+            var page=Add(container,root);
+            var theme=Theme(library);
+            foreach(var pair in nodes)
+                if(pair.Value.TryGetComponent<Image>(out var surface))PreviewControl(theme,surface,map[pair.Key]);
+            canvasGraph=graph;
+            return page;
+        }
 
         public static void PreviewStudio()
         {
@@ -67,12 +296,18 @@ namespace Aura.Gui.Editor
             RenderStudio("CardStudioWelcome");
             RenderStudio("CardStudio");
             RenderStudio("ToolCards");
+            foreach(string sample in new[]{"RoleOverview","RoleSelection","MaterialOverview","MaterialPreview",
+                "Settings-records","Settings-logs","Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session"})
+                RenderStudio(sample);
+            ExportShowcases();
+
             void RenderStudio(string filename)
             {
                 var parts=JsonUtility.FromJson<StudioSample>(File.ReadAllText(Path.Combine(Output,filename+".json"))).Items;
                 var map=parts.ToDictionary(p=>p.Key);
                 foreach(var part in parts)part.Children=part.ChildKeys.Select(k=>map[k]).ToArray();
                 var root=parts.First();
+                PrepareExamples(filename,map);
                 var scene=EditorSceneManager.NewPreviewScene();
                 var temporary=new List<Object>();
                 try
@@ -102,117 +337,7 @@ namespace Aura.Gui.Editor
                         return;
                     }
                     var nodes=new Dictionary<string,RectTransform>();
-                    GraphSample graph=null;
-                    RectTransform Add(Transform parent,StudioPart data)
-                    {
-                        bool section=data.Resource=="settings.section";
-                        string id=data.Kind switch
-                        {
-                            "Button"=>data.Role switch {"Switch"=>"Switch","Segment"=>"Segment","CheckBox"=>"ToggleButton",_=>"TextButton"},
-                            "Search"=>"SearchBox","Input"=>"InputField","Text"=>section?"Section":"Label",
-                            "Diagram"=>null,_=>data.Kind
-                        };
-                        var go=id==null?Rect(data.Key,parent).gameObject:Object.Instantiate(library.Prefab(id),parent,false);
-                        go.name="Studio."+data.Key;go.SetActive(true);
-                        var rect=nodes[data.Key]=(RectTransform)go.transform;
-                        var size=go.GetComponent<LayoutElement>()??go.AddComponent<LayoutElement>();
-                        size.minWidth=size.preferredWidth=0;size.flexibleWidth=1;
-                        if(data.Kind=="Diagram")
-                        {
-                            graph=data.Diagram;
-                            go.AddComponent<Image>().color=new Color32(13,11,50,255);
-                            go.AddComponent<RectMask2D>();return rect;
-                        }
-                        if(data.Kind=="Column"||data.Kind=="Row"||data.Kind=="Scroll")
-                        {
-                            var fill=go.GetComponent<Image>();
-                            bool scroll=data.Kind=="Scroll",row=data.Kind=="Row";
-                            Transform body=scroll?go.GetComponent<ScrollRect>().content:rect;
-                            var group=body.GetComponent<HorizontalOrVerticalLayoutGroup>();
-                            group.padding=data==root?new RectOffset(16,16,16,16):new RectOffset(0,0,3,3);
-                            group.spacing=row?8:scroll?5:8;
-                            group.childControlHeight=group.childControlWidth=group.childForceExpandWidth=true;
-                            group.childForceExpandHeight=false;
-                            group.childAlignment=scroll?TextAnchor.UpperLeft:TextAnchor.MiddleLeft;
-                            fill.color=data==root?new Color32(18,15,42,255):scroll?new Color32(16,14,41,255):Color.clear;
-                            if(scroll)size.minHeight=size.preferredHeight=44;
-                            if(StudioLayout.IsRegion(data.Resource))StudioLayout.Apply(data.Resource,group,fill);
-                            else if(scroll&&go.GetComponentInParent<StudioPanes>(true)!=null)StudioLayout.PaneList(group,fill);
-                            int i=0;
-                            foreach(var child in data.Children)
-                            {
-                                var obj=Add(body,child).gameObject;
-                                var cell=obj.GetComponent<LayoutElement>();
-                                if(StudioLayout.IsRegion(data.Resource))
-                                    StudioLayout.Cell(data.Resource,obj,i,child.Kind=="Text",child.Text);
-                                else if(data.Resource=="gui.workspace")
-                                {
-                                    cell.flexibleHeight=i==1?1:0;
-                                    if(i==1)cell.minHeight=cell.preferredHeight=48;
-                                }
-                                i++;
-                            }
-                            return rect;
-                        }
-                        bool search=data.Kind=="Search";
-                        if(search||data.Kind=="Input")
-                        {
-                            var field=go.GetComponent<TMP_InputField>();field.enabled=false;
-                            size.minHeight=size.preferredHeight=52;
-                            if(search)SetIcon(rect.Find("Icon"),"search",temporary);
-                            var text=rect.Find(search?"Viewport/Hint":"Viewport/Value").GetComponent<TMP_Text>();
-                            text.text=search?data.AccessibleName:data.Text;
-                            if(!search)rect.Find("Viewport/Hint").GetComponent<TMP_Text>().text="";
-                            text.fontSize=20;text.color=new Color32(205,196,211,255);
-                            return rect;
-                        }
-                        var label=go.GetComponentInChildren<TMP_Text>(true);
-                        label.text=data.Text;
-                        label.color=Gold;
-                        if(data.Kind=="Button"&&StudioLayout.IsCommand(parent))StudioLayout.Availability(go,data.Enabled);
-                        if(data.Role=="Switch")
-                        {
-                            go.GetComponent<Image>().color=Color.clear;
-                            label.gameObject.SetActive(true);
-                            label.alignment=TextAlignmentOptions.MidlineLeft;
-                            label.fontSize=22;label.margin=new Vector4(10,4,120,4);
-                            var track=(RectTransform)rect.Find("Track");
-                            track.anchorMin=track.anchorMax=new Vector2(1,.5f);
-                            track.anchoredPosition=new Vector2(-54,0);
-                            var handle=(RectTransform)track.Find("Travel/Handle");
-                            handle.anchorMin=handle.anchorMax=new Vector2(data.Selected?1:0,.5f);
-                            handle.anchoredPosition=Vector2.zero;
-                            if(data.Selected)handle.Find("Gem").GetComponent<Image>().color=GemOn;
-                            size.minHeight=size.preferredHeight=50;
-                            return rect;
-                        }
-                        if(data.Kind=="Text")
-                        {
-                            label.alignment=TextAlignmentOptions.MidlineLeft;
-                            label.fontSize=section?26:22;
-                            if(!section)label.color=new Color32(229,219,210,255);
-                            size.minHeight=size.preferredHeight=section?48:Math.Max(32,data.Text.Length>15&&data.Key=="NodeDescription"?90:32);
-                        }
-                        else
-                        {
-                            bool compact=data.Size=="Compact";
-                            label.fontSize=compact?20:22;
-                            size.minHeight=size.preferredHeight=data.Role=="Segment"?48:compact?40:50;
-                            rect.Find("Selection")?.gameObject.SetActive(data.Selected);
-                            if(data.Selected&&rect.Find("Selection"))
-                            {
-                                var selection=rect.Find("Selection");
-                                selection.SetAsFirstSibling();
-                            }
-                            if(StudioLayout.IsCommand(parent)&&data.Role!="Segment"&&!data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
-                                StudioLayout.Command(go.GetComponent<Image>(),label,data.Role=="Primary",data.Role=="Danger");
-                            if(data.Role=="Danger")label.color=new Color32(244,163,155,255);
-                            if(data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
-                                DiagramPaletteStyle.Apply(go,data.Resource.Split('/').Last(),data.Resource=="diagram.group",data.Selected);
-                        }
-                        return rect;
-                    }
-                    var screen=Add(owner.transform,root);
+                    var screen=DrawModel(library,owner.transform,temporary,filename,root,map,nodes,out var graph);
                     // Match ScaleWithScreenSize's 1920×1080 design rectangle before binding
                     // the production diagram. Batch camera dimensions change again on ReadPixels.
                     Anchor(screen,.5f,.5f,.5f,.5f,-946,-526,946,526);
@@ -221,6 +346,11 @@ namespace Aura.Gui.Editor
                     LayoutRebuilder.ForceRebuildLayoutImmediate(screen);
                     Canvas.ForceUpdateCanvases();
                     ApplyGuide(owner,temporary);
+                    if(!string.IsNullOrEmpty(root.Layout))
+                    {
+                        CheckDetails(camera,canvas,filename,screen,nodes);
+                        return;
+                    }
                     var surface=nodes["Diagram"];
                     if(graph.Nodes.Length<2||graph.Links.Length==0)throw new InvalidDataException("Expected a connected production graph");
                     var model=Activator.CreateInstance(Contract("ViewDiagram"),

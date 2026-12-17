@@ -1,0 +1,1012 @@
+{
+  "owner": "Core",
+  "theme": "Common",
+  "family": "ToolCards",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "description": "功能卡片美术母版。样张使用当前栏目和示例数值，展示已确认的布局方向。组合稿中的文字、图标位置、当前状态与外层框为排样，实际交互待接入。",
+  "sources": [
+    {
+      "owner": "Core",
+      "folder": "Core/GUI/Sources/ToolCards",
+      "file": "ToolCardParts.svg",
+      "sha256": "038e68f58ba235a9b41ee6431f68e9ec332eaefb4bf7b606a3efd1f5f1f9143b"
+    },
+    {
+      "owner": "AuraTools",
+      "folder": "AuraTools/GUI/Sources/ToolCards",
+      "file": "ToolEmblems.svg",
+      "sha256": "32229350e97248cd3a8b6caa2cc288933a3d8d82267775cb46b7866e9ff5cbeb"
+    }
+  ],
+  "palette": {
+    "surface": "#1a1937",
+    "raised": "#282445",
+    "expanded": "#211e3c",
+    "label": "#ebd49c",
+    "secondary": "#c7c0d3",
+    "markLight": "#fff1bb",
+    "markMiddle": "#dec18a",
+    "markShadow": "#967044",
+    "outline": "#0e0c23"
+  },
+  "units": {
+    "source": "每逻辑单位 2 个源像素，透明 PNG。原稿与各部件一一对应。",
+    "sourceXY": "原稿中部件槽的左上角，按逻辑单位记录。",
+    "design": "逻辑宽高。",
+    "width": "源图像素宽度",
+    "height": "源图像素高度",
+    "visible": "Alpha ≥ 16 的有效范围，按源像素记录左、上、宽、高。",
+    "border": "源图像素，按 Unity 左、下、右、上排序。空值表示固定比例。",
+    "fixedHeight": "逻辑高度固定，仅延伸中段。"
+  },
+  "layout": {
+    "cardWidth": 636,
+    "headerHeight": 72,
+    "rowGap": 8,
+    "inset": 16,
+    "iconSlot": 32,
+    "labelX": 60,
+    "controlRight": 16,
+    "switchSize": [
+      92,
+      44
+    ],
+    "gearTarget": [
+      44,
+      44
+    ],
+    "gearGap": 12,
+    "stepper": [
+      216,
+      52
+    ],
+    "drawerHeight": 72,
+    "narrowExample": [
+      420,
+      176
+    ],
+    "listHeight": 632
+  },
+  "placement": {
+    "card": "常态、悬停和展开底板互斥。展开后加上角饰和参数衬底。分隔线的小菱形与标题起笔对齐。",
+    "icons": "功能图标为 32 × 32 的透明槽，位于卡片左侧 16。图标的明暗仅作状态辅助。",
+    "actions": "齿轮位于开关左侧，开启与关闭不改位置。焦点框外扩 4。仅入口使用短动词与右箭头。标题旁的折叠箭头向下表示可展开，向上表示可收起。",
+    "parameters": "示例标题和摘要为可编辑文字，展开后移除重复数值。加减号占据两端，直接输入使用同样位置确认或取消。"
+  },
+  "typeface": "Noto Sans SC，标题 23、摘要 18、参数 21。文字为评审排样。字体没有随稿分发，实际显示以宿主为准。",
+  "origin": "本次手绘像素图标和矢量切片。原件归属见各条目。沿用项目已有基础控件，未将游戏解包素材或字体写入分件。图标 binding 供核对目录语义，未用它改变现行注册。",
+  "artwork": [
+    {
+      "name": "Emblems",
+      "width": 1408,
+      "height": 748,
+      "desc": "功能图标 · 原尺寸与四倍细节",
+      "vectorSha256": "aa57a8c52662b2bae114033db9d44a84c6133c411127082c73b5bc566ca04c85",
+      "pngSha256": "b10d7ea9974e3fe648d3c3a00f4be41f2b167048fa03596871ee4441450275d7"
+    },
+    {
+      "name": "ToolCards",
+      "width": 1408,
+      "height": 824,
+      "desc": "功能卡片 · 游戏体验与表现资源",
+      "vectorSha256": "2dff569f4473b88bee723953918a7bf67c7363c7bd195b38591c12538cf51c0f",
+      "pngSha256": "9fd09105b112c0aa57ea4b8c25b89edcfd7e702ec074a950689b98aa09f21fdd"
+    },
+    {
+      "name": "Gameplay",
+      "width": 732,
+      "height": 784,
+      "desc": "游戏体验 · 标准宽度",
+      "vectorSha256": "bb30a7827869fbf715575d080299b83db8821ee2195464a38cd36f0f4a7d39ec",
+      "pngSha256": "639d12ede8e8f08cd6a9fb6b6267e7349cee4bba6c5ff27ff472093750074b84"
+    },
+    {
+      "name": "States",
+      "width": 1408,
+      "height": 864,
+      "desc": "功能卡片 · 交互状态",
+      "vectorSha256": "3c1735ec6854a1985ab0d03cc21e9e97a7bfb7b3883bed3fd96934b39d5e9fb0",
+      "pngSha256": "6f093bf644cd37255b94c94804c82e0fe03957fb22ff4c31c5c74074bae12fa6"
+    },
+    {
+      "name": "Parameters",
+      "width": 1408,
+      "height": 956,
+      "desc": "功能卡片 · 摘要、折叠与数值编辑",
+      "vectorSha256": "e3f6f08e5bbb4b810fb506f529c1c9407c291ccb3bccfc36a3563c8daca802fc",
+      "pngSha256": "bfde6b4f7abecd07df020ad5f3d28d2407bcf78a51f0a286f45e9ee904f7fed9"
+    }
+  ],
+  "references": [
+    {
+      "id": "BusyGem",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Indicators/BusyGem.png",
+      "sha256": "7b39301722e742696dccb29f34363f42365b175b5a2dd118b7950668a8e9ddca"
+    },
+    {
+      "id": "CheckMark",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "id": "CheckSocket",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "id": "Clear",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Icons/Clear.png",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e"
+    },
+    {
+      "id": "FocusCorners",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "id": "InputLight",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/InputLight.png",
+      "sha256": "3cc704d39d385ed5bb8e45b951f4ae6695b2fd90442f9accbb7caf2dfc878a7e"
+    },
+    {
+      "id": "Minus",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "id": "Plus",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "id": "SearchLens",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "id": "SearchWell",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "id": "SectionLozenge",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "id": "StepLeft",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/StepLeft.png",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "id": "StepRight",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/StepRight.png",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "id": "StepWell",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/StepWell.png",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "id": "SwitchGemOff",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+      "sha256": "18a3ab44e53fbfe5c8caf8149026ba81ee1466ac196080210d94fae487dbaea6"
+    },
+    {
+      "id": "SwitchGemOn",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+      "sha256": "798d3a49fc6c427fd5c617100c7c1a8c160acf5bd1583aa889b422a0fe519b47"
+    },
+    {
+      "id": "SwitchHandle",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+      "sha256": "96f9cd383fde92954d126a8772028da5c5aebdc24436c0e912afe0755418727d"
+    },
+    {
+      "id": "SwitchTrack",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+      "sha256": "f34a7bf414f8035536f8f529f70bc29781ba562de6964144922e5626b2b43696"
+    },
+    {
+      "id": "TitleCrest",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "id": "TitleFillet",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "id": "TitlePlate",
+      "owner": "Core",
+      "file": "Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+      "sha256": "927a09f0dca13da9df46ec6c7538785a78c56c9c690ee785fade64e37451037e"
+    }
+  ],
+  "parts": [
+    {
+      "owner": "Core",
+      "id": "ToolCardFace",
+      "usage": "常态底板",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolCardFace.png",
+      "design": [
+        224,
+        72
+      ],
+      "width": 448,
+      "height": 144,
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "sha256": "597f479187295bcb90a10d62cfc5a4e2ada76e6c47414c52a954dec5a97ce835",
+      "visible": [
+        0,
+        0,
+        448,
+        144
+      ],
+      "sourceXY": [
+        12,
+        12
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolCardRaised",
+      "usage": "悬停底板",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolCardRaised.png",
+      "design": [
+        224,
+        72
+      ],
+      "width": 448,
+      "height": 144,
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "sha256": "24e8c8f108f1bf8cb9dc4569a35976c262b0b90576cde09bb5a73c525d93f7f7",
+      "visible": [
+        0,
+        0,
+        448,
+        144
+      ],
+      "sourceXY": [
+        252,
+        12
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolCardOpen",
+      "usage": "展开底板",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolCardOpen.png",
+      "design": [
+        224,
+        72
+      ],
+      "width": 448,
+      "height": 144,
+      "border": [
+        36,
+        36,
+        36,
+        36
+      ],
+      "sha256": "ad180667b687b33d985c59476bff551828e64c15119605aac758336a21f8414a",
+      "visible": [
+        0,
+        0,
+        448,
+        144
+      ],
+      "sourceXY": [
+        12,
+        100
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolCardWell",
+      "usage": "展开参数的下层衬底",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolCardWell.png",
+      "design": [
+        224,
+        66
+      ],
+      "width": 448,
+      "height": 132,
+      "border": [
+        16,
+        16,
+        16,
+        16
+      ],
+      "sha256": "e6099224518bb8ba5f67aa4b189dbac244a21e851a8633d6bf0734a3f65bdb5d",
+      "visible": [
+        0,
+        0,
+        448,
+        132
+      ],
+      "sourceXY": [
+        252,
+        100
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolCardCorners",
+      "usage": "展开上角，固定两端",
+      "mode": "Sliced",
+      "file": "Decorations/ToolCardCorners.png",
+      "design": [
+        128,
+        24
+      ],
+      "width": 256,
+      "height": 48,
+      "border": [
+        68,
+        0,
+        68,
+        0
+      ],
+      "fixedHeight": 24,
+      "sha256": "b74d1e85364b4419a3761a6e72077e65e57d05ed39074b3ac712875d9113e89e",
+      "visible": [
+        0,
+        0,
+        256,
+        38
+      ],
+      "sourceXY": [
+        12,
+        188
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolCardDivider",
+      "usage": "标题与参数分隔",
+      "mode": "Sliced",
+      "file": "Decorations/ToolCardDivider.png",
+      "design": [
+        224,
+        12
+      ],
+      "width": 448,
+      "height": 24,
+      "border": [
+        60,
+        0,
+        20,
+        0
+      ],
+      "fixedHeight": 12,
+      "sha256": "1caa371f013141fece7a4ba44033fca1ad33f296d63c5324b84514f134739551",
+      "visible": [
+        0,
+        5,
+        446,
+        15
+      ],
+      "sourceXY": [
+        156,
+        188
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolActionHover",
+      "usage": "齿轮、还原与入口悬停",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolActionHover.png",
+      "design": [
+        44,
+        44
+      ],
+      "width": 88,
+      "height": 88,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ],
+      "sha256": "b786924e722a91eebc1c5666a0857690a503e923ffa3a9b4ea3d3669a5674a4a",
+      "visible": [
+        0,
+        0,
+        88,
+        88
+      ],
+      "sourceXY": [
+        396,
+        188
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolActionDown",
+      "usage": "操作按下",
+      "mode": "Sliced",
+      "file": "Surfaces/ToolActionDown.png",
+      "design": [
+        44,
+        44
+      ],
+      "width": 88,
+      "height": 88,
+      "border": [
+        18,
+        18,
+        18,
+        18
+      ],
+      "sha256": "3760cf4d51abff5a602365af87641de09766bfa5eb72e3bc6c510540b0138241",
+      "visible": [
+        0,
+        0,
+        88,
+        88
+      ],
+      "sourceXY": [
+        12,
+        248
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolGear",
+      "usage": "进入独立设置",
+      "mode": "Simple",
+      "file": "Icons/ToolGear.png",
+      "design": [
+        28,
+        28
+      ],
+      "width": 56,
+      "height": 56,
+      "border": null,
+      "sha256": "ee7e5fec98ec0e4c35991d7bb33d57a379c54dd3b2e6ef9f37599c3e391c8cc8",
+      "visible": [
+        2,
+        2,
+        52,
+        52
+      ],
+      "sourceXY": [
+        72,
+        248
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolRestore",
+      "usage": "还原个人覆盖",
+      "mode": "Simple",
+      "file": "Icons/ToolRestore.png",
+      "design": [
+        24,
+        24
+      ],
+      "width": 48,
+      "height": 48,
+      "border": null,
+      "sha256": "7683b6dede758cf5b0b7ce6b6548c85a671fa4838af569a02687c550f61b99bc",
+      "visible": [
+        4,
+        8,
+        42,
+        38
+      ],
+      "sourceXY": [
+        116,
+        248
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolDisclosure",
+      "usage": "展开或收起参数",
+      "mode": "Simple",
+      "file": "Icons/ToolDisclosure.png",
+      "design": [
+        19,
+        18
+      ],
+      "width": 38,
+      "height": 36,
+      "border": null,
+      "sha256": "15af2c53d34255c2ec551ccdc95644246b704fbc7a29c7a42e82f0e5d7b490c8",
+      "visible": [
+        4,
+        10,
+        32,
+        20
+      ],
+      "sourceXY": [
+        156,
+        248
+      ]
+    },
+    {
+      "owner": "Core",
+      "id": "ToolEntry",
+      "usage": "进入功能",
+      "mode": "Simple",
+      "file": "Icons/ToolEntry.png",
+      "design": [
+        18,
+        21
+      ],
+      "width": 36,
+      "height": 42,
+      "border": null,
+      "sha256": "796306a4926a7da13f771de9c68a0a182366cf6f25d1c50d8adcbb736090bfdf",
+      "visible": [
+        10,
+        6,
+        20,
+        32
+      ],
+      "sourceXY": [
+        191,
+        248
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "StarterDeck",
+      "usage": "自定义开局",
+      "mode": "Simple",
+      "file": "Icons/StarterDeck.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.starter-deck",
+      "sha256": "028abd198645559ea28fc038a264abab1a85b1f1a611c7236dd5b9b90b7b3991",
+      "visible": [
+        4,
+        6,
+        54,
+        54
+      ],
+      "sourceXY": [
+        12,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "RandomRole",
+      "usage": "天选模式",
+      "mode": "Simple",
+      "file": "Icons/RandomRole.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.random-role",
+      "sha256": "e59384525aeffa8149e0e9a5a242d1ce6b3353b402dfaabc6d7bad55079fa066",
+      "visible": [
+        6,
+        6,
+        52,
+        54
+      ],
+      "sourceXY": [
+        60,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "CardWorkshop",
+      "usage": "卡牌工坊",
+      "mode": "Simple",
+      "file": "Icons/CardWorkshop.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.card-workshop",
+      "sha256": "609a77226b2205d897760f8e25caa3637652cfff930eb408fa3b4f7d44f0003e",
+      "visible": [
+        8,
+        6,
+        54,
+        52
+      ],
+      "sourceXY": [
+        108,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "CardRefresh",
+      "usage": "卡牌刷新",
+      "mode": "Simple",
+      "file": "Icons/CardRefresh.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.card-refresh",
+      "sha256": "f02e239825b27b7b5c60202c5f0477de59f9e10f0be2bc000e64c3e3d033a233",
+      "visible": [
+        6,
+        6,
+        54,
+        54
+      ],
+      "sourceXY": [
+        156,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "Feast",
+      "usage": "一键美餐",
+      "mode": "Simple",
+      "file": "Icons/Feast.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.feast",
+      "sha256": "eb4b5d4182b122e3a4c437fa9a5d81c40da6e22576abb01638390d81d3f492c4",
+      "visible": [
+        4,
+        4,
+        56,
+        54
+      ],
+      "sourceXY": [
+        204,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "SafeBox",
+      "usage": "随身保险箱",
+      "mode": "Simple",
+      "file": "Icons/SafeBox.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.safe-box",
+      "sha256": "6c5e53158fb595a027d08c08b22238cce7a95990520efea1f09bc20a4abfcfe5",
+      "visible": [
+        6,
+        10,
+        54,
+        48
+      ],
+      "sourceXY": [
+        252,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "RoleSkin",
+      "usage": "角色皮肤",
+      "mode": "Simple",
+      "file": "Icons/RoleSkin.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.skin",
+      "sha256": "d17f81f38971680dcb659cbb6080d1e240cd95e1855e6e386bcc36955ef55d49",
+      "visible": [
+        6,
+        8,
+        54,
+        50
+      ],
+      "sourceXY": [
+        300,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "CardVisual",
+      "usage": "卡牌视觉",
+      "mode": "Simple",
+      "file": "Icons/CardVisual.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.card-visual",
+      "sha256": "df828cc5fea0e76dd41518b3fd6031116c210ec7b8dced8f515be556f467aa47",
+      "visible": [
+        10,
+        6,
+        44,
+        52
+      ],
+      "sourceXY": [
+        348,
+        12
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "BattleMusic",
+      "usage": "战斗背景音乐",
+      "mode": "Simple",
+      "file": "Icons/BattleMusic.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.battle-bgm",
+      "sha256": "a66eb50bc8682e963147617fbe9d37102e863260a146952d78797c6be58d4695",
+      "visible": [
+        6,
+        8,
+        48,
+        50
+      ],
+      "sourceXY": [
+        12,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "CardSound",
+      "usage": "出牌音效",
+      "mode": "Simple",
+      "file": "Icons/CardSound.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.card-use-audio",
+      "sha256": "fb3297c33c143c2f00706c6c9649a50560a48835a226ab2374bb4cde3a46054a",
+      "visible": [
+        6,
+        12,
+        56,
+        40
+      ],
+      "sourceXY": [
+        60,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "PixelEmoji",
+      "usage": "像素表情",
+      "mode": "Simple",
+      "file": "Icons/PixelEmoji.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.pixel-emoji",
+      "sha256": "626c1dbd30a0634b56f5b67d9ab229b891c3ba4d49b1291e5f387baba2837cd0",
+      "visible": [
+        6,
+        10,
+        52,
+        50
+      ],
+      "sourceXY": [
+        108,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "RoleVoice",
+      "usage": "角色语音",
+      "mode": "Simple",
+      "file": "Icons/RoleVoice.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.role-voice",
+      "sha256": "e12da8a2f14ea2896a18407c653622664c3634620467bd11d1e61b5543147509",
+      "visible": [
+        12,
+        6,
+        44,
+        54
+      ],
+      "sourceXY": [
+        156,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "RoleScene",
+      "usage": "角色 CG",
+      "mode": "Simple",
+      "file": "Icons/RoleScene.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.skill-cg",
+      "sha256": "3b7ca06bccbd1f3d4a414ac93228646312152207cf0e5365da7aca7d59e98f55",
+      "visible": [
+        8,
+        6,
+        52,
+        50
+      ],
+      "sourceXY": [
+        204,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "CardScene",
+      "usage": "卡牌 CG",
+      "mode": "Simple",
+      "file": "Icons/CardScene.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.card-use-cg",
+      "sha256": "c8667371ebc866f21b91fbbd949220fedf7b195c717537811d7bf6dd6b997687",
+      "visible": [
+        10,
+        4,
+        50,
+        54
+      ],
+      "sourceXY": [
+        252,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "DataRecord",
+      "usage": "数据记录",
+      "mode": "Simple",
+      "file": "Icons/DataRecord.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.data-recording",
+      "sha256": "1edff487f46bbac05b81f820ba7c4085931b6638e01d81d0b55534909c0656ae",
+      "visible": [
+        10,
+        8,
+        44,
+        54
+      ],
+      "sourceXY": [
+        300,
+        60
+      ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "VersionCheck",
+      "usage": "版本与资源一致性检查",
+      "mode": "Simple",
+      "file": "Icons/VersionCheck.png",
+      "design": [
+        32,
+        32
+      ],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.version-check",
+      "sha256": "22f65cd0dd22c76a500c3c264b5eb850493b78344b99be66bbf20b87051a1151",
+      "visible": [
+        6,
+        10,
+        54,
+        44
+      ],
+      "sourceXY": [
+        348,
+        60
+      ]
+    }
+  ]
+}

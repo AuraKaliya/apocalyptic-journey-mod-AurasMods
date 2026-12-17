@@ -28,12 +28,12 @@ namespace Aura.Core.Presentation
         private Func<IEnumerator>? load;
         private Action<bool>? completed;
         private bool? pendingEnd;
-        internal void Begin(MediaResourcePool resources,string? verifiedFile,ComponentKind kind,Func<bool> stillBound,Action<string> log,Action<bool>? ended=null)
+        internal void Begin(MediaResourcePool resources,string? verifiedFile,ComponentKind kind,Func<bool> stillBound,Action<string> log,Action<bool>? ended=null,Action? unavailable=null)
         {
             completed=ended;
             bound=stillBound;
             if(verifiedFile==null)pendingEnd=false;
-            else load=()=>Load(resources,verifiedFile,kind,stillBound,log);
+            else load=()=>Load(resources,verifiedFile,kind,stillBound,log,unavailable);
             TryBegin();
         }
         private void OnEnable()=>TryBegin();
@@ -68,7 +68,7 @@ namespace Aura.Core.Presentation
             yield return Complete(true);
         }
 
-        private IEnumerator Load(MediaResourcePool resources,string path,ComponentKind kind,Func<bool> stillBound,Action<string> log)
+        private IEnumerator Load(MediaResourcePool resources,string path,ComponentKind kind,Func<bool> stillBound,Action<string> log,Action? unavailable)
         {
             bool audio=kind==ComponentKind.Audio;
             loading=true;
@@ -87,8 +87,9 @@ namespace Aura.Core.Presentation
                             var sprite=file.Picture();
                             var display=gameObject.AddComponent<Image>();
                             display.raycastTarget=false;display.preserveAspect=true;display.sprite=sprite;
+                            transform.parent?.GetComponent<DetailPicture>()?.Fit(display);
                             if(transform.parent!=null&&transform.parent.name.StartsWith("Emblem/",StringComparison.Ordinal)&&
-                               GetComponentInParent<ToolCardSurface>()!=null)display.color=ToolCardSurface.Ivory;
+                               GetComponentInParent<ToolCardSurface>()!=null)display.color=Color.white;
                         }
                         loading=false;
                         break;
@@ -98,6 +99,7 @@ namespace Aura.Core.Presentation
                 {
                     Diag.For(log,"view.media-unavailable")?.Write(("reason",ex.GetBaseException()));
                     Release();loading=false;
+                    if(!audio&&stillBound())unavailable?.Invoke();
                     break;
                 }
                 yield return null;

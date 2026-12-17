@@ -98,6 +98,14 @@ namespace Aura.Core.Api.Presentation
             return new ViewComponent(key,ComponentKind.Button,label,resource:resource){PickupDeadline=dueUnixMilliseconds};
         }
         internal bool StyledAction { get; private set; }
+        internal enum Slot { Default, Close, Decrease, Increase, Unlimited, Back }
+        internal Slot ControlSlot {get; private set;}
+        internal ViewComponent InSlot(Slot slot)
+        {
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.ControlSlot=slot;
+            return copy;
+        }
         public GuiActionRole ActionRole { get; private set; }
         public GuiControlSize ControlSize { get; private set; }
         public bool Selected { get; private set; }
@@ -129,6 +137,12 @@ namespace Aura.Core.Api.Presentation
         public ComponentKind Kind { get; }
         public string Text { get; }
         public string AccessibleName { get; }
+        /// <summary>Only a root page can request a detail surface. Its owner still supplies the action keys.</summary>
+        public GuiDetailLayout? DetailLayout { get; internal set; }
+        public string? DetailBackKey { get; internal set; }
+        public string? DetailBackText { get; internal set; }
+        public int GridColumns { get; internal set; }
+        public int GridMinimum { get; internal set; }
         public CharacterAppearance? Appearance { get; private set; }
         /// <summary>A still native pose. The host loads the preferred or fallback frame at its normal work budget.</summary>
         public static ViewComponent NativePortrait(string key,CharacterAppearance request,string fallback,string accessibleName)
@@ -233,8 +247,16 @@ namespace Aura.Core.Api.Presentation
         public long Generation { get; }
         /// <summary>Language snapshot for this binding. Display text is never used as an object key.</summary>
         public string Language { get; }
-        internal ViewContext(ScopeRef scope,ViewId view,long generation,string language="zh-CN")
-        { Scope=scope; View=view; Generation=generation; Language=language; }
+        private readonly int objects,resources;
+        /// <summary>Full rows in the current overlay. Call again when rendering a new binding.</summary>
+        public int DetailPageSize(GuiDetailLayout layout)=>layout switch
+        {
+            GuiDetailLayout.Objects=>objects,
+            GuiDetailLayout.Resources=>resources,
+            _=>throw new ArgumentOutOfRangeException(nameof(layout))
+        };
+        internal ViewContext(ScopeRef scope,ViewId view,long generation,string language="zh-CN",int objectCount=3,int resourceCount=12)
+        { Scope=scope; View=view; Generation=generation; Language=language; objects=objectCount; resources=resourceCount; }
     }
     public sealed class ViewRegistration
     {

@@ -7,10 +7,10 @@ using UnityEngine.UI;
 namespace Aura.Gui.Preview
 {
     [ExecuteAlways]
-    public sealed partial class ComponentPreview : MonoBehaviour
+    public sealed class ComponentPreview : MonoBehaviour
     {
         public RectTransform page;
-        public enum Sample { Normal, LongLabel, Empty, Disabled, Highlighted, Pressed, GeneralSettings, AdventureSettings, DiagnosticSettings }
+        public enum Sample { Normal, LongLabel, Empty, Disabled, Highlighted, Pressed }
         public Sample sample;
         public void Show(Sample value){sample=value;Apply();}
         TMP_FontAsset font;
@@ -23,15 +23,11 @@ namespace Aura.Gui.Preview
         void OnDisable()
         {
             EditorApplication.delayCall-=Apply;
-            if(settingsPage)DestroyImmediate(settingsPage);
-            if(settingsFont)DestroyImmediate(settingsFont);
             if(font)DestroyImmediate(font);
         }
         void Apply()
         {
             if(!this || !isActiveAndEnabled || !page)return;
-            if(settingsPage)DestroyImmediate(settingsPage);
-            if(sample>=Sample.GeneralSettings){ShowSettings();return;}
             if(!font&&TMP_Settings.instance)
             {
                 font=TMP_FontAsset.CreateFontAsset("Microsoft YaHei","Regular",36);

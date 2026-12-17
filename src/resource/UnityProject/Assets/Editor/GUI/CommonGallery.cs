@@ -56,7 +56,8 @@ namespace Aura.Gui.Editor
         static void ValidateScene(Library library)
         {
             var dependencies = AssetDatabase.GetDependencies(new[] { ScenePath, SettingsScene });
-            foreach (string path in library.Assets)
+            // Theme references are applied to temporary clones, never baked into structural samples.
+            foreach (string path in library.Assets.Where(p=>p!=library["ControlTheme"].asset))
                 if (!dependencies.Contains(path)) throw new InvalidDataException("Gallery missing " + path);
         }
 

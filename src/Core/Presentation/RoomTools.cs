@@ -100,9 +100,10 @@ internal sealed partial class RoomConsistencyPanel
         }
         if(status.Length>0)rows.Add(GuiControls.Label("Notice",status));
         buttons.Add(GuiControls.Action("Recheck","重新核对"));
-        buttons.Add(GuiControls.Action("Close",inline?"返回设置":"关闭"));
-        return GuiControls.Workspace("RoomTools",GuiControls.Heading("Heading",sync?"MOD 配置同步":"大厅状态面板"),
-            GuiControls.List("Entries",rows),GuiControls.Row("Commands",buttons.ToArray()));
+        var bar=GuiControls.DetailHeader("RoomToolsHeader",GuiControls.Heading("Heading",sync?"MOD 配置同步":"大厅状态面板"),
+            GuiControls.Action("Close","关闭"));
+        return GuiControls.Detail("RoomTools",sync?GuiDetailLayout.Comparison:GuiDetailLayout.Records,bar,
+            GuiControls.List("Entries",rows),GuiControls.Row("Commands",buttons.ToArray()),sync&&confirm?"CancelSelection":"Close");
     }
     private Result<Unit> ToolInput(ScopeRef lobby,string action)
     {

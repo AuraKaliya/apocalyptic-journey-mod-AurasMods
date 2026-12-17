@@ -12,21 +12,10 @@ namespace Aura.Gui.Editor
         const string SummaryPath=BookFolder+"SpiritSummary.prefab";
         const string GalleryScene="Assets/Preview/GuiComponents.unity";
 
-        [MenuItem("Aura/GUI/Preview game settings")]
         public static void PreviewGameSettings()
         {
-            if(!Application.isBatchMode&&!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
-            var scene=EditorSceneManager.OpenScene(GalleryScene,OpenSceneMode.Single);
-            var preview=scene.GetRootGameObjects()[0].GetComponentInChildren<Aura.Gui.Preview.ComponentPreview>(true);
-            if(!preview)throw new InvalidDataException("GuiComponents preview is missing.");
-            if(Application.isBatchMode)
-            {
-                preview.Show(Aura.Gui.Preview.ComponentPreview.Sample.AdventureSettings);
-                preview.Show(Aura.Gui.Preview.ComponentPreview.Sample.DiagnosticSettings);
-            }
-            preview.Show(Aura.Gui.Preview.ComponentPreview.Sample.GeneralSettings);
-            Selection.activeObject=preview;
-            Debug.Log("[LibraryGUI] Settings directory preview ready");
+            if(Application.isBatchMode)CoreCommonBuilder.ExportShowcases();
+            else CoreCommonBuilder.OpenSettingsShowcase();
         }
 
         static GameObject MakeSummary()

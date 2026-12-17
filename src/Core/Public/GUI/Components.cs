@@ -50,27 +50,50 @@ public static partial class GuiControls
         resource:"settings.category/"+icon,fraction:active?1:0).WithAction(GuiActionRole.Category,active);
     public static ViewComponent SettingsRow(string key,params ViewComponent[] controls)=>new(key,ComponentKind.Row,
         children:controls,resource:"settings.row");
-    /// <summary>A tool has a stable identity, summary, three independent action slots and an optional detail body.</summary>
+    private static ViewComponent ToolButton(ViewComponent button,string resource)
+    {
+        if(button.Kind!=ComponentKind.Button)throw new ArgumentException("Expected a button.",nameof(button));
+        var item=new ViewComponent(button.Key,ComponentKind.Button,button.Text,resource:resource,
+            enabled:button.Enabled,accessibleName:button.AccessibleName)
+            .WithAction(button.ActionRole,button.Selected,button.Waiting,GuiControlSize.Compact);
+        return button.Hover==null?item:item.WithHoverTable(button.Hover);
+    }
+    /// <summary>A local reset keeps its original action key, accessible name, and permission checks.</summary>
+    public static ViewComponent ToolRestore(ViewComponent action)=>ToolButton(action,"tool.restore");
+
+    /// <summary>The optional disclosure belongs to the identity, separate from the command, switch and reset.</summary>
     public static ViewComponent ToolCard(string id,string title,string summary,string icon,bool? expanded,
-        ViewComponent? toggle,ViewComponent? action,IEnumerable<ViewComponent> body,string disclosureName,ViewComponent? restore=null)
+        ViewComponent? toggle,ViewComponent? action,IEnumerable<ViewComponent> body,string disclosureName,
+        ViewComponent? restore=null)=>ToolCard(id,title,summary,icon,expanded,toggle,action,body,disclosureName,restore,null);
+
+    public static ViewComponent ToolCard(string id,string title,string summary,string icon,bool? expanded,
+        ViewComponent? toggle,ViewComponent? action,IEnumerable<ViewComponent> body,string disclosureName,
+        ViewComponent? restore,HoverTable? help)
     {
         if(string.IsNullOrWhiteSpace(id)||string.IsNullOrWhiteSpace(title)||string.IsNullOrWhiteSpace(icon)||
             toggle!=null&&(toggle.Kind!=ComponentKind.Button||toggle.ActionRole!=GuiActionRole.Switch)||
             action!=null&&action.Kind!=ComponentKind.Button||!expanded.HasValue&&toggle==null&&action==null||
-            restore!=null&&(restore.Kind!=ComponentKind.Button||expanded.HasValue))
+            restore!=null&&restore.Kind!=ComponentKind.Button)
             throw new ArgumentException("Invalid tool card.");
         ViewComponent Missing(string slot)=>new("Slot/"+slot+"/"+id,ComponentKind.Hidden);
-        var identity=new ViewComponent("Identity/"+id,ComponentKind.Row,resource:"tool.identity",children:new[]{
-            new ViewComponent("Emblem/"+id,ComponentKind.Image,resource:icon,accessibleName:title),
-            SettingsLabel("ModuleTitle/"+id,summary.Length==0?title:title+"\n"+summary)
-        });
-        var disclosure=expanded.HasValue?new ViewComponent("Fold/"+id,ComponentKind.Button,resource:"tool.disclosure",
-            accessibleName:disclosureName).WithAction(GuiActionRole.Standard,expanded.Value,size:GuiControlSize.Compact):
-            restore!=null?new ViewComponent(restore.Key,ComponentKind.Button,resource:"tool.restore",enabled:restore.Enabled,
-                accessibleName:restore.AccessibleName).WithAction(GuiActionRole.Standard,size:GuiControlSize.Compact):
-            new ViewComponent("Slot/Disclosure/"+id,ComponentKind.Column,resource:"tool.slot");
+        ViewComponent Explain(ViewComponent node)=>help==null?node:node.WithHoverTable(help);
+        var emblem=new ViewComponent("Emblem/"+id,ComponentKind.Image,resource:icon,accessibleName:title);
+        var caption=SettingsLabel("ModuleTitle/"+id,string.IsNullOrWhiteSpace(summary)?title:title+"\n"+summary);
+        bool sole=action!=null&&toggle==null&&!expanded.HasValue&&restore==null;
+        if(!sole&&!expanded.HasValue&&help!=null)
+        {
+            emblem=Explain(emblem);
+            caption=new ViewComponent(caption.Key,caption.Kind,caption.Text,caption.Children.Select(Explain),resource:caption.Resource);
+        }
+        var info=new List<ViewComponent>{emblem,caption};
+        if(expanded.HasValue)
+            info.Add(Explain(new ViewComponent("Fold/"+id,ComponentKind.Button,resource:"tool.disclosure",
+                accessibleName:disclosureName).WithAction(GuiActionRole.Standard,expanded.Value,size:GuiControlSize.Compact)));
+        var identity=new ViewComponent("Identity/"+id,ComponentKind.Row,resource:"tool.identity",children:info);
         var actions=new ViewComponent("Actions/"+id,ComponentKind.Row,resource:"tool.actions",children:new[]{
-            action??Missing("Entry"),toggle??Missing("Toggle"),disclosure
+            action==null?Missing("Entry"):sole?Explain(ToolButton(action,"tool.launch")):
+                ToolButton(action,toggle==null?"tool.entry":"tool.gear"),
+            toggle??Missing("Toggle"),restore==null?Missing("Disclosure"):ToolRestore(restore)
         });
         var header=new ViewComponent("Header/"+id,ComponentKind.Row,resource:"tool.header",children:new[]{identity,actions});
         var sections=new List<ViewComponent>{header};

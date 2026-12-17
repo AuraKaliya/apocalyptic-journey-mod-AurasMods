@@ -99,6 +99,12 @@ internal sealed partial class SettingsPanel
                 items.Add(Button("ReplanShared",T("重新预览共享设置","重新預覽共用設定","Review shared settings","共有設定を再確認")));
             else if(group.Key.HasValue&&group.Any(i=>i.Blocked==null&&!appliedPreset.Contains(i.Key)))
             {
+                bool MayRemove(PresetRow row)=>row.Blocked==null&&!appliedPreset.Contains(row.Key)&&
+                    selectedPreset.Contains(row.Key)&&MayLowerLimit(row.CurrentJson,row.ProposedJson);
+                if(group.Any(i=>IsRecordLimit(i.Key)&&MayRemove(i)))
+                    items.Add(GuiControls.DetailNote("RetentionWarning","detail.warning",RetentionWarning));
+                if(group.Any(i=>IsLogLimit(i.Key)&&MayRemove(i)))
+                    items.Add(GuiControls.DetailNote("LogRetentionWarning","detail.warning",LogRetentionWarning));
                 string action=group.Any(i=>i.RequiresHostRequest)?T("向主机申请","向主機申請","Request from host","ホストに申請"):
                     T("确认应用","確認套用","Apply changes","変更を適用");
                 int count=group.Count(i=>selectedPreset.Contains(i.Key));

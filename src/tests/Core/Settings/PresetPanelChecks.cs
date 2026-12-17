@@ -46,7 +46,7 @@ internal static class PresetPanelChecks
                 foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/",StringComparison.Ordinal)).ToArray())
                     if(!current().Components[k].Selected)Ok(world.Views.Input(current(),k));
         }
-        void Back(){Require(current().Root.Resource=="Back","Preset page lost its native back target.");Press("Back");}
+        void Back(){Require(current().Root.DetailBackKey=="Back"&&current().Root.DetailLayout.HasValue&&!current().Components.ContainsKey("Rail"),"Preset page lost its native back target or retained the settings directory.");Press("Back");}
         void Open()=>Press("Open/page:presets");
         ViewComponent Row(string name)=>current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text==name);
         void Select(string name)=>Press(Row(name).Key);
@@ -113,6 +113,31 @@ internal static class PresetPanelChecks
             "Rename did not move the selected original or left an obsolete preview.");
 
         Back();
+        // Use the real saved settings. A proposed reset may resolve to a lower layered default.
+        const string logs="Core/Diagnostics.Retained",replays="Core/Records.MaxReplays",queue="Core/Diagnostics.Capacity";
+        Write(ui,runtime,owner,(logs,"11"),(replays,"21"),(queue,"128"));
+        Open();Press("SavePreset");Press("SaveName","保留数量");Press("ConfirmName");Back();
+        Write(ui,runtime,owner,(logs,"12"),(replays,"20"),(queue,"1024"));
+        Open();Select("保留数量");Press("PresetLoad");
+        Require(Node("LogRetentionWarning").Text.Contains("历史日志")&&!current().Components.ContainsKey("RetentionWarning")&&
+            Node("Pick/"+queue).Selected&&Value(logs)=="12","A preset mixed up queue changes, log loss and higher replay limits.");
+        Press("Pick/"+logs);
+        Require(!current().Components.ContainsKey("LogRetentionWarning")&&Node("Apply/Personal").Enabled,
+            "An unselected log limit or a lower queue capacity still warned of file cleanup.");
+        Press("Pick/"+logs);Press("Apply/Personal");
+        Require(!world.Choices.Pending&&Value(logs)=="11"&&Value(replays)=="21"&&!current().Components.ContainsKey("LogRetentionWarning"),
+            "The existing preset confirmation did not apply the selected log limit exactly once.");
+        Press("CloseDetail");
+        Open();Select("轻装");Press("PresetLoad");
+        Require(Node("LogRetentionWarning").Resource=="detail.warning"&&Node("RetentionWarning").Text.Contains("回放"),
+            "Layered resets of both kinds of retention limit lacked separate consequences.");
+        Press("Pick/"+replays);
+        Require(!current().Components.ContainsKey("RetentionWarning")&&current().Components.ContainsKey("LogRetentionWarning"),
+            "Unchecking replay cleanup also cleared the log loss warning.");
+        Press("Pick/"+replays);Press("Apply/Personal");Press("CloseDetail");
+        Require(!world.Choices.Pending&&Value(logs)==null&&Value(replays)==null&&Value(queue)==null,
+            "Restoring retention defaults changed the preset confirmation workflow.");
+        Open();Select("保留数量");Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"delete"));Back();
         Press(current().Components.Keys.Single(k=>k.StartsWith("Toggle/"+personal+"@",StringComparison.Ordinal)));
         Press("Category/extensions");
         Press(current().Components.Keys.Single(k=>k.StartsWith("Edit/"+shared+"@",StringComparison.Ordinal)),"7");
@@ -236,6 +261,8 @@ internal static class PresetPanelChecks
 
     private static void CheckMedia(RoundServices world,ICoreSession ui,string root,Func<ViewHost.Instance> current)
     {
+        // This runner loads AuraTools.Runtime, unlike the Core-only view contracts.
+        MediaRestorationChecks.CheckMediaPanel(Path.Combine(root,"MediaDetail"));
         var artist=world.Bind("PresetArt","Portraits");
         var version=new Version(1,0,0);
         var files=new Dictionary<string,PublishedFile>(StringComparer.OrdinalIgnoreCase);
@@ -283,29 +310,69 @@ internal static class PresetPanelChecks
         Press("Category/extensions");
         Require(current().Components[Field("Edit",note)].Text==message,"An ordinary text setting that resembles JSON lost its editor.");
         Press("Category/media");
+        Require(!current().Components.Keys.Any(k=>k.StartsWith("Fold/media/",StringComparison.Ordinal)),
+            "An editor with its own window also expanded a second list of media fields.");
+        Press("Open/tool:AuraTools/Media.Skin");
+        var gallery=Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
+        Require(gallery.Components.ContainsKey("RoleGrid")&&gallery.Components["RoleImage/hero"].Resource=="PresetArt/Second",
+            "The skin gear did not open the role gallery.");
+        Ok(world.Views.Input(gallery,"Close"));
+        Require(current().Components["CategoryItems/media"].Resource=="Open/tool:AuraTools/Media.Skin","Gear return lost focus.");
+        Press("Category/system");
+        Press("Open/tool:AuraTools/Media");
+        ViewHost.Instance MediaView()=>Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
+        Ok(world.Views.Input(MediaView(),"SlotRoleSkin"));
+        Require(MediaView().Root.DetailBackKey=="Back","The collection must return to its own categories.");
+        Ok(world.Views.Input(MediaView(),"Back"));
+        Require(MediaView().Components.ContainsKey("MediaModules"),"Back closed the full media collection.");
+        Ok(world.Views.Input(MediaView(),"Close"));
+        Press("Category/media");
+        Press("DirectorySearch","Core/Media.");
         Require(current().Components["Name/field:"+subjects+"/Hint"].Text=="1 个对象"&&
             current().Components["Name/field:"+parameters+"/Hint"].Text=="1 个参数"&&
             !current().Components.Values.Any(c=>c.Text.Contains("_Glow")||c.Text.Contains("PresetArt/Second")),
             "Settings directory leaked a media preference map.");
+        foreach(var (key,summary) in new[]{(subjects,"1 个对象"),(parameters,"1 个参数")})
+        {
+            var before=Ok(api.GetEffectiveSetting(key,world.Scopes.Root));
+            Press(Field("Reset",key));
+            var confirm=world.Choices.Active!;
+            Require(confirm!=null&&confirm.Definition.Destructive&&confirm.Definition.DialogMessage!.Contains(summary)&&
+                !confirm.Definition.DialogMessage.Contains("_Glow")&&!confirm.Definition.DialogMessage.Contains("PresetArt/")&&
+                confirm.Definition.Options.Select(x=>x.Id).SequenceEqual(new[]{"cancel","apply"}),
+                "A whole-group reset must identify the scope of the change and offer cancellation.");
+            Ok(world.Choices.Input(confirm!,"cancel"));
+            Require(Ok(api.GetEffectiveSetting(key,world.Scopes.Root)).Revision.Equals(before.Revision),
+                "Cancelling a media reset changed an override.");
+        }
         world.MediaSignals.Actual(world.Scopes.Root,PresentationSlot.RoleSkin,"*","resource:PresetArt/First · 1.0.0");
         world.MediaSignals.Actual(world.Scopes.Root,PresentationSlot.Voice,"*","resource:PresetArt/Unknown · 4.0.0");
         foreach(var (key,title) in new[]{(subjects,"角色皮肤"),(parameters,"卡牌动态材质"),("Core/Media.Voice","角色语音"),("Core/Media.GuiEntryIcon","工具栏图标")})
         {
             string category=key=="Core/Media.GuiEntryIcon"?"extensions":"media";
             Press("Category/"+category);
+            if(category=="media")Press("DirectorySearch",key);
             Press(Field("Manage",key));
             var tool=Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
-            Require(tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
-                tool.Components["Candidates"].Kind==ComponentKind.Scroll&&tool.Components["PreviewPane"].Kind==ComponentKind.Scroll&&
-                tool.Components["CurrentSubject"].Text=="通用"&&tool.Components["Effective"].Text.Length>0,
-                "Media settings lost the subject or one of the two independent panes.");
-            Require(tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&
-                tool.Components.Values.All(c=>c.Text!="hero"&&!c.Text.Contains("对象标识"))&&tool.Components.Values.Any(c=>c.Text==title)&&
+            Require(tool.Root.DetailBackKey==null&&tool.Components.ContainsKey("Close")&&!tool.Components.ContainsKey("Back"),
+                "A direct media shortcut needs a single return to its origin.");
+            if(key==subjects)
+                Require(tool.Root.DetailLayout==GuiDetailLayout.Objects&&tool.Components["RoleGrid"].GridColumns==3&&
+                    tool.Components["Subject"].Text=="通用外观　原版"&&tool.Components["Subject"].Kind==ComponentKind.Button&&
+                    tool.Components["RoleImage/hero"].Resource=="PresetArt/Second",
+                    "The role gallery must use the current role skin instead of an unrelated portrait.");
+            else Require(tool.Root.DetailLayout==GuiDetailLayout.Resources&&tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
+                tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&tool.Components["Effective"].Text.Length>0&&
+                tool.Components["Objects"].Kind==ComponentKind.Scroll&&tool.Components["Candidates"].Kind==ComponentKind.Scroll&&
+                tool.Components["PreviewPane"].Kind==ComponentKind.Scroll&&tool.Components["CurrentSubject"].Text=="通用",
+                "Media settings lost independent subject, resource or preview areas.");
+            Require(tool.Components.Values.All(c=>c.Text!="hero"&&!c.Text.Contains("对象标识"))&&tool.Components.Values.Any(c=>c.Text==title)&&
                 !tool.Components.Values.Any(c=>c.Text.Contains("PresetArt/")),"Media shortcut opened the wrong editor or exposed an address.");
             if(key==subjects)Require(tool.Components.Values.Any(c=>c.Text.StartsWith("最近一次实际呈现")&&c.Text.Contains("PresetArt")),
                 "Known recent resource did not map to its display caption.");
             Ok(world.Views.Input(tool,"Close"));
-            Require(current().Components["CategoryItems/"+category].Resource=="Row/field:"+key,"Closing the media editor lost its directory entry.");
+            Require(current().Components[category=="media"?"SearchResults":"CategoryItems/"+category].Resource=="Row/field:"+key,
+                "Closing the media editor lost its directory entry.");
         }
         Press("Category/system");
         Press("Open/page:presets");Press("SavePreset");Press("SaveName","角色外观");Press("ConfirmName");
@@ -319,6 +386,14 @@ internal static class PresetPanelChecks
             !Change(subjects).Contains("hero")&&!Change(parameters).Contains("_Glow")&&Change(note).Contains(message),
             "Preview exposed a stored media mapping or erased ordinary player text.");
         Press("Back");Press("Back");Press("Back");
+        Press("Category/media");
+        Press("DirectorySearch",parameters);
+        Press(Field("Reset",parameters));
+        Ok(world.Choices.Input(world.Choices.Active!,"apply"));
+        Require(Ok(api.GetEffectiveSetting(parameters,world.Scopes.Root)).PlayerJson==null&&
+            Ok(api.GetEffectiveSetting(subjects,world.Scopes.Root)).PlayerJson!=null,
+            "A confirmed whole-group reset affected a different media setting.");
+        Press("Category/system");
         artist.Close();
     }
 
@@ -384,7 +459,7 @@ internal static class PresetPanelChecks
             string? HostScene()=>Ok(Ok(server.GetService<ISettingsApi>()).GetEffectiveSetting(scene,origin)).PlayerJson;
             void SelectScene()
             {
-                Press(SceneField());Press(current().Components["ResourceOptions"].Children.Single(c=>c.Text.StartsWith("夜幕",StringComparison.Ordinal)).Key);
+                Press(SceneField());Press(current().Components.Values.Single(c=>c.Key.StartsWith("ResourceOption/",StringComparison.Ordinal)&&c.Text.StartsWith("夜幕",StringComparison.Ordinal)).Key);
                 Press("ResourceConfirm");
             }
             SelectScene();

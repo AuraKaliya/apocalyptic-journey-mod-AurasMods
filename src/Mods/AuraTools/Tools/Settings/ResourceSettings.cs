@@ -30,8 +30,8 @@ internal sealed partial class SettingsPanel
         internal readonly ResourceOption[] Options;
         internal readonly Dictionary<string,ResourceOption> Visible=new(StringComparer.Ordinal);
         internal string Query="",Language="";
-        internal int Page=-1;
-        internal (ResourceOption Option,string Key,string Caption)[] Labels=Array.Empty<(ResourceOption,string,string)>();
+        internal int Page=-1,Capacity=PageSize;
+        internal (ResourceOption Option,string Key,string Caption,string Title)[] Labels=Array.Empty<(ResourceOption,string,string,string)>();
         internal ResourceOption? Selection;
         internal ResourceList(ResourceOption[] options){Options=options;}
     }
@@ -50,10 +50,11 @@ internal sealed partial class SettingsPanel
     private SettingSnapshot? playingField;
 
     private string ResourceTitle(ResourceOption option)=>option.Published==null?NativeText:GuiControls.ResourceTitle(option.Published,language);
+    private string ResourceSource(ResourceOption option)=>option.Published?.Identity.Id.Provider.Value??NativeText;
     private string ResourceCaption(ResourceOption option)
     {
         if(option.Published==null)return NativeText;
-        return ResourceTitle(option)+" · "+option.Published.Identity.Id.Provider.Value;
+        return ResourceTitle(option)+" · "+ResourceSource(option);
     }
     private ResourceOption? ResolveOption(string address)
     {
@@ -149,53 +150,90 @@ internal sealed partial class SettingsPanel
         var numbers=new Dictionary<string,int>(StringComparer.Ordinal);
         editor.Labels=editor.Options.Select((option,index)=>
         {
-            string caption=ResourceCaption(option);
+            string title=ResourceTitle(option),caption=option.Published==null?title:title+" · "+ResourceSource(option);
             numbers.TryGetValue(caption,out int prior);numbers[caption]=prior+1;
-            if(prior>0)caption+=" · "+(prior+1);
-            return (Option:option,Key:"ResourceOption/"+editGeneration+"/"+index,Caption:caption);
+            if(prior>0){string suffix=" · "+(prior+1);title+=suffix;caption+=suffix;}
+            return (Option:option,Key:"ResourceOption/"+editGeneration+"/"+index,Caption:caption,Title:title);
         }).OrderBy(p=>p.Option.Published is {} published&&published.Descriptor.DisplayName==null)
           .ThenBy(p=>p.Caption,StringComparer.Ordinal).ToArray();
     }
     private ViewComponent ResourcePage(List<ViewComponent> rail,ResourceEditor editor)
     {
         var field=editor.Field;
-        var right=new List<ViewComponent>{GuiControls.Heading("PageTitle",SettingTitle(field.Key)),
+        var right=new List<ViewComponent>{GuiControls.DetailHeader("ResourceCaption",GuiControls.Heading("PageTitle",SettingTitle(field.Key)),
+            new ViewComponent("CloseResource",ComponentKind.Button,"×",accessibleName:T("关闭","關閉","Close","閉じる"))),
             GuiControls.Search("ResourceSearch",editor.Query,T("搜索名称或来源","搜尋名稱或來源","Search by name or source","名前または提供元を検索"),editGeneration)};
         bool live=menuItems.TryGetValue("field:"+field.Key,out var item)&&item.Field!=null&&SameField(field,item.Field)&&
             item.Field.DeclarationAvailable&&(item.Field.CanWrite||item.Field.CanRequestHostChange);
         bool valid=live&&(editor.Selection==null||IsCurrent(editor.Selection,field));
         if(!valid)StopMedia();
         if(!valid||status.Length!=0)right.Add(Label("Notice",valid?status:ResourceChanged));
-        string selectedName=ResourceChoices(right,editor,live);
-        ResourceActions(right,editor,selectedName,live,valid);
-        return GuiControls.SettingsColumns(new ViewComponent("Rail",ComponentKind.Column,children:rail),
-            new ViewComponent("Content",ComponentKind.Column,children:right),editor.Query.Length==0?"Back":"ResourceSearch");
+        var choices=ResourceChoices(editor,live);
+        var browser=new List<ViewComponent>{choices.Options};
+        if(choices.Pages!=null)browser.Add(choices.Pages);
+        var side=new List<ViewComponent>();
+        ResourceActions(side,editor,choices.Name,live,valid);
+        var footer=side[side.Count-1];side.RemoveAt(side.Count-1);
+        if(side.Count==0)side.Add(Label("ResourceName",NoResource));
+        var illustration=side.FirstOrDefault(view=>view.Kind==ComponentKind.Image);
+        if(illustration!=null)
+        {
+            side.Remove(illustration);
+            side.Add(footer);
+            footer=new ViewComponent("SelectionSummary",ComponentKind.Column,children:side);
+        }
+        return GuiControls.Detail("ResourceEditor",GuiDetailLayout.Resources,
+            GuiControls.DetailBlock("ResourceHeader","detail.header",right.ToArray()),
+            GuiControls.DetailSplit("ResourceSplit",new ViewComponent("ResourceBrowser",ComponentKind.Column,children:browser),
+                illustration??GuiControls.List("ResourcePreview",side),illustration==null?.64f:.4f),footer,editor.Query.Length==0?"Back":"ResourceSearch");
     }
-    private string ResourceChoices(List<ViewComponent> right,ResourceList editor,bool live)
+    private (ViewComponent Options,ViewComponent? Pages,string Name) ResourceChoices(ResourceList editor,bool live,int? materialSize=null)
     {
         var rows=new List<ViewComponent>();
         editor.Visible.Clear();
         ResourceLabels(editor);
         var matches=editor.Query.Length==0?editor.Labels:editor.Labels.Where(o=>SettingsDirectory.Matches(editor.Query,o.Caption)).ToArray();
-        if(editor.Page<0)editor.Page=Math.Max(0,Array.FindIndex(matches,p=>p.Option==editor.Selection))/ResourceList.PageSize;
-        int last=Math.Max(0,matches.Length-1)/ResourceList.PageSize;
-        editor.Page=Math.Min(last,editor.Page);
+        int size=materialSize??ResourceList.PageSize;
+        if(editor.Page<0||editor.Capacity!=size)
+        {
+            int selected=Array.FindIndex(matches,p=>p.Option==editor.Selection);
+            int first=Math.Max(0,editor.Page)*editor.Capacity;
+            editor.Page=(selected>=0&&(editor.Page<0||selected>=first&&selected<first+editor.Capacity)?selected:first)/size;
+            editor.Capacity=size;
+        }
+        int last=Math.Max(0,matches.Length-1)/size;
+        editor.Page=Math.Clamp(editor.Page,0,last);
         string focus="",selectedName=editor.Labels.FirstOrDefault(p=>p.Option==editor.Selection).Caption??NoResource;
-        foreach(var row in matches.Skip(editor.Page*ResourceList.PageSize).Take(ResourceList.PageSize))
+        bool gallery=editor.Options.Any(o=>o.CanPreview&&!o.Audio);
+        foreach(var row in matches.Skip(editor.Page*size).Take(size))
         {
             bool selected=editor.Selection==row.Option;
-            rows.Add(GuiControls.Choice(row.Key,row.Caption,selected,live));
-            editor.Visible.Add(row.Key,row.Option);
-            if(selected&&editor.Query.Length==0)focus=row.Key;
+            bool allowed=live&&IsCurrent(row.Option,(editor as ResourceEditor)?.Field);
+            var choice=materialSize.HasValue?GuiControls.Action(row.Key,row.Title,allowed):
+                GuiControls.Choice(row.Key,row.Caption,selected,allowed);
+            if(materialSize.HasValue||gallery&&allowed&&row.Option.CanPreview&&!row.Option.Audio)
+            {
+                var thumb=allowed?new ViewComponent("Thumbnail/"+row.Key,ComponentKind.Image,
+                    resource:row.Option.Address,accessibleName:row.Title):Label("Missing/"+row.Key,SourceUnavailable);
+                rows.Add(materialSize.HasValue?
+                    GuiControls.DetailBlock("Tile/"+row.Key,"detail.material",choice,thumb,Label("Source/"+row.Key,ResourceSource(row.Option))):
+                    new ViewComponent("Tile/"+row.Key,ComponentKind.Column,children:new[]{thumb,choice}));
+            }
+            else rows.Add(choice);
+            if(allowed)editor.Visible.Add(row.Key,row.Option);
+            if(allowed&&selected&&(materialSize.HasValue||editor.Query.Length==0))focus=row.Key;
         }
         if(rows.Count==0)rows.Add(Label("Empty",editor.Options.Length==0?NoResource:
             T("没有匹配的资源。","沒有相符的資源。","No matching resources.","該当する素材はありません。")));
-        right.Add(new ViewComponent("ResourceOptions",ComponentKind.Scroll,children:rows,resource:focus));
-        if(last>0)right.Add(Row("ResourcePages",
+        var contents=gallery&&matches.Length>0?new[]{GuiControls.DetailGrid("ResourceGrid",rows,4,materialSize.HasValue?300:228)}:rows.ToArray();
+        var list=new ViewComponent("ResourceOptions",ComponentKind.Scroll,children:contents,resource:focus);
+        if(last==0)return (list,null,selectedName);
+        var buttons=new[]{
             Button("ResourcePrev",T("上一页","上一頁","Previous","前へ"),editor.Page>0),
             Label("ResourcePage",(editor.Page+1)+" / "+(last+1)),
-            Button("ResourceNext",T("下一页","下一頁","Next","次へ"),editor.Page<last)));
-        return selectedName;
+            Button("ResourceNext",T("下一页","下一頁","Next","次へ"),editor.Page<last)};
+        return (list,materialSize.HasValue?GuiControls.DetailLine("ResourcePages","detail.pages",buttons):
+            Row("ResourcePages",buttons),selectedName);
     }
     private void ResourceActions(List<ViewComponent> right,ResourceEditor editor,string selectedName,bool live,bool valid)
     {
@@ -222,7 +260,7 @@ internal sealed partial class SettingsPanel
     {
         var field=editor.Field;
         string key=action.Key;
-        if(key=="Back"){LeaveDetail();status="";return Refresh();}
+        if(key is "Back" or "CloseResource"){LeaveDetail();status="";return Refresh();}
         if(key=="ResourceSearch"){editor.Query=action.Value??"";editor.Page=editor.Query.Length==0?-1:0;return Refresh();}
         if(key=="ResourcePrev"||key=="ResourceNext"){editor.Page+=key=="ResourcePrev"?-1:1;return Refresh();}
         if(key=="ResourceListen"&&editor.Selection is {Audio:true} sound)

@@ -130,6 +130,9 @@ function Invoke-TestSteps($item,[string]$sandbox,[string]$log) {
         try {
             $env:AURA_STUDIO_GALLERY='1'
             Invoke-CaseStep card-studio $sandbox
+            $fixture=Join-Path $sandbox 'setting-views'
+            New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+            Invoke-CaseStep settings $fixture
         } finally { $env:AURA_STUDIO_GALLERY=$saved }
     }
     if($item.Runner -eq 'Special' -or $item.Name -eq 'unity-studio'){

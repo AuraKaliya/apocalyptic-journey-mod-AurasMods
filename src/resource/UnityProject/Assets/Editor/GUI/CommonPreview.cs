@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Presentation;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -125,13 +126,15 @@ namespace Aura.Gui.Editor
             Debug.Log($"[CoreCommon] Local reference textures available {textures.Count}/5");
             foreach (var image in root.GetComponentsInChildren<Image>(true))
             {
-                if(image.transform.Find("CommandTrim")||image.transform.Find("NodeType")||image.transform.Find("Disclosure"))continue;
+                if(image.GetComponentInParent<CommonSkin>(true)!=null)continue;
+                if(image.transform.Find("ToolGlyph")||image.transform.Find("CommandTrim")||image.transform.Find("NodeType")||image.transform.Find("Disclosure"))continue;
                 bool buttonRoot = image.transform.Find("Busy");
+                if(buttonRoot&&Aura.Core.Presentation.DetailLayout.IsTileAction(image.transform))continue;
                 bool wide = image.rectTransform.rect.width >= 312 || image.rectTransform.rect.height > 80;
                 Sprite sprite = image.name switch
                 {
-                    "Actions" or "Fields" or "Heading" or "ConfirmDialog" or "ReplaceDialog" or "ChoiceDialog" => panel,
-                    "Rail" or "Library" or "Content" => back,
+                    "Actions" or "Fields" or "Heading" or "Studio.CategoriesTitle" or "Studio.PageTitle" or "ConfirmDialog" or "ReplaceDialog" or "ChoiceDialog" => panel,
+                    "Rail" or "Library" or "Content" or "Studio.Rail" or "Studio.Content" => back,
                     "Check" => check,
                     "Checkmark" => checkmark,
                     "Emblem" when image.transform.parent.name.EndsWith("Dialog") => emblem,
@@ -145,7 +148,7 @@ namespace Aura.Gui.Editor
                     image.sprite = sprite;
                     image.type = sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
                     if (image.name != "Emblem") image.color = Color.white;
-                    if (image.name == "Heading") image.color = new Color(.74f, .71f, .8f);
+                    if (image.name is "Heading" or "Studio.CategoriesTitle" or "Studio.PageTitle") image.color = new Color(.74f, .71f, .8f);
                 }
                 if (buttonRoot)
                 {
@@ -172,19 +175,20 @@ namespace Aura.Gui.Editor
 
         }
 
-        static void PreviewText(GameObject root, List<Object> temporary)
+        static void PreviewText(GameObject root, List<Object> temporary,Font preferred=null,Library library=null)
         {
+            PrepareArt(root,library??Read());
             // The host supplies TMP materials. The clean editor project has no distributed fonts.
-            var font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 36);
+            var font = preferred?preferred:Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei", "SimHei", "Arial" }, 36);
             if (!font) throw new InvalidDataException("No local preview font available");
-            temporary.Add(font);
+            if(!preferred)temporary.Add(font);
             foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))
             {
                 // In a font-free project TMP returns from OnDisable before unregistering its
                 // clipping target. Only the temporary label should participate in masking.
                 text.enabled = false;
                 text.RecalculateClipping();
-                if (string.IsNullOrEmpty(text.text)) continue;
+                if (string.IsNullOrEmpty(text.text)&&(!preferred||text.name!="Value")) continue;
                 var layer = Rect("PreviewText", text.transform);
                 var margin = text.margin;
                 Anchor(layer, 0, 0, 1, 1, margin.x, margin.w, -margin.z, -margin.y);

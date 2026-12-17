@@ -16,6 +16,17 @@ internal sealed class CommonControls : IDisposable
     private readonly PrefabPool pool;
     private readonly Action<string> log;
     private bool unavailable;
+    private CommonTheme? theme;
+    internal CommonTheme? Theme
+    {
+        get
+        {
+            if(unavailable)return null;
+            if(theme!=null)return theme;
+            try{return theme=new CommonTheme(Load(CommonBindings.ControlTheme.Asset).transform);}
+            catch(Exception e){Fail(CommonBindings.ControlTheme.Asset,e);return null;}
+        }
+    }
     private int next;
 
     internal CommonControls(Func<byte[]> read,Action<string> log)
@@ -148,6 +159,7 @@ internal sealed class CommonControls : IDisposable
     {
         unavailable=true;
         FrameWork.Cancel("view.common.warm");
+        theme=null;
         pool.Dispose();
     }
 }

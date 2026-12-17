@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "productId": "AuraTools",
-  "productVersion": "0.1.165",
+  "productVersion": "0.1.169",
   "requiredApi": {
-    "minInclusive": "0.1.165",
+    "minInclusive": "0.1.169",
     "maxExclusive": "0.2.0"
   },
   "modules": [
@@ -486,6 +486,12 @@
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/presentation.png", "target": "Resources/GUI/Icons/presentation.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/records.png", "target": "Resources/GUI/Icons/records.png"},
     {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/starter-deck.png", "target": "Resources/GUI/Icons/starter-deck.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/card-workshop.png", "target": "Resources/GUI/Icons/card-workshop.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/role-voice.png", "target": "Resources/GUI/Icons/role-voice.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/data-recording.png", "target": "Resources/GUI/Icons/data-recording.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/version-check.png", "target": "Resources/GUI/Icons/version-check.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/card-visual.png", "target": "Resources/GUI/Icons/card-visual.png"},
+    {"source": "src/resource/UnityProject/Assets/AuraTools/GUI/Icons/random-role.png", "target": "Resources/GUI/Icons/random-role.png"},
     {"source": "src/resource/Core/GUI/Bundles/core-common.bundle", "target": "Resources/GUI/core-common.bundle"},
     {"source": "src/resource/Core/GUI/Bundles/librarysearch.bundle", "target": "Resources/GUI/librarysearch.bundle"},
     {

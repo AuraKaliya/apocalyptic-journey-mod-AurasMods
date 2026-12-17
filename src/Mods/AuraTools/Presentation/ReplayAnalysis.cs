@@ -189,12 +189,12 @@ namespace AuraTools.Presentation
                 foreach(var item in history)if(!string.IsNullOrEmpty(item.Technical))rightItems.Add(Text(item.Technical!));
             }
 
-            var body=GuiControls.SplitColumns("AnalysisSplit",
+            var body=GuiControls.DetailSplit("AnalysisSplit",
                 GuiControls.List("AnalysisLeft",leftItems),
                 GuiControls.List("AnalysisRight",rightItems));
             var footerItems=new List<ViewComponent>{leaveButton,backButton};
             if(extraFooter!=null)footerItems.AddRange(extraFooter);
-            return GuiControls.Workspace("AnalysisWorkspace",header,body,GuiControls.Row("AnalysisFooter",footerItems.ToArray()));
+            return GuiControls.Detail("AnalysisWorkspace",GuiDetailLayout.Editor,header,body,GuiControls.Row("AnalysisFooter",footerItems.ToArray()),leaveButton.Key);
         }
         private void Step(SimulationAction play,string name)
         {

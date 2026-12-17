@@ -24,8 +24,9 @@ internal sealed partial class UnityViewHost
             StudioLayout.Cell(parent.Resource,item,index,child.Kind==ComponentKind.Text,child.Text);
             return;
         }
-        if(ToolCardSurface.Cell(parent.Resource,item,index,child.Resource=="tool.actions"
-            ?child.Children.Take(2).Count(c=>c.Kind!=ComponentKind.Hidden):0))return;
+        if(ToolCardSurface.Cell(parent.Resource,item,index,
+            child.Resource=="tool.identity"&&child.Children.Any(c=>c.Resource=="tool.disclosure"),
+            child.ActionRole==GuiActionRole.Switch))return;
         if(IsSettingsRow(parent)){SizeSettingsCell(item,child,index);return;}
         bool cell=parent.Kind==ComponentKind.Row&&parent.Resource==GuiControls.TableLayout;
         if(!cell&&(parent.Kind!=ComponentKind.Column||parent.Resource!=GuiControls.WorkspaceLayout))return;
@@ -49,7 +50,8 @@ internal sealed partial class UnityViewHost
     private static readonly Color PanelInk=new(.045f,.035f,.14f,.99f);
     private void StylePanel(ViewComponent node,HorizontalOrVerticalLayoutGroup layout,Image background,bool settings)
     {
-        if(ToolCardSurface.Panel(node.Resource,layout,background))
+        if(ToolCardSurface.Panel(node.Resource,layout,background,
+            node.Resource is "tool.card" or "tool.details"?common.Theme:null))
         {
             if(layout is AdaptiveSettingsRow tool)
             {
@@ -79,8 +81,12 @@ internal sealed partial class UnityViewHost
             bool field=node.Resource is "settings.row" or "settings.resource";
             background.color=Color.clear;
             layout.padding=field?new RectOffset(12,12,6,6):new RectOffset(0,0,1,1);
-            layout.spacing=node.Resource=="settings.segments"?2:8;
-            if(layout is AdaptiveSettingsRow adaptive)adaptive.ResourceSelector=node.Resource=="settings.resource";
+            layout.spacing=8;
+            if(layout is AdaptiveSettingsRow adaptive)
+            {
+                adaptive.ResourceSelector=node.Resource=="settings.resource";
+                adaptive.childForceExpandWidth=false;
+            }
             layout.childAlignment=TextAnchor.MiddleLeft;
             layout.childForceExpandHeight=false;
         }
@@ -91,7 +97,7 @@ internal sealed partial class UnityViewHost
         size.minWidth=size.preferredWidth=0;
         size.minHeight=size.preferredHeight=heading?56:48;
         var plate=parts?.Background??obj.AddComponent<Image>();plate.raycastTarget=false;
-        if(heading)
+        if(heading&&(parts==null||common.Theme==null))
         {
             NativeImage(plate,DialogTemplate()?.Find("Content/Background"),PanelInk);
             if(plate.sprite!=null)plate.color*=new Color(.74f,.71f,.80f);
@@ -105,6 +111,7 @@ internal sealed partial class UnityViewHost
         text.fontStyle=heading?FontStyles.Bold:FontStyles.Normal;
         text.color=heading?PanelGold:new Color32(215,194,158,255);
         text.textWrappingMode=TextWrappingModes.Normal;text.overflowMode=TextOverflowModes.Overflow;
+        if(parts!=null)common.Theme?.Bind(plate,heading?ControlFace.Heading:ControlFace.Section);
         obj.AddComponent<FloatingCaptionLayout>().Caption=text;
     }
     private static void StyleBody(TMP_Text label,ViewComponent node,LayoutElement size,bool settings)
@@ -126,11 +133,11 @@ internal sealed partial class UnityViewHost
         size.minWidth=size.preferredWidth=0;
         size.minHeight=size.preferredHeight=node.ControlSize switch
         {
-            GuiControlSize.Compact=>40,GuiControlSize.Large=>60,_=>Mathf.Max(50,size.minHeight)
+            GuiControlSize.Compact=>CommonSkin.Small,GuiControlSize.Large=>CommonSkin.Large,_=>CommonSkin.Standard
         };
         label.textWrappingMode=TextWrappingModes.Normal;
         label.overflowMode=TextOverflowModes.Overflow;
-        label.fontSize=node.ControlSize switch {GuiControlSize.Compact=>20,GuiControlSize.Large=>26,_=>22};
+        label.fontSize=node.ControlSize switch {GuiControlSize.Compact=>22,GuiControlSize.Large=>26,_=>24};
         label.color=PanelGold;
         if(node.Resource=="diagram.group"||node.Resource.StartsWith("diagram.item/",StringComparison.Ordinal))
         {
@@ -141,19 +148,33 @@ internal sealed partial class UnityViewHost
             palette.Refresh(node.Selected,node.Waiting);
             return palette;
         }
-        if(node.Resource is "tool.disclosure" or "tool.restore")
+        string glyph=node.ControlSlot switch
         {
-            label.gameObject.SetActive(false);
-            var symbol=ToolCardSurface.Symbol(fill,node.Resource=="tool.restore",node.Selected);
-            if(widget!=null)widget.Toggle=show=>ToolCardSurface.Point(symbol,show);
+            ViewComponent.Slot.Decrease=>"tool.decrease",ViewComponent.Slot.Increase=>"tool.increase",
+            ViewComponent.Slot.Unlimited=>"tool.limit",_=>node.Resource
+        };
+        var art=parts!=null?common.Theme:null;
+        if(art!=null&&glyph is "tool.limit" or "tool.decrease" or "tool.increase")
+        {
+            var face=glyph=="tool.limit"?ControlFace.Check:glyph=="tool.increase"?ControlFace.Increase:ControlFace.Decrease;
+            art.Bind(fill,face,node.Selected);
+            var stepFeedback=ControlFeedback.Mount(button,parts?.Focus,log:log);
+            stepFeedback.Refresh(node.Selected,node.Waiting);
+            return stepFeedback;
+        }
+        if(glyph is "tool.disclosure" or "tool.restore" or "tool.gear" or "tool.entry" or "tool.launch" or "tool.limit" or "tool.decrease" or "tool.increase")
+        {
+            var symbol=ToolCardSurface.Symbol(fill,label,glyph,node.Selected,art);
+            if(widget!=null&&glyph=="tool.disclosure")widget.Toggle=show=>ToolCardSurface.Point(symbol,show);
+            if(widget!=null&&glyph=="tool.limit")widget.Toggle=selected=>ToolCardSurface.Limit(symbol,selected);
             var glyphFeedback=ControlFeedback.Mount(button,parts?.Focus,parts?.Selection,parts?.Busy,log,
-                kind:FeedbackKind.Checkbox,frame:symbol);
+                kind:FeedbackKind.Checkbox,frame:symbol,label:label.gameObject.activeSelf?label:null);
             glyphFeedback.Refresh(node.Selected,node.Waiting);
             return glyphFeedback;
         }
         bool standalone=node.ActionRole==GuiActionRole.Switch&&!button.transform.parent.TryGetComponent<AdaptiveSettingsRow>(out _);
         if(node.ActionRole!=GuiActionRole.Switch||standalone)
-            button.gameObject.AddComponent<FloatingCaptionLayout>().Caption=label;
+            DetailLayout.MeasureCaption(button.gameObject,label);
         var kind=FeedbackKind.Button;
         var frame=parts?.Frame;
         switch(node.ActionRole)
@@ -162,10 +183,12 @@ internal sealed partial class UnityViewHost
             case GuiActionRole.Segment:
                 bool category=node.ActionRole==GuiActionRole.Category;
                 kind=category?FeedbackKind.Tab:FeedbackKind.Segment;
-                size.minHeight=size.preferredHeight=category?52:48;
+                size.minHeight=size.preferredHeight=CommonSkin.Standard;
+                if(category)label.fontSize=22;
                 if(parts==null)NativeImage(fill,DialogTemplate()?.Find("Content/Background"),PanelInk);
                 else fill.color=category?new Color(.085f,.072f,.18f,.88f):new Color(.065f,.053f,.14f,.95f);
                 label.margin=new Vector4(10,4,10,4);
+                art?.Bind(fill,category?ControlFace.Category:ControlFace.Segment,node.Selected);
                 break;
             case GuiActionRole.Switch:
                 kind=FeedbackKind.Switch;
@@ -177,20 +200,42 @@ internal sealed partial class UnityViewHost
                     label.margin=new Vector4(10,4,120,4);
                 }
                 size.minWidth=size.preferredWidth=standalone?180:108;
+                art?.Bind(fill,ControlFace.Switch,node.Selected);
                 break;
             case GuiActionRole.CheckBox:
                 kind=FeedbackKind.Checkbox;
                 fill.color=Color.clear;
-                frame=StyleCheckBox(node,button,label,parts?.Toggle,widget);
+                if(art!=null)art.Bind(fill,ControlFace.Check,node.Selected);
+                else frame=StyleCheckBox(node,button,label,parts?.Toggle,widget);
                 break;
             default:
                 FocusTint(button);
+                if(button.transform.parent.TryGetComponent<DetailCard>(out _))
+                {
+                    art?.Bind(fill,ControlFace.DetailEntry,node.Selected);
+                    break;
+                }
+                if(DetailLayout.IsTileAction(button.transform))
+                {
+                    DetailLayout.TileAction(fill,label);
+                    break;
+                }
                 bool primary=node.ActionRole is GuiActionRole.Primary or GuiActionRole.Danger;
                 if(StudioLayout.IsCommand(button.transform.parent))
                 {
                     bool danger=node.ActionRole==GuiActionRole.Danger;
                     StudioLayout.Command(fill,label,primary,danger);
                     if(danger)label.color=new Color(1,.73f,.64f);
+                    break;
+                }
+                if(art!=null)
+                {
+                    var face=node.ControlSlot==ViewComponent.Slot.Close?ControlFace.Close:
+                        node.ControlSlot==ViewComponent.Slot.Back?ControlFace.DetailBack:
+                        node.Resource=="detail.disclosure"?ControlFace.DetailDisclosure:
+                        node.Resource=="detail.link"?ControlFace.DetailLink:node.ActionRole==GuiActionRole.Danger?
+                        ControlFace.Danger:primary?ControlFace.Primary:ControlFace.Ordinary;
+                    art.Bind(fill,face,node.Selected);
                     break;
                 }
                 ButtonSurface(fill,primary,node.ActionRole==GuiActionRole.Danger,parts?.Focus);

@@ -88,7 +88,7 @@ namespace AuraTools.Presentation
             if(!main.IsSuccess)return Result<Unit>.Failure(main.Error);
             panel=main.Value;
             var overlay=views.RegisterView(new ViewDefinition("SourceInspector","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.18f,.12f,.82f,.88f)),GuiControls.SettingsTheme,GuiWindowKind.Inspector,"Close"),
+                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Inspector,"Close"),
                 ctx=>readOnly==null?new ViewComponent("Hidden",ComponentKind.Hidden):Render(ctx),Click);
             if(!overlay.IsSuccess)return Result<Unit>.Failure(overlay.Error);
             inspectorPanel=overlay.Value;
@@ -201,7 +201,7 @@ namespace AuraTools.Presentation
             var items=new List<ViewComponent>();
             Sources(items,inspected.Value,inspectorQuery,true);
             var header=new ViewComponent("Heading",ComponentKind.Column,children:new[]{GuiControls.Heading("Title","来源查询"),items[0]});
-            return GuiControls.Workspace("Panel",header,GuiControls.List("Body",items.Skip(1)),GuiControls.Primary("Close","返回选择"));
+            return GuiControls.Detail("Panel",GuiDetailLayout.Records,header,GuiControls.List("Body",items.Skip(1)),GuiControls.Primary("Close","返回选择"));
         }
         private int sourcePage,inspectionPage;
         private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query,bool inspecting=false)
@@ -280,27 +280,35 @@ namespace AuraTools.Presentation
         {
             switch(command)
             {
-                case "Reset":return Save(setting,null);
+                case "Reset":return IsRetentionLimit(setting)?ConfirmRetention(setting,null):
+                    IsMediaMap(setting.Key)?ConfirmMapReset(setting):Save(setting,null);
                 case "Toggle":return Save(setting,setting.EffectiveJson=="true"?"false":"true");
                 case "Option0":
                 case "Option1":
-                    string choice=setting.Choices[command=="Option0"?0:1];
+                case "Option2":
+                    string choice=setting.Choices[command[6]-'0'];
                     return Save(setting,setting.Kind==SettingValueKind.Text?Quote(choice):choice);
                 case "Select":return setting.Kind==SettingValueKind.Resource?OpenResources(setting):Choose(setting);
                 case "Preview":return PreviewCurrent(setting);
+                case "Decrease":case "Increase":case "Unlimited":
+                case "Edit" when BoundedInteger(setting):return ChangeNumber(setting,command,value);
                 case "Edit":return Save(setting,setting.Kind==SettingValueKind.Text?Quote(value??""):value);
                 default:return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知设置操作。");
             }
         }
         private Result<Unit> Choose(SettingSnapshot item)
         {
-            var options=item.Choices.Select(v=>new ChoiceOption(v,v)).ToArray();
+            var options=item.Choices.Select(v=>new ChoiceOption(v,ChoiceTitle(item,v))).ToArray();
             if(options.Length==0)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"没有可用的选项。");
             var origin=context;long editor=editGeneration;
-            var result=choices.Request(new ChoiceRequest("Select/"+item.Key,origin,MenuText(item.Title),options),choice=>
+            return RequestFieldChoice(new ChoiceRequest("Select/"+item.Key,origin,MenuText(item.Title),options),choice=>
                 open&&homeVisible&&editGeneration==editor&&context.Equals(origin)&&displayedPlayer.Equals(scopes.LocalPlayer)?
                     Save(item,item.Kind==SettingValueKind.Text?Quote(choice):choice,origin):
                     Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"设置页面已关闭。"));
+        }
+        private Result<Unit> RequestFieldChoice(ChoiceRequest request,Func<string,Result<Unit>> submit)
+        {
+            var result=choices.Request(request,submit);
             if(result.IsSuccess)
             {
                 var lease=((IChoiceViewLifetime)choices).TrackChoice(result.Value);
@@ -332,7 +340,9 @@ namespace AuraTools.Presentation
             if(committed.Value.Status!=OperationStatus.Committed)return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,
                 "操作"+committed.Value.Operation+"尚未提交，状态 "+committed.Value.Status+"。"+committed.Value.Reason);
             diagnostics?.Emit("settings.saved",new LogContext(tx.Scope,tx.Operation),("preset",kind=="Preset"));
-            status=T("已保存","已儲存","Saved","保存しました");return Refresh();
+            // Settings controls already confirm the change in place. A notice in the list would move the clicked row.
+            status=kind=="Preset"?T("已保存","已儲存","Saved","保存しました"):"";
+            return Refresh();
         }
         private Result<Unit> PresetAction(string key)
         {

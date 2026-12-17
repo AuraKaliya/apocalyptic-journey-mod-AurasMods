@@ -157,7 +157,6 @@ internal sealed partial class NativeSlots : IDisposable
     private readonly Dictionary<string,(NativeSlotButton Button,GuiCatalog.Route Route)> slots=new(StringComparer.Ordinal);
     private readonly NativeSettingsTab tab;
     internal Transform? SettingsPage=>tab.Page;
-    internal Transform? SettingsDetail=>tab.Detail;
     internal NativeSettingsTab SettingsSession=>tab;
     internal NativeSlots(GuiCatalog catalog,GuiNavigation navigation,Action<Result<Unit>> submit,Action<string> log)
     {this.catalog=catalog;this.submit=submit;tab=new NativeSettingsTab(navigation,submit,log);}

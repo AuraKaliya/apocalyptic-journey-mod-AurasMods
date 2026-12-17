@@ -77,11 +77,18 @@ internal static class ResourcePanelChecks
                 files[extra].Digest,ResourceSyncPolicy.SyncFromHost).WithDisplayName(title);
             Ok(resources.RegisterResource(Picture("Icon","头像样本").WithUsage(ResourceUse.Avatar,"Hero")));
             Ok(resources.RegisterResource(Picture("OtherHero","其他角色").WithUsage(ResourceUse.CharacterPortrait,"Guest")));
-            Ok(resources.RegisterResource(Picture("Artist","创作插图").WithUsage(Portrait,ResourceVisibility.Creator)));
+            var artist=Ok(resources.RegisterResource(Picture("Artist","创作插图").WithUsage(Portrait,ResourceVisibility.Creator)));
             Ok(resources.RegisterResource(Picture("Private","私有插图").WithUsage(Portrait,ResourceVisibility.Internal)));
             Ok(resources.RegisterResource(Picture("Fragment","匿名插图")));
-            for(int i=0;i<18;i++)Ok(resources.RegisterResource(new ResourceDescriptor("Extra"+i,ResourceKind.Image,First,extra,
-                files[extra].Digest,ResourceSyncPolicy.SyncFromHost).WithUsage(Portrait)));
+            var examples=new[]{"乌娜 · 白曜圣祷","洛奈尔 · 晨星祈愿","哥伦比娅 · 她的乡愁","奥莉米娅 · 美餐",
+                "哥伦比娅 · 美餐","洛奈尔 · 美餐","阿米莉娅 · 美餐","奈奈 · 美餐","阿黛拉 · 美餐",
+                "卡洛琳 · 美餐","厄米娅 · 美餐","星空下的旅途"};
+            for(int i=0;i<18;i++)
+            {
+                var descriptor=new ResourceDescriptor("Extra"+i,ResourceKind.Image,First,extra,
+                    files[extra].Digest,ResourceSyncPolicy.SyncFromHost).WithUsage(Portrait);
+                Ok(resources.RegisterResource(i<examples.Length?descriptor.WithDisplayName(examples[i]):descriptor));
+            }
             Ok(resources.RegisterResource(Asset(files,"Song",ResourceKind.Audio,new GuiText("歌声","歌聲","Song","歌声"))));
             var bell=Ok(resources.RegisterResource(Asset(files,"Bell",ResourceKind.Audio,new GuiText("铃声","鈴聲","Bell","鈴の音"))));
             string portrait=Ok(api.RegisterSetting(new SettingSpec("Portrait","角色插图",SettingValueKind.Resource,"\"PanelArt/Dawn\"",
@@ -105,22 +112,94 @@ internal static class ResourcePanelChecks
             bool Has(string key)=>current().Components.ContainsKey(key);
             string Key(string command,string field)=>current().Components.Keys.Single(k=>k.StartsWith(command+"/"+field+"@",StringComparison.Ordinal));
             string? Value(string field)=>Ok(api.GetEffectiveSetting(field,world.Scopes.Root)).PlayerJson;
-            ViewComponent Option(string label)=>Node("ResourceOptions").Children.Single(c=>c.Text.StartsWith(label,StringComparison.Ordinal));
+            ViewComponent[] Options()=>current().Components.Values.Where(c=>c.Key.StartsWith("ResourceOption/",StringComparison.Ordinal)).ToArray();
+            ViewComponent Option(string label)=>Options().Single(c=>c.Text.StartsWith(label,StringComparison.Ordinal));
             void NoIds()=>Require(current().Components.Values.All(c=>!c.Text.Contains("PanelArt/")&&!c.AccessibleName.Contains("PanelArt/")),
                 "A setting exposed a resource address as player-facing text.");
             Press("Category/gameplay");
             Require(!Has("Open/page:materials")&&!Has("Open/tool:AuraTools/PublishedWorks"),"Workshop leaked secondary routes into settings.");
-            Press("Category/system");Press("Open/page:sources");Press("BrowseMaterials");
+            Press("Category/system");Press("Open/page:sources");
+            CardStudioChecks.Capture(current().Root,"SourceDirectory");
+            Press("BrowseMaterials");
+            CardStudioChecks.Capture(current().Root,"MaterialOverview");
+            Require(current().Root.DetailLayout==GuiDetailLayout.Resources&&current().Root.DetailBackKey=="Back"&&
+                Has("MaterialHeader")&&!Has("MaterialSplit")&&!Has("MaterialPlay")&&Node("ResourceGrid").GridColumns==4&&Node("ResourceGrid").GridMinimum==300&&
+                Node("ResourceGrid").Children.Count==12&&Node("ResourceGrid").Children.All(c=>c.Resource=="detail.material"&&
+                    c.Children.Count==3&&c.Children.Count(n=>n.Kind==ComponentKind.Button)==1&&
+                    c.Children[1].Kind==ComponentKind.Image&&c.Children[2].Text=="PanelArt"&&!c.Children[0].Text.Contains("PanelArt"))&&
+                Node("ResourcePages").Resource=="detail.pages"&&Node("ResourcePage").Text=="1 / 2",
+                "Creative images need a full grid, a single action per image and the source separate from the title.");
+            var third=Node("ResourceGrid").Children[2].Children[0];
+            Require(third.Key==Option("创作插图").Key,"The gallery sample and its enlarged image no longer agree.");
+            var gallery=current();
+            Press(third.Key);NoIds();
+            Require(!Has("ResourceGrid")&&!Has("MaterialFilters")&&!Has("ResourcePages")&&
+                Node("Media").Resource=="PanelArt/Artist"&&Node("PreviewActions").Resource=="detail.caption"&&
+                Node("ResourceName").Text==third.Text&&Node("ResourceSource").Text=="PanelArt"&&
+                current().Root.DetailBackKey=="MaterialPlay"&&Node("MaterialPlay").Text=="收起大图"&&
+                !world.Views.Input(gallery,third.Key).IsSuccess&&Value(extraImages)==null,
+                "The image did not open directly or kept a live gallery action in the background.");
+            CardStudioChecks.Capture(current().Root,"MaterialPreview");
+            var opened=current();
+            Press("MaterialBack");
+            Require(Node("ResourceOptions").Resource==third.Key&&!Has("Media")&&!world.Views.Input(opened,"MaterialPlay").IsSuccess,
+                "Returning from a full image lost its card or accepted a stale collapse.");
+            Press("ResourceNext");
+            CardStudioChecks.Capture(current().Root,"MaterialSecond");
+            string anchor=Node("ResourceGrid").Children.Last().Children[0].Key;
+            Require(!world.Views.Input(current(),third.Key).IsSuccess,"A prior image was actionable on the next page.");
+            Press(anchor);world.Views.DetailCapacity(2,8);Press("MaterialPlay");
+            Require(Node("ResourceOptions").Resource==anchor&&Node("ResourcePage").Text=="3 / 3"&&
+                Node("ResourceGrid").Children.Count==8,"A resize while inspecting an image lost the selected card.");
+            world.Views.DetailCapacity(3,12);
+            Require(Node("ResourcePage").Text=="2 / 2"&&Node("ResourceOptions").Resource==anchor,
+                "Restoring the window size discarded the current material.");
             Press("ResourceSearch","插图");
-            Require(Node("ResourceOptions").Children.Count==1&&!Has("ResourceConfirm")&&!Has("Media"),
+            Require(current().Root.DetailBackKey=="ResourceSearch"&&Node("Thumbnail/"+Option("创作插图").Key).Resource=="PanelArt/Artist",
+                "Filtered materials must keep a qualified thumbnail and clear search before returning.");
+            Require(Options().Length==1&&!Has("ResourceConfirm")&&!Has("Media"),
                 "The workshop included an internal dependency, allowed a save, or started a preview automatically.");
-            Press(Option("创作插图").Key);Press("MaterialPlay");NoIds();
+            Press(Option("创作插图").Key);NoIds();
             Require(Node("Media").Resource=="PanelArt/Artist"&&Value(extraImages)==null,"Creative image preview modified a setting.");
-            Press("MaterialSounds");Require(!Has("Media"),"Switching media types retained the previous preview.");
-            Press(Option("铃声").Key);Require(!Has("Media"),"The creative browser auto-played a sound.");
+            Press("MaterialPlay");
+            Require(Node("ResourceSearch").Text=="插图"&&Node("ResourceOptions").Resource==third.Key&&
+                current().Root.DetailBackKey=="ResourceSearch","Collapse erased a filter or moved focus to another card.");
+            Press(third.Key);
+            var original=current();
+            const string updated="Resources/Updated.bin";
+            var revised=Ok(resources.UpdateResource(artist,artist.Revision,new ResourceDescriptor("Artist",ResourceKind.Image,
+                new Version(1,1,0),updated,files[updated].Digest,ResourceSyncPolicy.SyncFromHost)
+                .WithDisplayName("创作插图").WithUsage(Portrait,ResourceVisibility.Creator)));
+            world.Views.Language="en";
+            Require(!Has("Media")&&Has("Notice")&&!Option("创作插图").Enabled&&!Has("Thumbnail/"+third.Key)&&
+                !world.Views.Input(original,"MaterialPlay").IsSuccess&&Value(extraImages)==null,
+                "An image release changed under a pinned preview or was used before refresh.");
+            world.Views.Language="zh-CN";
+            Press("MaterialRefresh");
+            Require(Node("ResourceSearch").Text=="插图"&&Option("创作插图").Enabled&&Option("创作插图").Key!=third.Key,
+                "Refreshing a changed release reused its old action or discarded the query.");
+            Press(Option("创作插图").Key);Press("CloseMaterials");
+            Require(!Has("Media")&&!Has("BrowseMaterials")&&Has("Open/page:sources"),
+                "Closing the preview must return to settings rather than the source subpage.");
+            Press("Open/page:sources");Press("BrowseMaterials");Press("ResourceSearch","插图");
+            var oldImage=Option("创作插图").Key;
+            Ok(resources.Unregister(revised,revised.Revision));
+            Require(!world.Views.Input(current(),oldImage).IsSuccess&&!Has("Media")&&Value(extraImages)==null,
+                "A withdrawn image was still available to a late click.");
+            Press("MaterialRefresh");Require(Has("Empty"),"Refresh did not remove a withdrawn image from the results.");
+            Press("ResourceSearch","");
+            Press("MaterialSounds");Require(!Has("Media")&&!Has("ResourceGrid"),"Switching media types retained the previous preview.");
+            CardStudioChecks.Capture(current().Root,"MaterialSounds");
+            Press(Option("铃声").Key);Require(!Has("Media")&&Node("ResourceName").Text=="铃声"&&Node("ResourceSource").Text=="PanelArt",
+                "The creative browser auto-played a sound or combined its source and title.");
+            CardStudioChecks.Capture(current().Root,"MaterialSoundChoice");
             Press("MaterialPlay");Require(Node("Media").Resource=="PanelArt/Bell","The selected sound did not play.");
+            var oldPlayback=current();
+            Press("MaterialPlay");Press("MaterialPlay");
+            world.Views.PreviewEnded(oldPlayback,"Media",true);
+            Require(Has("Media"),"An old sound completion interrupted the new audition.");
             Press("Back");Require(Has("BrowseMaterials")&&!Has("Media")&&Value(voice)==null,"Leaving the browser kept media or changed a setting.");
-            Press("Category/extensions");
+            Press("Back");Press("Category/extensions");
             var searchSession=Node("DirectorySearch").Resource;
             Press("DirectorySearch","插图");
             Require(Node("DirectorySearch").Resource==searchSession,"Typing remounted a live search field.");
@@ -152,34 +231,37 @@ internal static class ResourcePanelChecks
             Require(!Has("Row/field:"+retired),"Clearing an orphan resurrected a withdrawn field.");
             Press(Key("Toggle",show));Require(Node(Key("Toggle",show)).Selected&&Value(show)=="true","Switch was not committed through settings.");
             Press(Key("Select",extraImages));
-            Require(Has("ResourceNext")&&Node("ResourceOptions").Children.Count<20,"Large resource picker rendered every candidate.");
+            Require(Has("ResourceNext")&&Options().Length<20,"Large resource picker rendered every candidate.");
             Press("ResourceSearch","插图");Require(Has("Empty"),"A creator or internal image escaped the workshop.");
             Press("ResourceSearch","");
-            string oldChoice=Node("ResourceOptions").Children.First().Key;
+            string oldChoice=Options().First().Key;
             Press("ResourceNext");Require(!world.Views.Input(current(),oldChoice).IsSuccess,"The second page accepted an old candidate.");
             NoIds();Press("ResourceSearch","夜幕");Press(Option("夜幕").Key);Press("ResourceSearch","");
-            Require(Node("ResourceOptions").Children.Any(o=>o.Selected)&&Value(extraImages)==null,"Clearing search lost a selection across pages.");
-            Press("Back");
+            Require(Options().Any(o=>o.Selected)&&Value(extraImages)==null,"Clearing search lost a selection across pages.");
+            Require(Node("ResourceCaption").Children.Last().Key=="CloseResource","Missing the shared picker close action.");
+            Press("CloseResource");
+            Require(!Has("ResourceConfirm")&&Value(extraImages)==null,"Closing the picker applied a draft.");
             Press(Key("Preview",portrait));Require(Node("Media").Kind==ComponentKind.Image&&Node("Media").Resource=="PanelArt/Dawn","Current image preview failed.");
             Press(Key("Preview",portrait));Require(!Has("Media"),"Preview stop left an image mounted.");
-            Press("DirectorySearch","角色插图");Press("Find/field:"+portrait);
+            Press("DirectorySearch","角色插图");
+            Require(Has("SearchResults")&&Has("Row/field:"+portrait)&&!Has("Find/field:"+portrait),"Search did not expose the original resource row.");
             string previous=Key("Select",portrait);
             Press(previous);
-            Require(Node("ResourceOptions").Children.Count==2&&Option("晨曦").Selected&&!Node("ResourceConfirm").Enabled&&!world.Choices.Pending,
+            Require(Options().Length==2&&Option("晨曦").Selected&&!Node("ResourceConfirm").Enabled&&!world.Choices.Pending,
                 "Resource picker ignored allowed choices, auto-submitted, or opened a modal.");
             Press("ResourceSearch","nightfall");Require(Has("Empty"),"Search matched a name from the wrong language.");
             world.Views.Language="en";
-            Require(Option("Nightfall").Text.Contains("PanelArt")&&current().Root.Resource=="ResourceSearch","Search did not rebind to language or Escape.");
+            Require(Option("Nightfall").Text.Contains("PanelArt")&&current().Root.DetailBackKey=="ResourceSearch"&&!Has("Rail"),"Search did not rebind to language or Escape.");
             Press("ResourceSearch","PanelArt night");
-            Require(Node("ResourceOptions").Children.Count==1,"Name and provider query failed.");
+            Require(Options().Length==1,"Name and provider query failed.");
             Press(Option("Nightfall").Key);var obsolete=current();
             Require(Node("Media").Resource=="PanelArt/Dusk"&&Value(portrait)==null&&Node("ResourceConfirm").Enabled,"Draft image failed to preview independently.");
             Press("ResourceSearch","");
-            Require(current().Root.Resource=="Back"&&Option("Nightfall").Selected&&Node("Media").Resource=="PanelArt/Dusk","Clearing search discarded a draft.");
+            Require(current().Root.DetailBackKey=="Back"&&!Has("Rail")&&Option("Nightfall").Selected&&Node("Media").Resource=="PanelArt/Dusk","Clearing search discarded a draft.");
             NoIds();Press("Back");world.Views.Language="zh-CN";
-            Require(Value(portrait)==null&&!Has("Media")&&Node("CategoryItems/extensions").Resource==Key("Select",portrait)&&
+            Require(Value(portrait)==null&&!Has("Media")&&Node("SearchResults").Resource==Key("Select",portrait)&&
                 !world.Views.Input(obsolete,"ResourceConfirm").IsSuccess&&!world.Views.Input(current(),previous).IsSuccess,"Cancel lost focus or accepted stale input.");
-            Press("Results");Require(Node("DirectorySearch").Text=="角色插图","Nested picker discarded the directory query.");
+            Require(Node("DirectorySearch").Text=="角色插图","Nested picker discarded the directory query.");
             Press("DirectorySearch","");
             Press(Key("Select",portrait));Press(Option("夜幕").Key);Press("ResourceConfirm");
             Require(Value(portrait)=="\"PanelArt/Dusk\""&&!Has("Media")&&Node("CategoryItems/extensions").Resource==Key("Select",portrait),"Confirmed portrait did not apply and return.");
@@ -197,7 +279,7 @@ internal static class ResourcePanelChecks
             world.Views.PreviewEnded(current(),"Media",false);
             Require(!Has("Media")&&Value(voice)==null,"Failed audio stayed active or altered the setting.");
             Press(Key("Preview",voice));
-            Press(Key("Select",voice));Require(!Has("Media")&&Node("ResourceOptions").Children.Count==2,"Voice picker auto-played or included images.");
+            Press(Key("Select",voice));Require(!Has("Media")&&Options().Length==2,"Voice picker auto-played or included images.");
             Press(Option("铃声").Key);Require(!Has("Media"),"Selecting an audio candidate automatically started playback.");
             Press("ResourceListen");Require(Node("Media").Resource=="PanelArt/Bell"&&Value(voice)==null,"Audition changed the saved voice.");
             Press("ResourceListen");Require(!Has("Media"),"Stop did not retire audio.");

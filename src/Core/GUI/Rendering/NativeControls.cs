@@ -156,13 +156,15 @@ internal sealed partial class UnityViewHost
             Rect(obj,index==0?new ViewRect(.5f,0,.5f,0,-span,24,-10,94):new ViewRect(.5f,0,.5f,0,10,24,span,94));
             string source=index==0?"Buttons/Cancel/Normal/":"Buttons/Confirm/Normal/";
             var image=part?.Background??obj.AddComponent<Image>();
-            ButtonSurface(image,index==1,index==1&&request.Destructive,part?.Focus);
+            if(part==null||common.Theme==null)ButtonSurface(image,index==1,index==1&&request.Destructive,part?.Focus);
             var button=obj.AddComponent<BoundButton>();button.targetGraphic=image;
             FocusTint(button);
             var label=part?.Label??Label(obj,"Label",option.Label,new ViewRect(0,0,1,1,16,5,-16,-5),true);
             NativeType(label,template?.Find(source+"Text"),26,18);
             label.text=option.Label;label.richText=false;label.textWrappingMode=TextWrappingModes.Normal;
             label.color=index==1&&request.Destructive?new Color(1,.72f,.59f):PanelGold;
+            if(part!=null)common.Theme?.Bind(image,index==0?ControlFace.Ordinary:
+                request.Destructive?ControlFace.Danger:ControlFace.Primary);
             var feedback=ControlFeedback.Mount(button,part?.Focus,part?.Selection,part?.Busy,log);
             feedback.Refresh();
             button.onClick.AddListener(()=>

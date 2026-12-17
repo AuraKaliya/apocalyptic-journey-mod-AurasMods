@@ -35,6 +35,10 @@ internal static class MediaRestorationChecks
         Check(!result.IsSuccess&&result.Error.Code==code,"Expected "+code+", got "+(result.IsSuccess?"success":result.Error.Code+" "+result.Error.Message));
 
     private static void InstallPackage(RoundServices world,string root,string provider,
+        params (string Id,ResourceKind Kind,ResourceUse Use,string Subject,string Content)[] specs)=>
+        InstallVisiblePackage(world,root,provider,ResourceVisibility.Player,specs);
+
+    private static void InstallVisiblePackage(RoundServices world,string root,string provider,ResourceVisibility visibility,
         params (string Id,ResourceKind Kind,ResourceUse Use,string Subject,string Content)[] specs)
     {
         var folder=Path.Combine(root,provider+"-"+Guid.NewGuid().ToString("N").Substring(0,6));
@@ -51,7 +55,7 @@ internal static class MediaRestorationChecks
             files.Add(relative,new PublishedFile(full,"resource",bytes.Length,digest));
             entries.Add(new ResourceDescriptor(spec.Id,spec.Kind,version,relative,digest,ResourceSyncPolicy.SyncFromHost)
                 .WithDisplayName(spec.Id)
-                .WithUsage(spec.Use,spec.Subject,ResourceVisibility.Player));
+                .WithUsage(spec.Use,spec.Subject,visibility));
         }
         world.Content.AddPackage(provider,version,folder,files);
         // Keep the module session alive on world until world.Close() so resource declarations remain active.
@@ -384,12 +388,10 @@ internal static class MediaRestorationChecks
         finally{gMod.Close();hAura.Close();hMod.Close();guest.Close();host.Close();}
     }
 
-    private static void CheckMediaPanelWhenLoaded(string root)
+    internal static void CheckMediaPanel(string root)
     {
-        var assembly=AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a=>a.GetName().Name=="AuraTools.Runtime");
-        if(assembly==null)return;
-        var panelType=assembly.GetType("AuraTools.Presentation.MediaPanel",throwOnError:false);
-        if(panelType==null)return;
+        var assembly=AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="AuraTools.Runtime");
+        var panelType=assembly.GetType("AuraTools.Presentation.MediaPanel",throwOnError:true)!;
         var world=new RoundServices("media-panel-ui",1,root,_=>{});
         var aura=world.Bind("AuraTools","Runtime");
         try
@@ -398,38 +400,177 @@ internal static class MediaRestorationChecks
             world.Settings.RefreshProfile();
             InstallPackage(world,root,"TestArt",
                 ("SkinOne",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroAlpha","s1"),
-                ("SkinTwo",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroBeta","s2"),
+                ("SkinTwo",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroGamma","s2"),
+                ("Score",ResourceKind.Audio,ResourceUse.BattleMusic,"*","music"),
+                ("Sound",ResourceKind.Audio,ResourceUse.CardSound,"*","audio"),
                 ("CardMatTex",ResourceKind.Image,ResourceUse.CardMaterial,"*","mat"));
+            // Like BundledRoleSkins, only the owning provider's complete skin is selectable.
+            InstallVisiblePackage(world,root,"AuraTools",ResourceVisibility.Creator,
+                ("Alternate",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroBeta","s3"),
+                ("OtherArt",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroBeta","s4"),
+                ("Sample",ResourceKind.Skin,ResourceUse.RoleSkin,"NoPortrait","s5"));
+            var careers=new Aura.Tests.ContentTableFixture();
+            careers.Careers.Add("HeroAlpha","阿米莉娅");
+            careers.Careers.Add("HeroBeta","乌娜");
+            careers.Careers.Add("HeroGamma","哥伦比娅");
+            careers.CareerImages.Add("HeroBeta","CareerImage/HeroBeta");
+            world.Content.AttachNative(careers);
             var media=Ok(aura.GetService<IPresentationApi>());
-            Ok(media.RegisterPresentation(new PresentationDefinition("SkinA","英雄Alpha皮肤",PresentationSlot.RoleSkin,"HeroAlpha","TestArt/SkinOne",true)));
-            Ok(media.RegisterPresentation(new PresentationDefinition("SkinB","英雄Beta皮肤",PresentationSlot.RoleSkin,"HeroBeta","TestArt/SkinTwo",false)));
+            Ok(media.RegisterPresentation(new PresentationDefinition("SkinA","夏日清凉",PresentationSlot.RoleSkin,"HeroAlpha","TestArt/SkinOne",true)));
+            Ok(media.RegisterPresentation(new PresentationDefinition("SkinB","复原色彩",PresentationSlot.RoleSkin,"HeroGamma","TestArt/SkinTwo",true)));
+            var summer=new PresentationDefinition("Alt","夏日清凉",PresentationSlot.RoleSkin,"HeroBeta","AuraTools/Alternate");
+            Ok(media.RegisterPresentation(summer));
+            Ok(media.RegisterPresentation(new PresentationDefinition("CardMix","挥牌",PresentationSlot.CardSound,"*","TestArt/Sound",false)));
 
             using var panel=(IDisposable)Activator.CreateInstance(panelType,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{aura},null)!;
             var registerMethod=panelType.GetMethod("Register",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)!;
             Ok((Result<Unit>)registerMethod.Invoke(panel,null)!);
+            // The offline runner has no Unity resource manager. Exercise these same pages
+            // with local fixtures instead of resolving built-in music, sounds and frames.
+            foreach(var id in new[]{"BossScore","MapScore","HouseScore","CardSlide","CardShove",
+                                     "FrameCopper","FrameGold","FramePrismatic"})
+                Ok(media.WithdrawPresentation("AuraTools/"+id));
 
             var routes=world.Views.Gui.Routes(GuiArea.Settings).Select(r=>r.Entry.Id).ToArray();
             foreach(string id in new[]{"Media","Media.Skin","Media.Frame","Media.Sound","Media.CardSound","Media.Voice","Media.Scene","Media.CardScene"})
                 Check(routes.Contains(id),"Missing expected GUI route "+id);
 
             ViewHost.Instance Current()=>Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
+            void Press(string key,string? value=null)
+            {
+                var view=Current();
+                var result=world.Views.Input(view,key,value);
+                if(!result.IsSuccess)
+                {
+                    string state=view.Components.TryGetValue(key,out var control)?control.Enabled?"enabled":"disabled":"absent";
+                    throw new InvalidOperationException($"{key} ({state}) failed with {result.Error.Code} {result.Error.Message}");
+                }
+            }
+            ViewComponent Node(string key)=>Current().Components[key];
+            PresentationChoices Beta()=>Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.RoleSkin,"HeroBeta"));
 
             // Overview hides internal RouteStory.
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media")));
             Check(!Current().Components.ContainsKey("SlotRouteStory"),"Overview still exposed internal RouteStory.");
+            Ok(world.Views.Input(Current(),"SlotRoleSkin"));
+            Check(Current().Root.DetailBackKey=="Back","The media catalogue lost its own parent.");
+            Ok(world.Views.Input(Current(),"Back"));
+            Check(Current().Components.ContainsKey("SlotRoleSkin"),"Back did not restore the media catalogue.");
 
             // Media.Skin: filter subjects + global (*), switch toggle and sync policy toggle.
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Skin")));
             var skinView=Current();
-            Check(skinView.Components.ContainsKey("SubjectSearch")&&skinView.Components.ContainsKey("Subject")&&
-                skinView.Components.ContainsKey("ToggleEnabled")&&skinView.Components.ContainsKey("Sync.Local"),
+            CardStudioChecks.Capture(skinView.Root,"RoleOverview");
+            Check(skinView.Root.DetailLayout==GuiDetailLayout.Objects&&skinView.Root.DetailBackKey==null&&
+                !skinView.Components.ContainsKey("Back")&&Node("RoleGrid").GridColumns==3&&Node("RoleGrid").GridMinimum==340&&
+                Node("RoleGrid").Children.Count==3&&Node("RoleImage/HeroAlpha").Resource=="TestArt/SkinOne"&&
+                Node("RoleImage/HeroBeta").Resource==GameMedia.Sprite("CareerImage/HeroBeta")&&
+                Node("RoleImage/HeroGamma").Resource=="TestArt/SkinTwo",
+                "Skin overview needs the active appearance of each role and no unrelated parent.");
+            Check(Node("MediaPreferences").Resource=="detail.policy"&&Node("Sharing").Resource=="detail.sync"&&
+                Node("RoleSearch").Resource=="detail.filters"&&Node("Subject").Text=="通用外观　原版"&&
+                !skinView.Components.ContainsKey("Effective")&&skinView.Components.ContainsKey("SubjectSearch")&&
+                skinView.Components.ContainsKey("ToggleEnabled")&&Node("Sync.Shareable").Selected&&skinView.Components.ContainsKey("Sync.Local"),
                 "Media.Skin missed subject search, global target, switch or sync controls.");
-            Ok(world.Views.Input(skinView,"SubjectSearch","Beta"));
+            Check(Node("RoleGrid").Children.All(c=>c.Resource=="detail.subject"&&c.Children.Count==4&&
+                c.Children.Count(n=>n.Kind==ComponentKind.Button)==1&&c.Children[0].Key.StartsWith("Registered/")&&
+                c.Children[3].Text=="额外皮肤 1 款")&&Node("RoleSelection/HeroBeta/Title").Text=="当前　原版",
+                "The original must not count as an extra skin or add another gallery action.");
+            world.Views.DetailCapacity(2,8);
+            Check(Node("RoleGrid").Children.Count==2&&Node("SubjectPages").Resource=="detail.pages"&&
+                !world.Views.Input(skinView,"Registered/HeroBeta").IsSuccess,"A resize retained a stale binding or lost pagination.");
+            Press("SubjectNext");
+            var last=Node("RoleGrid").Children.Single().Children[0].Key;
+            Press(last);
+            world.Views.DetailCapacity(1,4);
+            Press("Back");
+            Check(Node("RoleOverview").Resource==last&&Node("SubjectPage").Text=="3 / 3",
+                "Resizing a role comparison lost the last character on return.");
+            Press("SubjectPrev");
+            Check(Node("SubjectPage").Text=="2 / 3","Return focus prevented manual paging.");
+            world.Views.DetailCapacity(3,12);
+            foreach(string role in new[]{"HeroAlpha","HeroGamma"})
+            {
+                Press("Registered/"+role);
+                CardStudioChecks.Capture(Current().Root,"Role"+role);
+                Press("Back");
+            }
+            Press("SubjectSearch","乌娜");
             var filtered=Current();
-            Check(filtered.Components.ContainsKey("Subject")&&
-                filtered.Components.Values.Any(c=>c.Key.StartsWith("Registered",StringComparison.Ordinal)&&c.Text.Contains("Beta"))&&
-                !filtered.Components.Values.Any(c=>c.Key.StartsWith("Registered",StringComparison.Ordinal)&&c.Text.Contains("Alpha")),
+            Check(filtered.Root.DetailBackKey=="SubjectSearch"&&filtered.Components.ContainsKey("Subject")&&
+                Node("RoleGrid").Children.Single().Children[0].Text=="乌娜"&&!filtered.Components.ContainsKey("Registered/HeroAlpha"),
                 "Subject search did not filter to HeroBeta while preserving global (*).");
+            Ok(world.Views.Input(filtered,"Registered/HeroBeta"));
+            var one=Current();
+            CardStudioChecks.Capture(one.Root,"RoleInitial");
+            Check(one.Root.DetailBackKey=="Back"&&one.Components.ContainsKey("Close")&&
+                one.Components["Compare"].Fraction is >=.60 and <=.65&&!one.Components.ContainsKey("SubjectSearch")&&
+                Node("MediaTitle").Text=="角色皮肤 · 乌娜"&&Node("OriginalSkin").Kind==ComponentKind.Text&&
+                Node("SkinImage/Original").Resource==Node("PreviewImage").Resource&&Node("SkinSource/Original").Text=="游戏本体"&&
+                !one.Components.ContainsKey("Pick/AuraTools/SkinA")&&!Node("Save").Enabled&&!Node("Preview").Enabled,
+                "The role's own editor must keep the larger image and only applicable options.");
+            Ok(world.Views.Input(one,"Pick/AuraTools/Alt"));
+            var chosen=Current();
+            CardStudioChecks.Capture(chosen.Root,"RoleSelection");
+            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&Node("Preview").Enabled&&
+                Node("SkinImage/AuraTools/Alt").Resource==Node("PreviewImage").Resource&&
+                Node("Candidate/AuraTools/Alt").Resource=="detail.candidate"&&Node("Pick/AuraTools/Alt").Selected&&
+                Node("SkinSource/AuraTools/Alt").Text=="AuraTools"&&Node("Pick/AuraTools/Alt").Text=="夏日清凉"&&
+                Node("SkinStatus/Original").Resource=="detail.current"&&Node("SkinStatus/AuraTools/Alt").Resource=="detail.pending"&&
+                Node("SkinInspector").Children[1].Resource=="detail.actions"&&Node("SelectionActions").Children.Last().Key=="Save"&&
+                !chosen.Components.Keys.Any(key=>key.StartsWith("Pick/resource:AuraTools/",StringComparison.Ordinal))&&
+                Node("Save").Enabled&&Ok(media.GetRecent(world.Scopes.Root)).Count==0&&Beta().Selection==null,
+                "Inspecting the still must not start playback or apply the pending choice.");
+            Press("ShowOptions");
+            CardStudioChecks.Capture(Current().Root,"RoleOptions");
+            Press("ShowOptions");
+            Press("Back");
+            Check(Node("RoleOverview").Resource=="Registered/HeroBeta"&&Beta().Selection==null&&
+                !world.Views.Input(chosen,"Save").IsSuccess,"Back committed an unconfirmed skin or left a live action.");
+            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            // Replacement before the next render disables both actions and discards the old still.
+            Ok(media.UpdatePresentation("AuraTools/Alt",new PresentationDefinition("Alt","冬雪",PresentationSlot.RoleSkin,"HeroBeta","AuraTools/OtherArt")));
+            Check(!Node("Save").Enabled&&!Node("Preview").Enabled&&!Current().Components.ContainsKey("PreviewImage")&&
+                !world.Views.Input(Current(),"Save").IsSuccess&&Beta().Selection==null&&Node("ChangedSource").Text.Contains("重新选择")&&
+                Node("SkinImage/AuraTools/Alt").Resource=="AuraTools/OtherArt","A changed source stayed selected on the new page.");
+            // A live action can also arrive between rendering an available item and publishing new bytes.
+            Press("Pick/AuraTools/Alt");
+            var pinned=Current();
+            Check(pinned.Components["Save"].Enabled&&Node("PreviewImage").Resource=="AuraTools/OtherArt",
+                "Re-selecting the updated skin did not arm it.");
+            Ok(media.UpdatePresentation("AuraTools/Alt",summer));
+            Ok(world.Views.Input(pinned,"Save"));
+            Check(!Node("Save").Enabled&&!Node("Preview").Enabled&&Beta().Selection==null&&Node("Notice").Text.Contains("重新选择")&&
+                Node("SkinImage/AuraTools/Alt").Resource==summer.Resource,"A late click silently applied a different source.");
+            Press("Back");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Check(Node("Save").Enabled,"The original release was not selectable after restoring its declaration.");
+            Press("Save");
+            Check(Beta().Selection=="AuraTools/Alt"&&!Current().Components.ContainsKey("NowSelected")&&
+                Node("SkinStatus/AuraTools/Alt").Resource=="detail.current"&&!Node("Save").Enabled&&
+                !Current().Components.ContainsKey("OriginalSkin")&&Node("Reset").Enabled,
+                "Apply failed to commit the specific subject.");
+            CardStudioChecks.Capture(Current().Root,"RoleApplied");
+            Ok(world.Views.Input(Current(),"Back"));
+            Check(Current().Components["RoleOverview"].Resource=="Registered/HeroBeta"&&
+                Node("SubjectSearch").Text=="乌娜"&&Node("RoleImage/HeroBeta").Resource=="AuraTools/Alternate",
+                "Returning to the gallery lost the filter or retained the previous skin.");
+            Ok(world.Views.Input(Current(),"Subject"));
+            Check(Node("MediaTitle").Text=="角色皮肤 · 通用外观"&&!Current().Components.ContainsKey("Pick/AuraTools/Alt"),
+                "General selection leaked the subject-specific skin.");
+            CardStudioChecks.Capture(Current().Root,"RoleGeneral");
+            Ok(world.Views.Input(Current(),"Back"));
+            Check(Node("RoleOverview").Resource=="Subject","The general appearance did not retain its own return target.");
+            Press("Registered/HeroBeta");Press("Reset");
+            Check(Beta().Selection==null&&Node("SkinStatus/Original").Resource=="detail.current",
+                "Removing the override did not restore the original career reference.");
+            Press("Back");Press("SubjectSearch","");
+            Ok(media.RegisterPresentation(new PresentationDefinition("Example","试装",PresentationSlot.RoleSkin,"NoPortrait","AuraTools/Sample")));
+            Press("SubjectSearch","试装");
+            Check(Node("RoleSelection/NoPortrait/Title").Text=="当前　原版\n示例　试装"&&
+                Node("RoleImage/NoPortrait").Resource=="AuraTools/Sample"&&Node("RoleSelection/NoPortrait/Hint").Text=="额外皮肤 1 款",
+                "A preview fallback was mistaken for an active skin or hid the number of alternatives.");
+            Press("SubjectSearch","乌娜");
+            filtered=Current();
             Ok(world.Views.Input(filtered,"ToggleEnabled"));
             Check(world.MediaSignals.PersonalAssets(world.Scopes.Root,PresentationSlot.RoleSkin,"HeroAlpha").Length==0,
                 "UI toggle in Media.Skin did not turn off consumption.");
@@ -437,7 +578,33 @@ internal static class MediaRestorationChecks
             Ok(world.Views.Input(Current(),"Sync.Local"));
             Check(Ok(((IPresentationSyncApi)media).GetSyncState(world.Scopes.Root,PresentationSlot.RoleSkin)).EffectivePolicy==PresentationSlotSyncPolicy.Local,
                 "UI sync selector did not switch RoleSkin to Local.");
+            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");Press("ShowOptions");
+            Check(Node("United").Enabled&&Node("Backup").Enabled&&Node("Wait").Selected,
+                "The authority lost the explicit group playback controls.");
+            world.Scopes.Authority=()=>false;
+            Fail(world.Views.Input(Current(),"United"),CoreErrorCode.NotAuthorized);
+            Check(!Current().Components.ContainsKey("ShowOptions")&&Node("Save").Enabled&&
+                Ok(media.GetRecent(world.Scopes.Root)).Count==0,"A former host kept group playback or lost personal settings.");
+            world.Scopes.Authority=()=>true;
 
+            foreach(string id in new[]{"Media.Sound","Media.CardSound","Media.Voice","Media.CardScene"})
+            {
+                Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id==id)));
+                var detail=Current();
+                Check(detail.Root.DetailLayout==GuiDetailLayout.Resources&&!detail.Components.ContainsKey("Back")&&
+                    detail.Components.ContainsKey("Objects")&&detail.Components.ContainsKey("Candidates")&&
+                    detail.Components.ContainsKey("PreviewPane"),"Missing independent resource panes in "+id);
+                if(id=="Media.CardSound")
+                {
+                    Ok(world.Views.Input(detail,"Pick/AuraTools/CardMix"));
+                    Check(Current().Components["Preview"].Text=="试听"&&Ok(media.GetRecent(world.Scopes.Root)).Count==0&&
+                        !Current().Components.ContainsKey("PreviewImage"),"Choosing a sound should only arm the audition.");
+                    Press("SubjectSearch","卡牌");
+                    Check(Current().Root.DetailBackKey=="SubjectSearch","Escape skipped the visible sound search.");
+                    Press("SubjectSearch","");
+                    Check(Current().Root.DetailBackKey==null,"An empty sound search still consumed Escape.");
+                }
+            }
             // Media.Frame & Media.Scene sub-tabs.
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Frame")));
             Check(Current().Components.ContainsKey("SubSlot.CardMaterial")&&Current().Components.ContainsKey("SubSlot.CardArtwork"),
@@ -447,9 +614,37 @@ internal static class MediaRestorationChecks
             var lowView=Current();
             Check(lowView.Components.ContainsKey("ToggleEnabled")&&lowView.Components.ContainsKey("ToggleTriggerEnabled"),
                 "Media.Scene LowHealthScene sub-tab missed master or independent trigger switch.");
-            Ok(world.Views.Input(lowView,"Back"));
+            Check(!lowView.Components.ContainsKey("Back")&&!lowView.Components.ContainsKey("NowSelected"),
+                "A direct CG editor should not grow a category parent or inherit a selection.");
+            foreach(string slot in new[]{"LowHealthScene","MealScene","SkillScene"})
+            {
+                if(slot!="LowHealthScene")Ok(world.Views.Input(Current(),"SubSlot."+slot));
+                var state=Current();
+                var previous=state.Components["ToggleTriggerEnabled"].Selected;
+                var master=state.Components["ToggleEnabled"].Selected;
+                Ok(world.Views.Input(state,"ToggleTriggerEnabled"));
+                Check(Current().Components["ToggleTriggerEnabled"].Selected!=previous&&
+                    Current().Components["ResetTrigger"].Resource=="tool.restore","Missing independent trigger restore for "+slot);
+                Ok(world.Views.Input(Current(),"ResetTrigger"));
+                Check(!Current().Components.ContainsKey("ResetTrigger")&&Current().Components["ToggleTriggerEnabled"].Selected==previous&&
+                    Current().Components["ToggleEnabled"].Selected==master,"Reset changed the wrong trigger in "+slot);
+            }
+            var choices=Ok(aura.GetService<IChoiceApi>());
+            var request=Ok(choices.Request(new ChoiceRequest("Inspect",world.Scopes.Root,"查看设置",new[]{new ChoiceOption("continue","继续")}),
+                _=>Result<Unit>.Success(Unit.Value)));
+            Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Skin")));
+            Check(Ok(choices.Read(request)).Status==ChoiceStatus.Suspended&&!Node("ToggleEnabled").Enabled&&
+                !Node("Sync.Shareable").Enabled,"Inspecting skins did not preserve the pending choice or locked policy.");
+            Press("SubjectSearch","乌娜");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");Press("ShowOptions");
+            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Node("Save").Enabled&&!Node("Preview").Enabled&&
+                !Node("United").Enabled&&!Node("Backup").Enabled&&!world.Views.Input(Current(),"Save").IsSuccess&&
+                !world.Views.Input(Current(),"United").IsSuccess&&Beta().Selection==null,
+                "A read-only inspection lost the still or gained personal or shared write access.");
             world.Scopes.CloseOwner(world.Scopes.LocalPlayer);
-            Check(Current().Root.Kind==ComponentKind.Hidden,"Closing local player did not hide MediaPanel.");
+            // CloseOwner releases owned files, then the host switches the profile.
+            world.Scopes.LocalPlayer=new OwnerRef(OwnerKind.Player,"player2");
+            world.Settings.RefreshProfile();
+            Check(Current().Root.Kind==ComponentKind.Hidden,"Switching local player did not hide MediaPanel.");
         }
         finally{aura.Close();world.Close();}
     }
@@ -461,6 +656,5 @@ internal static class MediaRestorationChecks
         CheckSettingsAndDeprecation(Path.Combine(isolated,"settings"));
         CheckSwitchesAndRoleCgBoundaries(Path.Combine(isolated,"switches"));
         CheckMultiplayerSyncAndFallback(Path.Combine(isolated,"sync"));
-        CheckMediaPanelWhenLoaded(Path.Combine(isolated,"panel"));
     }
 }

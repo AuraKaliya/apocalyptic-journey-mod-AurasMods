@@ -183,7 +183,7 @@ internal sealed partial class RecordsPanel
         if(pageInfo.Length>0)footBar.Add(GuiControls.Label("PageInfo",pageInfo));
         var foot=new List<ViewComponent>{GuiControls.Row("FootBar",footBar.ToArray())};
         if(pageNav.Count>0)foot.Add(GuiControls.Row("Pages",pageNav.ToArray()));
-        return GuiControls.Workspace("LobbyHistory",
+        return GuiControls.Detail("LobbyHistory",journeyView?GuiDetailLayout.Records:GuiDetailLayout.Comparison,
             new ViewComponent("Head",ComponentKind.Column,children:head),
             GuiControls.List("Lines",body),
             new ViewComponent("Foot",ComponentKind.Column,children:foot));

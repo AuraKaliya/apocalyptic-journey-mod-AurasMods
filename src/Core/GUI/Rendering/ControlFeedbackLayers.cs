@@ -50,6 +50,8 @@ internal sealed partial class ControlFeedback
     }
 
     private Layer focus,selection,border;
+    private CommonSkin? skin;
+    private Graphic? resultLayer;
     private Graphic? surface,check,label,handle,track,gem,busy;
     private FeedbackTint surfaceTint,detailTint;
     private bool switchOn;
@@ -59,6 +61,7 @@ internal sealed partial class ControlFeedback
         Graphic? thumb,Graphic? rail,Graphic? jewel)
     {
         surface=control!.targetGraphic;
+        skin=control.GetComponent<CommonSkin>();
         if(corners!=surface)focus.Bind(corners);
         if(fill!=surface)
         {
@@ -91,6 +94,25 @@ internal sealed partial class ControlFeedback
 
     private void Paint(ControlAppearance appearance,bool instant)
     {
+        if(skin!=null)
+        {
+            skin.Waiting(state.Waiting);
+            skin.Paint(state.Selected,state.Hovered,state.Pressed,state.Focused,!Interactive||state.Waiting,!instant);
+            var tint=appearance.Surface is FeedbackTint.Success or FeedbackTint.Failure?appearance.Surface:
+                appearance.Detail is FeedbackTint.Success or FeedbackTint.Failure?appearance.Detail:FeedbackTint.Plain;
+            var visible=skin.FeedbackTarget;
+            if(visible!=resultLayer&&resultLayer!=null)Tint(resultLayer,FeedbackTint.Plain,true);
+            if(tint!=FeedbackTint.Plain||surfaceTint!=tint)Tint(visible,tint,instant);
+            resultLayer=tint==FeedbackTint.Plain?null:visible;
+            surfaceTint=tint;
+            if(handle!=null&&(instant||switchOn!=state.Selected))
+            {
+                switchOn=state.Selected;
+                if(instant){StopSlide();skin.SetSwitch(switchOn?1:0);}
+                else Slide(handle.rectTransform.anchorMin.x,switchOn);
+            }
+            return;
+        }
         if(instant||surfaceTint!=appearance.Surface)
         {
             surfaceTint=appearance.Surface;
@@ -152,6 +174,7 @@ internal sealed partial class ControlFeedback
 
     private void PositionHandle(float position)
     {
+        if(skin!=null){skin.SetSwitch(position);return;}
         if(handle==null)return;
         var rect=handle.rectTransform;
         rect.anchorMin=rect.anchorMax=new Vector2(position,.5f);
@@ -178,6 +201,12 @@ internal sealed partial class ControlFeedback
         focus.Stop();selection.Stop();border.Stop();
         if(busy!=null)busy.canvasRenderer.SetAlpha(0);
         if(!gameObject.activeInHierarchy)return;
+        if(skin!=null)
+        {
+            Tint(resultLayer,FeedbackTint.Plain,true);resultLayer=null;surfaceTint=FeedbackTint.Plain;
+            skin.Paint(state.Selected,false,false,false,false);
+            return;
+        }
         focus.Show(0,true);
         selection.Show(0,true);
         border.Show(.65f,true);

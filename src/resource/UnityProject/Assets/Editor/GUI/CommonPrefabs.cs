@@ -71,10 +71,11 @@ namespace Aura.Gui.Editor
 
         static RectTransform Nest(Library library, string id, Transform parent, string name, bool active = true)
         {
-            var nested = (GameObject)PrefabUtility.InstantiatePrefab(library.Prefab(id), parent);
+            var nested = library.temporaryExamples ? UnityEngine.Object.Instantiate(library.Prefab(id), parent, false)
+                : (GameObject)PrefabUtility.InstantiatePrefab(library.Prefab(id), parent);
             nested.name = name;
             nested.SetActive(active);
-            PrefabUtility.RecordPrefabInstancePropertyModifications(nested);
+            if (!library.temporaryExamples) PrefabUtility.RecordPrefabInstancePropertyModifications(nested);
             return (RectTransform)nested.transform;
         }
 

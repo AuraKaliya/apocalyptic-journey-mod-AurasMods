@@ -296,7 +296,7 @@ namespace Aura.Core.Presentation
             actions.Add(GuiControls.Action("Close","关闭"));
             footer.Add(GuiControls.Row("Buttons",actions.ToArray()));
             if(status.Length!=0)body.Insert(0,GuiControls.Label("Status",status));
-            return GuiControls.Workspace("Room",
+            return GuiControls.Detail("Room",GuiDetailLayout.Comparison,
                 new ViewComponent("Header",ComponentKind.Column,children:header),
                 GuiControls.List("Results",body),
                 new ViewComponent("Footer",ComponentKind.Column,children:footer));

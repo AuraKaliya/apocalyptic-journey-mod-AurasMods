@@ -57,7 +57,8 @@ namespace AuraTools.Presentation
         private string? battle,row;
         private string currentBattleId="";
         private int battleNumber;
-        private int page;
+        private int page,recordPage;
+        private string recordAnchor="";
         private bool choosingBattle,showTechnicalDetail;
         private long? detail;
         private string message="";
@@ -85,7 +86,7 @@ namespace AuraTools.Presentation
             if(!ranking.IsSuccess)return Result<Unit>.Failure(ranking.Error);
             score=ranking.Value;
             var window=views.RegisterView(new ViewDefinition("AdventureRecords","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.10f,.88f,.88f)),capturesInput:true),Render,Click);
+                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),capturesInput:true),Render,Click);
             if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);
             panel=window.Value;handles.Add(panel);
             var gui=((IGuiSource)views).Gui;
@@ -160,6 +161,7 @@ namespace AuraTools.Presentation
         private void SelectRecord(RecordInfo item)
         {
             message="";armedDelete=null;confirmWithFavorites=false;armedRetention=false;
+            recordAnchor="Record"+item.Id;
             ApplyRecord(item,preferCurrent:false);
             if(reader=="History")tab=RecordTab.Journal;
             if(reader=="ReplayLibrary")message=playback.Open(item,scopes.LocalPlayer,null);
@@ -185,7 +187,7 @@ namespace AuraTools.Presentation
             playback.Dispose();
             playback.ResetHistory();
             readOnly?.Dispose();readOnly=null;opened=null;selected=null;row=null;battle=null;battleNumber=0;currentBattleId="";detail=null;
-            choosingBattle=false;showTechnicalDetail=false;page=0;actions.Clear();factHistory.Clear();factCursor=0;message="";
+            choosingBattle=false;showTechnicalDetail=false;page=recordPage=0;recordAnchor="";actions.Clear();factHistory.Clear();factCursor=0;message="";
             dptMode=DptMode.Table;teamFilter=TeamFilter.All;tab=RecordTab.Statistics;
             armedDelete=null;confirmWithFavorites=false;armedRetention=false;
             ClearRecordCaches();
@@ -285,15 +287,22 @@ namespace AuraTools.Presentation
             var footerItems=new List<ViewComponent>();
             if(selected==null)
             {
-                var header=new ViewComponent("RecordsHeader",ComponentKind.Column,children:new[]{
+                var header=GuiControls.DetailHeader("RecordsHeader",
                     GuiControls.Heading("RecordsTitle",reader=="ReplayLibrary"?"战斗回放":reader=="History"?"冒险历程":"DPT 统计"),
-                    Text("请先选择一场冒险记录，再查看战况统计、时间线或进入回放。")});
+                    ActionButton("Close","关闭",Clear));
                 var bodyItems=new List<ViewComponent>();
                 RenderRecordList(bodyItems,footerItems);
                 if(message.Length!=0)footerItems.Add(Text(message));
                 footerItems.Add(ActionButton("Refresh","刷新",RefreshList));
-                footerItems.Add(ActionButton("Close","关闭",Clear));
-                return GuiControls.Workspace("RecordsWorkspace",header,GuiControls.List("RecordList",bodyItems),GuiControls.Row("RecordsFooter",footerItems.ToArray()));
+                int first=bodyItems.FindIndex(item=>!item.Key.StartsWith("Retention",StringComparison.Ordinal));
+                if(first<0)first=bodyItems.Count;
+                var recordsBody=GuiControls.DetailSplit("RecordBrowser",new ViewComponent("RecordList",ComponentKind.Scroll,children:bodyItems.Skip(first),
+                        resource:actions.ContainsKey(recordAnchor)?recordAnchor:""),
+                    GuiControls.List("Retention",bodyItems.Take(first)),.76f);
+                string cancelDelete="CancelDelete"+armedDelete;
+                string back=armedRetention&&actions.ContainsKey("CancelCleanup")?"CancelCleanup":actions.ContainsKey(cancelDelete)?cancelDelete:"Close";
+                return GuiControls.Detail("RecordsWorkspace",GuiDetailLayout.Records,header,recordsBody,
+                    GuiControls.Row("RecordsFooter",footerItems.ToArray()),back);
             }
             var record=selected;
             string recordTitle=SafeText(record.Name,record.Temporary?"本场统计":"未命名冒险");
@@ -301,10 +310,11 @@ namespace AuraTools.Presentation
             bool favorite=IsFavorite(record);
             bool hasFavorites=HasFavoriteContent(record);
             string title=recordTitle+" · "+status+(record.Perspective==scopes.LocalPlayer.Id?" · 本人视角":"")+(favorite?" · ★ 收藏":hasFavorites?" · ☆ 含收藏":"");
-            var headerLines=new List<ViewComponent>{GuiControls.Heading("RecordTitle",title)};
+            var headerLines=new List<ViewComponent>{GuiControls.DetailHeader("RecordBar",
+                GuiControls.Heading("RecordTitle",title),ActionButton("Close","关闭",Clear),
+                ActionButton("Records","‹ 切换场次",()=>{ResetSelected();message="";}))};
             var navButtons=new List<ViewComponent>();
             if(!record.Temporary)navButtons.Add(ActionButton("OpenReplay","回放、导出及隔离分析",()=>message=playback.Open(record,scopes.LocalPlayer,detail),GuiActionRole.Primary));
-            navButtons.Add(ActionButton("Records","切换场次",()=>{ResetSelected();message="";}));
             if(!detail.HasValue&&!choosingBattle)
             {
                 var modeTabs=new List<ViewComponent>{
@@ -314,7 +324,7 @@ namespace AuraTools.Presentation
                 if(records is IAdventureOverviewApi)modeTabs.Add(ActionButton("Growth","资产成长",()=>SwitchTab(RecordTab.Growth),GuiActionRole.Choice,tab==RecordTab.Growth));
                 navButtons.Add(GuiControls.Segments("RecordModeTabs",modeTabs.ToArray()));
             }
-            headerLines.Add(GuiControls.Row("RecordHeaderNav",navButtons.ToArray()));
+            if(navButtons.Count>0)headerLines.Add(GuiControls.Row("RecordHeaderNav",navButtons.ToArray()));
             var recordHeader=new ViewComponent("RecordHeader",ComponentKind.Column,children:headerLines);
             var rows=new List<ViewComponent>();
             if(record.Temporary)rows.Add(GuiControls.Label("TempNotice",TempNotice));
@@ -326,8 +336,9 @@ namespace AuraTools.Presentation
             else RenderStatisticsBody(context,rows,footerItems);
             if(message.Length!=0)footerItems.Add(Text(message));
             footerItems.Add(ActionButton("Refresh","刷新",RefreshSelected));
-            footerItems.Add(ActionButton("Close","关闭",Clear));
-            return GuiControls.Workspace("RecordsWorkspace",recordHeader,GuiControls.List("RecordsBody",rows),GuiControls.Row("RecordsFooter",footerItems.ToArray()));
+            return GuiControls.Detail("RecordsWorkspace",tab==RecordTab.Statistics?GuiDetailLayout.Comparison:GuiDetailLayout.Records,
+                recordHeader,GuiControls.List("RecordsBody",rows),GuiControls.Row("RecordsFooter",footerItems.ToArray()),
+                actions.ContainsKey("Back")?"Back":actions.ContainsKey("AllRows")?"AllRows":actions.ContainsKey("CancelBattleScope")?"CancelBattleScope":"Records");
         }
         private void RenderRecordList(List<ViewComponent> body,List<ViewComponent> footer)
         {
@@ -355,11 +366,11 @@ namespace AuraTools.Presentation
             body.Add(GuiControls.TableRow("RecordsTableHeader",
                 GuiControls.Label("RecordsTableHeader/Name","场次名称"),
                 GuiControls.Label("RecordsTableHeader/Favorite","收藏与状态"),
-                GuiControls.Label("RecordsTableHeader/Duration","时长"),
-                GuiControls.Label("RecordsTableHeader/Battles","战斗与战果"),
+                GuiControls.Label("RecordsTableHeader/Duration","时长与战果"),
                 GuiControls.Label("RecordsTableHeader/Record","记录级别与回放"),
                 GuiControls.Label("RecordsTableHeader/Action","操作")));
-            int start=page*PageSize;
+            recordPage=Math.Min(recordPage,(items.Count-1)/PageSize);
+            int start=recordPage*PageSize;
             var pageRows=items.Skip(start).Take(PageSize).ToArray();
             if(pageRows.Length==0)body.Add(GuiControls.Label("RecordsEmptyPage","此页没有记录，请返回上一页。"));
             foreach(var item in pageRows)
@@ -372,7 +383,6 @@ namespace AuraTools.Presentation
                         GuiControls.Label(rowKey+"/Name",name),
                         GuiControls.Label(rowKey+"/Favorite","不可读"),
                         GuiControls.Label(rowKey+"/Duration","—"),
-                        GuiControls.Label(rowKey+"/Battles","—"),
                         GuiControls.Label(rowKey+"/Record","—"),
                         GuiControls.Label(rowKey+"/Action","—")));
                     body.Add(GuiControls.Label(rowKey+"/Reason",SafeText(item.StatusReason,"无法读取")));
@@ -390,13 +400,14 @@ namespace AuraTools.Presentation
                 body.Add(GuiControls.TableRow(rowKey,
                     GuiControls.Label(rowKey+"/Name",name),
                     GuiControls.Label(rowKey+"/Favorite",status),
-                    GuiControls.Label(rowKey+"/Duration",duration),
-                    GuiControls.Label(rowKey+"/Battles",battles),
+                    new ViewComponent(rowKey+"/Stats",ComponentKind.Column,children:new[]{
+                        GuiControls.Label(rowKey+"/Duration",duration),GuiControls.Label(rowKey+"/Battles",battles)}),
                     GuiControls.Label(rowKey+"/Record",recordInfo),
-                    GuiControls.Row(rowKey+"/Actions",
+                    new ViewComponent(rowKey+"/Actions",ComponentKind.Column,children:new[]{
                         ActionButton("Record"+item.Id,"选择场次",()=>SelectRecord(item),GuiActionRole.Primary),
-                        ActionButton("Favorite"+item.Id,favorite?"取消收藏":"收藏",()=>ToggleRecordFavorite(item),GuiActionRole.Choice,favorite),
-                        ActionButton("Delete"+item.Id,"删除",()=>{armedDelete=item.Id;confirmWithFavorites=false;message="";},GuiActionRole.Danger))));
+                        GuiControls.TableRow(rowKey+"/Manage",
+                            ActionButton("Favorite"+item.Id,favorite?"取消收藏":"收藏",()=>ToggleRecordFavorite(item),GuiActionRole.Choice,favorite),
+                            ActionButton("Delete"+item.Id,"删除",()=>{armedDelete=item.Id;confirmWithFavorites=false;message="";},GuiActionRole.Danger))})));
                 if(!summary.IsSuccess)body.Add(GuiControls.Label(rowKey+"/SummaryError","摘要读取失败："+summary.Error.Message));
                 if(armedDelete==item.Id)
                 {
@@ -431,7 +442,7 @@ namespace AuraTools.Presentation
                     }
                 }
             }
-            AddPageButtons(footer,page,PageSize,items.Count,p=>{page=p;armedDelete=null;confirmWithFavorites=false;});
+            AddPageButtons(footer,recordPage,PageSize,items.Count,p=>{recordPage=p;recordAnchor="";armedDelete=null;confirmWithFavorites=false;});
         }
         private void RenderStepDetail(List<ViewComponent> rows,List<ViewComponent> footer)
         {

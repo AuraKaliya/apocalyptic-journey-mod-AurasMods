@@ -1276,7 +1276,9 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ## GUI 组件与入口
 
-**Core 0.1.162**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
+[详情窗口](../../src/Core/Public/GUI/DetailPages.cs)由 `GuiControls.Detail` 声明布局、顶栏、正文、可选底栏与当前返回键。`DetailHeader` 组合标题、关闭和可选的上一级。`DetailSplit` 按可用宽度排列两区，`DetailGrid` 以最小列宽与最大列数限制每行数量。`Stepper` 组合减、确认输入、加和可选的不限操作，范围和写权限由提供者核对。页面切换保留原入口所有者，原生选择框始终在详情之上。
+
+**Core 0.1.166**　[契约](../../src/Core/Public/GUI/GuiContracts.cs) · [组合控件](../../src/Core/Public/GUI/Components.cs) · [界面规划](../GUI/业务/游戏界面规划.md)
 
 `GuiControls.Workspace` 的三项子内容依次为顶栏、可伸展的正文、底部操作。`SplitColumns` 的左右两侧可以各有独立滚动列表，`TableRow` 按子项数量分配等宽列。`WithWideDetail()` 声明工具箱使用宽详情。`ChoiceOption` 的 `Current` 和 `Artwork` 只影响显示，`ViewComponent.WithArtwork` 保留原操作键。图像请求见[选择契约](../../src/Core/Public/Presentation/ChoiceContracts.cs)。
 
@@ -1305,7 +1307,7 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 | Update | 当前句柄和新声明，成功返回新句柄 | 同一身份更新。过期句柄返回 StaleRevision |
 | Invalidate / Unregister | 当前句柄，返回操作结果 | 重新计算显示或退出登记，不向业务服务重发动作 |
 
-SettingsHome 与 Settings 对应设置首页和可导航工具。带 LeaveSettings 的首页声明其 SettingsView，并将视图挂载到 SettingsPage。右栏工具声明 InlineDetail、SettingsView 和 SettingsDetail 挂点。Core 将当前提供者、模块、视图和作用域核对一致后才挂载。首页通过 GUI 服务的 IGuiSettingsDirectory 枚举和打开工具，过期的入口返回失败。离开页签与关闭整个设置窗口分别向 LeaveSettings 传 false 和 true。字段快照的 CanRequestHostChange 表示当前客机是否可向主机申请。可取消的选择可以通过 IChoiceViewLifetime.TrackChoice 绑定到编辑页，释放时按原请求身份撤回。[分类与详情](../AuraTools/业务/通用设置/设置目录.md)
+SettingsHome 与 Settings 对应设置首页和可导航工具。带 LeaveSettings 的首页声明其 SettingsView，并将视图挂载到 SettingsPage。目录托管的工具声明 InlineDetail、SettingsView 和 SettingsDetail 挂点。该挂点标识来源，详情在独立窗口层显示。Core 将当前提供者、模块、视图和作用域核对一致后才挂载。首页通过 GUI 服务的 IGuiSettingsDirectory 枚举和打开工具，过期的入口返回失败。离开页签与关闭整个设置窗口分别向 LeaveSettings 传 false 和 true。字段快照的 CanRequestHostChange 表示当前客机是否可向主机申请。可取消的选择可以通过 IChoiceViewLifetime.TrackChoice 绑定到编辑页，释放时按原请求身份撤回。[分类与详情](../AuraTools/业务/通用设置/设置目录.md)
 
 `GuiFloatingButtonSpec` 登记图标、宿主、生命周期和停靠规则。工具由 `GuiEntry` 声明小窗和所属横条，从 `IGuiFloatingApi` 控制展开与关闭。`FloatingDetail` 只挂载当前工具所属的视图。`IAdventureEvidenceApi.ReadRunSummary` 读取本人档案的状态与战斗引用。`ReadDamageEvidence` 返回同一可见序号内的有效命中、生命与护盾实扣值、成员贡献及证据缺口。`IAdventureOverviewApi.ReadTimeline` 读取本人的历程条目。兼容接口 `ReadOverview` 保留 0.1.142 的读取签名，其中可空的 `Mvp` 字段自 0.1.143 起返回空值。[悬浮组件](../GUI/业务/组件库.md#悬浮按钮)
 

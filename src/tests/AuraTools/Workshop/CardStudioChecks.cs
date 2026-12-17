@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
@@ -50,7 +51,45 @@ internal static class CardStudioChecks
                 Take(world.Views.Input(view,key,value));
             }
             Take(world.Views.Navigation!.Settings());
+            if(Environment.GetEnvironmentVariable("AURA_STUDIO_GALLERY")=="1")
+            {
+                var home=Settings();
+                Capture(home.Root,"SettingsHome");
+                var start=home.Components["Actions/gameplay/start"].Children[1];
+                Take(world.Views.Input(home,start.Key));
+                var personal=Settings();
+                Capture(personal.Components["Module/gameplay/start"],"SettingsPersonalCard");
+                Take(world.Views.Input(personal,personal.Components["Actions/gameplay/start"].Children[2].Key));
+                home=Settings();
+                Check(home.Components["Actions/gameplay/start"].Children[1].Selected==start.Selected,"Preview override leaked into the directory.");
+                var fields=home.Components.Values.Where(c=>c.Key.StartsWith("Fold/",StringComparison.Ordinal)&&!c.Selected)
+                    .Select(c=>c.Key).ToArray();
+                foreach(string key in fields)Take(world.Views.Input(Settings(),key));
+                Capture(Settings().Root,"SettingsFields");
+                foreach(string key in fields)Take(world.Views.Input(Settings(),key));
+                Take(world.Views.Input(Settings(),"DirectorySearch","Core/"));
+                Capture(Settings().Root,"SettingsSearchFields");
+                Take(world.Views.Input(Settings(),"DirectorySearch",""));
+                SettingsFormSamples.Capture(world,Settings,Take(session.GetService<Aura.Core.Api.Settings.ISettingsApi>()));
+            }
             const string refresh="Fold/gameplay/refresh";
+            Take(world.Views.Input(Settings(),"Category/media"));
+            var media=Settings();
+            var actions=media.Components.Where(c=>c.Key.StartsWith("Actions/media/",StringComparison.Ordinal)).ToArray();
+            Check(actions.Length==8&&actions.All(c=>c.Value.Children[0].Resource=="tool.gear"&&
+                c.Value.Children[1].ActionRole==GuiActionRole.Switch)&&!media.Components.Keys.Any(k=>k.StartsWith("Fold/media/",StringComparison.Ordinal)),
+                "The eight media cards must use their own editors. Unexpected shortcuts: "+
+                string.Join(",",media.Components.Keys.Where(k=>k.StartsWith("Fold/media/",StringComparison.Ordinal))));
+            Take(world.Views.Input(Settings(),"Open/tool:AuraTools/PixelEmoji"));
+            bool share=Current().Components["ShareEmoji"].Selected;
+            Act("ShareEmoji");
+            Check(Current().Components["ShareEmoji"].Selected!=share,"The pixel library did not change room sharing.");
+            Act("ResetEmojiShare");
+            Check(Current().Components["ShareEmoji"].Selected==share&&!Current().Components.ContainsKey("ResetEmojiShare"),
+                "Reset in the pixel library did not restore the registered default.");
+            Act("Close");
+            Take(world.Views.Input(Settings(),"DirectorySearch","在房间中同步像素表情"));
+            Check(Settings().Components.ContainsKey("Row/field:Core/Emoji.Share"),"Search lost the original room sharing control.");
             Take(world.Views.Input(Settings(),"Category/gameplay"));
             Take(world.Views.Input(Settings(),refresh));
             var gameplay=Settings();
@@ -142,7 +181,7 @@ internal static class CardStudioChecks
         finally{module.Deactivate(ModuleStopReason.Reload);session.Close();world.Close();}
     }
 
-    private static void Capture(ViewComponent model,string file="CardStudio")
+    internal static void Capture(ViewComponent model,string file="CardStudio")
     {
         // Opt-in editor artifact containing only data from this isolated, synthetic author.
         if(Environment.GetEnvironmentVariable("AURA_STUDIO_GALLERY")!="1")return;
@@ -155,6 +194,7 @@ internal static class CardStudioChecks
         Visit(model);
         object Item(ViewComponent v)=>new {v.Key,Kind=v.Kind.ToString(),v.Text,v.Resource,v.AccessibleName,
             Role=v.ActionRole.ToString(),v.Selected,v.Enabled,Size=v.ControlSize.ToString(),v.Diagram,
+            Layout=v.DetailLayout?.ToString(),v.DetailBackText,v.GridColumns,v.GridMinimum,v.Fraction,
             ChildKeys=v.Children.Select(c=>c.Key).ToArray()};
         var folder=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../gui"));
         Directory.CreateDirectory(folder);

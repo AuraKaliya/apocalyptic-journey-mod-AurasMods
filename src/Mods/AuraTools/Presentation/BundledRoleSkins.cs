@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 
@@ -24,6 +25,22 @@ public sealed partial class BundledRoleSkins : ICoreModule
     {
         internal readonly string Career,Title;internal readonly File Portrait;internal readonly Track[] Tracks;
         internal Pack(string career,string title,File portrait,params Track[] tracks){Career=career;Title=title;Portrait=portrait;Tracks=tracks;}
+    }
+    // A skin can be installed without the pack supplying the career. A skin title
+    // must not then be presented as the character's name in the subject list.
+    internal static string SubjectTitle(string subject,string resolved,string language)
+    {
+        foreach(var pack in Assets.Values)
+        {
+            if(pack.Career!=subject||pack.Title!=resolved)continue;
+            return subject switch
+            {
+                "Terrias_wuna_wuna"=>new GuiText("乌娜","烏娜","WuNa","ウナ").Resolve(language),
+                "Terrias_columbina_columbina"=>new GuiText("哥伦比娅","哥倫比婭","Columbina","コロンビーナ").Resolve(language),
+                _=>resolved
+            };
+        }
+        return resolved;
     }
     public Result<Unit> Activate(ICoreSession session)
     {

@@ -7,6 +7,7 @@ using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Settings;
 using Aura.Core.Api.Simulation;
 using Aura.Core.Api.Workshop;
 
@@ -18,6 +19,9 @@ namespace AuraTools.Presentation
         private readonly IContentApi content;
         private readonly IViewApi views;
         private readonly IWorkshopApi workshop;
+        private readonly ISettingsApi settings;
+        private readonly IOperationApi operations;
+        private SettingSnapshot? sharing;
         private readonly IChoiceApi choices;
         private readonly IScopeLifecycle scopes;
         private readonly ISimulationApi simulation;
@@ -37,12 +41,14 @@ namespace AuraTools.Presentation
             views = session.GetService<IViewApi>().Value; workshop = session.GetService<IWorkshopApi>().Value;
             choices = session.GetService<IChoiceApi>().Value; scopes = session.GetService<IScopeLifecycle>().Value;
             simulation = session.GetService<ISimulationApi>().Value;
+            settings=session.GetService<ISettingsApi>().Value;
+            operations=session.GetService<IOperationApi>().Value;
         }
 
         internal Result<Unit> Register()
         {
             var window = views.RegisterView(new ViewDefinition("Workshop", "1", ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay, new ViewRect(0,0,1,1,14,14,-14,-14)),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"), Render, Click);
+                new MountSpec(ViewSurface.Overlay, GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"), Render, Click);
             if (!window.IsSuccess) return Result<Unit>.Failure(window.Error);
             panel = window.Value;
             var gui=((IGuiSource)views).Gui;
@@ -89,9 +95,21 @@ namespace AuraTools.Presentation
             if (!visible || !scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer)) return new ViewComponent("Hidden", ComponentKind.Hidden);
             if(kind==WorkKind.Card)return StudioWindow(context);
             var rows = new List<ViewComponent>();
+            sharing=null;
             if (page == Page.Library)
             {
                 rows.Add(WorkKinds());
+                var share=settings.GetEffectiveSetting("Core/Emoji.Share",context.Scope);
+                if(share.IsSuccess&&share.Value.DeclarationAvailable)
+                {
+                    sharing=share.Value;
+                    string label=new GuiText("在房间中同步像素表情","在房間中同步像素表情","Share pixel emoji in the room","ルームでドット絵文字を共有").Resolve(context.Language);
+                    var controls=new List<ViewComponent>{GuiControls.SettingsLabel("ShareCaption",label),
+                        GuiControls.Switch("ShareEmoji",label,sharing.EffectiveJson=="true",sharing.CanWrite)};
+                    if(sharing.PlayerJson!=null)
+                        controls.Add(GuiControls.ToolRestore(Button("ResetEmojiShare",new GuiText("恢复默认同步","恢復預設同步","Reset sharing","共有設定をリセット").Resolve(context.Language),sharing.CanWrite)));
+                    rows.Add(GuiControls.SettingsRow("EmojiSharing",controls.ToArray()));
+                }
                 rows.Add(Input("WorkId",newId,"表情名称"));rows.Add(GuiControls.Primary("New","新建草稿",newId.Trim().Length!=0));
                 DrawExchange(rows);
                 var list = workshop.ListDrafts(kind);
@@ -136,7 +154,7 @@ namespace AuraTools.Presentation
             primary.Add(Button("Close","关闭"));
             commands.Add(GuiControls.TableRow("Actions",primary.ToArray()));
             if(status.Length>0)rows.Insert(0,Label("Status",status));
-            return GuiControls.Workspace("Window",new ViewComponent("WorkHeader",ComponentKind.Column,children:top),
+            return GuiControls.Detail("Window",editor?GuiDetailLayout.Editor:GuiDetailLayout.Resources,new ViewComponent("WorkHeader",ComponentKind.Column,children:top),
                 WorkArea(rows,editor),new ViewComponent("WorkFooter",ComponentKind.Column,children:commands));
         }
         private ViewComponent WorkKinds()=>GuiControls.Heading("Kinds",kind==WorkKind.Card?"卡牌工坊":"像素表情");
@@ -146,14 +164,14 @@ namespace AuraTools.Presentation
             {
                 int at=rows.FindIndex(c=>c.Key=="Saved");
                 if(at<=0)return GuiControls.List("Body."+page,rows);
-                return GuiControls.SplitColumns("LibraryPages",GuiControls.List("Creation",rows.Take(at)),GuiControls.List("Drafts",rows.Skip(at)));
+                return GuiControls.DetailSplit("LibraryPages",GuiControls.List("Creation",rows.Take(at)),GuiControls.List("Drafts",rows.Skip(at)));
             }
             var canvas=rows.FirstOrDefault(c=>c.Kind is ComponentKind.PixelCanvas or ComponentKind.Diagram);
             var fixedPane=new List<ViewComponent>();
             if(canvas!=null)
             {
                 rows.Remove(canvas);
-                return GuiControls.SplitColumns("Studio",GuiControls.List("Tools."+page,rows),canvas);
+                return GuiControls.DetailSplit("Studio",GuiControls.List("Tools."+page,rows),canvas);
             }
             if(page==Page.Card)
             {
@@ -166,7 +184,7 @@ namespace AuraTools.Presentation
                 if(image!=null)rows.Remove(image);
             }
             return fixedPane.Count==0?GuiControls.List("Body."+page,rows):
-                GuiControls.SplitColumns("Compare",GuiControls.List("CardFace."+page,fixedPane),GuiControls.List("Editor."+page,rows));
+                GuiControls.DetailSplit("Compare",GuiControls.List("CardFace."+page,fixedPane),GuiControls.List("Editor."+page,rows));
         }
 
         private void DrawCard(List<ViewComponent> rows)
@@ -211,6 +229,15 @@ namespace AuraTools.Presentation
             if (!visible || !scopes.HasLocalPlayer || !author.Equals(scopes.LocalPlayer) || choices.HasPendingInput)
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "此输入已失去原玩家、当前面板或选择资格。");
             string key = action.Key, value = action.Value ?? "";
+            if(key is "ShareEmoji" or "ResetEmojiShare")
+            {
+                if(kind!=WorkKind.PixelEmoji||page!=Page.Library||sharing==null)
+                    return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"请重新打开表情工坊。");
+                var saved=MediaPreference.Save(settings,operations,scopes.LocalPlayer,context.Scope,sharing,
+                    key=="ResetEmojiShare"?null:sharing.EffectiveJson=="true"?"false":"true");
+                var updated=Message(saved.IsSuccess?"":saved.Error.Message);
+                return saved.IsSuccess?updated:saved;
+            }
             if(kind==WorkKind.Card)
             {
                 var handled=StudioCommand(context,key,value);

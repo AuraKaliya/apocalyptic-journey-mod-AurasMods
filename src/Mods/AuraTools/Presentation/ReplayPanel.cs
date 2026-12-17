@@ -139,9 +139,9 @@ namespace AuraTools.Presentation
                 if(message.Length>0)footerItems.Add(Text(message));
                 footerItems.Add(BackButton());
 
-                return GuiControls.Workspace("SegmentsWorkspace",header,
-                    GuiControls.SplitColumns("SegmentsSplit",GuiControls.List("SegmentList",segmentItems),GuiControls.List("GapList",gapItems)),
-                    GuiControls.Row("SegmentsFooter",footerItems.ToArray()));
+                return GuiControls.Detail("SegmentsWorkspace",GuiDetailLayout.Records,header,
+                    GuiControls.DetailSplit("SegmentsSplit",GuiControls.List("SegmentList",segmentItems),GuiControls.List("GapList",gapItems)),
+                    GuiControls.Row("SegmentsFooter",footerItems.ToArray()),section!=null&&frame!=null?"ReturnToPlayback":"Back");
             }
 
             var span=section;var picture=frame;
@@ -197,7 +197,7 @@ namespace AuraTools.Presentation
                 if(message.Length>0)exportFooter.Add(Text(message));
                 exportFooter.Add(Btn("CloseExport","返回播放",()=>{exporting=false;plan=null;},GuiActionRole.Primary));
                 exportFooter.Add(BackButton());
-                return GuiControls.Workspace("ExportWorkspace",header,GuiControls.List("ExportBody",exportItems),GuiControls.Row("ExportFooter",exportFooter.ToArray()));
+                return GuiControls.Detail("ExportWorkspace",GuiDetailLayout.Form,header,GuiControls.List("ExportBody",exportItems),GuiControls.Row("ExportFooter",exportFooter.ToArray()),"CloseExport");
             }
 
             var headerToolbar=GuiControls.Row("ReplayHeaderActions",
@@ -278,7 +278,7 @@ namespace AuraTools.Presentation
             }
             else stageItems.Add(Text("当前会话未提供战场画面输出。"));
 
-            var body=GuiControls.SplitColumns("ReplaySplit",
+            var body=GuiControls.DetailSplit("ReplaySplit",
                 GuiControls.List("ReplayInfoPane",infoItems),
                 stageItems.Count==2&&stageItems[1].Kind==ComponentKind.Bitmap?stageItems[1]:GuiControls.List("ReplayStagePane",stageItems));
 
@@ -317,7 +317,7 @@ namespace AuraTools.Presentation
             }
             if(message.Length>0)footerChildren.Add(Text(message));
             var footer=new ViewComponent("ReplayFooter",ComponentKind.Column,children:footerChildren);
-            return GuiControls.Workspace("ReplayWorkspace",replayHeader,body,footer);
+            return GuiControls.Detail("ReplayWorkspace",GuiDetailLayout.Editor,replayHeader,body,footer);
         }
         private void Begin(PlaybackSession playback)
         {

@@ -40,6 +40,7 @@ namespace Aura.Core.Presentation
             internal HashSet<(string Provider,string Id)>? Templates;
             internal int Gestures;
             internal bool RefreshPending;
+            internal ViewComponent? DirectoryExit;
             internal Instance(View view,SessionAccess owner,ViewContext context,ViewComponent root,Dictionary<string,ViewComponent> components)
             {View=view; Owner=owner; Context=context; Root=root; Components=components;}
         }
@@ -54,6 +55,14 @@ namespace Aura.Core.Presentation
         private long nextGeneration;
         internal long Revision { get; private set; }
         private string language="zh-CN";
+        private int objects=3,resources=12;
+        internal void DetailCapacity(int objectCount,int resourceCount)
+        {
+            if(objects==objectCount&&resources==resourceCount)return;
+            objects=objectCount;resources=resourceCount;
+            foreach(var view in mounted.Values.Where(i=>i.Components.Values.Any(v=>v.Resource is "detail.subject" or "detail.material"))
+                .Select(i=>i.View).Distinct().ToArray())Refresh(view,true);
+        }
         internal string Language
         {
             get=>language;
@@ -158,6 +167,21 @@ namespace Aura.Core.Presentation
             return views.Where(v=>!suppressed.Contains(v.Id)).OrderBy(v=>v.Id.Provider.Value,StringComparer.Ordinal)
                 .ThenBy(v=>v.Id.LocalId,StringComparer.Ordinal).ToArray();
         }
+        private static readonly string[] DefaultExitKeys={"Back","Close","close","CloseLibrary","Cancel"};
+
+        // Use the same action to decide whether an extension needs an exit and to handle Esc/B.
+        // A disabled declared button still owns the command. Never bypass an in-flight action.
+        internal static ViewComponent? BackControl(ViewComponent model,string? definitionKey,
+            IReadOnlyDictionary<string,ViewComponent> components)
+        {
+            if((model.DetailBackKey??definitionKey) is string key&&components.TryGetValue(key,out var target)&&
+               (target.Kind==ComponentKind.Button||target.Kind==ComponentKind.Search&&target.Text.Length>0))
+                return target;
+            foreach(string name in DefaultExitKeys)
+                if(components.TryGetValue(name,out var button)&&button.Kind==ComponentKind.Button)return button;
+            return null;
+        }
+
         internal Result<Instance> Mount(View view,ScopeRef scope)
         {
             if(!catalog.TryGetValue(view.Id,out var live)||live!=view||!scopes.IsLive(scope)||scope.Kind!=view.Definition.Lifetime)
@@ -166,7 +190,7 @@ namespace Aura.Core.Presentation
             var selected=view.Owners.Where(p=>Equivalent(p.Value.Definition,view.Definition)).OrderBy(p=>p.Key.Module.Value,StringComparer.Ordinal).First();
             var readable=selected.Key.CheckRead(scope);
             if(!readable.IsSuccess)return Result<Instance>.Failure(readable.Error);
-            var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language);
+            var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language,objects,resources);
             var diagnostics=Diag.Owner(log);
             long started=diagnostics?.MetricsEnabled==true?System.Diagnostics.Stopwatch.GetTimestamp():0;
             try
@@ -188,7 +212,28 @@ namespace Aura.Core.Presentation
                     if(node.Template is {} template)(templates??=new()).Add((template.Registration.Provider,template.Registration.Id));
                     foreach(var child in node.Children)pending.Push(child);
                 }
-                var result=new Instance(view,selected.Key,ctx,model,components){Templates=templates};
+                // A provider may supply just a read-only panel. Once its owner's rail is hidden
+                // the host must provide the missing return path for both pointer and keyboard.
+                ViewComponent? exit=null;
+                if(view.Definition.Mount.Surface==ViewSurface.SettingsDetail&&model.Kind!=ComponentKind.Hidden&&
+                    (selected.Value.Activate==null||BackControl(model,view.Definition.BackKey,components)==null))
+                {
+                    string Key(string name)
+                    {
+                        string key="Core.Directory."+name;
+                        while(components.ContainsKey(key))key+="_";
+                        return key;
+                    }
+                    ViewComponent Add(ViewComponent item){components.Add(item.Key,item);return item;}
+                    exit=Add(new ViewComponent(Key("Exit"),ComponentKind.Button,"×",
+                        accessibleName:new GuiText("关闭","關閉","Close","閉じる").Resolve(ctx.Language)));
+                    var title=Add(GuiControls.Heading(Key("Title"),Gui.InlineTool?.Entry?.LocalizedTitle?.Resolve(ctx.Language)??Gui.InlineTool?.Entry?.Title??""));
+                    var bar=Add(GuiControls.DetailHeader(Key("Bar"),title,exit));
+                    var body=model.Kind is ComponentKind.Text or ComponentKind.Button
+                        ?Add(GuiControls.List(Key("Content"),new[]{model})):model;
+                    model=Add(GuiControls.Detail(Key("Root"),GuiDetailLayout.Form,bar,body,backKey:exit.Key));
+                }
+                var result=new Instance(view,selected.Key,ctx,model,components){Templates=templates,DirectoryExit=exit};
                 mounted.Add((view.Id,scope),result);
                 if(model.Kind==ComponentKind.Hidden)Closed((view.Id,scope));
                 else
@@ -250,6 +295,14 @@ namespace Aura.Core.Presentation
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||component.Waiting||
                 (diagram!=null ? component.Kind!=ComponentKind.Diagram : value==null ? component.Kind!=ComponentKind.Button : component.Kind is not (ComponentKind.Input or ComponentKind.ConfirmedInput or ComponentKind.Search or ComponentKind.PixelCanvas or ComponentKind.Slider)))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
+            if(component==source.DirectoryExit)
+            {
+                if(Gui.InlineTool?.Owner!=source.Owner||!source.Context.Scope.Equals(Gui.InlineScope)||
+                    Gui.InlineTool.Entry?.SettingsView!=source.View.Id.LocalId)
+                    return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The directory target has changed.");
+                Gui.LeaveTool(false);
+                return Result<Unit>.Success(Unit.Value);
+            }
             var action=source.View.Owners[source.Owner].Activate;
             if(action==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing action.");
             var diagnostics=Diag.Owner(log);

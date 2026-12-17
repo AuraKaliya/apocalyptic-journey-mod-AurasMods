@@ -151,53 +151,58 @@ namespace Aura.Gui.Editor
             try
             {
                 var source = sample.GetRootGameObjects().Single(o => o.name == "CoreSettings").transform;
-                var page = Object.Instantiate(source.Find("Settings"), canvas, false);
-                page.name = "Settings";
-                var controls = canvas.Find("Controls");
-                controls.Find("Form").gameObject.SetActive(false);
-                var fields = Object.Instantiate(source.Find("Fields"), controls, false);
-                fields.name = "Fields";
-                fields.gameObject.SetActive(true);
-                var title = controls.Find("Actions/Title");
-                title.gameObject.SetActive(false);
-                var heading = Object.Instantiate(library.Prefab("Heading"), title.parent, false);
-                heading.name = "Heading";
-                heading.transform.SetAsFirstSibling();
-                var size = heading.GetComponent<LayoutElement>();
-                size.minHeight = size.preferredHeight = 56;
-                heading.GetComponentInChildren<TextMeshProUGUI>(true).text = title.GetComponent<TextMeshProUGUI>().text;
-                heading.SetActive(true);
-                foreach (string path in new[] { "Pointer/Hover", "Feedback/Success", "Feedback/Failure" })
-                    controls.Find("Actions/" + path + "/Focus").gameObject.SetActive(false);
-                foreach (Transform check in controls.Find("Actions/Toggle"))
-                {
-                    var text = check.Find("Label").GetComponent<TextMeshProUGUI>();
-                    text.text = check.name == "On" ? "已勾选" : "未勾选";
-                    text.margin = new Vector4(50, 4, 32, 4);
-                    text.alignment = TextAlignmentOptions.MidlineLeft;
-                    text.fontSize = 22;
-                }
-                foreach (var item in Menu().categories)
-                {
-                    var tab = page.Find("Rail/Category-" + item.id);
-                    if (tab) SetIcon(tab.Find("Icon"), item.icon, temporary);
-                }
-                SetIcon(page.Find("Content/Search/Icon"), "search", temporary);
-                SetIcon(fields.Find("Search/Icon"), "search", temporary);
-                foreach (var image in canvas.GetComponentsInChildren<Image>(true))
-                {
-                    var frame = image.transform.Find("Frame");
-                    if (!frame || !image.transform.Find("Selection")) continue;
-                    bool selected = image.transform.Find("Selection").gameObject.activeSelf;
-                    bool tab = image.name.StartsWith("Category-");
-                    frame.GetComponent<CanvasGroup>().alpha = selected ? 1 : .54f;
-                    image.color = tab ? new Color(.085f, .072f, .18f, .88f) : new Color(.065f, .053f, .14f, .95f);
-                    var text = image.transform.Find("Label").GetComponent<TextMeshProUGUI>();
-                    text.margin = tab ? new Vector4(41, 4, 6, 4) : new Vector4(10, 4, 10, 4);
-                    if (tab) text.color = selected ? new Color(1, .91f, .65f) : new Color(.865f, .82f, .85f);
-                }
+                CopySettingsGuide(library,canvas,temporary,source);
             }
             finally { EditorSceneManager.ClosePreviewScene(sample); }
+        }
+
+        static void CopySettingsGuide(Library library,Transform canvas,List<Object> temporary,Transform source)
+        {
+            var page = Object.Instantiate(source.Find("Settings"), canvas, false);
+            page.name = "Settings";
+            var controls = canvas.Find("Controls");
+            controls.Find("Form").gameObject.SetActive(false);
+            var fields = Object.Instantiate(source.Find("Fields"), controls, false);
+            fields.name = "Fields";
+            fields.gameObject.SetActive(true);
+            var title = controls.Find("Actions/Title");
+            title.gameObject.SetActive(false);
+            var heading = Object.Instantiate(library.Prefab("Heading"), title.parent, false);
+            heading.name = "Heading";
+            heading.transform.SetAsFirstSibling();
+            var size = heading.GetComponent<LayoutElement>();
+            size.minHeight = size.preferredHeight = 56;
+            heading.GetComponentInChildren<TextMeshProUGUI>(true).text = title.GetComponent<TextMeshProUGUI>().text;
+            heading.SetActive(true);
+            foreach (string path in new[] { "Pointer/Hover", "Feedback/Success", "Feedback/Failure" })
+                controls.Find("Actions/" + path + "/Focus").gameObject.SetActive(false);
+            foreach (Transform check in controls.Find("Actions/Toggle"))
+            {
+                var text = check.Find("Label").GetComponent<TextMeshProUGUI>();
+                text.text = check.name == "On" ? "已勾选" : "未勾选";
+                text.margin = new Vector4(50, 4, 32, 4);
+                text.alignment = TextAlignmentOptions.MidlineLeft;
+                text.fontSize = 22;
+            }
+            foreach (var item in Menu().categories)
+            {
+                var tab = page.Find("Rail/Category-" + item.id);
+                if (!tab||tab.Find("Label").GetComponent<TMP_Text>().text!=item.title)
+                    throw new InvalidDataException("CoreSettings category mismatch: "+item.id);
+                SetIcon(tab.Find("Icon"), item.icon, temporary);
+            }
+            foreach (var image in canvas.GetComponentsInChildren<Image>(true))
+            {
+                var frame = image.transform.Find("Frame");
+                if (!frame || !image.transform.Find("Selection")) continue;
+                bool selected = image.transform.Find("Selection").gameObject.activeSelf;
+                bool tab = image.name.StartsWith("Category-");
+                frame.GetComponent<CanvasGroup>().alpha = selected ? 1 : .54f;
+                image.color = tab ? new Color(.085f, .072f, .18f, .88f) : new Color(.065f, .053f, .14f, .95f);
+                var text = image.transform.Find("Label").GetComponent<TextMeshProUGUI>();
+                text.margin = tab ? new Vector4(41, 4, 6, 4) : new Vector4(10, 4, 10, 4);
+                if (tab) text.color = selected ? new Color(1, .91f, .65f) : new Color(.865f, .82f, .85f);
+            }
         }
 
         static bool SetIcon(Transform target, string id, List<Object> temporary)

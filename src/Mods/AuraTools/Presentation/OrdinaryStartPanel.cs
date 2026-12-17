@@ -48,7 +48,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         if(!source.IsSuccess)return Result<Unit>.Failure(source.Error);registered=source.Value;
         support=(IConfiguredStartSupport)setup;
         var overlay=views.RegisterView(new ViewDefinition("StartBlocked","1",ScopeKind.Runtime,
-            new MountSpec(ViewSurface.Overlay,new ViewRect(.13f,.12f,.87f,.88f)),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Back"),RenderFallback,Click);
+            new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Back"),RenderFallback,Click);
         if(!overlay.IsSuccess)return Result<Unit>.Failure(overlay.Error);fallback=overlay.Value;
         var watch=support.RegisterPreparation("CustomStart",PrepareProfile,Blocked);
         if(!watch.IsSuccess)return Result<Unit>.Failure(watch.Error);alerts=watch.Value;
@@ -192,7 +192,8 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         string appliedStatus=workspace.Applied.Enabled?"已启用":"未启用";
         string draftStatus=Dirty?" · 草稿有未保存修改":"";
         var header=new ViewComponent("Header",ComponentKind.Column,children:new[]{
-            GuiControls.Heading("Title","自定义开局"),
+            GuiControls.DetailHeader("RangeBar",GuiControls.Heading("Title","自定义开局"),
+                ActionBtn("Back",interruption!=null?"返回备战":"关闭",Back)),
             GuiControls.Label("Status",appliedStatus+draftStatus)});
         var rows=new List<ViewComponent>{
             GuiControls.Section("Range","配置范围"),
@@ -220,11 +221,13 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         var banner=BuildBanner();
         if(banner!="")rows.Add(GuiControls.Label("Notice",banner));
         var footer=GuiControls.Row("Footer",
-            ActionBtn("Back",interruption!=null?"返回备战":"返回妙妙工具",Back),
             ActionBtn("Refresh","重新核对",()=>{RefreshCatalog();notice=catalogVerified?"已刷新备战候选。":"";page=0;}),
             ActionBtn("Save","保存草稿",()=>WriteWorkspace()),
             PrimaryBtn("Apply","应用",()=>WriteWorkspace(apply:true)));
-        return GuiControls.Workspace("Window",header,GuiControls.List("Body",rows),footer);
+        int at=rows.FindIndex(r=>r.Key=="PresetSection");
+        var body=GuiControls.DetailSplit("RangeAndPresets",GuiControls.List("Body",rows.Take(at)),
+            GuiControls.List("StartPlans",rows.Skip(at)),.54f);
+        return GuiControls.Detail("Window",GuiDetailLayout.Objects,header,body,footer,"Back");
     }
     private void LoadNamed()
     {
@@ -317,7 +320,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
             candidateList});
 
         var rightPane=BuildCurrentPane(model,slot,multiple,deck,load,items,currentTarget);
-        var body=GuiControls.SplitColumns("Lists",leftPane,rightPane);
+        var body=GuiControls.DetailSplit("Lists",leftPane,rightPane);
         var footer=new ViewComponent("Footer",ComponentKind.Column,children:new[]{
             GuiControls.Row("Pages",
                 ActionBtn("Previous","上一页",()=>page--,page>0),
@@ -328,7 +331,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
                 ActionBtn("Refresh","重新核对",()=>{RefreshCatalog();notice=catalogVerified?"已刷新备战候选。":"";page=0;}),
                 ActionBtn("Save","保存草稿",()=>WriteWorkspace()),
                 PrimaryBtn("Apply","应用",()=>WriteWorkspace(apply:true)))});
-        return GuiControls.Workspace("Window",header,body,footer);
+        return GuiControls.Detail("Window",GuiDetailLayout.Editor,header,body,footer,"Back");
     }
     private ViewComponent BuildCurrentPane(StartProfile model,StartSlot slot,bool multiple,bool deck,StartLoadout load,List<string> items,string currentTarget)
     {

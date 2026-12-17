@@ -1,0 +1,1004 @@
+{
+  "owner": "Core",
+  "theme": "Common",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "scope": "第一阶段美术评审，尚未接入预制体。实际交互状态及宿主字形以接入后的验收为准。",
+  "sourceRoot": "Sources/Common/",
+  "partsMaster": "ControlParts.svg",
+  "partsSha256": "5b3b96a8ca9ccc107f660fb6270a9dab2a78ca54d4ef3f94f96c0414802e6499",
+  "layerMaster": "Controls.svg",
+  "layerSha256": "0ba2b3f9d731ceb7fe6d48734c0b9cfb90cbc8e18892a70a8d5c7ab9cb5a0194",
+  "units": {
+    "design": "逻辑宽高",
+    "width": "源图宽度，px",
+    "height": "源图高度，px",
+    "visible": "Alpha ≥ 16，左、上、有效宽、有效高，源图像素",
+    "border": "九宫格建议值，左、下、右、上，源图像素。0 表示该侧无固定边距。",
+    "fixedHeight": "固定逻辑高度，只允许横向延伸"
+  },
+  "baseline": "普通、主要、危险操作以 M 规格 168 × 52 为基准。紧凑与大型示例仅比较比例。常规焦点层外扩 4。文字与控件分离。",
+  "alignment": {
+    "origin": "以控件左上角为基准，向右及向下为正数，以下使用逻辑单位。",
+    "Switch": "92 × 44 的滑轨，40 × 40 的滑块分别落在 (2, 2) 和 (50, 2)。28 × 28 的宝石在滑块内居中。",
+    "Check": "32 × 32 托槽。勾形位于 (3, −5)，部分选中标记位于 (5, 12)。三个状态共用位于 (−5, −11) 的 50 × 48 焦点框，预留勾尖空间。",
+    "Stepper": "52 × 52 两端固定，中间槽宽 112 可变。符号在各自端盖内居中。悬停、按下和导航焦点示例针对加号。",
+    "Segment": "选项间距 8。选中小菱形与文字作为一个整体居中，四角焦点另行叠加。",
+    "Title": "沿用原始纹章的透明留白。原图在 58 × 68 内等比居中。横饰只调整长度。"
+  },
+  "typeface": "Noto Sans SC，仅供排样。正式显示沿用原生 TMP。",
+  "sourceNotes": "通用控件采用本项目原创像素几何分层绘制，透明部件按 2 倍尺寸导出。标题纹章为内置 ImageGen 原始输出。没有再分发游戏解包资源和字体。",
+  "sourceUsage": "仅供项目设计、校验和后续制作。母版、样张与原图不直接进入发布包。",
+  "titlePrompt": "Produce an original single UI ornament as a true transparent-background PNG, with no type, for the title bar of a restrained midnight-indigo pixel fantasy game's settings. It will be displayed at only about 48 pixels. Draw exactly one compact, front-facing, vertically symmetrical, slightly tall lozenge brooch, total width 83% of its height. Dominant silhouette is ONE hollow heraldic DIAMOND (square rotated 45 degrees), with stepped corners. The outer edge is a double slender band of age-worn champagne brass. In the middle floats one very clearly visible ivory-gold four-pointed compass glint, with its long sharp point towards twelve o'clock, a slightly shorter downward point, two short horizontal rays. At its center a tiny sharply cut midnight-blue diamond inlay. Four small negative-space windows surround the glint inside the brass diamond, cut clear through so the background can show through. Very restrained. At east and west tips include only tiny, integral gold flecks. No wings, no crown, no tails, no external decoration. \nArt direct this as a meticulously hand-placed low-resolution 48x56 pixel sprite rendered at high nearest-neighbor magnification. True crisp stair-step pixel contours on a consistent grid, strong readability at thumbnail size, opaque solid clusters of limited colors. Amber bronze deep shadow #654429, worn ochre #AB8050, pale gold #E5D6A3 with tiny ivory flecks #FFF1C0 on upper-left facets, restrained indigo shadow keyline. Clearly separate layers of gilded metal, clean precise rims, small speculars, with no blurry antialiasing, no glow, no airbrush, no gradient, no writing, no ambient haze, no floating particles, no button or rectangular housing, no extraneous pixels outside the badge. Center subject on a transparent square with 8% breathing room at top and bottom. It must be completely isolated, no shadow outside object, no background color or checkerboard, no labels, no other items.",
+  "palette": {
+    "night": "090829",
+    "paper": "141231",
+    "row": "1b1939",
+    "hover": "302a48",
+    "field": "0b0925",
+    "gold": "e5d6a3",
+    "light": "fff1c0",
+    "text": "f1eddb",
+    "muted": "c9c4d7",
+    "dim": "aaa4bd",
+    "jade": "51d3ae",
+    "warn": "edc492",
+    "red": "ed9696",
+    "shine": "ffe7a2"
+  },
+  "components": {
+    "Button": [
+      "ButtonFace",
+      "ButtonRim"
+    ],
+    "Primary": [
+      "PrimaryFace",
+      "PrimaryRim",
+      "PrimaryFloret"
+    ],
+    "Danger": [
+      "DangerFace",
+      "DangerRim"
+    ],
+    "Search": [
+      "SearchWell",
+      "SearchLens",
+      "Clear",
+      "InputLight"
+    ],
+    "Switch": [
+      "SwitchTrack",
+      "SwitchHandle",
+      "SwitchGemOff",
+      "SwitchGemOn"
+    ],
+    "Check": [
+      "CheckSocket",
+      "CheckMark",
+      "CheckPartial"
+    ],
+    "Segment": [
+      "SegmentWell",
+      "SegmentSelected",
+      "SelectedLozenge"
+    ],
+    "Stepper": [
+      "StepLeft",
+      "StepWell",
+      "StepRight",
+      "Plus",
+      "Minus"
+    ],
+    "CloseButton": [
+      "CloseFrame",
+      "Close"
+    ],
+    "Title": [
+      "TitlePlate",
+      "TitleCrest",
+      "TitleFillet",
+      "SectionLozenge"
+    ]
+  },
+  "shared": [
+    "HoverLight",
+    "DangerLight",
+    "PressedShade",
+    "FocusCorners",
+    "BusyGem"
+  ],
+  "boards": [
+    {
+      "id": "Controls",
+      "width": 1280,
+      "height": 816,
+      "sha256": "1c26223ad24f6226d2b9fc88f79a6f18a66a939612d0bccb422405e267788fab",
+      "drawing": "Controls.svg",
+      "drawingSha256": "0ba2b3f9d731ceb7fe6d48734c0b9cfb90cbc8e18892a70a8d5c7ab9cb5a0194"
+    },
+    {
+      "id": "Feedback",
+      "width": 1416,
+      "height": 1080,
+      "sha256": "b57bb117c9bf8b00f287bb00828cece2119704f48df709a4493e16b24c6d18a8",
+      "drawing": "Feedback.svg",
+      "drawingSha256": "33fcf39dc8639a8d2f1de561759bf440ab6f5dd2d19abe6203dd6abec09e213a"
+    },
+    {
+      "id": "Material",
+      "width": 1280,
+      "height": 796,
+      "sha256": "94b68ebe52568ff90987416f9c9e2b17c8b29a2d1b82c9ffe9e3ecbe73480f5a",
+      "drawing": "Material.svg",
+      "drawingSha256": "a1d6367d464eecac903e79f63c0a9e4a4469c55f11709d10fa01f137ecf8f7b4"
+    },
+    {
+      "id": "Scale",
+      "width": 1280,
+      "height": 768,
+      "sha256": "fcda03f71c74371c70e72c05dca79589798e2444b6cee130c95931a0b2bef892",
+      "drawing": "Scale.svg",
+      "drawingSha256": "b8a4f87478f553f1dbb848dda693c4913444e44d084a7b52890efbe982bba1f4"
+    }
+  ],
+  "parts": [
+    {
+      "id": "ButtonFace",
+      "file": "Buttons/ButtonFace.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "内芯与内侧明暗",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "id": "ButtonRim",
+      "file": "Buttons/ButtonRim.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "金属镶边与阶梯切角",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "id": "PrimaryFace",
+      "file": "Buttons/PrimaryFace.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "内芯与内侧明暗",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "id": "PrimaryRim",
+      "file": "Buttons/PrimaryRim.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "金属镶边与阶梯切角",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "id": "DangerFace",
+      "file": "Buttons/DangerFace.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "内芯与内侧明暗",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "e46e7d0f18cdbe2c926404c5428c7974bd59970f2af2b5f1b8e0002cbfc21d56"
+    },
+    {
+      "id": "DangerRim",
+      "file": "Buttons/DangerRim.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "金属镶边与阶梯切角",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "339c0aa18a26a173252e0239197ca5f98c754df70a27a40ec9097f15c66af036"
+    },
+    {
+      "id": "PrimaryFloret",
+      "file": "Buttons/PrimaryFloret.png",
+      "design": [
+        17,
+        18
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "主要操作两侧。靠边分别放置，另一侧水平翻转",
+      "width": 34,
+      "height": 36,
+      "visible": [
+        0,
+        1,
+        34,
+        34
+      ],
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "id": "CloseFrame",
+      "file": "Buttons/CloseFrame.png",
+      "design": [
+        64,
+        64
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "独立方形关闭按钮的外框",
+      "width": 128,
+      "height": 128,
+      "visible": [
+        0,
+        0,
+        128,
+        128
+      ],
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "id": "Close",
+      "file": "Icons/Close.png",
+      "design": [
+        36,
+        36
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "关闭图案，保持比例",
+      "width": 72,
+      "height": 72,
+      "visible": [
+        2,
+        1,
+        68,
+        69
+      ],
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "id": "Clear",
+      "file": "Icons/Clear.png",
+      "design": [
+        22,
+        22
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "清空搜索",
+      "width": 44,
+      "height": 44,
+      "visible": [
+        2,
+        1,
+        40,
+        41
+      ],
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e"
+    },
+    {
+      "id": "FocusCorners",
+      "file": "Indicators/FocusCorners.png",
+      "design": [
+        176,
+        60
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "use": "独立焦点，外扩 4，允许与选中层共存",
+      "width": 352,
+      "height": 120,
+      "visible": [
+        0,
+        0,
+        352,
+        120
+      ],
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "id": "HoverLight",
+      "file": "Indicators/HoverLight.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "按钮悬停，底板与边线同步提亮",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "c8ff29a71c0a58bd57153fa335e49586f1143ac113fbfaaa7feff310364cc79d"
+    },
+    {
+      "id": "DangerLight",
+      "file": "Indicators/DangerLight.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        48,
+        36,
+        48,
+        36
+      ],
+      "use": "危险操作悬停，保留朱铜色差",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "bc43640b3cbde58ac24933350d03137d3c606e7393c96ccb22cd90cc7ff616b5"
+    },
+    {
+      "id": "PressedShade",
+      "file": "Indicators/PressedShade.png",
+      "design": [
+        168,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        32,
+        32,
+        32,
+        32
+      ],
+      "use": "按下暗面。文字与图标独立下移",
+      "width": 336,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        336,
+        104
+      ],
+      "sha256": "e309c1f7707d08fa27dca4ae131164aa02cc80397964ee33e529ef2758a115d3"
+    },
+    {
+      "id": "BusyGem",
+      "file": "Indicators/BusyGem.png",
+      "design": [
+        24,
+        24
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "等待标识，静态关键帧",
+      "width": 48,
+      "height": 48,
+      "visible": [
+        2,
+        1,
+        44,
+        46
+      ],
+      "sha256": "7b39301722e742696dccb29f34363f42365b175b5a2dd118b7950668a8e9ddca"
+    },
+    {
+      "id": "SectionLozenge",
+      "file": "Decorations/SectionLozenge.png",
+      "design": [
+        20,
+        24
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "分组题签前饰",
+      "width": 40,
+      "height": 48,
+      "visible": [
+        0,
+        1,
+        40,
+        46
+      ],
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "id": "TitleFillet",
+      "file": "Decorations/TitleFillet.png",
+      "design": [
+        324,
+        20
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        72,
+        0,
+        72,
+        0
+      ],
+      "fixedHeight": 20,
+      "use": "标题分隔件。两端装饰固定，中段仅横向延长",
+      "width": 648,
+      "height": 40,
+      "visible": [
+        1,
+        8,
+        646,
+        22
+      ],
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "id": "TitlePlate",
+      "file": "Decorations/TitlePlate.png",
+      "design": [
+        640,
+        80
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        72,
+        40,
+        72,
+        40
+      ],
+      "use": "标题底板。纹章、横饰和关闭按钮分开",
+      "width": 1280,
+      "height": 160,
+      "visible": [
+        0,
+        0,
+        1280,
+        160
+      ],
+      "sha256": "927a09f0dca13da9df46ec6c7538785a78c56c9c690ee785fade64e37451037e"
+    },
+    {
+      "id": "SearchWell",
+      "file": "Inputs/SearchWell.png",
+      "design": [
+        416,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        24,
+        18,
+        24,
+        18
+      ],
+      "use": "内凹检索底板，左侧留 44，清空操作留 48",
+      "width": 832,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        832,
+        104
+      ],
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "id": "InputLight",
+      "file": "Inputs/InputLight.png",
+      "design": [
+        416,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        24,
+        18,
+        24,
+        18
+      ],
+      "use": "输入焦点，静止全框。光标和选区为独立显示层",
+      "width": 832,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        832,
+        104
+      ],
+      "sha256": "3cc704d39d385ed5bb8e45b951f4ae6695b2fd90442f9accbb7caf2dfc878a7e"
+    },
+    {
+      "id": "SearchLens",
+      "file": "Icons/SearchLens.png",
+      "design": [
+        28,
+        28
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "固定比例放大镜",
+      "width": 56,
+      "height": 56,
+      "visible": [
+        2,
+        2,
+        52,
+        50
+      ],
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "id": "SwitchTrack",
+      "file": "Inputs/SwitchTrack.png",
+      "design": [
+        92,
+        44
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "固定金属滑道，两端独立刻度",
+      "width": 184,
+      "height": 88,
+      "visible": [
+        0,
+        0,
+        184,
+        88
+      ],
+      "sha256": "f34a7bf414f8035536f8f529f70bc29781ba562de6964144922e5626b2b43696"
+    },
+    {
+      "id": "SwitchHandle",
+      "file": "Inputs/SwitchHandle.png",
+      "design": [
+        40,
+        40
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "滑块金属托。开启与关闭共用同一件",
+      "width": 80,
+      "height": 80,
+      "visible": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "sha256": "96f9cd383fde92954d126a8772028da5c5aebdc24436c0e912afe0755418727d"
+    },
+    {
+      "id": "SwitchGemOff",
+      "file": "Inputs/SwitchGemOff.png",
+      "design": [
+        28,
+        28
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "暗紫晶，滑块在左",
+      "width": 56,
+      "height": 56,
+      "visible": [
+        0,
+        1,
+        56,
+        55
+      ],
+      "sha256": "18a3ab44e53fbfe5c8caf8149026ba81ee1466ac196080210d94fae487dbaea6"
+    },
+    {
+      "id": "SwitchGemOn",
+      "file": "Inputs/SwitchGemOn.png",
+      "design": [
+        28,
+        28
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "亮翡翠，滑块在右",
+      "width": 56,
+      "height": 56,
+      "visible": [
+        0,
+        1,
+        56,
+        55
+      ],
+      "sha256": "798d3a49fc6c427fd5c617100c7c1a8c160acf5bd1583aa889b422a0fe519b47"
+    },
+    {
+      "id": "CheckSocket",
+      "file": "Inputs/CheckSocket.png",
+      "design": [
+        32,
+        32
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "透明热区中的方形托槽",
+      "width": 64,
+      "height": 64,
+      "visible": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "id": "CheckMark",
+      "file": "Inputs/CheckMark.png",
+      "design": [
+        36,
+        36
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "勾选笔触，可覆盖方框右上角",
+      "width": 72,
+      "height": 72,
+      "visible": [
+        0,
+        0,
+        72,
+        72
+      ],
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "id": "CheckPartial",
+      "file": "Inputs/CheckPartial.png",
+      "design": [
+        22,
+        8
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "部分选中，实心横线",
+      "width": 44,
+      "height": 16,
+      "visible": [
+        0,
+        0,
+        44,
+        16
+      ],
+      "sha256": "ff1719102cec1160ef4fa4900b29d0cc54ff3c2951c3b5bd1b4ea9b745a0a3f9"
+    },
+    {
+      "id": "SegmentWell",
+      "file": "Inputs/SegmentWell.png",
+      "design": [
+        124,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        28,
+        24,
+        28,
+        24
+      ],
+      "use": "分段选项的独立轻框，组内留缝",
+      "width": 248,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        248,
+        104
+      ],
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "id": "SegmentSelected",
+      "file": "Inputs/SegmentSelected.png",
+      "design": [
+        124,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        28,
+        24,
+        28,
+        24
+      ],
+      "use": "已选项的压金内框，叠加菱形标记",
+      "width": 248,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        248,
+        104
+      ],
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "id": "SelectedLozenge",
+      "file": "Indicators/SelectedLozenge.png",
+      "design": [
+        14,
+        16
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "已选的附加形状",
+      "width": 28,
+      "height": 32,
+      "visible": [
+        0,
+        1,
+        28,
+        30
+      ],
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "id": "StepLeft",
+      "file": "Inputs/StepLeft.png",
+      "design": [
+        52,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        40,
+        24,
+        8,
+        32
+      ],
+      "use": "减号端盖，右边贴输入槽",
+      "width": 104,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        104,
+        104
+      ],
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "id": "StepRight",
+      "file": "Inputs/StepRight.png",
+      "design": [
+        52,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        8,
+        24,
+        40,
+        32
+      ],
+      "use": "加号端盖，左边贴输入槽",
+      "width": 104,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        104,
+        104
+      ],
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "id": "StepWell",
+      "file": "Inputs/StepWell.png",
+      "design": [
+        112,
+        52
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Sliced",
+      "border": [
+        4,
+        16,
+        4,
+        16
+      ],
+      "use": "数字输入槽，无左右外边框",
+      "width": 224,
+      "height": 104,
+      "visible": [
+        0,
+        0,
+        224,
+        104
+      ],
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "id": "Plus",
+      "file": "Icons/Plus.png",
+      "design": [
+        24,
+        24
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "增加，固定光学中心",
+      "width": 48,
+      "height": 48,
+      "visible": [
+        2,
+        2,
+        44,
+        44
+      ],
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "id": "Minus",
+      "file": "Icons/Minus.png",
+      "design": [
+        24,
+        24
+      ],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "use": "减少，固定光学中心",
+      "width": 48,
+      "height": 48,
+      "visible": [
+        2,
+        20,
+        44,
+        10
+      ],
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "id": "TitleCrest",
+      "file": "Decorations/TitleCrest.png",
+      "design": [
+        58,
+        68
+      ],
+      "mode": "Simple",
+      "use": "保留透明原图，显示时等比例居中",
+      "origin": "ImageGen",
+      "width": 1161,
+      "height": 1355,
+      "visible": [
+        74,
+        86,
+        1014,
+        1183
+      ],
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    }
+  ]
+}

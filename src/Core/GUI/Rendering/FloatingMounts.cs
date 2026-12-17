@@ -76,7 +76,16 @@ internal sealed partial class UnityViewHost
         foreach(var route in buttons)
         {
             var spec=(GuiFloatingButtonSpec)route.Entry;
-            if(spec.Host==ViewSurface.Map&&(containers[ViewSurface.MapTopBar]==null||MapInputBlocked()))continue;
+            // Sync precedes window reconciliation. The detail can have closed this frame while
+            // its old root still owns the shield. Do not collapse the launcher on the way back.
+            if(spec.Host==ViewSurface.Map)
+            {
+                if(containers[ViewSurface.MapTopBar]==null)continue;
+                bool ownWindow=overlayOwnsInput&&views.Gui.Expanded?.Item==route.Item&&
+                    mounted.Values.Any(m=>m.Root==overlayFocus&&m.Definition.Mount.Surface==ViewSurface.FloatingDetail&&
+                        m.Map==containers[ViewSurface.Map]&&m.Bar==containers[ViewSurface.MapTopBar]&&m.Member==RoleTable.Instance?.Id);
+                if(MapInputBlocked()&&!ownWindow)continue;
+            }
             if(route.Item.Handle==views.Navigation?.LobbyToolbox&&!lobbyToolboxVisible)continue;
             if(!containers.TryGetValue(spec.Host,out var parent)||parent is not RectTransform host||host==null)continue;
             var tools=entries.Where(e=>e.Entry.Toolbar==route.Key&&(e.Entry.DetailView==null&&e.Entry is not GuiMapTool||e.Context.Scope.Equals(route.Context.Scope))).ToArray();

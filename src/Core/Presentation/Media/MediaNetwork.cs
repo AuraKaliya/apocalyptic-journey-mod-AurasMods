@@ -216,7 +216,7 @@ namespace Aura.Core.Presentation.Media
             j.Running=true;
             try
             {
-                if(player==null||!player.Play(j.Id,j.Scope,j.Request.Slot,j.Request.Subject,j.Candidates[j.Selected],j.Persistent,()=>{
+                if(player==null||!player.Play(j.Id,j.Scope,j.Request.Slot,j.Request.Subject,j.Candidates[j.Selected],j.Persistent,j.Request.Preview,()=>{
                     if(j.LocalFinished||Terminal(j.Status))return;j.Status=PresentationStatus.Playing;j.LocalStartedUtc=DateTime.UtcNow;Trace(j,"playing");dirty=true;
                     if(!j.Request.Preview)Actual(j.Scope,j.Request.Slot,j.Request.Subject,j.Candidates[j.Selected].Id+" · "+j.Candidates[j.Selected].Version);
                 },ok=>Ended(j,ok)))
