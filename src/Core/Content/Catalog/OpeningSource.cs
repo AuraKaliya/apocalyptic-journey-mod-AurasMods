@@ -19,7 +19,7 @@ namespace Aura.Core.Content.Catalog
 
         internal string OpeningSource(DataType type,string id)
         {
-            var row=Singleton<GameConfigManager>.Instance?.GetTable(type)?.GetOneById(id)??
+            var row=Singleton<GameConfigManager>.Instance?.AllowedRow(type,id)??
                 throw new InvalidOperationException("开局所需的原生表行不可用　"+id);
             var fields=row.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new[]{p.Key,p.Value}).ToArray();
             var result=new List<string>{typeof(ScriptExecutor).Module.ModuleVersionId.ToString("N"),type.ToString(),id,JsonConvert.SerializeObject(fields)};

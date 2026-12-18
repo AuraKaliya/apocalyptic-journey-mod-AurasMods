@@ -27,12 +27,13 @@ internal sealed partial class UnityViewHost
     {
         var frame=(DetailLayout)layout;
         var body=node.Children[1];
-        frame.Configure(node.DetailLayout!.Value.ToString(),body.Children.Count>0?body.Children[0].Resource:body.Resource,
+        frame.Configure(node.DetailLayout!.Value.ToString(),body.Children.Count>0&&body.Resource!="gui.inventory"?body.Children[0].Resource:body.Resource,
             body.Kind==ComponentKind.SplitColumns,surface,common.Theme);
     }
 
     private static void ApplyCell(ViewComponent parent,GameObject item,ViewComponent child,int index)
     {
+        if(parent.Resource=="gui.inventory")return;
         if(parent.Resource is "gui.detail-header" or "gui.detail-tools" or "gui.stepper")
         {
             var size=item.GetComponent<LayoutElement>()??item.AddComponent<LayoutElement>();

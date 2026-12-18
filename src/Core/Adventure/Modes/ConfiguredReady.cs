@@ -33,7 +33,8 @@ internal sealed partial class NativeModes
     private ScopeRef waitingRoom;
     private string waitingPlayer="";
     private DateTime readyDeadline,nextReady;
-    internal void CancelReady(){waitingReady=null;waitingPlayer="";}
+    private void EndReadyWait(){waitingReady=null;waitingPlayer="";}
+    internal void CancelReady(){EndReadyWait();World.Loadout.Discard();}
     internal void RecheckOwnReady(string reason)
     {
         if(!IsRemote||RoleTable.Instance?.IsStarted!=false||PlayerManager.Instance==null||
@@ -61,7 +62,7 @@ internal sealed partial class NativeModes
         // attempting another submission, even when two clicks occur within one round trip.
         var result=ReadyInLobby(role.Id)?Result<bool>.Success(false):World.ConfigureReadyNow(room,role);
         if(!result.IsSuccess){CancelReady();return ExplainStart(result.Error.Message);}
-        if(result.Value){CancelReady();return true;}
+        if(result.Value){EndReadyWait();return true;}
         if(waitingReady!=ui){readyDeadline=DateTime.UtcNow.AddSeconds(20);nextReady=DateTime.UtcNow;waitingRoom=room;waitingPlayer=role.Id;}
         waitingReady=ui;return false;
     }

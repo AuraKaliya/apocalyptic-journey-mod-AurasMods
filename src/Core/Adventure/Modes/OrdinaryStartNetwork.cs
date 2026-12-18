@@ -75,7 +75,7 @@ namespace Aura.Core.Adventure.Modes
             reason="正在等待房主确认本人的开局选择。";return false;
         }
         private void ClearOrdinaryRoom()
-        {randomOption?.Reset();skipOpening=null;attempts.Clear();ordinaryReceipts.Clear();ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryPending=null;ordinaryRoleRestored=false;}
+        {Loadout.Discard();randomOption?.Reset();skipOpening=null;attempts.Clear();ordinaryReceipts.Clear();ordinaryParts.Clear();ordinaryRoom="";ordinaryReplica=null;ordinaryReplicaEditable=false;replicaWorld=null;ordinaryPending=null;ordinaryRoleRestored=false;}
         internal bool OrdinaryMode(ModePlan p)=>p.Provider=="Game"&&!p.IsExternal&&p.ModeId=="Normal";
         internal bool OwnsOrdinary(ModePlan p,string player)=>OrdinaryMode(p)&&OrdinaryFor(player)!=null;
         private ModePlan WithOrdinaryOrder(ModePlan plan,OwnerRef player)

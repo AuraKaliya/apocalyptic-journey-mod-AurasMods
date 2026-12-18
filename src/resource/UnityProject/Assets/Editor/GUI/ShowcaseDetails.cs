@@ -40,6 +40,7 @@ namespace Aura.Gui.Editor
             {
                 string file=id switch
                 {
+                    StartRoute=>StartOverview,
                     "Open/tool:AuraTools/Media.Skin"=>"RoleOverview",
                     "Open/page:records"=>"Settings-records",
                     "Open/page:logs"=>LogEntry(),
@@ -57,9 +58,18 @@ namespace Aura.Gui.Editor
                 lastGrid="MaterialOverview";
                 Remember();Launch(file);
             }
-            void Launch(string file){detail=file;Draw();}
+            void Launch(string file)
+            {
+                if(OpeningSample(file))EnterOpening(file);
+                detail=file;Draw();
+            }
             void ReturnDetail()
             {
+                if(OpeningSample(detail))
+                {
+                    var escape=presenter.Render().Escape;
+                    SendOpening(escape==""?"Back":escape);return;
+                }
                 if(detail=="RoleOverview"&&roleQuery.Length!=0){roleQuery="";Draw();return;}
                 if(detail=="SourceDirectory"&&sourceQuery.Length!=0){sourceQuery="";Draw();return;}
                 if(detail is "MaterialOverview" or "MaterialSecond"&&materialQuery.Length!=0){materialQuery="";Draw();return;}
@@ -76,6 +86,7 @@ namespace Aura.Gui.Editor
             {
                 var backdrop=Pic(content,"Window",null,new Color32(7,6,26,255));
                 Anchor(backdrop,0,0,1,1);
+                if(OpeningSample(detail)){DrawOpening(detail,content,true);return;}
                 if(detail is "CardStudioWelcome" or "CardStudio"||!Exists(detail))
                 {
                     string path=Path.Combine(Output,detail+".png");
@@ -98,6 +109,7 @@ namespace Aura.Gui.Editor
 
             void DrawWindow(string name,RectTransform host)
             {
+                if(OpeningSample(name)){DrawOpening(name,host,false);return;}
                 var tree=Tree(name,host);
                 Anchor(tree,0,0,1,1,14,14,-14,-14);
                 void On(string key,Action open)

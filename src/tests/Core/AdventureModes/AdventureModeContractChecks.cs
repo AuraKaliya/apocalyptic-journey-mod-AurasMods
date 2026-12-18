@@ -27,6 +27,7 @@ namespace Aura.Adventure.Tests
             var host=new SessionAccess(s,"Core","Modes",Console.WriteLine);var w=new AdventureModeService(s,registry,ops,host,root,Console.WriteLine);
             var api=w.Bind(a);var front=w.Bind(b);w.SaveIdentity=()=>"first-save";string active="Normal";w.CurrentMode=()=>Aura.Core.Adventure.Modes.NativeModes.SaveIdentityResult.FromMode(active);w.IsDefinition=(slot,id)=>id!="missing";
             var room=s.Open(ScopeKind.Lobby,s.Root,OwnerRef.System,"two");var advent=s.Open(ScopeKind.Adventure,s.Root,OwnerRef.System,"run");
+            StartEquipmentChecks.Run(room,a);
             var receipts=new AdventureModeService.OrdinaryReceipts();
             receipts.Remember(room,"first-save","me","A","source-A-choice",null);
             receipts.Remember(room,"first-save","me","B","source-B-choice",null);

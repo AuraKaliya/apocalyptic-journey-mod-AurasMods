@@ -75,7 +75,7 @@ namespace Aura.Core.Simulation
                 if (id == null || !quotes.TryGetValue(id, out var action))
                     return Result<SimulationCapture>.Failure(CoreErrorCode.SourceUnavailable, "The native hand is still registering a card.");
                 string def = config.data["Id"];
-                string name = config.data.Localize("Name");
+                string name = config.data.Localize(config.FaceKey("Name"));
                 string script = config.data.TryGetValue("UseScript", out var text) ? text ?? "" : "";
                 var target = item is AttackCardItem ? SimulationTarget.Selected :
                     script.IndexOf("AllRandomTarget", StringComparison.Ordinal) >= 0 ? SimulationTarget.RandomEnemy : SimulationTarget.Self;

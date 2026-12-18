@@ -127,6 +127,18 @@ namespace Aura.Content.Tests
                 Require(Current().Components["SearchResults"].Children.Count(item=>item.Key=="Module/gameplay/start")==1&&
                     Current().Components["Open/tool:AuraTools/OrdinaryStart"].Enabled,
                     "Module search returned one identical entry per action.");
+                Ok(world.Views.Input(Current(),"Open/tool:AuraTools/OrdinaryStart"));
+                ViewHost.Instance Opening()=>At(ViewSurface.SettingsDetail,"CustomStart");
+                void StartClick(string key)=>Ok(world.Views.Input(Opening(),key));
+                // This isolated host has no game tables. Never infer an empty catalog or allow erasing a list.
+                Require(Opening().Root.DetailLayout==GuiDetailLayout.Editor&&Opening().Components.ContainsKey("NotReady")&&
+                    !Opening().Components.ContainsKey("Enable")&&!Opening().Components.ContainsKey("Apply"),
+                    "Directory not available must not imply an empty opening or a second enabled switch.");
+                StartClick("Refresh");
+                Require(Opening().Components.ContainsKey("NotReady")&&!Opening().Components.ContainsKey("Clean"),
+                    "A catalog failure cannot authorize cleanup.");
+                StartClick("Close");
+                Require(Current().Components.ContainsKey("Open/tool:AuraTools/OrdinaryStart"),"Return to opening entry.");
                 const string refresh="AuraTools/Tools.RefreshLimit";
                 string Number(string command)=>Current().Components.Keys.Single(k=>k.StartsWith(command+"/"+refresh+"@",StringComparison.Ordinal));
                 void PressCard(string key,string? value=null)=>Ok(world.Views.Input(Current(),key,value));

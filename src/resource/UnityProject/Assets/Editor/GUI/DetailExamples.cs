@@ -67,9 +67,8 @@ namespace Aura.Gui.Editor
             }
         }
 
-        static void ExamplePicture(Transform parent,string relative,List<Object> assets)
+        static Sprite ExampleSprite(string relative,string file,List<Object> assets)
         {
-            var file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../",relative));
             var sprite=assets.OfType<Sprite>().FirstOrDefault(s=>s.name==relative);
             if(!sprite)
             {
@@ -81,6 +80,12 @@ namespace Aura.Gui.Editor
                 sprite.name=relative;
                 assets.Add(sprite);
             }
+            return sprite;
+        }
+        static void ExamplePicture(Transform parent,string relative,List<Object> assets)
+        {
+            var file=Path.GetFullPath(Path.Combine(Application.dataPath,"../../",relative));
+            var sprite=ExampleSprite(relative,file,assets);
             var layer=Rect("BoundPicture",parent);
             Anchor(layer,0,0,1,1);
             var image=layer.gameObject.AddComponent<Image>();

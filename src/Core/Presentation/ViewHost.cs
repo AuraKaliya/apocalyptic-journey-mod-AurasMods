@@ -56,11 +56,13 @@ namespace Aura.Core.Presentation
         internal long Revision { get; private set; }
         private string language="zh-CN";
         private int objects=3,resources=12;
-        internal void DetailCapacity(int objectCount,int resourceCount)
+        private bool compactCards;
+        internal void DetailCapacity(int objectCount,int resourceCount,bool compact=false)
         {
-            if(objects==objectCount&&resources==resourceCount)return;
+            if(objects==objectCount&&resources==resourceCount&&compactCards==compact)return;
+            bool change=compactCards!=compact;compactCards=compact;
             objects=objectCount;resources=resourceCount;
-            foreach(var view in mounted.Values.Where(i=>i.Components.Values.Any(v=>v.Resource is "detail.subject" or "detail.material"))
+            foreach(var view in mounted.Values.Where(i=>i.Components.Values.Any(v=>v.Resource is "detail.subject" or "detail.material"||change&&v.Placement?.Style=="Card"))
                 .Select(i=>i.View).Distinct().ToArray())Refresh(view,true);
         }
         internal string Language
@@ -190,7 +192,7 @@ namespace Aura.Core.Presentation
             var selected=view.Owners.Where(p=>Equivalent(p.Value.Definition,view.Definition)).OrderBy(p=>p.Key.Module.Value,StringComparer.Ordinal).First();
             var readable=selected.Key.CheckRead(scope);
             if(!readable.IsSuccess)return Result<Instance>.Failure(readable.Error);
-            var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language,objects,resources);
+            var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language,objects,resources,compactCards);
             var diagnostics=Diag.Owner(log);
             long started=diagnostics?.MetricsEnabled==true?System.Diagnostics.Stopwatch.GetTimestamp():0;
             try
@@ -292,8 +294,15 @@ namespace Aura.Core.Presentation
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"工具小窗已经关闭。");
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
+            bool Drop(ViewComponent target)=>value!=null&&value!=key&&target.Kind==ComponentKind.Button&&
+                !string.IsNullOrEmpty(target.Placement?.DragGroup)&&source.Components.TryGetValue(value,out var origin)&&
+                origin.Kind==ComponentKind.Button&&origin.Enabled&&!origin.Waiting&&origin.Placement?.DragGroup==target.Placement!.DragGroup;
+            bool Inspect(ViewComponent target)=>value==InventoryCell.InspectAction&&target.Kind==ComponentKind.Button&&
+                target.Placement?.AllowInspect==true;
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||component.Waiting||
-                (diagram!=null ? component.Kind!=ComponentKind.Diagram : value==null ? component.Kind!=ComponentKind.Button : component.Kind is not (ComponentKind.Input or ComponentKind.ConfirmedInput or ComponentKind.Search or ComponentKind.PixelCanvas or ComponentKind.Slider)))
+                (diagram!=null ? component.Kind!=ComponentKind.Diagram : value==null ? component.Kind!=ComponentKind.Button :
+                    component.Kind is not (ComponentKind.Input or ComponentKind.ConfirmedInput or ComponentKind.Search or ComponentKind.PixelCanvas or ComponentKind.Slider)&&
+                    !Drop(component)&&!Inspect(component)))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
             if(component==source.DirectoryExit)
             {

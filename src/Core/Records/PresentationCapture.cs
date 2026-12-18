@@ -132,14 +132,25 @@ internal sealed class ReplayCaptureCatalog
         return descriptor;
     }
 
+    // A physical card can turn over in the same hand. Keep its identity, but freeze
+    // a distinct visual descriptor for each effective combination of native fields.
+    internal static (string Name,string Description,string Icon,string Prefix) Face(IDataConfig? config)
+    {
+        if(config==null)return ("Name","Description","Icon","card");
+        string name=config.FaceKey("Name"),text=config.FaceKey("Description"),icon=config.FaceKey("Icon");
+        string prefix=name=="Name"&&text=="Description"&&icon=="Icon"?"card":"card/"+name+"/"+text+"/"+icon;
+        return (name,text,icon,prefix);
+    }
     internal ReplayCardDescriptor RegisterCard(IDataConfig? config, string stableId)
     {
         var provenance = Provenance("Card", stableId);
-        var descriptorId = DescriptorId("card", provenance);
+        var face=Face(config);
+        var descriptorId = DescriptorId(face.Prefix, provenance);
         if (cards.TryGetValue(descriptorId, out var existing)) return existing;
         var data = config?.data;
         var vars = config?.Vars;
         var artworkResource = First(
+            face.Icon=="Icon"?"":First(Read(vars,face.Icon),Read(data,face.Icon)),
             Read(vars, "CardImage"),
             Read(data, "CardImage"),
             Read(vars, "Picture"),
@@ -159,11 +170,11 @@ internal sealed class ReplayCaptureCatalog
         {
             DescriptorId = descriptorId,
             Provenance = provenance,
-            Name = First(Read(vars, "Name"), Localize(config, "Name"), Read(data, "Name"), Read(data, "DisplayName"), stableId),
+            Name = First(Read(vars,face.Name),Localize(config,face.Name),Read(data,face.Name),Read(data,"DisplayName"),stableId),
             Description = First(
-                Read(vars, "Description"),
-                Localize(config, "Description"),
-                Read(data, "Description"),
+                Read(vars,face.Description),
+                Localize(config,face.Description),
+                Read(data,face.Description),
                 string.Join("\n", new[] { Read(data, "Description1"), Read(data, "Description2") }
                     .Where(value => !string.IsNullOrWhiteSpace(value)))),
             Tag = tag,
@@ -388,6 +399,7 @@ internal sealed class ReplayCaptureCatalog
     internal static string Owner(string stableId)
     {
         var value = (stableId ?? "").Trim();
+        if(GameContentBoundary.IsGameDefinition(value))return "Witch";
         if (value.StartsWith("card_", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("enemy_", StringComparison.OrdinalIgnoreCase)
             || value.StartsWith("buff_", StringComparison.OrdinalIgnoreCase)
@@ -400,8 +412,7 @@ internal sealed class ReplayCaptureCatalog
     internal static string ResolveOwnerVersion(string owner)
     {
         if (string.Equals(owner, "Witch", StringComparison.OrdinalIgnoreCase))
-            return (typeof(FightManager).Assembly.GetName().Version?.ToString() ?? "unknown")
-                   + "+" + typeof(FightManager).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+            return Hosting.ReviewedHost.ResourceBuild;
         var assembly = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(item =>
             string.Equals(item.GetName().Name, owner, StringComparison.OrdinalIgnoreCase)
             || (item.GetName().Name ?? "").StartsWith(owner + ".", StringComparison.OrdinalIgnoreCase));
@@ -552,7 +563,7 @@ internal static class ReplayFactCapture
         if (career?.data == null) return;
         for (var index = 1; index <= 2; index++)
         {
-            var skillId = ReplayCaptureCatalog.Read(career.data, "Skill" + index);
+            var skillId = HostContentAccess.SkillId(ReplayCaptureCatalog.Read(career.data, "Skill" + index));
             var icon = ReplayCaptureCatalog.Read(career.data, "ActionImage" + index);
             if (string.IsNullOrWhiteSpace(skillId) || string.IsNullOrWhiteSpace(icon)) continue;
             var cooldown = RoleTable.Instance?.SkillTime?.TryGetValue(skillId, out var value) == true

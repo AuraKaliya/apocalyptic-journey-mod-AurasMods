@@ -20,7 +20,7 @@ internal sealed partial class CareerRuleService
         internal string Instance="";
         internal string Definition="";
         internal string[] SampledTags=Array.Empty<string>();
-        // Only tags whose career overlay source this service registered. Sampled tags are staged on creation.
+        // Only tags added after sampling. The native copy owns its frozen permanent tags.
         internal readonly HashSet<string> StagedTags=new(StringComparer.Ordinal);
         internal string? CostId;
         internal bool CostApplied,Granting,Granted,Unresolved,Failed,Reported,Forgotten;
@@ -141,6 +141,7 @@ internal sealed partial class CareerRuleService
                 if(captured==null||!string.Equals(captured.SourceInstance,instance,StringComparison.Ordinal)||
                     !string.Equals(captured.Definition,view.NativeId,StringComparison.Ordinal))return false;
                 if(!captured.Battle.HasValue||!captured.Battle.Value.Equals(battle))return false;
+                captured.Once=host.SeatSingleUseTags(battle,instance).Intersect(captured.Tags,StringComparer.Ordinal).ToArray();
                 snapshot=new CareerCardSnapshot(captured.Definition,captured.SourceInstance,captured.Tags){State=captured};
                 return true;
             }
@@ -196,16 +197,10 @@ internal sealed partial class CareerRuleService
             string prepared=created!;
             if(state.Copies.ContainsKey(prepared)){native.Forget(prepared);return false;}
             var copy=new GuidanceCopy{Instance=prepared,Definition=snapshot.Definition,SampledTags=snapshot.Tags.ToArray()};
-            // The copy keeps every tag which was effective at sampling. The native layer copied the definition and
-            // its variables, so this overlay only guarantees the same tags while the copy is outside any zone.
             try
             {
-                foreach(var tag in copy.SampledTags)
-                {
-                    if(!ValidId(tag))continue;
-                    host.StagePhysicalTag(battle,prepared,tag,active.Rule.Provider);
-                    copy.StagedTags.Add(tag);
-                }
+                if(captured.Once.Length!=0)
+                    host.TagsOf(battle,prepared).Add("copy/"+prepared,captured.Once,captured.Once);
             }
             catch(Exception error)
             {
@@ -240,7 +235,7 @@ internal sealed partial class CareerRuleService
             tags.UnionWith(copy.StagedTags);
             if(host.cards.Source is NativeCombatCards native)
             {
-                try{foreach(var tag in NativeCardSnapshotTags.EffectiveTags(native,instance))if(!string.IsNullOrEmpty(tag))tags.Add(tag);}
+                try{return NativeCardSnapshotTags.EffectiveTags(native,instance);}
                 catch(Exception error){Diag.For(host.log,"career.guidance-copy-tags-unavailable")?.Write(("instance",instance),("reason",error.GetBaseException()));}
             }
             return Array.AsReadOnly(tags.OrderBy(tag=>tag,StringComparer.Ordinal).ToArray());

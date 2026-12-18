@@ -277,7 +277,21 @@
         { "name": "CurrentMark", "path": "CurrentMark", "type": "Image" },
         { "name": "KeyCap", "path": "KeyCap", "type": "Image" },
         { "name": "SectionLine", "path": "SectionLine", "type": "Image" },
-        { "name": "FieldLine", "path": "FieldLine", "type": "Image" }
+        { "name": "FieldLine", "path": "FieldLine", "type": "Image" },
+        { "name": "DeckPaper", "path": "DeckPaper", "type": "Image" },
+        { "name": "DeckCopper", "path": "DeckCopper", "type": "Image" },
+        { "name": "DeckSmallCopper", "path": "DeckSmallCopper", "type": "Image" },
+        { "name": "DeckGold", "path": "DeckGold", "type": "Image" },
+        { "name": "DeckSmallGold", "path": "DeckSmallGold", "type": "Image" },
+        { "name": "DeckPrism", "path": "DeckPrism", "type": "Image" },
+        { "name": "DeckSmallPrism", "path": "DeckSmallPrism", "type": "Image" },
+        { "name": "DeckSilver", "path": "DeckSilver", "type": "Image" },
+        { "name": "DeckSmallSilver", "path": "DeckSmallSilver", "type": "Image" },
+        { "name": "DeckRank1", "path": "DeckRank1", "type": "Image" },
+        { "name": "DeckRank2", "path": "DeckRank2", "type": "Image" },
+        { "name": "DeckRank3", "path": "DeckRank3", "type": "Image" },
+        { "name": "DeckCost", "path": "DeckCost", "type": "Image" },
+        { "name": "DeckCount", "path": "DeckCount", "type": "Image" }
       ]
     }
   ]

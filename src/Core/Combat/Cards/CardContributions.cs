@@ -107,7 +107,6 @@ internal sealed partial class CombatCardService
                     ?b.Properties.Check(card.InstanceId,access,local,spec,expected)
                     :CostLedger.Fail(CoreErrorCode.SourceUnavailable,"实牌已失效。"),
                 (b,_)=>{
-                    if(spec!=null)world.native?.EnsurePropertyHooks();
                     world.TrackOwner(access);
                     b.Properties.Set(card.InstanceId,access,local,spec,stage.Operation);
                 },()=>world.native?.RefreshProperties(card.InstanceId));

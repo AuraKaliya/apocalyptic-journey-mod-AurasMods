@@ -66,6 +66,12 @@ internal sealed class ControlFeedbackState
     }
 
     internal void ClearResult()=>result=null;
+    internal void ResetBinding()
+    {
+        Leave();
+        nextPress=0;
+        Selected=Waiting=false;
+    }
     internal void Leave()
     {
         Hovered=Focused=Pressed=pending=false;

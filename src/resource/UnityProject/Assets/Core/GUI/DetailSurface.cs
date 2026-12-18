@@ -20,11 +20,18 @@ namespace Aura.Core.Presentation
     public sealed class DetailStrip : HorizontalLayoutGroup
     {
         public string Kind;
-        public static bool Uses(string key)=>key is "detail.title" or "detail.filters" or "detail.caption" or "gui.detail-tools";
+        public static bool Uses(string key)=>key is "detail.title" or "detail.filters" or "detail.caption" or "gui.detail-tools" or "detail.inventory-title";
         public override void SetLayoutHorizontal()
         {
             float w=rectTransform.rect.width;
             void Place(int i,float x,float width)=>SetChildAlongAxis(rectChildren[i],0,x,Mathf.Max(1,width));
+            if(Kind=="detail.inventory-title"&&rectChildren.Count==3)
+            {
+                float reserved=Mathf.Min(w*.48f,385);
+                Place(0,0,w-reserved-12);Place(1,w-reserved,reserved*.46f);
+                Place(2,w-reserved*.54f,reserved*.54f);
+                return;
+            }
             if(Kind=="detail.title"&&rectChildren.Count>0&&rectChildren[0].TryGetComponent<CommonSkin>(out var skin))
             {
                 bool status=rectChildren.Count>1;
@@ -262,6 +269,10 @@ namespace Aura.Core.Presentation
                         Anchor(line.rectTransform,0,1,1,1,0,-2,0,0);
                     }
                     break;
+                case "detail.inventory-actions":
+                    group.gameObject.AddComponent<DetailFooter>();
+                    group.childAlignment=TextAnchor.MiddleRight;
+                    Height(size,56);break;
                 case "detail.pages":case "detail.caption":
                     group.gameObject.AddComponent<DetailFooter>();
                     group.childAlignment=TextAnchor.MiddleCenter;break;
@@ -282,6 +293,31 @@ namespace Aura.Core.Presentation
             var cell=Size(item);
             switch(parent)
             {
+                case "detail.inventory-title":
+                    if(index==0){Height(cell,72);break;}
+                    var tag=item.GetComponentInChildren<TMP_Text>();
+                    if(tag)
+                    {
+                        tag.alignment=TextAlignmentOptions.Midline;
+                        tag.enableAutoSizing=true;tag.fontSizeMin=16;tag.fontSizeMax=22;
+                        tag.color=index==1?new Color32(201,195,218,255):new Color32(104,224,209,255);
+                    }
+                    Height(cell,50);return;
+                case "detail.inventory-actions":
+                    if(index==0)
+                    {
+                        Width(cell,0,1);
+                        var status=item.GetComponentInChildren<TMP_Text>();
+                        if(status)
+                        {
+                            status.fontSize=20;status.color=new Color32(196,188,212,255);
+                            status.alignment=TextAlignmentOptions.MidlineRight;status.margin=new Vector4(10,0,12,0);
+                            status.overflowMode=TextOverflowModes.Ellipsis;
+                        }
+                        Height(cell,54);
+                    }
+                    else Width(cell,index==2||t.parent.childCount==2?288:204);
+                    return;
                 case "detail.navigation":if(index>0)Height(cell,64);break;
                 case "detail.check":Width(cell,index==0?0:40,index==0?1:0);break;
                 case "detail.title":Width(cell,index==0?0:142,index==0?1:0);break;

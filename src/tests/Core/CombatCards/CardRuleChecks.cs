@@ -12,6 +12,52 @@ namespace Aura.Combat.Tests;
 
 public static partial class CombatCardContractChecks
 {
+    private static void PhysicalTagChecks()
+    {
+        var sameRow=new string('a',2);
+        var rows=new Dictionary<string,string>{{"first",sameRow},{"second",new string('a',2)}};
+        Assert(PhysicalTagView.UniqueReference(rows,sameRow)=="first"&&PhysicalTagView.UniqueReference(rows,new string('a',2))==null,
+            "a pile preview must match its physical object, never an equal definition");
+        rows.Add("duplicate",sameRow);
+        Assert(PhysicalTagView.UniqueReference(rows,sameRow)==null,"shared row cannot authorize an individual tag override");
+        var vars=new Dictionary<string,string>{{"Tag","Burnout,Froze"},{"SpecialTag","Retain"},{"InstanceID","original"}};
+        var native=new HashSet<string>{"Burnout","Froze","Retain"};
+        var source=new PhysicalTagSources();
+        var additions=new[]{"Burnout","白曜"};
+        var once=new[]{"白曜"};
+        Assert(source.Add("prayer",additions,once)&&!source.Add("prayer",additions,once),"party award replay");
+        var combined=source.Merge(native);
+        var display=PhysicalTagView.ForDisplay(vars,combined);
+        Assert(display["Tag"].Split(',').Length==4&&combined.SetEquals(display["Tag"].Split(','))&&
+            combined.SetEquals(new[]{"Burnout","Froze","Retain","白曜"})&&!display.ContainsKey("SpecialTag"),"all tags visible once");
+        Assert(vars["SpecialTag"]=="Retain"&&vars["Tag"]=="Burnout,Froze"&&display["InstanceID"]=="original"&&
+            !native.Contains("白曜"),"painting a hand mutated the owner's source");
+        var suppressed=new PhysicalTagView().Merge(combined,Array.Empty<string>(),new[]{"Froze","白曜"});
+        Assert(PhysicalTagView.ForDisplay(vars,suppressed)["Tag"].Split(',').ToHashSet().SetEquals(new[]{"Burnout","Retain"}),
+            "display restored suppressed native or temporary tags");
+        Assert(source.CaptureUse(suppressed)==null,"suppression consumed a hidden award");
+        Assert(PhysicalTagView.MatchesNative(new(),new(){""}),"empty tag should not force a hand repaint");
+        var reserved=source.CaptureUse(combined)!;
+        Assert(source.SingleUse().SequenceEqual(once),"copy must know which tags expire");
+        var copy=new PhysicalTagSources();
+        copy.Add("copy",source.SingleUse(),source.SingleUse());
+        var baseCopy=combined.Except(source.SingleUse()).ToHashSet();
+        source.Add("later",additions,once);
+        reserved();
+        Assert(source.Merge(native).Contains("白曜"),"a later award was consumed by an earlier play");
+        source.CaptureUse(source.Merge(native))!();
+        Assert(source.Merge(native).SetEquals(native)&&copy.Merge(baseCopy).Contains("白曜"),"copy or native source shared consumption");
+        copy.CaptureUse(copy.Merge(baseCopy))!();
+        Assert(!copy.Merge(baseCopy).Contains("白曜"),"copy retained a spent temporary tag");
+        native.Add("白曜");
+        var third=new PhysicalTagSources();
+        third.Add("again",additions,once);
+        third.Merge(native);
+        Assert(third.SingleUse().Length==0,"a permanent native tag became temporary");
+        third.CaptureUse(third.Merge(native))!();
+        Assert(third.Merge(native).Contains("白曜"),"permanent tag removed");
+    }
+
     private static void WindowPaths(string root)
     {
         var f=new Fixture(Path.Combine(root,"windows"));

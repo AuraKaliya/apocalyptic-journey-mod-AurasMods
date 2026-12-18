@@ -67,6 +67,13 @@ internal sealed class MediaResourcePool : IDisposable
         return Sprite(Path.GetFileNameWithoutExtension(path),()=>File.ReadAllBytes(path));
     }
 
+    internal ResourceLease<Sprite> DraftSprite(Api.Presentation.ViewBitmap picture)
+    {
+        var id="rgba/"+picture.Width+"x"+picture.Height+"/"+AtomicFileStore.Digest(picture.Bytes);
+        return Open(id,false,()=>MediaFile.Own(PixelTexture.Create(picture.Width,picture.Height,picture.Bytes)))
+            .Select(file=>file.Picture());
+    }
+
     internal ResourceLease<Sprite> TableSprite(string path)
     {
         if(path.StartsWith("Mods/",StringComparison.Ordinal))

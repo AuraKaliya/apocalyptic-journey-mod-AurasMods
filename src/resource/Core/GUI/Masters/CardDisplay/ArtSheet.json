@@ -1,0 +1,631 @@
+{
+  "component": "CardDisplay",
+  "phase": "ArtProof",
+  "hostReference": "25641160",
+  "language": "zh-Hans",
+  "fontPreview": "Noto Sans SC",
+  "sourceCanvas": [
+    1920,
+    1080
+  ],
+  "units": "px",
+  "artwork": "Project illustrations linked at authoring time only. Native-style frames and VoidStudy are vector stand-ins.",
+  "sizes": {
+    "Full": [
+      196,
+      296
+    ],
+    "Mini": [
+      106,
+      130
+    ],
+    "Row": [
+      "container",
+      64
+    ],
+    "Large": [
+      324,
+      490
+    ]
+  },
+  "skins": {
+    "nativeStudies": [
+      "Copper",
+      "Gold",
+      "Prism",
+      "Silver"
+    ],
+    "themeIds": {
+      "Solar": "solar",
+      "Morning": "morning-star",
+      "Moon": "radiant-moon"
+    },
+    "sourceCanvas": [
+      384,
+      384
+    ],
+    "visibleRect": [
+      81,
+      20,
+      215,
+      334
+    ],
+    "fit": "contain",
+    "nineSlice": false
+  },
+  "layers": {
+    "static": [
+      "Paper",
+      "Frame"
+    ],
+    "content": [
+      "Illustration",
+      "Caption",
+      "Fee",
+      "Rank",
+      "Effect",
+      "Keywords",
+      "Enchantment"
+    ],
+    "interaction": [
+      "Amount",
+      "Hover",
+      "Focus",
+      "Press",
+      "Unavailable",
+      "Identity"
+    ],
+    "effect": []
+  },
+  "palette": {
+    "body": "#f9f5eb",
+    "keywords": "#ffcc56",
+    "fee": "#fff184",
+    "count": "#bdffe7",
+    "focus": "#ffeaab"
+  },
+  "samples": [
+    {
+      "id": "spark",
+      "name": "星火",
+      "icon": "AssetCard0",
+      "tier": 1,
+      "cost": 0,
+      "study": "Solar"
+    },
+    {
+      "id": "morning_light_bulwark",
+      "name": "晨光壁垒",
+      "icon": "AssetCard1",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "ember_tower",
+      "name": "凝烬成塔",
+      "icon": "AssetCard2",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "solar_ignition",
+      "name": "日耀：引燃",
+      "icon": "AssetCard3",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "radiant_flame_slash",
+      "name": "耀焰斩",
+      "icon": "AssetCard4",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "draw_flame",
+      "name": "引炎",
+      "icon": "AssetCard5",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "scorching_canopy_card",
+      "name": "灼热天幕",
+      "icon": "AssetCard6",
+      "tier": 1,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "solar_origin_core",
+      "name": "被燃尽的名字",
+      "icon": "AssetCard7",
+      "tier": 2,
+      "cost": 0,
+      "study": "Solar"
+    },
+    {
+      "id": "solar_return",
+      "name": "日耀：回转",
+      "icon": "AssetCard8",
+      "tier": 2,
+      "cost": 0,
+      "study": "Solar"
+    },
+    {
+      "id": "impurity_purge",
+      "name": "焚污除秽",
+      "icon": "AssetCard9",
+      "tier": 2,
+      "cost": 1,
+      "study": "Solar"
+    },
+    {
+      "id": "solar_coronation",
+      "name": "日耀：授冕",
+      "icon": "AssetCard10",
+      "tier": 3,
+      "cost": 2,
+      "study": "Solar"
+    },
+    {
+      "id": "blazing_crown_collapse",
+      "name": "炽冕崩落",
+      "icon": "AssetCard11",
+      "tier": 3,
+      "cost": 3,
+      "study": "Solar"
+    },
+    {
+      "id": "spirit_ball",
+      "name": "精灵球",
+      "icon": "AssetCard12",
+      "tier": 3,
+      "cost": 1,
+      "study": "Prism"
+    },
+    {
+      "id": "*stellar_overture_start",
+      "name": "星辰序曲·启",
+      "icon": "AssetCard13",
+      "tier": 3,
+      "cost": 0,
+      "study": "Morning"
+    },
+    {
+      "id": "flower_sea_moon_night",
+      "name": "花海的月夜",
+      "icon": "AssetCard14",
+      "tier": 1,
+      "cost": 2,
+      "study": "Moon"
+    },
+    {
+      "id": "fortune_throw",
+      "name": "豪掷千金",
+      "icon": "AssetCard15",
+      "tier": 2,
+      "cost": 1,
+      "study": "Gold"
+    },
+    {
+      "id": "afterglow_omen_card",
+      "name": "圣庭净裁",
+      "icon": "AssetCard16",
+      "tier": 3,
+      "cost": 5,
+      "study": "Solar"
+    },
+    {
+      "id": "abyss_deficit",
+      "name": "亏空",
+      "icon": "VoidStudy",
+      "tier": 1,
+      "cost": 0,
+      "study": "Silver"
+    },
+    {
+      "id": "heart_change",
+      "name": "心变",
+      "icon": "AssetCard18",
+      "tier": 3,
+      "cost": 1,
+      "study": "Prism"
+    },
+    {
+      "id": "witch_projection",
+      "name": "拜托了",
+      "icon": "AssetCard19",
+      "tier": 3,
+      "cost": 1,
+      "study": "Prism"
+    },
+    {
+      "id": "polymorph",
+      "name": "百变",
+      "icon": "AssetCard20",
+      "tier": 3,
+      "cost": 1,
+      "study": "Prism"
+    },
+    {
+      "id": "wager",
+      "name": "押注",
+      "icon": "AssetCard21",
+      "tier": 1,
+      "cost": 0,
+      "study": "Copper"
+    },
+    {
+      "id": "gilded_butterfly",
+      "name": "鎏金蝴蝶",
+      "icon": "AssetCard22",
+      "tier": 2,
+      "cost": 0,
+      "study": "Gold"
+    },
+    {
+      "id": "display_wealth",
+      "name": "展示财力",
+      "icon": "AssetCard23",
+      "tier": 2,
+      "cost": 1,
+      "study": "Gold"
+    },
+    {
+      "id": "blank_check",
+      "name": "空头支票",
+      "icon": "AssetCard24",
+      "tier": 2,
+      "cost": 1,
+      "study": "Gold"
+    },
+    {
+      "id": "golden_dreamland",
+      "name": "黄金梦乡",
+      "icon": "AssetCard25",
+      "tier": 3,
+      "cost": 4,
+      "study": "Prism"
+    }
+  ],
+  "layoutSource": "../../../../AuraTools/GUI/Masters/CustomStart/Cards.svg",
+  "layoutSha256": "b0127648c5bc821df566e78c49b4a8fc5f415c58375b93a7de9c77ec25b2b9f4",
+  "assets": [
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/morning-star/frame.png",
+      "sha256": "99ec60aed4f3b8a2b77aace32252e29fa94c244d8b69d8a626b3ea9007153cb0"
+    },
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/radiant-moon/frame.png",
+      "sha256": "fcaf8b3e7b0e16d9ae4c4f2fc941c78e69a644a1280243528a48d072d3bd7d7c"
+    },
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
+    },
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/DangerFace.png",
+      "sha256": "e46e7d0f18cdbe2c926404c5428c7974bd59970f2af2b5f1b8e0002cbfc21d56"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/DangerRim.png",
+      "sha256": "339c0aa18a26a173252e0239197ca5f98c754df70a27a40ec9097f15c66af036"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "file": "../../Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "file": "../../Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "file": "../../Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "file": "../../Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "file": "../../Sources/Common/Icons/Clear.png",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e"
+    },
+    {
+      "file": "../../Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "file": "../../Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "file": "../../Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "file": "../../Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "file": "../../Sources/Common/Indicators/FocusCorners.png",
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "file": "../../Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/StepLeft.png",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/StepRight.png",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "file": "../../Sources/Common/Inputs/StepWell.png",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "file": "../../Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "file": "../../Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "file": "../../Sources/DetailWindows/Surfaces/SubtleSheet.png",
+      "sha256": "6a359c1df86fcf9fd42a16d46a04ec6e2774b62dba0290048fb81d488c8cb502"
+    },
+    {
+      "file": "../../Sources/ToolCards/Icons/ToolDisclosure.png",
+      "sha256": "15af2c53d34255c2ec551ccdc95644246b704fbc7a29c7a42e82f0e5d7b490c8"
+    },
+    {
+      "file": "../../Sources/ToolCards/Icons/ToolEntry.png",
+      "sha256": "796306a4926a7da13f771de9c68a0a182366cf6f25d1c50d8adcbb736090bfdf"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+      "sha256": "270bf984b423467e29ceaa0de89e972d443f28e5221030f76aacd9e931a94266"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/展示财力.png",
+      "sha256": "52b4c9a328bedda71e1a116ee31f2a3dca168648423142656c4ba8e75fdd8881"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/押注.png",
+      "sha256": "45da285ac71075548e52146e6652384363a5912bdb132b772e4cac569c532fcf"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/空头支票.png",
+      "sha256": "37e0316d50dee699f413fb8d63df598e2ce6937e02994bc75c64d0cc320bf14b"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+      "sha256": "d09aa21ff7295d2d003cb4179cc6791ebc815bdb5bd75c53531da938e593de5d"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+      "sha256": "dbbdb2e4e88729d88c56921a2828f09dedce920257d211a01d9a8fc02b54e03d"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Gold/黄金梦乡.png",
+      "sha256": "826c582403578fa47682107828fae56876e8cac831800be25fd26f4e8d388ad2"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+      "sha256": "5094231228a5bc66cd6234fda1e62dd731a84940af79cfb822c5ff0995dad8b3"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/bai_bian.png",
+      "sha256": "0979160e405f1ad58f9118e064216c285a0e193e8d22c26ac1a0a64fee5eab2a"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/help_me.png",
+      "sha256": "2929f0d95090825b48f871913fa118ff9a0b4a0daa37ad6ef9f40cab20b1209a"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+      "sha256": "5256e9cb1a7b8074a2ff1571c8b82e6bd6e1a49e3a174e7c2f3c9ab71a25c59f"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/xin_bian.png",
+      "sha256": "a8aa84abf4a84ede9390c21e74509441b51e1092c6b8f715168dad797bfa302c"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+      "sha256": "08697fe0474e4bb067ada85b3893c5ab682c252d70a4a58681e6eb9255b6fca8"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+      "sha256": "13a45760892a01a113a53c1eaadedc25b62e642d0ec1ea07b49bc24db1f90f64"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+      "sha256": "8404c6798630760d7f990bff5f9b194161116f8d8135d65af9bafb7df802137b"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/impurity_purge.png",
+      "sha256": "60e1c6a00e4b42ca227639921afa6b14514ec4c8609099f08c7fa83bc6c52cf2"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/scorching_canopy_card.png",
+      "sha256": "8857840178da222df417361587647e766007c913cbad2bbbe8d1050ceadfc973"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+      "sha256": "c20e6c41e26b6081bf7e965211b0b57401c3762b65f0724612dcb62cc70989a0"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_origin_core.png",
+      "sha256": "893146177ed94ec1b94cb6af6dcd56a4bcae15fef51b38e779db968a4523b565"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png",
+      "sha256": "1ef4742eb6a938e62684d370604692dd603d01304dbaf9a83974898f06b4c5fb"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "Opening",
+      "title": "自定义开局 · 候选与当前卡组",
+      "source": "Opening.svg",
+      "preview": "Opening.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "8bd610cbf2f421970135b845c2ee9c9a6e8e28d49260110add356474d9747bb1",
+      "previewSha256": "da04af99334242679858dcafbbf5532765928bfb349cc9a388e544e511d5156f"
+    },
+    {
+      "id": "OpeningMixed",
+      "title": "自定义开局 · 更多的次元与黄金梦乡",
+      "source": "OpeningMixed.svg",
+      "preview": "OpeningMixed.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "4ef7464fb2d71c222a7662d52ffd0da48719a653c9eb888dcb07b868e0b6e930",
+      "previewSha256": "02a99968cfa3f6b51bd25993a6e87702112cb1e95b5961b9e05b25c8854197d9"
+    },
+    {
+      "id": "Frames",
+      "title": "标准卡框与主题",
+      "source": "Frames.svg",
+      "preview": "Frames.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "88d8c14d1346508fea5c0c925ddbfefa2cecaa96ee0f7154168bfc2efa242058",
+      "previewSha256": "cfde866544cf7c2e91e36c00c3ef95aea329f22286b8f4a0e91463abf76c716d"
+    },
+    {
+      "id": "States",
+      "title": "交互状态、缩略牌与卡组行",
+      "source": "States.svg",
+      "preview": "States.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "9e48cac7c46d6fb8672196d61c68e52fc438d1815e1a634ed62a16ff560a5189",
+      "previewSha256": "537bb05ade2c27df0fcdb4ebbc2cb47e9ab2ae079cc175416d0a17d0c4574038"
+    },
+    {
+      "id": "Detail",
+      "title": "精灵球 · 完整效果",
+      "source": "Detail.svg",
+      "preview": "Detail.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "7620e954eafa5cc15cc40a4f2bdaa60760b8cf6f35b117ea7daf8b035acc3497",
+      "previewSha256": "384679a921d6dd055c0cc19d2676f18bb6341d85ca218f56d93aeaa6d5980224"
+    },
+    {
+      "id": "OpeningCompact",
+      "title": "自定义开局 · 小尺寸重排",
+      "source": "OpeningCompact.svg",
+      "preview": "OpeningCompact.png",
+      "size": [
+        1280,
+        720
+      ],
+      "sha256": "778281dd8057986ddbf63223baa57871f99ded203cffb4fdf48acc109ee446cd",
+      "previewSha256": "8d758e00029c0d1141cea9b245b87ceda31a70177fbdd97a348256bb75886919"
+    },
+    {
+      "id": "CardParts",
+      "title": "卡面分层与独立框体",
+      "source": "../../Sources/CardDisplay/CardParts.svg",
+      "preview": "CardParts.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "c4b2b316737f552a12e6314f8fa55b7b01ed51661b1f2315806b0485deae5e3e",
+      "previewSha256": "8495ad929fc53e964ce59ebb5d8602d624e730bfcb8892916c780f631d4e0848"
+    },
+    {
+      "id": "Bounds",
+      "title": "费用、数量与词条占位",
+      "source": "Bounds.svg",
+      "preview": "Bounds.png",
+      "size": [
+        1920,
+        1080
+      ],
+      "sha256": "42be82bd0d23870c2b4e52dd188f3d5283475b6157e137a03a7eb320c9d05be3",
+      "previewSha256": "95b53d150a824ccf664a3d4417897b822c3fba2b3d0e4c7ac0d72d150cf50db9"
+    }
+  ]
+}

@@ -51,7 +51,28 @@ namespace Aura.Core.Api.Adventure.Modes
         public string Id { get; }
         public string Name { get; }
         public int Tier { get; }
-        internal OpeningCandidate(string id,string name,int tier){Id=id;Name=name;Tier=tier;}
+        public string Description { get; }
+        public string Pack { get; }
+        public string PackName { get; }
+        public string Provider { get; }
+        public string Type { get; }
+        public string Tags { get; }
+        public string Cost { get; }
+        public int Rarity { get; }
+        public string Summary { get; }
+        public string Emphasis { get; }
+        public string Explanation { get; }
+        public string OtherFace { get; }
+        public bool Curse { get; }
+        internal OpeningCandidate(string id,string name,int tier):this(id,name,tier,"","","","","","","",0){}
+        /// <summary>Static display data in the current game language. Pack and Provider are stable keys.</summary>
+        public OpeningCandidate(string id,string name,int tier,string description,string pack,string packName,
+            string provider,string type,string tags,string cost,int rarity,string summary="",string explanation="",string otherFace="",bool curse=false,string emphasis="")
+        {
+            Id=id;Name=name;Tier=tier;Description=description;Pack=pack;PackName=packName;
+            Provider=provider;Type=type;Tags=tags;Cost=cost;Rarity=rarity;
+            Summary=summary;Explanation=explanation;OtherFace=otherFace;Curse=curse;Emphasis=emphasis;
+        }
     }
     public sealed class OpeningOrigin
     {

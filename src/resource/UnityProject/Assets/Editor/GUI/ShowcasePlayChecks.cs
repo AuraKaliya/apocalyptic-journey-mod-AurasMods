@@ -151,6 +151,62 @@ namespace Aura.Gui.Editor
                 Click(nodes["Pick/AuraTools/Alt"]);
                 Click(nodes["Back"]);
                 Click(nodes["Close"]);
+                Click(content.Find("Sample-4"));
+                Click(content.Find("Open"));
+                Click(nodes["Search"].Find("Clear"));
+                if(nodes["Search"].Find("Viewport").GetComponent<InputField>().text!="")
+                    throw new InvalidOperationException("Opening search did not clear");
+                Click(nodes["Pick.0"]);
+                Click(nodes["Minus.0"]);
+                var beforeInspect=opening.Draft.Get("Wuna").Cards.ToArray();
+                var cardInspect=new PointerEventData(system){button=PointerEventData.InputButton.Right};
+                var inspectTarget=nodes["Pick.0"].gameObject;
+                ExecuteEvents.Execute(inspectTarget,cardInspect,ExecuteEvents.pointerDownHandler);
+                ExecuteEvents.Execute(inspectTarget,cardInspect,ExecuteEvents.pointerClickHandler);
+                if(!nodes.ContainsKey("Inspector")||nodes.ContainsKey("Apply")||nodes.ContainsKey("Save"))
+                    throw new InvalidOperationException("Inspect did not open a read-only card");
+                Click(nodes["Back"]);
+                if(system.currentSelectedGameObject!=nodes["Pick.0"].gameObject||!beforeInspect.SequenceEqual(opening.Draft.Get("Wuna").Cards))
+                    throw new InvalidOperationException("Inspect changed the deck or lost focus");
+                var firstCard=opening.Draft.Get("Wuna").Cards[0];
+                var movable=nodes["Move.0"].gameObject;
+                var destination=nodes["Move.1"].gameObject;
+                var gesture=new PointerEventData(system){pointerDrag=movable,eligibleForClick=true};
+                if(!ExecuteEvents.Execute(movable,gesture,ExecuteEvents.pointerDownHandler)||
+                   !ExecuteEvents.Execute(movable,gesture,ExecuteEvents.beginDragHandler)||gesture.eligibleForClick||
+                   !ExecuteEvents.Execute(destination,gesture,ExecuteEvents.dropHandler)||
+                   opening.Draft.Get("Wuna").Cards[0]==firstCard)
+                    throw new InvalidOperationException("Card reorder did not consume the drag");
+                if(movable)ExecuteEvents.Execute(movable,gesture,ExecuteEvents.endDragHandler);
+                Click(nodes["Relics"]);
+                var preview=nodes["Preview"].Find("InventoryArt").GetComponent<Image>();
+                var original=preview.sprite;
+                var target=nodes["Pick.1"];
+                var expected=target.Find("InventoryArt").GetComponent<Image>().sprite;
+                var hover=new PointerEventData(system);
+                ExecuteEvents.Execute(target.gameObject,hover,ExecuteEvents.pointerEnterHandler);
+                if(!original||original==expected||preview.sprite!=original)throw new InvalidOperationException("Hover replaced the selected relic");
+                ExecuteEvents.Execute(target.gameObject,hover,ExecuteEvents.pointerExitHandler);
+                if(preview.sprite!=original)throw new InvalidOperationException("Leaving a relic changed its preview");
+                int count=opening.Draft.Get("Wuna").Relics.Count;
+                var inspect=new PointerEventData(system){button=PointerEventData.InputButton.Right};
+                if(!ExecuteEvents.Execute(target.gameObject,inspect,ExecuteEvents.pointerDownHandler)||
+                    !ExecuteEvents.Execute(target.gameObject,inspect,ExecuteEvents.pointerClickHandler)||
+                    opening.Draft.Get("Wuna").Relics.Count!=count||sample["Preview"].Placement.Art!=sample["Pick.1"].Placement.Art)
+                    throw new InvalidOperationException("Read-only inspection changed the draft or did not show the relic");
+                Click(nodes["Pick.1"]);Click(nodes["Pick.1"]);
+                if(nodes.ContainsKey("Inspector")||nodes.ContainsKey("Inspect")||
+                    sample["Preview"].Placement.Art!=sample["Pick.1"].Placement.Art)
+                    throw new InvalidOperationException("Repeated relic selection left the editor or lost its preview");
+                Click(nodes["Swap"]);
+                Click(nodes["Slot.0"]);
+                if(opening.Draft.Get("Wuna").Relics[0]!="blazing_crown_heart")throw new InvalidOperationException("Relic swap hit target");
+                Click(nodes["Save"]);
+                Click(nodes["Back"]);
+                Click(nodes["Plans"]);
+                Click(nodes["Plan.1"]);
+                Click(nodes["Close"]);
+                if(detail!=""||!gallery||sampleIndex!=4)throw new InvalidOperationException("Opening did not return to its gallery sample");
                 Click(content.Find("GalleryNavigation/Page3"));
                 Click(content.Find("Sample-3"));
                 Click(content.Find("Open"));
@@ -160,6 +216,12 @@ namespace Aura.Gui.Editor
                 if(detail!="MaterialOverview"||!nodes.ContainsKey(third))throw new InvalidOperationException("Material return");
                 Click(nodes["CloseMaterials"]);
                 Click(content.Find("GalleryNavigation/Settings"));
+                Click(nodes["Category/gameplay"]);
+                Click(nodes[StartRoute]);
+                Click(nodes["Role.0"]);
+                Click(nodes["Back"]);
+                Click(nodes["Close"]);
+                if(category!="gameplay"||gallery||detail.Length!=0)throw new InvalidOperationException("Return to opening gear");
                 Click(nodes["Category/media"]);
                 Click(nodes["Open/tool:AuraTools/Media.Skin"]);
                 Back();

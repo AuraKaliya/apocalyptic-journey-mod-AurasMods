@@ -14,10 +14,33 @@ internal static class Wuna
         var rules=new Registration("WunaSolar");
         Equal((Burn,Ember,Ward),(rules.Rule.OffsetStatus,rules.Rule.OffsetResource,rules.Rule.OpeningWard),"灼烧抵消的状态、消耗及保护");
         Equal(31,rules.Rule.SkillConditions.Single(x=>x.Skill==Song&&x.Buff==Ember).Minimum,"投影发起墓曲也须满足门槛");
+        Prayer(rules);
         Opening(rules);
         Consumption(rules);
         Radiance(rules);
         Persistence(rules);
+    }
+
+    private static void Prayer(Registration rules)
+    {
+        const string skill="Terrias_wuna_wuna_white_sun_prayer",card="Terrias_wuna_wuna_coronation_token";
+        Equal(skill,rules.Rule.PartyHandSkill,"白曜圣祷的原行动");
+        Equal("Burnout,白曜",string.Join(",",rules.Rule.PartyHandTags),"全体手牌附加焚毁和白曜，凝滞只属于授冕");
+        Equal("白曜",rules.Rule.OnceHandTags.Single(),"一次性白曜");
+        var t=new Turn(rules);
+        t.Send(CareerMoment.Skill,skill);
+        Equal((0,0),(t.Grants.Count,t.Cooldown(skill)),"等待主机期间不发牌、不扣冷却");
+        var committed=t.PendingParty!;t.PendingParty=null;committed(t);
+        Equal((card,true),t.Grants.Single(),"授冕必须跟随本次手牌附加");
+        Equal(5,t.Cooldown(skill),"授冕冷却");
+        t.Send(CareerMoment.Skill,skill);
+        Equal(true,t.PendingParty==null&&t.Grants.Count==1,"冷却中不能重复施放");
+        t.CardTags=new[]{"Burnout","白曜"};
+        t.Send(CareerMoment.ActionResolved,"sample",2);
+        Equal(2,t.Buff(Sun),"未授冕时白曜按实付费用增加日耀");
+        t.CardTags=new[]{"Burnout","Froze","白曜"};
+        t.Send(CareerMoment.Card,card);
+        Equal((4,2),(t.Buff(Sun),t.Buff(Row+"solar_crown")),"衍生授冕与同名牌分开结算");
     }
 
     private static void Opening(Registration rules)

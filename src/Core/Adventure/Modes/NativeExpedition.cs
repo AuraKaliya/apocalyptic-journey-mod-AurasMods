@@ -47,7 +47,7 @@ namespace Aura.Core.Adventure.Modes
             var pack=Theme(plan,slot,option)?.RequiredPack;
             if(pack==null)return true;
             if(member.Equals(host.LocalPlayer))return LocalPack(pack);
-            return pack==selectedPack&&Singleton<GameConfigManager>.Instance?.GetTable(DataType.CardPack)?.GetOneById(pack)!=null;
+            return pack==selectedPack&&Singleton<GameConfigManager>.Instance?.AllowedRow(DataType.CardPack,pack)!=null;
         }
     }
     internal sealed partial class NativeModes

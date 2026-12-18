@@ -83,7 +83,7 @@ namespace Aura.Core.Companions
         private static string InstalledCard(string id)
         {
             var manager=GameConfigManager.Instance;
-            var row=manager?.GetOne(DataType.Card,id);
+            var row=manager?.AllowedRow(DataType.Card,id);
             if(row==null||manager==null||!manager.DataConfigCache.TryGetValue(id,out var cached)||cached.Type!=DataType.Card||cached.isCompiling||
                 RowHash(cached.data)!=RowHash(row))throw new InvalidOperationException("原生衍生卡表与编译原件尚未就绪。");
             return RowHash(row);
@@ -100,7 +100,7 @@ namespace Aura.Core.Companions
         private static RoleFace ReadRoleFace(DataConfig career)
         {
             if(career?.data==null||!career.data.TryGetValue("Id",out string id))throw new InvalidOperationException("原玩家缺少真实职业。");
-            var game=GameConfigManager.Instance;var schema=game.GetOne(DataType.Career,id);
+            var game=GameConfigManager.Instance;var schema=game.AllowedRow(DataType.Career,id);
             if(schema==null||!game.DataConfigCache.TryGetValue(id,out var cache)||cache.Type!=DataType.Career||cache.isCompiling||
                 RowHash(schema)!=RowHash(career.data)||RowHash(cache.data)!=RowHash(schema))throw new InvalidOperationException("原职业与本机生效的职业行不一致。");
             var profile=game.GetOne(DataType.RoleData,id);
@@ -253,7 +253,7 @@ namespace Aura.Core.Companions
                 local.Generated=card;
                 var fields=new Dictionary<string,string>(card.data,StringComparer.Ordinal){["Id"]=local.Template};
                 if(local.Face.Image.Length!=0)fields["Icon"]=local.Face.Image;
-                var career=GameConfigManager.Instance.GetOne(DataType.Career,local.Input.Career);
+                var career=GameConfigManager.Instance.AllowedRow(DataType.Career,local.Input.Career);
                 foreach(var suffix in new[]{"","_en","_zh-Hant","_ja"})
                 {
                     string name=career?.GetValueOrDefault("Name"+suffix)??local.Face.Name;

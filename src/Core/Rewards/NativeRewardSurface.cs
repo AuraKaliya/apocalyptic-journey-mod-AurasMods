@@ -118,7 +118,8 @@ namespace Aura.Core.Rewards
         {
             if (window == null || !ReferenceEquals(receiver,RoleTable.Instance) || window.item1 == null || window.itemList == null)
                 return RewardRules.Reject(CoreErrorCode.ScopeClosed,"The native reward window or receiver has closed.");
-            if (item.Kind == RewardEntryKind.Relic && (!Singleton<GameConfigManager>.Instance.DataConfigCache.TryGetValue(item.NativeId!,out var cache) ||
+            if (item.Kind == RewardEntryKind.Relic && (Singleton<GameConfigManager>.Instance.AllowedRow(DataType.Relic,item.NativeId!)==null ||
+                !Singleton<GameConfigManager>.Instance.DataConfigCache.TryGetValue(item.NativeId!,out var cache) ||
                 cache.Type != DataType.Relic || !cache.data.TryGetValue("Rarity",out string rarity) || !int.TryParse(rarity,out int number) || number < 0 || number > int.MaxValue/70))
                 return RewardRules.Reject(CoreErrorCode.SourceUnavailable,"The native relic/settlement rarity is unavailable: " + item.NativeId);
             return RewardRules.Ok();

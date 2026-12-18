@@ -33,7 +33,7 @@ internal sealed class CommonControls : IDisposable
     {
         this.log=log;
         pool=new PrefabPool((_,_)=>read(),log);
-        FrameWork.Enqueue("view.common.warm",Warm,()=>!unavailable);
+        FrameWork.Enqueue("view.common.warm",Warm,()=>!unavailable,FramePriority.Idle);
     }
     private GameObject Load(string asset)=>pool.Get("Core",CommonBindings.BundleName,asset);
     private bool Warm()

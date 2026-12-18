@@ -41,7 +41,9 @@ namespace Aura.Gui.Editor
             foreach(var p in cards)p.folder="ToolCards";
             var windows=JsonUtility.FromJson<Artwork>(File.ReadAllText(Windows)).parts;
             foreach(var p in windows)p.folder="DetailWindows";
-            var parts=common.Concat(cards).Concat(windows).ToArray();
+            var deck=JsonUtility.FromJson<Artwork>(File.ReadAllText(Path.Combine(Resource,"Masters/CardDisplay/Components.json"))).parts;
+            foreach(var p in deck)p.folder="CardDisplay";
+            var parts=common.Concat(cards).Concat(windows).Concat(deck).ToArray();
             var names=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach(var p in parts)
                 if(!names.Add(p.id)||!Regex.IsMatch(p.id,"^[A-Z][A-Za-z0-9]+$")||

@@ -54,13 +54,12 @@ namespace Aura.Core.Rewards
         private static List<Dictionary<string,string>> Eligible(RewardRow row)
         {
             var game = Singleton<GameConfigManager>.Instance;
-            var table=game.GetTable(DataType.Card);
             // A provider's explicit offer keeps the player's pack admission at publication.
             // Instantiation and the definition's current validity are still checked at use.
             List<Dictionary<string,string>> Rows(IEnumerable<string> ids)=>
-                ids.Select(id=>table.GetOneById(id)).Where(card=>card!=null).ToList();
+                ids.Select(id=>game.AllowedRow(DataType.Card,id)).OfType<Dictionary<string,string>>().ToList();
             var candidates=row.FrozenPoolCards!=null ? Rows(row.FrozenPoolCards) :
-                game.CardPackCheck(row.Pool?.Cards.Count>0 ? Rows(row.Pool.Cards.Select(c=>c.NativeId)) : table.Getlines());
+                game.CardPackCheck(row.Pool?.Cards.Count>0 ? Rows(row.Pool.Cards.Select(c=>c.NativeId)) : game.AllowedRows(DataType.Card));
             return candidates.Where(card =>
                 card.TryGetValue("Id",out string id) &&
                 card.TryGetValue("Type",out string type) && type != "诅咒" && card.TryGetValue("Rarity",out string rarity) &&
@@ -90,9 +89,11 @@ namespace Aura.Core.Rewards
         {
             if (active == null) return;
             if (refreshPool == null) firstDrawSeen = true;
-            var cache = Singleton<GameConfigManager>.Instance.DataConfigCache;
+            var game=Singleton<GameConfigManager>.Instance;
+            var cache = game.DataConfigCache;
+            var dlc=game.Dlc;
             var valid = active.FrozenPoolCards!=null ? Eligible(active).Select(card=>(data:card,weight:1f)).ToArray() :
-                native.Where(x => x.data.TryGetValue("Id",out string id) && cache.TryGetValue(id,out var value) && value.Type == DataType.Card)
+                native.Where(x => x.data.TryGetValue("Id",out string id) && HostContentAccess.Allows(dlc,id,x.data) && cache.TryGetValue(id,out var value) && value.Type == DataType.Card)
                     .GroupBy(x => x.data["Id"],StringComparer.Ordinal).Select(g => g.First()).ToArray();
             var rowsById = valid.ToDictionary(x => x.data["Id"],x => x.data,StringComparer.Ordinal);
             var weights = world.DrawWeights(Ledger,active,valid.Select(x => new WeightedRewardCard(x.data["Id"],x.weight)).ToArray(),refreshPool != null);

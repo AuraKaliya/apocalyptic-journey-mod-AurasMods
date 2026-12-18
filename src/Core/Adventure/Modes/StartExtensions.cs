@@ -10,28 +10,43 @@ using Aura.Foundation.Storage;
 using Data.Save;
 using Mirror;
 using Newtonsoft.Json;
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
 using Witch;
 using Witch.Core;
 using Witch.UI.Window;
-using Object=UnityEngine.Object;
 
 namespace Aura.Core.Adventure.Modes;
 
 internal sealed partial class AdventureModeService
 {
     private const string RandomProfile="RandomOption";
-    private (SessionAccess Owner,ConfiguredOpening Profile,string Player,string Save)? pendingLoadout;
+    // An accepted native/no-profile choice must also survive the ready handshake without a second read.
+    internal sealed class OpeningLoadout
+    {
+        private (ScopeRef Lobby,string Save,string Player,SessionAccess? Owner,string? Id,ConfiguredOpening? Profile)? entry;
+        internal bool Frozen(ScopeRef room,string save,string player)=>entry is {} e&&e.Lobby.Equals(room)&&e.Save==save&&e.Player==player;
+        internal void Capture(ScopeRef room,string save,string player,SessionAccess? owner,string? id,ConfiguredOpening? profile)=>
+            entry=(room,save,player,owner,id,profile);
+        internal void Discard()=>entry=null;
+        internal void Retire(SessionAccess owner,string id)
+        {
+            if(entry is {} e&&owner==e.Owner&&id==e.Id)Discard();
+        }
+        internal OrdinaryStartChoice? Take(ScopeRef? room,string save,string player,string career)
+        {
+            var snapshot=entry;
+            Discard();
+            if(snapshot is not {} e||!room.Equals(e.Lobby)||save!=e.Save||player!=e.Player||
+               e.Owner?.IsActive!=true||e.Profile==null)return null;
+            using var guard=ExecutionGuard.Restrict(e.Owner);
+            return e.Profile.ForCareer(career);
+        }
+    }
+    internal readonly OpeningLoadout Loadout=new();
     internal OrdinaryStartChoice? TakeLoadout(RoleTable role)
     {
-        var frozen=pendingLoadout;
-        pendingLoadout=null;
-        if(frozen is not {} entry||entry.Player!=role.Id||entry.Save!=Save||!entry.Owner.IsActive||
-           !host.HasLocalPlayer||host.LocalPlayer.Id!=role.Id||role.Career?.data==null)return null;
-        using var guard=ExecutionGuard.Restrict(entry.Owner);
-        return entry.Profile.ForCareer(role.Career.data["Id"]);
+        if(!host.HasLocalPlayer||host.LocalPlayer.Id!=role.Id||role.Career?.data==null||IsRemote&&replicaWorld==false)
+        {Loadout.Discard();return null;}
+        return Loadout.Take(ConfigurationLobby,Save,role.Id,role.Career.data["Id"]);
     }
     internal sealed class RandomOption
     {
@@ -76,7 +91,7 @@ internal sealed partial class AdventureModeService
             var check=access.CheckControl();if(!check.IsSuccess)return Result<IDisposable>.Failure(check.Error);
             if(enabled==null||world.randomOption!=null)return Result<IDisposable>.Failure(CoreErrorCode.Conflict,"随机选择入口不可用。");
             var option=world.randomOption=new RandomOption(access,enabled);
-            var lease=new Subscription(()=>{if(world.randomOption==option){world.randomOption=null;world.native?.ClearRandomTiles();}});
+            var lease=new Subscription(()=>{if(world.randomOption==option){world.randomOption=null;}});
             access.OnClose(lease.Dispose);
             return Result<IDisposable>.Success(lease);
         }
@@ -89,17 +104,19 @@ internal sealed partial class AdventureModeService
         {
             var order=OrdinaryFor(player);
             if(order==null||order.CareerPool==null&&order.PartnerPool==null)return true;
-            var catalog=OrdinaryStartCatalog.Read(false);
+            bool peer=host.IsAuthority&&host.HasLocalPlayer&&player!=host.LocalPlayer.Id&&order.Source?.Profile==RandomProfile;
+            var catalog=peer?null:OrdinaryStartCatalog.Read(false);
             string? Pick(StartSlot slot,string[]? roster,string? previous)
             {
                 if(roster==null)return previous;
-                var live=catalog[slot].Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
+                var live=catalog?[slot].Select(o=>o.Id).ToHashSet(StringComparer.Ordinal);
+                bool Present(string id)=>peer?OrdinaryStartCatalog.PeerChoiceExists(slot,id):live!.Contains(id);
                 if(previous!=null)
                 {
-                    if(!live.Contains(previous))throw new InvalidOperationException("已揭晓的选择不可用，请重新选择。");
+                    if(!roster.Contains(previous,StringComparer.Ordinal)||!Present(previous))throw new InvalidOperationException("已揭晓的选择不可用，请重新选择。");
                     return previous;
                 }
-                return RandomOpeningSlot(Save+"/"+RandomOption.Token(order.Selection,slot==StartSlot.Career?0:1),player,slot,roster.Where(live.Contains).Distinct(StringComparer.Ordinal));
+                return RandomOpeningSlot(Save+"/"+RandomOption.Token(order.Selection,slot==StartSlot.Career?0:1),player,slot,roster.Where(Present).Distinct(StringComparer.Ordinal));
             }
             var career=Pick(StartSlot.Career,order.CareerPool,order.Career);
             var familiar=Pick(StartSlot.Familiar,order.PartnerPool,order.Familiar);
@@ -125,17 +142,18 @@ internal sealed partial class NativeModes
     private void ApplyLoadout(RoleTable? role)
     {
         if(role==null||role.SpecialVarMap.ContainsKey(LoadoutApplied)||role.SpecialVarMap.ContainsKey(OrdinaryDeck)||
-            role.SpecialVarMap.ContainsKey(OrdinaryRelics)||!IsRemote&&!ConfirmedWorld)return;
+            role.SpecialVarMap.ContainsKey(OrdinaryRelics)||!IsRemote&&!ConfirmedWorld||
+            role.SpecialVarMap.TryGetValue("Aura.Core.StartReused",out var reused)&&reused=="1")
+        {World.Loadout.Discard();return;}
         var selected=World.TakeLoadout(role);
         if(selected==null)return;
         var table=OrdinaryStartCatalog.Read(false);
-        string[]? Resolve(StartSlot slot,IReadOnlyList<string>? requested)
+        IReadOnlyList<string>? Resolve(StartSlot slot,IReadOnlyList<string>? requested)
         {
             if(requested==null||requested.Count>150)return null;
             var known=table[slot].Select(row=>row.Id).ToHashSet(StringComparer.Ordinal);
-            var valid=requested.Where(known.Contains);
-            var result=(slot==StartSlot.Relics?valid.Distinct(StringComparer.Ordinal):valid).ToArray();
-            return requested.Count>0&&result.Length==0?null:result;
+            var result=OpeningEquipment.Resolve(requested,slot==StartSlot.Relics,known.Contains);
+            return result.Fallback?null:result.Items;
         }
         var cards=Resolve(StartSlot.Deck,selected.Deck)?.Select(id=>new DataConfig(id,DataType.Card)).ToArray();
         var relics=Resolve(StartSlot.Relics,selected.Relics);
@@ -159,84 +177,20 @@ internal sealed partial class NativeModes
         if(NetworkClient.active&&NetworkClient.isConnected&&PlayerManager.Instance!=null)PlayerManager.Instance.CmdSyncRoleTable(role);
     }
 
-    private readonly GameObject?[] randomTiles=new GameObject?[2];
-    private readonly GameObject?[] randomPortraits=new GameObject?[2];
-    internal void ClearRandomTiles()
+    // The host owns both question marks, their private provisional selection and lobby masks.
+    // Only explicit changes create a new host-draw token. ShowCareer also calls ShowDetail
+    // while it populates the list, including a default companion selection.
+    private bool buildingChoices;
+    private void ObserveSelection(ModHookContext call)
     {
-        for(int i=0;i<2;i++)
-        {
-            if(randomTiles[i]!=null)Object.Destroy(randomTiles[i]);
-            if(randomPortraits[i]!=null)Object.Destroy(randomPortraits[i]);
-            randomTiles[i]=randomPortraits[i]=null;
-        }
-    }
-    private void SpecificChoice(ModHookContext call)
-    {
-        if(call.Arguments.Length<2||call.Arguments.Length>2&&call.Arguments[2] is false)return;
-        int i=call.Arguments[1] as string=="职业选择"?0:1;
-        if(World.randomOption?.Selected(i)!=true)return;
-        World.randomOption.Set(i,false);
-        if(randomPortraits[i]!=null)randomPortraits[i]!.SetActive(false);
-        RecheckOwnReady("备战选择已修改。");
-    }
-    private static void Question(Transform target,float fontSize)
-    {
-        var text=new GameObject("RandomMark",typeof(RectTransform),typeof(TextMeshProUGUI));
-        text.layer=target.gameObject.layer;
-        var r=(RectTransform)text.transform;r.SetParent(target,false);
-        r.anchorMin=Vector2.zero;r.anchorMax=Vector2.one;r.offsetMin=r.offsetMax=Vector2.zero;
-        var caption=text.GetComponent<TextMeshProUGUI>();caption.text="?";caption.raycastTarget=false;
-        caption.fontSize=fontSize;caption.alignment=TextAlignmentOptions.Center;caption.color=new Color32(246,224,156,255);
-        var font=target.root.GetComponentInChildren<TMP_Text>(true);
-        if(font!=null&&font.font!=null)caption.font=font.font;
-    }
-    private void InstallRandomOptions(GameEntryUI? entry)
-    {
-        if(entry==null||World.randomOption is not {} option||World.ConfigurationLobby is not {} room||
-           !option.Enabled(room)||RoleTable.Instance?.IsStarted==true)
-        {ClearRandomTiles();return;}
+        if(buildingChoices||call.Arguments.Length<2||call.Arguments[0] is not ShowCareer choice||
+            call.Arguments.Length>2&&call.Arguments[2] is false||World.randomOption is not {} option||
+            World.ConfigurationLobby is not {} room||!option.Enabled(room)||RoleTable.Instance?.IsStarted==true)return;
         var plan=World.Plan(World.HostAccess,room);
-        if(!plan.IsSuccess||!World.OrdinaryMode(plan.Value)){ClearRandomTiles();return;}
-        World.ResumeRandomSelection();
-        for(int n=0;n<2;n++)
-        {
-            int index=n;
-            var page=entry.transform.Find("Window Manager/Windows/"+(n==0?"职业选择":"战备"));
-            var template=page?.Find("Content/Middle/View/Content/Prefab") as RectTransform;
-            if(template==null)continue;
-            if(randomTiles[n]!=null&&randomTiles[n]!.transform.parent==template.parent)continue;
-            var source=template.parent.GetComponentsInChildren<ShowCareer>(true).FirstOrDefault(o=>o.transform!=template&&o.gameObject.activeSelf);
-            if(source==null)continue;
-            var tile=new GameObject("RandomOption",typeof(RectTransform),typeof(Image),typeof(Button));
-            randomTiles[n]=tile;tile.layer=template.gameObject.layer;
-            var rect=(RectTransform)tile.transform;rect.SetParent(template.parent,false);
-            rect.anchorMin=template.anchorMin;rect.anchorMax=template.anchorMax;rect.pivot=template.pivot;rect.sizeDelta=template.sizeDelta;
-            rect.SetSiblingIndex(template.GetSiblingIndex()+1);
-            var icon=tile.GetComponent<Image>();icon.color=Color.black;icon.preserveAspect=true;
-            icon.sprite=source.transform.Find("Image")?.GetComponent<Image>()?.sprite;
-            var back=Object.Instantiate(template.Find("Back").gameObject,rect);back.name="Back";back.SetActive(option.Selected(n));
-            Question(rect,82);
-            var button=tile.GetComponent<Button>();button.targetGraphic=icon;
-            button.onClick.AddListener(()=>
-            {
-                if(World.randomOption!=option||!World.ConfigurationLobby.Equals(room)||!option.Enabled(room))return;
-                option.Set(index,true);RecheckOwnReady("备战选择已修改。");
-                foreach(Transform sibling in rect.parent)
-                    sibling.Find("Back")?.gameObject.SetActive(sibling==rect);
-                var portrait=page!.Find("Content/RoleBack")?.GetComponent<Image>()??page.Find("RoleBack")?.GetComponent<Image>();
-                if(portrait==null)return;
-                if(randomPortraits[index]==null)
-                {
-                    var mask=new GameObject("RandomPortrait",typeof(RectTransform),typeof(Image));mask.layer=portrait.gameObject.layer;
-                    var bounds=(RectTransform)mask.transform;bounds.SetParent(portrait.transform,false);bounds.anchorMin=Vector2.zero;
-                    bounds.anchorMax=Vector2.one;bounds.offsetMax=bounds.offsetMin=Vector2.zero;
-                    var image=mask.GetComponent<Image>();image.sprite=portrait.sprite;image.color=Color.black;image.raycastTarget=false;
-                    Question(bounds,160);randomPortraits[index]=mask;
-                }
-                randomPortraits[index]!.SetActive(true);
-            });
-            template.GetComponentInParent<AnimatedLayout>()?.LayoutChildren(0f);
-            template.GetComponentInParent<HorizontalScrollSnapController>()?.RefreshLayout();
-        }
+        if(!plan.IsSuccess||!World.OrdinaryMode(plan.Value))return;
+        int slot=(call.Arguments[1] as string) switch{"职业选择"=>0,"战备"=>1,_=>-1};
+        if(slot<0||option.Selected(slot)==choice.IsRandom)return;
+        option.Set(slot,choice.IsRandom);
+        RecheckOwnReady("备战选择已修改。");
     }
 }

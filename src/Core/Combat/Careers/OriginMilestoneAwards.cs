@@ -152,7 +152,7 @@ internal sealed partial class CareerRuleService
         if (!role.VarsMap.TryGetValue(spec.Attribute, out var value)) return null;
         bool marked = role.ExtraordinaryBlessings.Contains(spec.Blessing);
         if (value < spec.Minimum && !marked) return null;
-        var native = GameConfigManager.Instance?.GetTable(DataType.Bless)?.GetOneById(spec.Blessing);
+        var native = GameConfigManager.Instance?.AllowedRow(DataType.Bless,spec.Blessing);
         if (native == null || native.TryGetValue("OwnScript", out var sideEffect) && !string.IsNullOrWhiteSpace(sideEffect))
             throw new InvalidOperationException("本源祝福缺少原生行或带有未声明的领取脚本　" + spec.Blessing);
         var existing = OriginalBlessings(role, spec.Blessing);

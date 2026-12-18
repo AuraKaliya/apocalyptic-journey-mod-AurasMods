@@ -31,7 +31,7 @@ internal sealed partial class NativeModes
             prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginDelete)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndDelete)));
         patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"RefreshBeforeSaveCache"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginMenuRefresh)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndMenuRefresh)));
         patches.Patch(AccessTools.Method(typeof(ModeChoiceUI),"TryGetCachedSave"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeginMenuRead)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(EndMenuRead)));
-        patches.Patch(AccessTools.Method(typeof(GameSaveManager),"LoadAll"),prefix:new HarmonyMethod(typeof(NativeModes),nameof(ReadMenuFiles)),postfix:new HarmonyMethod(typeof(NativeModes),nameof(DeletionCandidates)));
+        patches.Patch(AccessTools.Method(typeof(GameSaveManager),"LoadAll",Type.EmptyTypes),prefix:new HarmonyMethod(typeof(NativeModes),nameof(ReadMenuFiles)),postfix:new HarmonyMethod(typeof(NativeModes),nameof(DeletionCandidates)));
     }
     private static bool ConfirmNativeReplacement(ModeChoiceUI __instance,string __0)
     {
@@ -92,7 +92,7 @@ internal sealed partial class NativeModes
     {
         if(menuReadMode==null)return true;
         var saves=new List<SaveInfo>();
-        if(Directory.Exists(SaveInfo.SavePath))foreach(var path in Directory.EnumerateFiles(SaveInfo.SavePath,"*.sav"))
+        foreach(var path in SaveFileStorage.GetSavePaths(SaveInfo.SavePath))
         {
             var name=Path.GetFileNameWithoutExtension(path);
             var save=ReadPhysical(name);
@@ -104,8 +104,9 @@ internal sealed partial class NativeModes
     private static SaveInfo? ReadPhysical(string name)
     {
         try{return SaveInfo.Load(name);}
-        catch(Exception e) when(e is IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or System.Security.Cryptography.CryptographicException or FormatException or ArgumentException){return null;}
+        catch(Exception e) when(e is SaveCorruptedException or IOException or UnauthorizedAccessException or Newtonsoft.Json.JsonException or System.Security.Cryptography.CryptographicException or FormatException or ArgumentException){return null;}
     }
+    internal static bool Occupied(string path)=>File.Exists(path)||File.Exists(SaveFileStorage.BackupPath(path));
     private static bool OriginalName(string? name,string prefix)
     {
         if(name==null||name.Length<=prefix.Length||!name.StartsWith(prefix,StringComparison.Ordinal))return false;
@@ -122,10 +123,10 @@ internal sealed partial class NativeModes
         var created=GameEntryUI.selectedSave;
         if(host.IsRemote||created==null||!ReferenceEquals(created,GameSaveManager.GetNowSave())||!OriginalName(created.Name,__0))return;
         // The game assigns a random five-digit filename before deleting the old slot. Keep the new identity distinct even on a collision.
-        if(!File.Exists(Path.Combine(SaveInfo.SavePath,created.Name+".sav")))return;
+        if(!Occupied(Path.Combine(SaveInfo.SavePath,created.Name+".sav")))return;
         long suffix=DateTime.UtcNow.Ticks;
         do{created.Name=__0+(suffix++).ToString(System.Globalization.CultureInfo.InvariantCulture);}
-        while(File.Exists(Path.Combine(SaveInfo.SavePath,created.Name+".sav")));
+        while(Occupied(Path.Combine(SaveInfo.SavePath,created.Name+".sav")));
     }
     private static void EndDelete(string? __state)=>menuReadMode=__state;
     // Each call to the game's Saves getter deserializes new objects. Filter the list the native delete actually consumes.
@@ -215,8 +216,7 @@ internal sealed partial class NativeModes
     private static Dictionary<string,List<MenuSave>> ScanMenuSlots(IEnumerable<string> ids,IReadOnlyList<ModePlan> plans,RefreshReads? reads=null)
     {
         var slots=ids.Distinct(StringComparer.Ordinal).ToDictionary(id=>id,_=>new List<MenuSave>(),StringComparer.Ordinal);
-        if(!Directory.Exists(SaveInfo.SavePath))return slots;
-        foreach(string path in Directory.EnumerateFiles(SaveInfo.SavePath,"*.sav"))
+        foreach(string path in SaveFileStorage.GetSavePaths(SaveInfo.SavePath))
         {
             var name=Path.GetFileNameWithoutExtension(path);
             var save=reads!=null&&reads.Files.TryGetValue(name,out var initial)?initial:ReadPhysical(name);

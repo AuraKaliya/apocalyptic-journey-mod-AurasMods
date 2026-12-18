@@ -111,7 +111,7 @@ namespace Aura.Gui.Editor
                 {
                     var choices=page==3?
                         new[]{("数据记录","Settings-records"),("文件日志","Settings-logs"),("引擎日志","Settings-engine"),("创作素材","MaterialOverview")}:
-                        new[]{("角色总览","RoleOverview"),("角色选择","RoleSelection"),("素材预览","MaterialPreview")};
+                        WindowSamples;
                     string name=choices[sampleIndex].Item2;
                     for(int i=0;i<choices.Length;i++)
                     {
@@ -122,7 +122,7 @@ namespace Aura.Gui.Editor
                     var board=Box(content,"WindowSample",160,0,1430,804);
                     var wall=Pic(board,"Plate",null,new Color32(14,12,38,255));
                     Anchor(wall,0,0,1,1);
-                    if(Exists(name))
+                    if(OpeningSample(name)||Exists(name))
                     {
                         var reference=Box(board,"DesignCanvas",0,0,1920,1080);
                         reference.localScale=Vector3.one*(804f/1080);

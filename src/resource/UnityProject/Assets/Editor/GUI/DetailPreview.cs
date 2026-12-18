@@ -10,7 +10,7 @@ namespace Aura.Gui.Editor
 {
     public static partial class CoreCommonBuilder
     {
-        static void CheckDetails(Camera camera,Canvas canvas,string sample,RectTransform root,Dictionary<string,RectTransform> views)
+        static void CheckDetails(Camera camera,Canvas canvas,string sample,RectTransform root,Dictionary<string,RectTransform> views,bool compact=false)
         {
             void Require(bool pass,string message)
             {
@@ -27,6 +27,7 @@ namespace Aura.Gui.Editor
                 float Top(RectTransform r)=>root.InverseTransformPoint(r.TransformPoint(r.rect.max)).y;
                 Require(Bottom(header)>=Top(body)-1,"header overlapped body");
                 if(panels.Length==3)Require(Bottom(body)>=Top(panels[2])-1,"footer overlapped body");
+                if(OpeningSample(sample))VerifyOpeningSheet(sample,body,views,Require);
                 foreach(var panes in root.GetComponentsInChildren<DetailPanes>())
                 {
                     var left=(RectTransform)panes.transform.GetChild(0);
@@ -82,6 +83,7 @@ namespace Aura.Gui.Editor
             }
             foreach(var pixels in new[]{new Vector2Int(1920,1080),new Vector2Int(1280,720),new Vector2Int(2520,1080)})
             {
+                if(sample=="CustomStartCards"&&Aura.Core.Api.GUI.InventoryCell.Compact(pixels.x,pixels.y)!=compact)continue;
                 float scale=Mathf.Sqrt((pixels.x/1920f)*(pixels.y/1080f));
                 canvas.scaleFactor=scale;
                 root.sizeDelta=new Vector2(pixels.x,pixels.y)/scale-Vector2.one*28;

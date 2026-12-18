@@ -35,7 +35,7 @@ namespace Aura.Core.Adventure.Modes
             return new OpeningBaseline{Career=role.Career?.data["Id"]??"",NativeState=NativeDigest(role,excludedBlessing,operation),Chosen=chosen.ToArray(),
                 Extraordinary=role.ExtraordinaryBlessings.ToArray(),
                 OriginValues=Names.Select(n=>role.VarsMap[n]).ToArray(),
-                Caps=Names.Select(n=>chosen.Count>0&&n==chosen[0]?role.MainVarUpperBound:chosen.Contains(n)?role.SecondaryVarUpperBound:role.OtherVarUpperBound).ToArray(),
+                Caps=Names.Select(n=>role.GetVarUpperBound(n)).ToArray(),
                 Deck=role.cardList.Select(OpeningAsset.Read).ToArray(),Reserve=role.UnCardList.Select(OpeningAsset.Read).ToArray(),
                 Enchantments=new SortedDictionary<string,OpeningAsset>(role.enchasedDict.ToDictionary(p=>p.Key,p=>OpeningAsset.Read(p.Value)),StringComparer.Ordinal),
                 Blessings=role.blessingConfigs.Select(OpeningAsset.Read).ToArray()};
@@ -130,7 +130,7 @@ namespace Aura.Core.Adventure.Modes
         {
             var game=Singleton<GameConfigManager>.Instance;
             var profile=Singleton<GameRuntimeData>.Instance;
-            var allowed=game.GetTable(DataType.CardPack).Getlines().Where(row=>row.TryGetValue("Id",out var id)&&
+            var allowed=game.AllowedRows(DataType.CardPack).Where(row=>row.TryGetValue("Id",out var id)&&
                 !string.IsNullOrWhiteSpace(id)&&!id.StartsWith("*",StringComparison.Ordinal)&&(id!="cardpack_13"||GameConfigManager.ShouldEnableOnlineCardPack())&&
                 (submitted!=null||!profile.IsLocked(id))).Select(row=>row["Id"]).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             IEnumerable<string> selected=submitted??profile.UseCardPack.ToArray();

@@ -92,10 +92,10 @@ namespace Aura.Core.Combat.Careers
             ModHookRegistry.AddAfter("BuffBarUI.AddBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffBarUI.RemoveBuff",BuffBarChanged);
             ModHookRegistry.AddAfter("BuffItemConfig.set_Level",BuffLevelChanged);
-            ModHookRegistry.AddAfter("FightUI.CreateCardItemInternal",GeneratedCardInHand);
+            ModHookRegistry.AddAfter("FightUI.CreateCardItemInternal",NativeHandChanged);
             ModHookRegistry.AddAfter("CardItem.InternalThrow",NativeHandChanged);
             ModHookRegistry.AddAfter("CardItem.InternalBurning",NativeHandChanged);
-            AttachRoundEnds();AttachPhysicalTags();
+            AttachRoundEnds();cards.CaptureTagUse=CaptureTagUse;
             AttachHolderRounds();
             AttachMilestones();
             AttachDifficulties();
@@ -272,9 +272,9 @@ namespace Aura.Core.Combat.Careers
             finally{window.Closed=true;EndMediaSkill(observed,returned);}
         }
         private void ActionBegan(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
-        {if(owner.Equals(scopes.LocalPlayer)){ObserveHand(battle,false,true);ReserveHandMark(battle,play,physical);}Action(battle,owner,definition,debit,tags,CareerMoment.ActionStarted);}
+        {if(owner.Equals(scopes.LocalPlayer))ObserveHand(battle,false,true);Action(battle,owner,definition,debit,tags,CareerMoment.ActionStarted);}
         private void ActionResolved(ScopeRef battle,OwnerRef owner,string play,string physical,string definition,int debit,IReadOnlyCollection<string> tags)
-        {ResolvePaidActions(battle,owner,play,physical);ConsumeHandMark(battle,play,physical);}
+        {ResolvePaidActions(battle,owner,play,physical);}
         private void Action(ScopeRef battle,OwnerRef owner,string definition,int debit,IReadOnlyCollection<string> tags,CareerMoment moment)
         {if(owner.Equals(scopes.LocalPlayer))foreach(var a in active.Values.ToArray())if(!a.Battle.HasValue||a.Battle.Value.Equals(battle))Send(a,moment,definition,null,debit,tags);}
         private bool NeedsPlayerInput(ScopeRef battle)=>SettlementPending()||choiceRouter.HasBattleInput(battle)||
@@ -372,7 +372,7 @@ namespace Aura.Core.Combat.Careers
             if(ReferenceEquals(CareerScriptBridge.Current,this))CareerScriptBridge.Current=null;
             cards.CareerPrices=null;
             cyclingBuffs.Clear();
-            cards.CareerPhysicalTags=null;
+            cards.CareerPhysicalTags=null;cards.CaptureTagUse=null;
             if(boardEffects!=null)boardEffects.RecordOutcome-=OnSettledBuff;
             waitingForHand.Clear();
             ClosePartyCards();BoardsChanged=null;dirtyBoards.Clear();

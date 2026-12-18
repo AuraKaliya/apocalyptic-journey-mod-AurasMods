@@ -77,6 +77,13 @@ namespace Aura.Gui.Editor
             RectTransform Tree(string file,Transform parent)
             {
                 sample=ReadModel(file,out var model);
+                const string start="ModuleTitle/gameplay/start";
+                if(file=="SettingsFields"&&sample.TryGetValue(start,out var caption)&&!sample.ContainsKey(start+"/Hint"))
+                {
+                    var hint=new StudioPart{Key=start+"/Hint",Kind="Text",Resource="settings.hint",Text=" ",Enabled=true,Children=Array.Empty<StudioPart>()};
+                    caption.Children=caption.Children.Append(hint).ToArray();
+                    sample.Add(hint.Key,hint);
+                }
                 PrepareExamples(file,sample,illustration);
                 if(file=="RoleOverview"&&!currentOriginal)
                 {
@@ -103,14 +110,14 @@ namespace Aura.Gui.Editor
                 foreach(var field in go.GetComponentsInChildren<TMP_InputField>(true))UnityEngine.Object.DestroyImmediate(field);
                 foreach(var label in go.GetComponentsInChildren<TMP_Text>(true))UnityEngine.Object.DestroyImmediate(label);
             }
-            void Skin(GameObject go,Transform parent)
+            void Skin(GameObject go,Transform parent,bool nativeGuide=true)
             {
                 PreviewText(go,pageAssets,font,library);
                 RemoveHostText(go);
                 go.transform.SetParent(parent,false);
                 Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)go.transform);
-                ApplyGuide(go,pageAssets);
+                if(nativeGuide)ApplyGuide(go,pageAssets);
             }
 
             void DrawDirectory(Transform slot)
@@ -322,6 +329,16 @@ namespace Aura.Gui.Editor
             }
             void RefreshNumbers()
             {
+                const string key="ModuleTitle/gameplay/start/Hint";
+                if(nodes.TryGetValue(key,out var status))
+                {
+                    bool active=switches[ModuleToggle("gameplay/start")];
+                    var applied=settingsOpening?.Applied;
+                    string summary=applied==null?(active?"尚无生效方案，下次使用游戏默认":""):
+                        (active?"":"已设为")+(applied.PerRole?"按角色配置":"全局配置");
+                    Caption(key,summary);
+                    status.gameObject.SetActive(summary.Length!=0);
+                }
                 foreach(var id in new[]{"records/data","system/logs"})
                 {
                     if(!sample.ContainsKey("Actions/"+id))continue;

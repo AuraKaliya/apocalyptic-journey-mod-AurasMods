@@ -43,7 +43,7 @@ namespace Aura.Core.Combat.Cards
         }
         private static FightUI? UI=>UIManager.Instance==null?null:UIManager.Instance.GetUI<FightUI>("FightUI");
         private static string Definition(DataConfig data)=>data.data.TryGetValue("Id",out var id)?id:"";
-        private string Identity(DataConfig data)
+        internal string Identity(DataConfig data)
         {
             if(identities.TryGetValue(data,out var id))return id;
             id=data.InstanceID;
@@ -116,10 +116,7 @@ namespace Aura.Core.Combat.Cards
                 if(data==null)return;string id=physical??(item!=null?ControlId(item):Identity(data));if(seen.ContainsKey(id))return;
                 if(!string.IsNullOrEmpty(data.InstanceID) && origins.TryGetValue(data.InstanceID,out var original) &&
                     ReferenceEquals(original,data))provenOrigins[id]=data.InstanceID;
-                IEnumerable<string> tags=item!=null?item.Tags:deck.CardTags.TryGetValue(data,out var active)?active:Array.Empty<string>();
-                if(item==null&&world.CareerPhysicalTags!=null)tags=tags.Concat(world.CareerPhysicalTags(id)).Distinct(StringComparer.Ordinal);
-                if(item==null&&world.ProjectModeTags!=null)tags=world.ProjectModeTags(id,tags);
-                if(item==null && hasProperties)tags=MergeTags(id,new HashSet<string>(tags,StringComparer.Ordinal));
+                var tags=EffectiveTagSet(id,data,item);
                 var multiple=fp.Status.dynamicVariables.TryGetValue("CardCost",out var cost)?cost:1f;
                 bool usable=(!data.Vars.TryGetValue("Usable",out var u)||u!="0") && !tags.Contains("Unusable") &&
                     (item==null || item is CommonCardItem && !item.hasUse && item.status!=null && item.status.state!=IStatusManager.State.Dead && item.status.state!=IStatusManager.State.NoAction);
@@ -142,7 +139,7 @@ namespace Aura.Core.Combat.Cards
             BindRoster(board,seen,(data,id)=>Add(data,CardZone.BetweenZones,-1,physical:id));
             return board;
         }
-        public bool CanGenerate(string id)=>!string.IsNullOrWhiteSpace(id) && Singleton<GameConfigManager>.Instance.GetTable(DataType.Card)?.GetOneById(id)!=null;
+        public bool CanGenerate(string id)=>!string.IsNullOrWhiteSpace(id) && Singleton<GameConfigManager>.Instance.AllowedRow(DataType.Card,id)!=null;
         internal void BurnPileCard(string physical,string owner)
         {
             if(!known.TryGetValue(physical,out var original))throw new InvalidOperationException("The original physical card is unavailable.");

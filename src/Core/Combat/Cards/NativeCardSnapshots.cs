@@ -19,6 +19,7 @@ namespace Aura.Core.Combat.Cards
         internal readonly string SourceInstance;
         internal string Origin="";
         internal readonly string[] Tags;
+        internal string[] Once=Array.Empty<string>();
         internal readonly DataConfig State;
         internal readonly DataConfig? Enchant;
         internal readonly ScopeRef? Battle;
@@ -120,7 +121,11 @@ namespace Aura.Core.Combat.Cards
                     }
                 }
                 // Only this new DataConfig belongs to us. Preserve the effective snapshot for native pile readers.
-                RegisterNativeTags(copy,state.Tags);
+                // An expiring award is reattached to the new physical identity by its owner.
+                // Putting it into the native set as well would make the temporary copy permanent.
+                var persistent=state.Tags.Except(state.Once,StringComparer.Ordinal).ToArray();
+                copy.Vars=PhysicalTagView.ForDisplay(copy.Vars,persistent);
+                RegisterNativeTags(copy,persistent);
                 string physical;
                 try{physical=Identity(copy);}
                 catch(Exception error)
@@ -130,7 +135,7 @@ namespace Aura.Core.Combat.Cards
                     Diag.For(world.Log,"combat.card-materialize-failed")?.Write(("definition",state.Definition),("reason",error.GetBaseException()));
                     return null;
                 }
-                prepared[physical]=new PreparedCard{Data=copy,Origin=state.Origin,Definition=state.Definition,Tags=state.Tags.ToArray(),Battle=state.Battle.Value,Enchant=enchant,EnchantKey=enchant==null?null:enchantKey};
+                prepared[physical]=new PreparedCard{Data=copy,Origin=state.Origin,Definition=state.Definition,Tags=persistent,Battle=state.Battle.Value,Enchant=enchant,EnchantKey=enchant==null?null:enchantKey};
                 Diag.For(world.Log,"combat.card-snapshot-materialized")?.Write(("source",state.SourceInstance),("definition",state.Definition),
                     ("instance",physical),("enchant",enchant!=null),("battle",state.Battle.Value.InstanceId));
                 return physical;
@@ -266,29 +271,18 @@ namespace Aura.Core.Combat.Cards
             }
         }
 
+        // A live control already includes every layer through CardItem.Tags. For a pile or a
+        // pending copy, apply those same layers once. Never union the old snapshot over removals.
         private HashSet<string> EffectiveTagSet(string physical,DataConfig data,CardItem? item)
         {
-            HashSet<string> tags;
+            if(item!=null)return item.Tags;
             var deck=FightCardManager.Instance;
-            if(deck!=null && deck.CardTags.TryGetValue(data,out var native) && native!=null)
-                tags=new HashSet<string>(native,StringComparer.Ordinal);
-            else tags=NativeTags(data);
-            if(item!=null)tags.UnionWith(item.Tags);
-            if(world.CareerPhysicalTags!=null)
-            {
-                var career=world.CareerPhysicalTags(physical);
-                if(career!=null)tags.UnionWith(career);
-            }
-            // Mirror the ordinary board read for a physical card without a control: projected and contributed tags
-            // are part of its effective set there as well.
-            if(item==null && world.ProjectModeTags!=null)
-            {
-                var projected=world.ProjectModeTags(physical,tags);
-                if(projected!=null)tags=new HashSet<string>(projected,StringComparer.Ordinal);
-            }
-            if(item==null && hasProperties)tags=new HashSet<string>(MergeTags(physical,tags),StringComparer.Ordinal);
-            if(prepared.TryGetValue(physical,out var card))tags.UnionWith(card.Tags);
-            return tags;
+            HashSet<string> source;
+            if(deck!=null&&deck.CardTags.TryGetValue(data,out var native)&&native!=null)source=native;
+            else if(prepared.TryGetValue(physical,out var copy)&&ReferenceEquals(copy.Data,data))
+                source=new HashSet<string>(copy.Tags,StringComparer.Ordinal);
+            else source=NativeTags(data);
+            return ProjectTags(physical,source,null);
         }
 
         // The definition's own tag source (Vars Tag and SpecialTag), the same split the native card manager uses
@@ -296,7 +290,7 @@ namespace Aura.Core.Combat.Cards
         private static HashSet<string> NativeTags(DataConfig data)
         {
             var tags=new HashSet<string>(StringComparer.Ordinal);
-            AddTagText(tags,data.Vars.TryGetValue("Tag",out var raw)?raw:null);
+            AddTagText(tags,data.Vars.TryGetValue("Tag",out var raw)?raw:data.data.GetValueOrDefault("Tag",""));
             AddTagText(tags,data.Vars.TryGetValue("SpecialTag",out var special)?special:null);
             return tags;
         }

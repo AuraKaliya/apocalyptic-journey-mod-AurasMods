@@ -32,6 +32,7 @@ namespace Aura.Core.Content.Catalog
         };
         private static GameContentBoundary? current;
         private static HashSet<string>? gameIds;
+        internal static bool IsGameDefinition(string id)=>gameIds?.Contains(id)==true;
         private readonly GameConfigManager game = Singleton<GameConfigManager>.Instance;
         private readonly Action<string> log;
         private readonly Action changed;
@@ -49,7 +50,10 @@ namespace Aura.Core.Content.Catalog
             current = this;
             // The game's registry clears on the next load. Static callbacks consult only the current runtime.
             ModHookRegistry.AddAfter("GameConfigManager.PreCompileScripts",AfterCompile);
-            ModHookRegistry.AddBefore("GameConfigManager.ResolveKeywordDescriptionPlaceholder",RememberNativePreview);
+            // A card can have numeric placeholders only on its reverse. The native placeholder
+            // callback is then never called, but the host still prepares its keyword preview.
+            previewHook.Patch(AccessTools.Method(typeof(GameConfigManager),"CreateKeywordPreviewDataConfig",
+                new[]{typeof(IDictionary<string,string>)}),postfix:new HarmonyMethod(typeof(GameContentBoundary),nameof(RememberNativePreview)));
             ModHookRegistry.AddAfter("GameRuntimeData.Init",AvailabilityChanged);
             ModHookRegistry.AddAfter("DictItem.Init",Bound);
             ModHookRegistry.AddAfter("DictionaryShowItem.Init",Bound);
@@ -94,12 +98,14 @@ namespace Aura.Core.Content.Catalog
                 }
             // AddNativeIds runs before installing mods on the first load. A later Init can retain old table rows.
             gameIds ??= new HashSet<string>(game.NativeIds,StringComparer.Ordinal);
+            var dlc=game.Dlc??throw new InvalidOperationException("Native entitlement data is not ready.");
             foreach (var table in Tables)
             {
                 var raw = game.GetTable(table.Table);
                 if (raw?.dataDic == null) continue;
                 foreach (var row in raw.dataDic)
                 {
+                    if(!HostContentAccess.Allows(dlc,row.Key,row.Value))continue;
                     bool knownPackage = sources.TryGetValue((table.Kind,row.Key),out var provider);
                     bool knownGame = !knownPackage && gameIds.Contains(row.Key);
                     var source = knownPackage && provider != null ? ContentSource.Package : knownGame ? ContentSource.Game : ContentSource.Unknown;
@@ -114,7 +120,7 @@ namespace Aura.Core.Content.Catalog
         {
             var spec = Tables.FirstOrDefault(t=>t.Kind == kind);
             if (spec.Folder == null) return false;
-            var row = game.GetTable(spec.Table)?.GetOneById(id);
+            var row = game.AllowedRow(spec.Table,id);
             return row != null && game.DataConfigCache.TryGetValue(id,out var cache) && cache.Type == spec.Table &&
                 !cache.isCompiling && cache.data.Count == row.Count && row.All(x=>cache.data.TryGetValue(x.Key,out var value) && value == x.Value);
         }
@@ -128,7 +134,7 @@ namespace Aura.Core.Content.Catalog
             var candidates=new List<Dictionary<string,string>>();
             if(table!=null&&Singleton<GameRuntimeData>.Instance?.UseCardPack!=null)
                 foreach(string id in ids)
-                    if(!historicalCards.Contains(id)&&table.GetOneById(id) is {} row)candidates.Add(row);
+                    if(!historicalCards.Contains(id)&&game.AllowedRow(DataType.Card,id) is {} row)candidates.Add(row);
             var accepted=new HashSet<string>(StringComparer.Ordinal);
             if(candidates.Count!=0)
                 foreach(var row in game.CardPackCheck(candidates))
@@ -137,7 +143,7 @@ namespace Aura.Core.Content.Catalog
         }
         internal (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields,HashSet<string>? eligible)
         {
-            if (kind == ContentKind.Card && historicalCards.Contains(id)) return (false,false);
+            if (!HostContentAccess.Allows(game.Dlc,id,fields)||kind == ContentKind.Card && historicalCards.Contains(id)) return (false,false);
             var profile = Singleton<GameRuntimeData>.Instance;
             if (profile?.UnLockDataConfigs == null) return (null,null);
             bool visible = !profile.IsLocked(id);
@@ -145,7 +151,7 @@ namespace Aura.Core.Content.Catalog
             bool rarity = fields.TryGetValue("Rarity",out var r) && (r == "1" || r == "2" || r == "3" || r == "4");
             if (!visible || !rarity || !fields.TryGetValue("Type",out var t) || t == "诅咒") return (visible,false);
             if(eligible!=null)return (visible,eligible.Contains(id));
-            var row = game.GetTable(DataType.Card)?.GetOneById(id);
+            var row = game.AllowedRow(DataType.Card,id);
             return (visible,row != null && game.CardPackCheck(new List<Dictionary<string,string>> { row }).Count != 0);
         }
 
@@ -153,6 +159,8 @@ namespace Aura.Core.Content.Catalog
             IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)
         {
             var spec = Tables.FirstOrDefault(t=>t.Kind == kind);
+            if(after!=null&&!HostContentAccess.Allows(game.Dlc,id,after))
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Unavailable native content.");
             var table = spec.Folder == null ? null : game.GetTable(spec.Table);
             if (table == null) return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Native table is unavailable: " + kind);
             table.dataDic.TryGetValue(id,out var oldRow);
@@ -313,14 +321,22 @@ namespace Aura.Core.Content.Catalog
         private readonly Dictionary<(string,string),string> savedKeyword = new Dictionary<(string,string),string>();
         private readonly Dictionary<string,(string? Script,IDictionary<string,string> Values)> keywordPreviews =
             new Dictionary<string,(string?,IDictionary<string,string>)>(StringComparer.Ordinal);
-        // The native resolver receives the real, already initialized preview. Capture its values once per card.
-        private static void RememberNativePreview(ModHookContext context)
+        private const string PreviewPatch="Aura.Core.Content.KeywordPreview";
+        private readonly Harmony previewHook=new(PreviewPatch);
+        private static void RememberNativePreview(DataConfig? __result,IDictionary<string,string> __0)
         {
             var boundary=current;
-            if (boundary==null || context.Arguments.Length==0 || !(context.Arguments[0] is DataConfig preview) ||
-                !preview.data.TryGetValue("Id",out var id) || boundary.keywordPreviews.ContainsKey(id)) return;
-            boundary.keywordPreviews[id]=(preview.data.TryGetValue("InitScript",out var script)?script:null,
-                new Dictionary<string,string>(preview.Vars,StringComparer.Ordinal));
+            if(boundary==null||__0==null||!__0.TryGetValue("Id",out var id)||string.IsNullOrEmpty(id))return;
+            if(__result?.Vars==null){boundary.keywordPreviews.Remove(id);return;}
+            boundary.keywordPreviews[id]=(__0.TryGetValue("InitScript",out var script)?script:null,
+                new Dictionary<string,string>(__result.Vars,StringComparer.Ordinal));
+        }
+        internal static IDictionary<string,string>? PreviewValues(GameConfigManager host,string id,string? script)
+        {
+            var boundary=current;
+            if(boundary==null||!ReferenceEquals(boundary.game,host)||!boundary.keywordPreviews.TryGetValue(id,out var preview)||
+                preview.Script!=script||!HostContentAccess.Allows(host.Dlc,id))return null;
+            return preview.Values;
         }
         private static readonly Regex OptionalKeywordValue=new Regex(@"\(\{.*?\}\)");
         private static readonly Regex KeywordValue=new Regex(@"\{(.*?)\}");
@@ -380,6 +396,13 @@ namespace Aura.Core.Content.Catalog
             candidates.RemoveAll(row => row.TryGetValue("Id", out var id) && owner.historicalCards.Contains(id));
         }
         private static void AvailabilityChanged(ModHookContext context) => current?.changed();
-        public void Close() { if (ReferenceEquals(current,this)) current=null; packFilter?.UnpatchAll("Aura.Core.Workshop.CardAdmission"); views.Close(); }
+        public void Close()
+        {
+            if(ReferenceEquals(current,this))current=null;
+            previewHook.UnpatchAll(PreviewPatch);
+            keywordPreviews.Clear();
+            packFilter?.UnpatchAll("Aura.Core.Workshop.CardAdmission");
+            views.Close();
+        }
     }
 }

@@ -224,7 +224,7 @@ internal sealed partial class CompanionProjectionService
         bool SameSource(RoleDeckCard card)
         {
             try{return InstalledCard(card.Id)==card.Source&&(card.Attachment.Length==0||
-                GameConfigManager.Instance.GetOne(DataType.EnchTag,card.Attachment) is {} ench&&RowHash(ench)==card.AttachmentSource);}
+                GameConfigManager.Instance.AllowedRow(DataType.EnchTag,card.Attachment) is {} ench&&RowHash(ench)==card.AttachmentSource);}
             catch{return false;}
         }
         void Invoke(RoleDeckCard card,IEnumerable<RoleEffect> commands,bool played=false,RoleProgramFrame? accepted=null,int paid=0)

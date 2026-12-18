@@ -185,7 +185,7 @@ internal sealed partial class UnityViewHost
             var rect=(RectTransform)frame.transform;
             rect.anchorMin=rect.anchorMax=rect.pivot=Vector2.one*.5f;
             rect.sizeDelta=new Vector2(1920,1080);rect.anchoredPosition=Vector2.zero;
-            widget.Object.AddComponent<MarketFit>().Bind(rect,artwork);
+            widget.Object.AddComponent<MarketFit>().Bind(rect,this);
             var content=Node("Content",rect);Stretch(content);main=content.AddComponent<CanvasGroup>();board=content.transform;
             Tile(board,"BackGround",0,0,1920,1080,Pic(source,"BackGround"),Ink);
             Tile(board,"Merchant",0,0,1920,1080,Pic(source,"Content/Charactor"),Color.clear);
@@ -235,7 +235,11 @@ internal sealed partial class UnityViewHost
             confirm=new Control(this,dialog.transform,"Confirm",984,570,179,80);
         }
 
-        public void Dispose()=>artwork.Dispose();
+        public void Dispose()
+        {
+            foreach(var slot in stock)slot?.Release();
+            artwork.Dispose();
+        }
         internal void Bind(MarketPage next)=>artwork.Rebind(()=>BindPage(next));
         private void BindPage(MarketPage next)
         {
@@ -281,7 +285,7 @@ internal sealed partial class UnityViewHost
                 detailScroll.StopMovement();
             }
             inspected=slot;
-            Show(detailIcon,Art(lot?.Icon??""));
+            Show(detailIcon,slot?.Icon);
             detailName.text=lot?.Name??"";detailLocation.text=lot?.Location??"";
             detailText.text=lot?.Description??"";
         }

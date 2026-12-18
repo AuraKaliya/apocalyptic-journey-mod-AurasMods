@@ -1,0 +1,191 @@
+{
+  "parts": [
+    {
+      "id": "DeckPaper",
+      "file": "Deck/DeckPaper.png",
+      "mode": "Simple",
+      "width": 392,
+      "height": 592,
+      "design": [
+        196,
+        296
+      ],
+      "border": [],
+      "sha256": "23a0e15f8c7c008ef272d0019e720a5c98a14b7b8d9387c215b26f82dd59c206"
+    },
+    {
+      "id": "DeckCopper",
+      "file": "Deck/DeckCopper.png",
+      "mode": "Simple",
+      "width": 392,
+      "height": 592,
+      "design": [
+        196,
+        296
+      ],
+      "border": [],
+      "sha256": "fbc14c0a747700acca950d1a366868b82420623c9c817a682c3e29fa930847bd"
+    },
+    {
+      "id": "DeckSmallCopper",
+      "file": "Deck/DeckSmallCopper.png",
+      "mode": "Simple",
+      "width": 212,
+      "height": 260,
+      "design": [
+        106,
+        130
+      ],
+      "border": [],
+      "sha256": "62534d2e24cd7596eee8e7c525976e25549fe36af57ef298632577286cd669e0"
+    },
+    {
+      "id": "DeckGold",
+      "file": "Deck/DeckGold.png",
+      "mode": "Simple",
+      "width": 392,
+      "height": 592,
+      "design": [
+        196,
+        296
+      ],
+      "border": [],
+      "sha256": "49f666ca749b467cddf850d2e939115280de613a41f30c52b5ebde169b869c03"
+    },
+    {
+      "id": "DeckSmallGold",
+      "file": "Deck/DeckSmallGold.png",
+      "mode": "Simple",
+      "width": 212,
+      "height": 260,
+      "design": [
+        106,
+        130
+      ],
+      "border": [],
+      "sha256": "ebade56d5776e6e540fa72b11b4c9e6326e41f2008f251649290cb58eace4b56"
+    },
+    {
+      "id": "DeckPrism",
+      "file": "Deck/DeckPrism.png",
+      "mode": "Simple",
+      "width": 392,
+      "height": 592,
+      "design": [
+        196,
+        296
+      ],
+      "border": [],
+      "sha256": "46fbe0e756297cd77fe91e31308673b126857efeb3e4976bbcea827ba5407612"
+    },
+    {
+      "id": "DeckSmallPrism",
+      "file": "Deck/DeckSmallPrism.png",
+      "mode": "Simple",
+      "width": 212,
+      "height": 260,
+      "design": [
+        106,
+        130
+      ],
+      "border": [],
+      "sha256": "8bdac6a0f4fe3e84edbb182f20a91ed4f255a44197c202e8d2ab26c71d4a9318"
+    },
+    {
+      "id": "DeckSilver",
+      "file": "Deck/DeckSilver.png",
+      "mode": "Simple",
+      "width": 392,
+      "height": 592,
+      "design": [
+        196,
+        296
+      ],
+      "border": [],
+      "sha256": "bc7c69056e93cdedc1e723c083ccc7f18071a3210462644005c9c467cd61318c"
+    },
+    {
+      "id": "DeckSmallSilver",
+      "file": "Deck/DeckSmallSilver.png",
+      "mode": "Simple",
+      "width": 212,
+      "height": 260,
+      "design": [
+        106,
+        130
+      ],
+      "border": [],
+      "sha256": "7b36f2f6484bcb4d0b7eef5bb27f77546aa1c8433a047a240d4a19f2a912f3a7"
+    },
+    {
+      "id": "DeckRank1",
+      "file": "Deck/DeckRank1.png",
+      "mode": "Simple",
+      "width": 72,
+      "height": 36,
+      "design": [
+        36,
+        18
+      ],
+      "border": [],
+      "sha256": "36a43ed4fd7eec613c196fe1eb2c4c9d2a0d12f1075f2ab70e2d9c28c0009420"
+    },
+    {
+      "id": "DeckRank2",
+      "file": "Deck/DeckRank2.png",
+      "mode": "Simple",
+      "width": 72,
+      "height": 36,
+      "design": [
+        36,
+        18
+      ],
+      "border": [],
+      "sha256": "c65ed7ab9a799a2f524350de595eab3150d1c186d194e586346c7944873bf894"
+    },
+    {
+      "id": "DeckRank3",
+      "file": "Deck/DeckRank3.png",
+      "mode": "Simple",
+      "width": 72,
+      "height": 36,
+      "design": [
+        36,
+        18
+      ],
+      "border": [],
+      "sha256": "66012354a3c20bb140a2868732842a5a9c9ca67c0ca43bcdf41e6ade9233b418"
+    },
+    {
+      "id": "DeckCost",
+      "file": "Deck/DeckCost.png",
+      "mode": "Simple",
+      "width": 56,
+      "height": 60,
+      "design": [
+        28,
+        30
+      ],
+      "border": [],
+      "sha256": "0fbe0f0ca0de9677c3457d7c4a566e44bf0ba4c38527f97b0657f96da2843b09"
+    },
+    {
+      "id": "DeckCount",
+      "file": "Deck/DeckCount.png",
+      "mode": "Sliced",
+      "width": 76,
+      "height": 54,
+      "design": [
+        38,
+        27
+      ],
+      "border": [
+        10,
+        10,
+        10,
+        10
+      ],
+      "sha256": "75e33f3b6101cb15081efc65492946c3d251d814a9f96ea37082da8b3c47028b"
+    }
+  ]
+}

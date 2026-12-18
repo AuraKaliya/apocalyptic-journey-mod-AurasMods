@@ -1,3 +1,5 @@
+using Aura.Core.Api.State;
+using AuraTools.Opening;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,61 +14,29 @@ namespace AuraTools.Presentation;
 
 internal sealed partial class OrdinaryStartPanel
 {
-    private IConfiguredStartSupport support=null!;
-    private StartWorkspace workspace=new();
-    private StartInterruption? interruption;
-    private ViewRegistration fallback=null!;
-    private IDisposable? alerts,scopeEvents,preferenceEvents;
-    private string? featureState;
-    private void WatchFeatures()
+    private IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> catalog=EmptyCatalog();
+    private StartWorkspace? prepared;
+    private (OwnerRef Player,OpeningScope Scope)? summary;
+    internal OpeningScope AppliedScope()=>summary is {} data&&scopes.HasLocalPlayer&&scopes.LocalPlayer.Equals(data.Player)
+        ?data.Scope:OpeningScope.Unavailable;
+    private void RememberSummary(StartWorkspace? state)
     {
-        preferenceEvents?.Dispose();featureState=null;
-        var watch=settings.ObserveSettings(runtime,rows=>{
-            string current=string.Join("|",rows.Where(r=>r.Key=="AuraTools/Tools.StarterDeck")
-                .OrderBy(r=>r.Key,StringComparer.Ordinal).Select(r=>r.Key+"="+r.EffectiveJson));
-            if(featureState!=null&&featureState!=current)support.InvalidateProfile("CustomStart");
-            featureState=current;
-        });
-        preferenceEvents=watch.IsSuccess?watch.Value:null;
+        summary=state?.Owner is {} player?(player,state.AppliedRevision==0?OpeningScope.None:
+            state.Applied.PerRole?OpeningScope.PerRole:OpeningScope.Global):null;
     }
-    private bool fixing;
-    private readonly Dictionary<string,StartProfile> interruptedDrafts=new(StringComparer.Ordinal);
-    private Action? afterDraft,overwrite;
-    private string confirmTitle="覆盖预设";
-    internal Result<Unit> GuardExit(Func<Result<Unit>> next)
+    private Result<StartWorkspace> LoadWorkspace()
     {
-        if(interruption!=null||!Dirty||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer))return next();
-        overwrite=null;
-        ProtectDraft(()=>{var completed=next();if(!completed.IsSuccess)notice=SafeText(completed.Error.Message,"操作未能完成，请重试。");});
-        return views.Refresh(panel);
+        var result=active.Load();
+        RememberSummary(result.IsSuccess?result.Value:null);
+        return result;
     }
-    private void LeaveTool()
+    internal void ReadSummary()
     {
-        if(interruption!=null)return;
-        // Native destruction and account switches cannot wait for a modal dialog.
-        if(Dirty&&owner is {} player)interruptedDrafts[player.Id]=draft!;
-        Close();
+        if(scopes.HasLocalPlayer)LoadWorkspace();
+        else summary=null;
     }
-    private void ReconnectDraft()
-    {
-        if(!interruptedDrafts.TryGetValue(scopes.LocalPlayer.Id,out var model))return;
-        interruptedDrafts.Remove(scopes.LocalPlayer.Id);
-        ReplaceDraft(model);notice="已恢复上次窗口关闭前未保存的草稿，生效版本保持不变。";
-    }
-    private void AcceptSource(StartSlot slot,string id,Action select)
-    {
-        if(!draft!.Reason(slot,id,"").StartsWith("来源已从",StringComparison.Ordinal)){select();return;}
-        int count=draft.References().Count(r=>r.Slot==slot&&r.Id==id);
-        confirmTitle="确认新来源";
-        prompt="「"+DisplayName(slot,id)+"」的来源有变。要将草稿内同一身份的 "+count+" 处引用一并改为当前来源吗？";
-        overwrite=()=>{
-            draft!.Labels.RemoveAll(x=>x.Kind==slot.ToString()&&x.Id==id);
-            select();RefreshCatalog();
-        };
-    }
-    private string prompt="",saved="",problem="";
-    private bool Dirty=>draft!=null&&saved!=ConfiguredStartFile.Encode(draft);
-
+    private static string Origin(string provider)=>provider==""?"Game":provider;
+    private static string Kind(StartSlot slot)=>slot switch{StartSlot.Deck=>"Card",StartSlot.Relics=>"Relic",_=>"Career"};
     private static IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> EmptyCatalog()=>
         new[]{StartSlot.Career,StartSlot.Familiar,StartSlot.Deck,StartSlot.Relics}
             .ToDictionary(s=>s,_=>(IReadOnlyList<OpeningCandidate>)Array.Empty<OpeningCandidate>());
@@ -80,188 +50,235 @@ internal sealed partial class OrdinaryStartPanel
         {
             var (slot,id)=pair;
             var item=choices[slot].FirstOrDefault(c=>c.Id==id);
-            var info=support.Inspect(slot,id);
             var old=model.Label(slot,id);
+            if(item==null)
+            {
+                model.Problems[pair]="暂不可用";
+                continue;
+            }
+            var info=support.Inspect(slot,id);
             if(!info.IsSuccess)
             {
                 model.Problems[pair]="暂时无法核实条目，请重试";
                 continue;
             }
             var row=info.Value;
-            if(old!=null&&old.Source!=""&&row.Provider!=""&&old.Source!=row.Provider)
+            var origin=Origin(row.Provider);
+            if(old!=null&&old.Source!=""&&old.Source!=origin)
             {
-                model.Problems[pair]="来源已从 "+old.Source+" 变为 "+row.Provider+"，请重新选择";
+                model.Problems[pair]="来源已从 "+old.Source+" 变为 "+origin+"，请重新选择";
                 continue;
             }
-            if(item==null)model.Problems[pair]=row.Reason!=""?row.Reason:"当前开局不可选，可能为技能或衍生内容";
-            if(row.Name==""&&item==null)continue;
             if(old==null){old=new StartLabel{Id=id,Kind=slot.ToString()};model.Labels.Add(old);}
-            old.Name=item?.Name??row.Name;
-            if(row.Provider!="")old.Source=row.Provider;
+            old.Name=item.Name;
+            old.Source=origin;
             if(row.Pack!="")old.Pack=row.Pack;
         }
     }
-    private bool RefreshCatalog()
+
+    private void Refresh(StartProfile draft)
     {
         var next=setup.ReadCatalog();
-        catalogVerified=next.IsSuccess;catalog=next.IsSuccess?next.Value:EmptyCatalog();
-        if(draft!=null)
+        session.Ready=next.IsSuccess;
+        catalog=next.IsSuccess?next.Value:EmptyCatalog();
+        void Read(StartSlot slot,List<Entry> target)
         {
-            if(catalogVerified)RefreshLabels(draft,catalog);
-            validation=CheckDraft();
+            target.Clear();
+            var items=catalog[slot].Select(i=>new Entry{Id=i.Id,Name=i.Name,Tier=i.Tier>0?i.Tier:i.Rarity,Cost=i.Cost,
+                Pack=i.Pack,PackName=i.PackName,Description=i.Description,Type=i.Type,Tags=i.Tags,
+                Provider=i.Provider,Rarity=i.Rarity,Summary=i.Summary,OtherFace=i.OtherFace,Explanation=i.Explanation,Curse=i.Curse,Emphasis=i.Emphasis});
+            if(slot!=StartSlot.Career)items=items.OrderBy(v=>v.PackName,StringComparer.Ordinal).ThenBy(v=>v.Tier)
+                .ThenBy(v=>int.TryParse(v.Cost,out int n)?n:99).ThenBy(v=>v.Name,StringComparer.Ordinal).ThenBy(v=>v.Id,StringComparer.Ordinal);
+            target.AddRange(items);
         }
-        return catalogVerified;
+        Read(StartSlot.Career,session.Roles);Read(StartSlot.Deck,session.Cards);Read(StartSlot.Relics,session.Relics);
+        var basics=setup.ReadBaseDeck();session.BaseDeck.Clear();
+        if(basics.IsSuccess)session.BaseDeck.AddRange(basics.Value);
+        editor?.Reindex();
+        session.Draft=Project(draft);
+        session.Saved=Project(workspace.Draft);
+        session.Applied=workspace.AppliedRevision>0?Project(workspace.Applied):null!;
+        session.Unapplied=ConfiguredStartFile.Encode(workspace.Draft)!=ConfiguredStartFile.Encode(workspace.Applied);
     }
-    private OrdinaryStartValidation Validate(StartProfile model,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> choices)=>
-        OrdinaryStartValidation.Check(model,choices,true);
-
+    private Plan Project(StartProfile model)
+    {
+        string name=model.PresetName,role=model.PresetRole;
+        model=ConfiguredStartFile.Copy(model);
+        if(session.Ready)RefreshLabels(model,catalog);
+        static Loadout Row(StartLoadout l)=>new(){Role=l.Role,CardsMode=l.CardsMode,RelicsMode=l.RelicsMode,
+            Cards=new(l.Cards),Relics=new(l.Relics)};
+        var plan=new Plan{Source=model,PerRole=model.PerRole,Global=Row(model.Global),Roles=model.Roles.Select(Row).ToList(),
+            Name=name,SingleRole=role};
+        foreach(var pair in model.References())
+        {
+            string key=OpeningSession.Identity(Kind(pair.Slot),pair.Id);
+            if(model.Label(pair.Slot,pair.Id) is {} label)plan.Names[key]=label.Name;
+            string fault=model.Reason(pair.Slot,pair.Id,"");
+            if(fault!="")plan.Missing[key]=fault;
+        }
+        return plan;
+    }
+    private StartProfile ToProfile(Plan plan)
+    {
+        static StartLoadout Row(Loadout l)=>new(){Role=l.Role,CardsMode=l.CardsMode,RelicsMode=l.RelicsMode,
+            Cards=new(l.Cards),Relics=new(l.Relics)};
+        var model=plan.Source is StartProfile source?ConfiguredStartFile.Copy(source):new StartProfile();
+        model.PerRole=plan.PerRole;model.Global=Row(plan.Global);model.Roles=plan.Roles.Select(Row).ToList();
+        model.PresetRole=plan.SingleRole;model.PresetName=plan.Name;
+        // Pin new selections to the catalog that the player saw, before reading its replacement.
+        foreach(var pair in model.References().Distinct())
+        {
+            if(model.Label(pair.Slot,pair.Id)!=null)continue;
+            var previous=catalog[pair.Slot].FirstOrDefault(i=>i.Id==pair.Id);
+            if(previous!=null)model.Labels.Add(new StartLabel{Kind=pair.Slot.ToString(),Id=pair.Id,
+                Name=previous.Name,Source=Origin(previous.Provider),Pack=previous.Pack});
+        }
+        return model;
+    }
     private Result<Unit> PrepareProfile()
     {
-        var state=active.Load();
-        return state.IsSuccess?Ok():Result<Unit>.Failure(state.Error);
+        prepared=null;
+        if(!tools.On(runtime,"StarterDeck"))return Ok();
+        var state=LoadWorkspace();
+        if(!state.IsSuccess)return Result<Unit>.Failure(state.Error);
+        prepared=state.Value;return Ok();
     }
     private Result<ConfiguredOpening?> ReadOwnProfile()
     {
-        var data=active.Load();
-        if(!data.IsSuccess)return Result<ConfiguredOpening?>.Failure(data.Error);
-        var state=data.Value;
+        var state=prepared;prepared=null;
+        if(!tools.On(runtime,"StarterDeck"))return Result<ConfiguredOpening?>.Success(null);
+        if(state==null||!state.Owner.Equals(scopes.LocalPlayer))
+        {
+            var data=LoadWorkspace();
+            if(!data.IsSuccess)return Result<ConfiguredOpening?>.Failure(data.Error);
+            state=data.Value;
+        }
+        if(state.AppliedRevision==0)return Result<ConfiguredOpening?>.Success(null);
         var model=state.Applied;
-        if(!model.Enabled||!tools.On(runtime,"StarterDeck"))return Result<ConfiguredOpening?>.Success(null);
-        var choices=setup.ReadCatalog();
+        var choices=setup.ReadCatalog(false);
         if(!choices.IsSuccess)return Result<ConfiguredOpening?>.Failure(choices.Error);
         RefreshLabels(model,choices.Value);
         var issues=OrdinaryStartValidation.Check(model,choices.Value,true);
         if(issues.Blocked)return Result<ConfiguredOpening?>.Failure(CoreErrorCode.InvalidInput,issues.Detail());
-        var items=choices.Value.ToDictionary(pair=>pair.Key,pair=>pair.Value.Select(i=>i.Id).ToHashSet(StringComparer.Ordinal));
-        return Result<ConfiguredOpening?>.Success(new ConfiguredOpening(state.AppliedRevision,
-            role=>model.Resolve(role,(slot,id)=>items[slot].Contains(id)&&model.Reason(slot,id,"")=="")));
-    }
-    private void OnScope(ScopeChange change)
-    {
-        if(change.Scope.Kind!=ScopeKind.Lobby)return;
-        if(change.Kind==ScopeChangeKind.Opened){WatchFeatures();return;}
-        preferenceEvents?.Dispose();preferenceEvents=null;
-        if(interruption?.Lobby.Equals(change.Scope)==true)HideFallback();
-    }
-    private void Blocked(StartInterruption why)
-    {
-        if(!scopes.HasLocalPlayer)return;
-        interruption=why;owner=scopes.LocalPlayer;fixing=false;problem=SafeProblemText(why.Reason);
-        views.Refresh(fallback);
-    }
-    private void HideFallback()
-    {
-        if(Dirty&&owner is {} player)interruptedDrafts[player.Id]=draft!;
-        interruption=null;fixing=false;Close();views.Refresh(fallback);
-    }
-    private void EditProblem()
-    {
-        var loaded=Open();
-        if(!loaded.IsSuccess){problem=SafeText(loaded.Error.Message,"未能读取开局记录。");return;}
-        fixing=true;
-        notice="正在编辑已保存草稿。可载入生效方案检查原问题。处理后返回并重新准备。";
-    }
-    private void Once()
-    {
-        var done=interruption!.UseNativeOnce();
-        if(done.IsSuccess)HideFallback();else problem=SafeText(done.Error.Message,"沿用备战切换失败，请重试。");
-    }
-    private bool WriteWorkspace(bool apply=false,bool disable=false)
-    {
-        if(!disable)RefreshCatalog();
-        if(apply&&(!catalogVerified||validation.Blocked||!draft!.Enabled))
+        // A late replacement with the same ID is not the frozen source. Verify only the effective entries.
+        var frozen=model.Labels.ToDictionary(v=>(v.Kind,v.Id),v=>v.Source);
+        OrdinaryStartChoice ForCareer(string role)
         {
-            notice=!catalogVerified?"未能核实当前候选，请重试。":!draft!.Enabled?"请先勾选启用，或使用停用方案。":"应用失败，请修正后重试。";
-            notice+=" 原生效版本未改变。";
-            return false;
+            var verified=new Dictionary<(StartSlot,string),bool>();
+            bool Same(StartSlot slot,string id)
+            {
+                if(verified.TryGetValue((slot,id),out bool ok))return ok;
+                if(model.Reason(slot,id,"")!=""||!frozen.TryGetValue((slot.ToString(),id),out string? provider))return false;
+                var item=support.Inspect(slot,id);
+                return verified[(slot,id)]=item.IsSuccess&&item.Value.Reason==""&&Origin(item.Value.Provider)==provider;
+            }
+            if(model.PerRole&&model.Roles.Any(r=>r.Role==role)&&!Same(StartSlot.Career,role))return new OrdinaryStartChoice();
+            return model.Resolve(role,Same);
         }
-        var next=workspace.Update(disable?null:draft,apply,disable);
-        var store=active.Save(runtime,next);
-        if(!store.IsSuccess){notice=SafeText(store.Error.Message,"保存开局记录失败，请重试。");return false;}
-        workspace=next;
-        if(apply||disable)support.InvalidateProfile("CustomStart");
-        if(!disable)saved=ConfiguredStartFile.Encode(draft!);
-        notice=disable?"已停用，草稿和原配置均保留。":apply?"已应用，新建世界推演时生效。":"仅保存了草稿，生效方案未改变。";
-        return true;
-    }
-    private void DisableFromLobby()
-    {
-        var data=active.Load();
-        if(!data.IsSuccess){problem=SafeText(data.Error.Message,"未能读取开局记录。");return;}
-        workspace=data.Value;
-        if(WriteWorkspace(disable:true))HideFallback();else problem=notice;
-    }
-    private void ProtectDraft(Action work)
-    {
-        if(!Dirty){work();return;}
-        afterDraft=work;prompt="草稿有未保存的修改。继续前如何处理？";
-    }
-    private void Continue(bool save)
-    {
-        if(save&&!WriteWorkspace()){prompt=notice;return;}
-        if(!save){draft=ConfiguredStartFile.Copy(workspace.Draft);saved=ConfiguredStartFile.Encode(draft);}
-        var next=afterDraft;afterDraft=null;next?.Invoke();
-    }
-    private void ReplaceDraft(StartProfile next)
-    {
-        draft=ConfiguredStartFile.Copy(next);role="";selectRole=false;Edit(null);
-        RefreshCatalog();notice="仅载入到编辑区。应用后才会用于启程。";
-    }
-    private void StoreNamed()
-    {
-        RefreshCatalog();var found=active.ReadPreset(name);
-        if(!found.IsSuccess&&found.Error.FieldPath!="systemFile.missing"){notice=SafeText(found.Error.Message,"读取开局预设失败。");return;}
-        var revision=found.IsSuccess?found.Value.Revision:0;string target=name;
-        void Write()
-        {
-            var result=active.SavePreset(runtime,draft!,target,revision);
-            notice=result.IsSuccess?"已保存预设「"+target+"」，草稿和生效方案未改变。":SafeText(result.Error.Message,"保存预设失败，请重试。");
-        }
-        if(!found.IsSuccess){Write();return;}
-        confirmTitle="覆盖预设";prompt="覆盖已保存的预设「"+name+"」？";overwrite=Write;
-    }
-    private string SafeError(string? fieldPath,string? message,string missingMessage,string fallback)=>
-        fieldPath=="systemFile.missing"?missingMessage:SafeText(message,fallback);
-    private string SafeProblemText(string? raw)=>SafeText(raw,"本人开局方案存在需要处理的项目，请编辑修正或暂时沿用备战。");
-    private string SafeText(string? raw,string fallback)
-    {
-        if(string.IsNullOrWhiteSpace(raw))return fallback;
-        string text=raw!.Trim();
-        if(text.Contains("Exception",StringComparison.OrdinalIgnoreCase)||text.Contains("System.",StringComparison.Ordinal)||
-            !text.Any(ch=>ch>='\u4E00'&&ch<='\u9FFF'))return fallback;
-        return text;
-    }
-    private ViewComponent Confirm()
-    {
-        var options=new List<ViewComponent>();
-        if(afterDraft!=null)
-        {
-            options.Add(PrimaryBtn("Keep","保存草稿并继续",()=>Continue(true)));
-            options.Add(DangerBtn("Discard","放弃修改并继续",()=>Continue(false)));
-        }
-        else options.Add(PrimaryBtn("Confirm",confirmTitle,()=>{var write=overwrite;overwrite=null;write?.Invoke();}));
-        options.Add(ActionBtn("Back","返回编辑",()=>{afterDraft=overwrite=null;}));
-        var header=new ViewComponent("ConfirmHeader",ComponentKind.Column,children:new[]{
-            GuiControls.Heading("ConfirmTitle",afterDraft!=null?"未保存的草稿":confirmTitle)});
-        var body=GuiControls.List("ConfirmBody",new[]{GuiControls.Label("Question",prompt)});
-        var footer=GuiControls.Row("Answers",options.ToArray());
-        return GuiControls.Workspace("ConfirmPage",header,body,footer);
+        return Result<ConfiguredOpening?>.Success(new ConfiguredOpening(state.AppliedRevision,ForCareer));
     }
 
-    private ViewComponent RenderFallback(ViewContext context)
+    private void WriteWorkspace(bool apply)
     {
-        if(interruption==null||!scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer))
-            return new ViewComponent("Hidden",ComponentKind.Hidden);
-        if(fixing)return RenderEditor();
-        actions.Clear();
-        var header=new ViewComponent("BlockedHeader",ComponentKind.Column,children:new[]{
-            GuiControls.Heading("Heading","本人开局方案需要处理")});
-        var body=GuiControls.List("BlockedBody",new[]{
-            GuiControls.Label("Problem",problem),
-            GuiControls.Label("Hint","本次沿用备战只对本人这次启程生效。处理后请重新准备。")});
-        var footer=new ViewComponent("BlockedFooter",ComponentKind.Column,children:new[]{
-            GuiControls.Row("Actions",ActionBtn("Back","返回备战",HideFallback),PrimaryBtn("Edit","编辑方案",EditProblem)),
-            GuiControls.Row("Choices",ActionBtn("Once","仅本次沿用备战",Once),DangerBtn("Disable","停用方案",DisableFromLobby))});
-        return GuiControls.Workspace("Blocked",header,body,footer);
+        var model=ToProfile(session.Draft);
+        Refresh(model);
+        model=ToProfile(session.Draft);
+        if(session.Ready)RefreshLabels(model,catalog);
+        if(apply)
+        {
+            if(!session.Ready){session.Notice=editor.L("目录暂不可用");return;}
+            var issues=OrdinaryStartValidation.Check(model,catalog,true);
+            if(issues.Blocked)
+            {
+                session.Notice=issues.Issues.First(i=>i.Level==StartIssueLevel.Block).Detail;
+                return;
+            }
+        }
+        var next=workspace.Update(model,apply);
+        var result=active.Save(runtime,next);
+        if(!result.IsSuccess){Failed(result.Error);return;}
+        workspace=next;RememberSummary(next);session.Dirty=false;
+        session.Saved=Project(next.Draft);
+        if(apply)
+        {
+            session.Applied=Project(next.Applied);prepared=null;
+            if(session.Enabled)support.InvalidateProfile("CustomStart");
+        }
+        session.Unapplied=ConfiguredStartFile.Encode(next.Applied)!=ConfiguredStartFile.Encode(next.Draft);
+        editor.Saved(apply);
+    }
+    private void Failed(CoreError error)=>session.Notice=SafeText(error.Message,editor.L("操作未完成"));
+    private void ListPresets(string select="")
+    {
+        files.Clear();session.Presets.Clear();editor.Choose(session.Saved);
+        var list=active.ListPresets(runtime);
+        if(!list.IsSuccess){Failed(list.Error);return;}
+        foreach(var entry in list.Value)
+        {
+            var plan=new Plan{Name=entry.Document};
+            files.Add(plan,entry);session.Presets.Add(plan);
+        }
+        editor.SelectPreset(select);
+    }
+    private Plan ReadPreview(Plan target)
+    {
+        if(target.Source!=null||target.Error!=""||!files.TryGetValue(target,out var entry))return target;
+        var read=active.ReadPreset(runtime,entry);
+        if(!read.IsSuccess){target.Error=editor.L("文件读取失败");return target;}
+        var loaded=Project(read.Value);loaded.Name=entry.Document;
+        files.Remove(target);files.Add(loaded,entry);
+        return loaded;
+    }
+    private void Execute(string command,Plan? plan,string name,string scope)
+    {
+        if(!Visible)return;
+        files.TryGetValue(plan??session.Draft,out var file);
+        void After(Result<Unit> operation,string text)
+        {
+            if(!operation.IsSuccess){Failed(operation.Error);return;}
+            session.Notice=editor.L(text);ListPresets(name);
+        }
+        switch(command)
+        {
+            case "return":
+                if(interruption!=null)HideFallback();else directory.ReturnFromTool();break;
+            case "refresh":Refresh(ToProfile(session.Draft));break;
+            case "apply":case "save":WriteWorkspace(command=="apply");break;
+            case "list":ListPresets();break;
+            case "accept":
+                if(session.Draft.Source is StartProfile prior)
+                {
+                    var slot=scope=="Card"?StartSlot.Deck:scope=="Career"?StartSlot.Career:StartSlot.Relics;
+                    prior.Labels.RemoveAll(l=>l.Kind==slot.ToString()&&l.Id==name);
+                }
+                break;
+            case "store":
+                var model=ToProfile(session.Draft);
+                if(session.Ready)RefreshLabels(model,catalog);
+                After(active.SavePreset(runtime,model,name,file,scope),"预设已保存");break;
+            case "rename" when file!=null:After(active.RenamePreset(runtime,file,name),"预设已重命名");break;
+            case "delete" when file!=null:After(active.DeletePreset(runtime,file),"预设已删除");break;
+            case "export":
+                var output=active.ExportPreset(runtime,ToProfile(plan!),name,scope);
+                if(!output.IsSuccess)Failed(output.Error);
+                else session.Notice=editor.L("已导出")+" · "+output.Value;
+                break;
+            case "import":
+                picker?.Dispose();picker=null;
+                var expected=session;
+                var choosing=active.ChooseImport(runtime,result=>{
+                    if(!Visible||expected!=session)return;
+                    if(result.IsSuccess)editor.ShowImport(Project(result.Value));else Failed(result.Error);
+                    views.Refresh(interruption==null?panel:fallback);
+                });
+                if(choosing.IsSuccess)picker=choosing.Value;else Failed(choosing.Error);
+                break;
+            case "load":
+                var incoming=ToProfile(plan!);
+                var merged=ConfiguredStartFile.MergePreset(ToProfile(session.Saved),incoming);
+                if(!merged.IsSuccess){Failed(merged.Error);return;}
+                Refresh(merged.Value);session.Dirty=true;
+                editor.Open("Overview");session.Notice=editor.L("载入成功，应用后生效");break;
+        }
     }
 }

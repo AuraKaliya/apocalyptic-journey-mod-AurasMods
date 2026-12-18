@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Security.Cryptography;
+using Aura.Core.Hosting;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 using UnityEngine.AddressableAssets.ResourceLocators;
@@ -14,8 +15,6 @@ namespace Aura.Core.Replay.Native;
 
 internal static class ReplayShippedCatalog
 {
-    // SHA256 of the original Windows catalog.bin installed with Witch build 25641160.
-    private const string CatalogDigest="F3DD718D8220C36D103D5481E01177BB438A88B6D0EE5E7FF05B3D17C11E9252";
     private static IResourceLocator? shipped;
 
     private static IResourceLocator Read()
@@ -24,13 +23,14 @@ internal static class ReplayShippedCatalog
         string file=Path.Combine(Application.streamingAssetsPath,"aa","catalog.bin");
         using var pin=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
         using var sha=SHA256.Create();
-        if(!string.Equals(BitConverter.ToString(sha.ComputeHash(pin)).Replace("-",""),CatalogDigest,StringComparison.Ordinal))
-            throw new InvalidDataException("当前 Addressables 目录与已核实的原游戏 25641160 不同。");
+        if(ReviewedHost.LoadedModule!=ReviewedHost.WitchModule||
+            !string.Equals(BitConverter.ToString(sha.ComputeHash(pin)).Replace("-",""),ReviewedHost.CatalogSha256,StringComparison.Ordinal))
+            throw new InvalidDataException("当前游戏或资源目录与已核实的构建 "+ReviewedHost.SteamBuild+" 不同。");
         var type=typeof(ContentCatalogData);
         var read=type.GetMethod("LoadFromFile",BindingFlags.NonPublic|BindingFlags.Static,null,new[]{typeof(string),typeof(int)},null);
         var create=type.GetMethod("CreateCustomLocator",BindingFlags.NonPublic|BindingFlags.Instance,null,new[]{typeof(string),typeof(string),typeof(int)},null);
         object? data=read?.Invoke(null,new object[]{file,1024});
-        return shipped=(data==null?null:create?.Invoke(data,new object?[]{"Aura.Replay.Original25641160",null,100}) as IResourceLocator)
+        return shipped=(data==null?null:create?.Invoke(data,new object?[]{"Aura.Replay.Original"+ReviewedHost.SteamBuild,null,100}) as IResourceLocator)
             ??throw new InvalidDataException("无法读取该游戏构建的出厂资源目录。");
     }
 

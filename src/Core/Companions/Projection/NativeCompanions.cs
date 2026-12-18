@@ -164,7 +164,7 @@ namespace Aura.Core.Companions
         internal void RoleAppearance(Partner p,string career,string animation)
         {
             if(animation.Length!=0)skins[p]=animation;
-            var role=GameConfigManager.Instance?.GetOne(DataType.Career,career);
+            var role=GameConfigManager.Instance?.AllowedRow(DataType.Career,career);
             if(role==null||p.dataConfig?.data==null)return;
             var row=new Dictionary<string,string>(p.dataConfig.data,StringComparer.Ordinal);
             foreach(var entry in role.Where(x=>x.Key=="Name"||x.Key.StartsWith("Name_",StringComparison.Ordinal)))row[entry.Key]=entry.Value;

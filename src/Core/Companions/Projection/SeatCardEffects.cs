@@ -42,7 +42,7 @@ internal sealed partial class CompanionProjectionService
         if(!SupportsSeatDefinition(config.data,effect?.Kind,form!=null))return false;
         if(card.Attachment.Length>0)
         {
-            var enchant=GameConfigManager.Instance.GetOne(DataType.EnchTag,card.Attachment);
+            var enchant=GameConfigManager.Instance.AllowedRow(DataType.EnchTag,card.Attachment);
             if(enchant==null||!ActorRow(enchant))return false;
         }
         var plan=frame.SeatCard??=new SeatCardPlan{Host=this,Effect=effect,Form=form};
@@ -130,8 +130,8 @@ internal sealed partial class CompanionProjectionService
     private static bool GiveSeatTemplate(RoleProgramFrame frame,string template,string career,CompanionCardEffect? summon)
     {
         var deck=frame.Deck;
-        var row=GameConfigManager.Instance.GetOne(DataType.Card,template);
-        if(row==null||GameConfigManager.Instance.GetOne(DataType.Career,career)==null)return false;
+        var row=GameConfigManager.Instance.AllowedRow(DataType.Card,template);
+        if(row==null||GameConfigManager.Instance.AllowedRow(DataType.Career,career)==null)return false;
         var item=new RolePhysical{Definition=template,Id=Hash(deck.Token,frame.Action,Invariant(frame.EffectStep),template),
             BaseCost=RoleInteger(row,"Expend")};
         item.Values[summon==null?SeatFormKey:SeatRoleKey]=career;
@@ -169,7 +169,7 @@ internal sealed partial class CompanionProjectionService
 
     private static void PrepareSeatTitle(RoleDeckCard card,string career,CompanionCardEffect? summon)
     {
-        var role=GameConfigManager.Instance.GetOne(DataType.Career,career);
+        var role=GameConfigManager.Instance.AllowedRow(DataType.Career,career);
         if(role==null||card.Config is not {} config)return;
         var fields=new Dictionary<string,string>(config.data,StringComparer.Ordinal);
         foreach(string suffix in new[]{"","_zh-Hant","_en","_ja"})

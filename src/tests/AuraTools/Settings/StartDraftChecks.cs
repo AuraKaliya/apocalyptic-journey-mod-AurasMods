@@ -14,6 +14,7 @@ internal static class StartDraftChecks
 {
     internal static void Run(Assembly runtime)
     {
+        OpeningEditorChecks.Run();
         var profileType=runtime.GetType("AuraTools.Storage.StartProfile",true)!;
         var validationType=runtime.GetType("AuraTools.Presentation.OrdinaryStartValidation",true)!;
         var check=validationType.GetMethod("Check",BindingFlags.Static|BindingFlags.NonPublic)!;
@@ -26,7 +27,7 @@ internal static class StartDraftChecks
             [StartSlot.Career]=new[]{Known("chosen-career")},[StartSlot.Deck]=new[]{Known("owned-card")},
             [StartSlot.Relics]=new[]{Known("owned-relic")}
         };
-        var saved=JObject.Parse(@"{'enabled':true,'perRole':true,
+        var saved=JObject.Parse(@"{'perRole':true,
             'global':{'cardsMode':'replace','cards':['missing-card'],'relicsMode':'replace','relics':['owned-relic']},
             'roles':[{'role':'chosen-career','cardsMode':'replace','cards':['owned-card'],'relicsMode':'inherit','relics':[]}] }");
         void Verify(bool shouldBlock,string? expectedCard)
@@ -67,24 +68,23 @@ internal static class StartDraftChecks
         Assert(Blocks(),"151 cards rejected without truncation");
         global["cards"]=new JArray("missing","owned-card");Verify(false,"owned-card");
         global["relics"]=new JArray("owned-relic","owned-relic");
-        Assert(Blocks(),"duplicate relic blocks the effective inherited slot");
-        saved["enabled"]=false;Assert(!Blocks(),"a disabled plan is only diagnostic");
-        saved["enabled"]=true;global["relics"]=new JArray("owned-relic");
+        Assert(!Blocks(),"a repeated relic is omitted after its first valid occurrence");
+        Verify(false,"owned-card");
+        global["relics"]=new JArray("owned-relic");
 
         // Exercise the very two-snapshot transition used by the system file writer.
         var workspace=runtime.GetType("AuraTools.Storage.StartWorkspace",true)!;
         var method=workspace.GetMethod("Update",BindingFlags.Instance|BindingFlags.NonPublic)!;
-        object Change(object state,object? model,bool apply=false,bool disable=false)=>
-            method.Invoke(state,new object?[]{model,apply,disable})!;
+        object Change(object state,object? model,bool apply=false)=>
+            method.Invoke(state,new object?[]{model,apply})!;
         var applied=Change(Activator.CreateInstance(workspace)!,saved.ToObject(profileType),apply:true);
         global["cards"]=new JArray("new-missing");
         var draft=Change(applied,saved.ToObject(profileType));
         var current=JObject.FromObject(draft);
         Assert((long)current["appliedRevision"]! ==1&&(string?)current["applied"]!["global"]!["cards"]![1]=="owned-card"&&
             (string?)current["draft"]!["global"]!["cards"]![0]=="new-missing","a draft cannot publish or alias active state");
-        var off=JObject.FromObject(Change(draft,null,disable:true));
-        Assert(!(bool)off["applied"]!["enabled"]!&&(long)off["appliedRevision"]! ==2&&
-            JToken.DeepEquals(current["draft"],off["draft"])&&(string?)off["applied"]!["global"]!["cards"]![1]=="owned-card","disable retains both snapshots");
+        Assert(current["applied"]!["enabled"]==null&&current["draft"]!["enabled"]==null,
+            "the module switch is never copied into a plan");
         var attempts=new AdventureModeService.OpeningAttempts();
         string original=attempts.Intent("job");
         attempts.Finish("job",OperationStatus.NeedsReconciliation);

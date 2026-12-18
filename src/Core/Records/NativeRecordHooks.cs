@@ -32,14 +32,7 @@ namespace Aura.Core.Records
         }
         internal string Level=>FightManager.Instance?.level??"";
         internal string GameBuild=>CurrentGameBuild;
-        internal static string CurrentGameBuild
-        {
-            get
-            {
-                string id=typeof(FightManager).Module.ModuleVersionId.ToString("N");
-                return id=="96686a7cda254a3d848ddcd902a18d24"?"25641160":id;
-            }
-        }
+        internal static string CurrentGameBuild=>Hosting.ReviewedHost.RecordBuild;
         internal string RulesVersion=>"records/1 simulation/1 game/"+GameBuild;
         internal static string OwnCareer=>RoleTable.Instance?.Career?.data?.Localize("Name")??"";
         internal static string ModeTitle()

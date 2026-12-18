@@ -24,7 +24,7 @@ internal sealed class MarketCatalog
         if(table?.GetTable(DataType.Card)?.dataDic?.Count is not >0 || table.GetTable(DataType.Relic)?.dataDic?.Count is not >0)
             throw new InvalidDataException("等待原卡和遗物目录。");
         var seed=string.IsNullOrWhiteSpace(save.Seed)?GameSaveManager.GetSeed().ToString():save.Seed;
-        return Freeze(rule,key,identity,seed,table.GetTable(DataType.Card).Getlines(),table.GetTable(DataType.Relic).Getlines());
+        return Freeze(rule,key,identity,seed,table.AllowedRows(DataType.Card),table.AllowedRows(DataType.Relic));
     }
 
     // A market owns its sources. Preparation choices only affect ordinary card offers.
@@ -71,7 +71,7 @@ internal sealed class MarketShelf
         if(refresh)Refreshes=checked(Refreshes+1);
         var seed=catalog.Seed+"|"+role.Id;string stream=refresh?"refresh.":"initial.";
         string[] Available(string[] pool,DataType type)=>pool.Where(id=>
-            GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null &&
+            GameConfigManager.Instance.AllowedRow(type,id)!=null &&
             (type!=DataType.Relic || !HasRelic(role,id))).ToArray();
         Cards=Sample(Available(catalog.Cards,DataType.Card),seed,stream+"cards",Refreshes,catalog.Slots);
         Relics=Sample(Available(catalog.Relics,DataType.Relic),seed,stream+"relics",Refreshes,catalog.Slots);

@@ -97,15 +97,14 @@ internal sealed class OrdinaryStartValidation
                     continue;
                 }
                 bool applied=global?GlobalUsed(deck):profile.PerRole&&reachable.Contains(ownerId!);
-                StartIssueLevel level=profile.Enabled&&equipment&&applied?StartIssueLevel.Block:StartIssueLevel.Warning;
+                StartIssueLevel level=equipment&&applied?StartIssueLevel.Block:StartIssueLevel.Warning;
                 if(global&&mode=="inherit")
                 {
                     // Global has nothing above it to inherit; treat it like an unreadable scheme for this slot.
                     Add(level,prefix,"全局配置不能继承全局",slot,ownerId);
                     continue;
                 }
-                string note=!profile.Enabled?"；当前方案未启用，启程不会使用":
-                    !equipment?"；未开启开局编辑，启程不会使用":
+                string note=!equipment?"；未开启开局编辑，启程不会使用":
                     global&&!applied?"；被角色配置覆盖，启程不会使用":
                     !global&&!profile.PerRole?"；按角色配置未启用，暂不生效":
                     !global&&!applied?"；当前角色不使用该条目":"";
@@ -117,7 +116,7 @@ internal sealed class OrdinaryStartValidation
                 }
                 if(items.Count==0)Add(level,prefix,"替换清单为空，请选择明确清空、沿用备战或添加条目"+note,slot,ownerId);
                 if(!deck&&items.Distinct(StringComparer.Ordinal).Count()!=items.Count)
-                    Add(level,prefix,"同一遗物只能选择一次"+note,slot,ownerId);
+                    Add(StartIssueLevel.Warning,prefix,"重复遗物只保留第一件"+note,slot,ownerId);
                 if(items.Count>MaxItems)
                     Add(level,prefix,"已选 "+items.Count+" 项，超过 "+MaxItems+" 项上限"+note,slot,ownerId);
                 foreach(var raw in items.Distinct())
@@ -144,7 +143,7 @@ internal sealed class OrdinaryStartValidation
                 {
                     if(!seen.Add(owner))Add(StartIssueLevel.Block,"角色配置「"+Name(StartSlot.Career,owner)+"」","重复，保存后无法读取");
                     if(!Known(StartSlot.Career,owner))
-                        Add(profile.Enabled&&equipment&&profile.PerRole&&reachable.Contains(owner)&&
+                        Add(equipment&&profile.PerRole&&reachable.Contains(owner)&&
                             (entry.CardsMode!="inherit"||entry.RelicsMode!="inherit")?StartIssueLevel.Block:StartIssueLevel.Warning,
                             "角色配置「"+Name(StartSlot.Career,owner)+"」",profile.Reason(StartSlot.Career,owner,"该角色当前不可选，配置将保留"),StartSlot.Career,owner);
                 }

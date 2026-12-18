@@ -141,8 +141,15 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
     // Unused host calls fail immediately so an unexpected side effect is visible.
     public IReadOnlyList<string> NegativeBuffs()=>throw new NotSupportedException();
     public void Damage(int amount,CareerTargets targets,string type)=>throw new NotSupportedException();
-    public void GrantCard(string definition,bool applyPartyTags)=>throw new NotSupportedException();
-    public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed)=>throw new NotSupportedException();
+    internal readonly List<(string Definition,bool PartyTags)> Grants=new();
+    internal Action<ICareerTurn>? PendingParty;
+    public void GrantCard(string definition,bool applyPartyTags)=>Grants.Add((definition,applyPartyTags));
+    public Result<Unit> MarkPartyHands(Action<ICareerTurn> committed)
+    {
+        if(PendingParty!=null)return Result<Unit>.Failure(CoreErrorCode.Conflict,"仍在等待原回执");
+        PendingParty=committed;
+        return Result<Unit>.Success(Unit.Value);
+    }
     public string ReadText(string key)=>throw new NotSupportedException();
     public void WriteText(string key,string value)=>throw new NotSupportedException();
     public IReadOnlyList<CareerCardDefinition> Definitions(string? tag)=>throw new NotSupportedException();

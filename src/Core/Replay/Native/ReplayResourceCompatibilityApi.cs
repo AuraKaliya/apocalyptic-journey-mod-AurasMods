@@ -1,11 +1,6 @@
-using Aura.Core.Replay.Contract;
-using Witch.UI.Window;
-
 namespace Aura.Core.Replay.Native;
 
 internal static class ReplayResourceCompatibilityApi
 {
-    internal static string CurrentGameBuild =>
-        (typeof(FightUI).Assembly.GetName().Version?.ToString() ?? "unknown")
-        + "+" + typeof(FightUI).Assembly.ManifestModule.ModuleVersionId.ToString("N");
+    internal static string CurrentGameBuild=>Hosting.ReviewedHost.ResourceBuild;
 }

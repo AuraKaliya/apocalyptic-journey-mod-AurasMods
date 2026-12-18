@@ -16,6 +16,7 @@ internal static class NativePrizeAsset
     {
         if(type!=DataType.Card&&type!=DataType.Relic&&type!=DataType.Bless||string.IsNullOrEmpty(definition)||string.IsNullOrEmpty(physical))
             throw new InvalidDataException("原生永久资产身份无效。");
+        if(GameConfigManager.Instance.AllowedRow(type,definition)==null)throw new InvalidOperationException("原奖励内容不可用。");
         var item=new DataConfig(definition,type);
         if(!item.data.TryGetValue("Id",out var id)||id!=definition)throw new InvalidDataException("原生奖励来源已不可用。");
         item.Vars["InstanceID"]=physical;

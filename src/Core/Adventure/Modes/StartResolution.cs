@@ -73,7 +73,10 @@ namespace Aura.Core.Adventure.Modes
                 if(Theme(p,f.Slot,chosen.Id)?.RequiredPack is string pack&&
                     (player.Equals(host.LocalPlayer)?!LocalPack(pack):!state.Choices.TryGetValue(f.Slot,out var own)||own!=chosen.Id))
                     return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"原玩家未选择可用的主题牌包。");
-                if(chosen.Definitions.Any(id=>IsDefinition?.Invoke(f.Slot,id)==false))
+                bool peerRandom=host.IsAuthority&&host.HasLocalPlayer&&player.Id!=host.LocalPlayer.Id&&
+                    f.Slot is StartSlot.Career or StartSlot.Familiar&&OwnsOrdinary(p,player.Id)&&
+                    OrdinaryFor(player.Id)?.Source?.Profile==RandomProfile;
+                if(chosen.Definitions.Any(id=>peerRandom?!OrdinaryStartCatalog.PeerChoiceExists(f.Slot,id):IsDefinition?.Invoke(f.Slot,id)==false))
                     return Result<PreparedStart>.Failure(CoreErrorCode.SourceUnavailable,"Missing native definition for "+f.Slot+"/"+chosen.Id);
                 fields[f.Slot]=chosen;
             }

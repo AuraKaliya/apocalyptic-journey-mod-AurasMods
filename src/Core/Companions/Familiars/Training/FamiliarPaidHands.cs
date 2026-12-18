@@ -166,7 +166,7 @@ internal sealed partial class FamiliarSelectionService
                         if (!selected.Value.Any(e => e.Kind == spec.EffectKind && e.Amount > 0)) { End(work, "NotSelected"); continue; }
                         paidHandClaims.Add(key); work.Drawn = true;
                         var game = Singleton<GameConfigManager>.Instance;
-                        var pool = game.CardPackCheck(game.GetTable(DataType.Card).Getlines()).Where(row =>
+                        var pool = game.CardPackCheck(game.AllowedRows(DataType.Card)).Where(row =>
                             int.TryParse(row.GetValueOrDefault("Rarity"), out int rarity) && rarity >= spec.MinimumRarity &&
                             rarity <= spec.MaximumRarity && !HasToken(row.GetValueOrDefault("Tag"), spec.ExcludedTag))
                             .Select(row => row.GetValueOrDefault("Id")).Where(id => !string.IsNullOrWhiteSpace(id) && id[0] != '*').ToArray();

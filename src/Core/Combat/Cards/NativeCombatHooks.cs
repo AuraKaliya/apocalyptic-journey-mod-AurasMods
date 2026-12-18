@@ -41,8 +41,8 @@ namespace Aura.Core.Combat.Cards
             if(ReferenceEquals(current,this))return;
             current?.Detach();
             int index=CommonCardItem.UseChecker.FindIndex(d=>UsesCostMessage(d.Method));
-            if(index<0)throw new InvalidOperationException("Native payment eligibility gate not found in Witch build 25641160.");
-            InstallPaidHooks();current=this;
+            if(index<0)throw new InvalidOperationException("Native payment eligibility gate not found in Witch "+Hosting.ReviewedHost.RecordBuild+".");
+            InstallPaidHooks();EnsurePropertyHooks();current=this;
             originalGate=CommonCardItem.UseChecker[index];CommonCardItem.UseChecker[index]=Gate;
             CommonCardItem.UseChecker.Add(FreezeDebit);
             ModHookRegistry.AddBefore("CommonCardItem.TrueUse",Starting);
@@ -64,8 +64,10 @@ namespace Aura.Core.Combat.Cards
             ModHookRegistry.AddBefore("Fight_PlayerTurn.Init",BeginningTurn);
             ModHookRegistry.AddAfter("Fight_PlayerTurn.Init",Turn);
             ModHookRegistry.AddAfter("CardItem.DataUpdate",Redraw);
+            ModHookRegistry.AddAfter("DisplayCard.DataUpdate",RedrawPile);
             ModHookRegistry.AddBefore("CardItem.TransformToConfiguredType",Rebinding);
             ModHookRegistry.AddAfter("CardItem.InternalThrow",SlotReleased);
+            ModHookRegistry.AddAfter("CardItem.Devoured",c=>Call(h=>h.world.Pump()));
             ModHookRegistry.AddBefore("CardItem.InternalThrow",Leaving);
             ModHookRegistry.AddBefore("CardItem.InternalBurning",Leaving);
             ModHookRegistry.AddAfter("CardItem.InternalBurning",Burned);
@@ -83,7 +85,7 @@ namespace Aura.Core.Combat.Cards
         {
             AbandonPaidContinuation();
             foreach(var attempt in attempts)Restore(attempt);
-            provenOrigins.Clear();propertyViews.Clear();displayedLines.Clear();overlays.Clear();hasProperties=false;
+            provenOrigins.Clear();propertyViews.Clear();overlays.Clear();
             attempts.Clear();effects.Clear();known.Clear();identities.Clear();bindings.Clear();adventureIds.Clear();creating.Clear();
             turnStarts.Clear();numerics.Clear();specifics.Clear();creationBaselines.Clear();construction.Clear();StopObserving();world.EndEffect((null,null));turn=0;
         }
@@ -330,6 +332,7 @@ namespace Aura.Core.Combat.Cards
                 !h.IsLocalBattle(h.world.Player))return;
             h.world.Pump();h.RefreshCosts();
         });
+        private static void RedrawPile(ModHookContext c)=>Call(h=>{if(c.Target is DisplayCard item)h.DrawProperties(item);});
         private static void Redraw(ModHookContext c)=>Call(h=>{if(c.Target is CardItem item){h.DrawCost(item,false);h.DrawProperties(item);}});
         private static void Rebinding(ModHookContext c)=>Call(h=>{if(c.Target is CardItem item && item.dataConfig!=null && FightUI.cardItemList.Contains(item))h.ControlId(item);});
         private static void Leaving(ModHookContext c)=>Call(h=>{if(c.Target is CardItem item && item.dataConfig!=null)h.leaving.Push((item.dataConfig,h.ControlId(item)));});

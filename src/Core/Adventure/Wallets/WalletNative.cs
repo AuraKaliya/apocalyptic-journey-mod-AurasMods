@@ -1,8 +1,6 @@
 using System;
 using System.Globalization;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using Aura.Core.Adventure.Modes;
 using Aura.Foundation.Storage;
@@ -28,10 +26,11 @@ namespace Aura.Core.Adventure.Wallets
         internal static WalletNativeFile ReadAdventure(SaveInfo save)
         {
             if(save==null||string.IsNullOrWhiteSpace(save.CreatedTime)||!Name(save.Name))throw new InvalidDataException("Original adventure identity is unavailable.");
+            // Let the native loader validate and, if needed, recover the primary before reading the receipt.
+            var loaded=SaveInfo.Load(save.Name);
             var result=ReadFile(AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav"));
             if((string?)result.Data["Name"]!=save.Name||(string?)result.Data["CreatedTime"]!=save.CreatedTime)throw new InvalidDataException("Native adventure file has another identity.");
             if(!ValidRoleRows(result.Data["roleTable"]))throw new InvalidDataException("The native adventure lacks the original role and card collections.");
-            var loaded=SaveInfo.Load(save.Name);
             if(loaded==null||loaded.Name!=save.Name||loaded.CreatedTime!=save.CreatedTime||!ModeChoiceUI.CheckSave(loaded)||
                 AtomicFileStore.Fingerprint(AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav"))!=result.Fingerprint)
                 throw new InvalidDataException("The original adventure failed the game's native save validation or changed during verification.");
@@ -48,7 +47,7 @@ namespace Aura.Core.Adventure.Wallets
         internal static WalletNativeFile ReadProfile(GameRuntimeData current)
         {
             if(current==null||string.IsNullOrWhiteSpace(current.PlayerId))throw new InvalidDataException("The original local game profile is unavailable.");
-            var result=ReadFile(AtomicFileStore.Resolve(Globals.SavePath,"SaveData.sav"));
+            var result=ReadFile(GameRuntimeData.savePath);
             if((string?)result.Data["PlayerId"]!=current.PlayerId)throw new InvalidDataException("The loaded profile and its saved identity differ.");
             if(result.Data["md5"]?.Type!=JTokenType.String)throw new InvalidDataException("The native personal profile has no integrity seal.");
             string stored=(string)result.Data["md5"]!;
@@ -61,16 +60,12 @@ namespace Aura.Core.Adventure.Wallets
         }
         private static WalletNativeFile ReadFile(string path)
         {
-            byte[] bytes=File.ReadAllBytes(path);string content;
-            if(GameRuntimeData.isEncrypted)
-            {
-                using var aes=Aes.Create();aes.Key=Encoding.UTF8.GetBytes(GameRuntimeData.key);aes.IV=Encoding.UTF8.GetBytes(GameRuntimeData.iv);
-                using var stream=new MemoryStream(bytes);using var crypt=new CryptoStream(stream,aes.CreateDecryptor(),CryptoStreamMode.Read);using var reader=new StreamReader(crypt);
-                content=reader.ReadToEnd();
-            }
-            else content=AtomicFileStore.ReadUtf8(bytes);
+            var fingerprint=AtomicFileStore.Fingerprint(path);
+            string content=SaveFileStorage.ReadJson(path);
+            if(fingerprint.Length==0||AtomicFileStore.Fingerprint(path)!=fingerprint)
+                throw new InvalidDataException("The native wallet changed while reading the receipt.");
             using var input=new JsonTextReader(new StringReader(content)){DateParseHandling=DateParseHandling.None};
-            return new WalletNativeFile(JObject.Load(input,new JsonLoadSettings{DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error}),AtomicFileStore.Digest(bytes),content);
+            return new WalletNativeFile(JObject.Load(input,new JsonLoadSettings{DuplicatePropertyNameHandling=DuplicatePropertyNameHandling.Error}),fingerprint,content);
         }
         internal static RoleTable? HostRole(string actor)
         {

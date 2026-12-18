@@ -14,7 +14,7 @@ internal sealed partial class CareerRuleService
         (d.Spec.FormSource==card||d.Spec.FormTemplate==card)&&d.Handlers.Keys.Any(k=>k.IsActive))?.Spec;
 
     internal CareerRule? SeatFormCareer(string career)=>declarations.TryGetValue(career,out var rule)&&
-        rule.Automatic.Keys.Any(k=>k.IsActive)&&GameConfigManager.Instance.GetOne(DataType.Career,career)!=null
+        rule.Automatic.Keys.Any(k=>k.IsActive)&&GameConfigManager.Instance.AllowedRow(DataType.Career,career)!=null
         ?rule.Spec:null;
 
     // Read on the original player's endpoint only. A host must not substitute its own unlocks.

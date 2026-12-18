@@ -60,7 +60,7 @@ internal sealed partial class CompanionProjectionService
     }
     private string CarrySource(DataType type,string id,IDictionary<string,string>? physical=null)
     {
-        var gm=GameConfigManager.Instance;var row=gm?.GetOne(type,id);
+        var gm=GameConfigManager.Instance;var row=gm?.AllowedRow(type,id);
         if(row==null||gm==null||!gm.DataConfigCache.TryGetValue(id,out var original)||original.Type!=type||original.isCompiling||
             RowHash(row)!=RowHash(original.data)||physical!=null&&RowHash(physical)!=RowHash(row)||CarryPublishedSource==null)
             throw new InvalidOperationException("原表、编译缓存、实物或发布包暂无法核对："+id);

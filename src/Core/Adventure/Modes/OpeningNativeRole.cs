@@ -1,7 +1,6 @@
 using System;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
+using System.Reflection;
 using Aura.Foundation.Storage;
 using Data.Save;
 using Newtonsoft.Json;
@@ -10,7 +9,11 @@ namespace Aura.Core.Adventure.Modes
 {
     internal static class NativeAdventureSave
     {
-        // SaveInfo.Save in build 25641160 serializes these same bytes. Replace the file once after the role and its receipt agree.
+        // SaveInfo.Save catches validation failures. A transactional caller must receive the failure
+        // before acknowledging a receipt. Use its exact validator and the native atomic store.
+        internal static readonly Action<string,string> Validate=(Action<string,string>)typeof(SaveInfo)
+            .GetMethod("ValidateJson",BindingFlags.NonPublic|BindingFlags.Static,null,new[]{typeof(string),typeof(string)},null)!
+            .CreateDelegate(typeof(Action<string,string>));
         internal static void Write(SaveInfo save)
         {
             if(!Mirror.NetworkServer.active||!ReferenceEquals(save,GameSaveManager.GetNowSave())||
@@ -24,19 +27,12 @@ namespace Aura.Core.Adventure.Modes
                 json=JsonConvert.SerializeObject(save,Formatting.Indented);
             }
             finally{save.modeType=nativeMode;}
-            byte[] bytes;
-            if(GameRuntimeData.isEncrypted)
-            {
-                using var aes=Aes.Create();
-                aes.Key=Encoding.UTF8.GetBytes(GameRuntimeData.key);aes.IV=Encoding.UTF8.GetBytes(GameRuntimeData.iv);
-                using var stream=new MemoryStream();
-                using(var crypt=new CryptoStream(stream,aes.CreateEncryptor(),CryptoStreamMode.Write))
-                using(var writer=new StreamWriter(crypt))writer.Write(json);
-                bytes=stream.ToArray();
-            }
-            else bytes=AtomicFileStore.Utf8(json);
-            try{AtomicFileStore.Write(path,bytes);}
-            catch(IOException){if(AtomicFileStore.Fingerprint(path)!=AtomicFileStore.Digest(bytes))throw;}
+            Store(path,save.Name,json);
+        }
+        internal static void Store(string path,string name,string json)
+        {
+            SaveFileStorage.Write(path,json,text=>Validate(text,name));
+            if(SaveFileStorage.ReadJson(path)!=json)throw new IOException("原生存档与提交内容不一致。");
         }
     }
 }

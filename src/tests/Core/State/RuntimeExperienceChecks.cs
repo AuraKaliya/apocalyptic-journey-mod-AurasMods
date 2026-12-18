@@ -38,6 +38,7 @@ internal static class RuntimeExperienceChecks
         q.Add(4,"last",()=>false,null);
         q.Cancel("last");q.Advance(5);
         Require(!q.HasWork,"cancelled ticket retained");
+        Priorities();
         Require(NativeMediaSignals.SealFill("0.55")==0.55f&&NativeMediaSignals.SealFill(null)==1&&
             NativeMediaSignals.SealFill("NaN")==1&&NativeMediaSignals.SealFill("3")==1,"scale must be opt-in and bounded");
         Directory.CreateDirectory(path);
@@ -51,5 +52,42 @@ internal static class RuntimeExperienceChecks
         bool rejected=false;
         try{source.VerifySource();}catch(InvalidDataException){rejected=true;}
         Require(rejected,"same-size replacement must be checked");
+    }
+    private static void Priorities()
+    {
+        long clock=0,overrun=0;
+        string order="";
+        var q=new FrameQueue(2,()=>clock,(_,ex)=>throw ex,(_,ticks)=>overrun=ticks);
+        void Add(string key,FramePriority priority,int cost=1)
+        {
+            q.Add(0,key,()=>{order+=key;clock+=cost;return true;},null,priority);
+        }
+        Add("i",FramePriority.Idle);
+        Add("p",FramePriority.Prefetch);
+        Add("o",FramePriority.Opening);
+        Add("v",FramePriority.Visible);
+        Add("x",FramePriority.Interaction);
+        q.Advance(1);q.Advance(1);
+        Require(order=="xv"&&q.Count==3,"separate priority budgets or repeated pump");
+        q.Advance(2);q.Advance(3);
+        Require(order=="xvopi","loading priority");
+        Add("slow",FramePriority.Visible,4);
+        q.Advance(4);
+        Require(overrun==4&&!q.HasWork,"indivisible overrun was not measured");
+        q.Add(4,"cancel",()=>{
+            q.Cancel("cancel");
+            q.Add(5,"cancel",()=>{order+="r";return true;},null,FramePriority.Prefetch);
+            return false;
+        },null,FramePriority.Interaction);
+        q.Advance(5);
+        Require(q.Count==1&&!order.EndsWith("r"),"cancelled job stole its own replacement");
+        q.Advance(6);
+        Require(order.EndsWith("r")&&!q.HasWork,"replacement did not run");
+        Add("cancelled",FramePriority.Prefetch);
+        q.Cancel("cancelled");
+        Require(!q.HasWork,"cancel retained a dormant closure");
+        q.Add(6,"close",()=>{q.Clear();return false;},null,FramePriority.Interaction);
+        Add("leaked",FramePriority.Opening);q.Advance(7);
+        Require(!q.HasWork&&!order.EndsWith("leaked"),"stopped generation still executed work");
     }
 }

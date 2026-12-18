@@ -83,7 +83,7 @@ namespace Aura.Core.Adventure.Modes
                     if(!visible.ContainsKey(step.Target))throw new InvalidOperationException("Encounter target is no longer part of the original action.");
                     var type=step.Kind==EncounterWrite.QueueAction?DataType.EnemyCard:DataType.Buff;
                     if((step.Kind==EncounterWrite.QueueAction||step.Kind==EncounterWrite.AddBuff||step.Kind==EncounterWrite.RemoveBuff||step.Kind==EncounterWrite.TriggerBuff)&&
-                        Singleton<GameConfigManager>.Instance.GetTable(type)?.GetOneById(step.Key)==null)throw new InvalidOperationException("Missing encounter definition "+step.Key);
+                        Singleton<GameConfigManager>.Instance.AllowedRow(type,step.Key)==null)throw new InvalidOperationException("Missing encounter definition "+step.Key);
                 }
                 if(next.Any(row=>counters[row.Key]!=row.Value))
                 {

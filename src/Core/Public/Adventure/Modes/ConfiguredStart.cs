@@ -20,7 +20,9 @@ public interface IStartSelectionApi
 }
 public interface IConfiguredStartApi
 {
-    Result<IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>>> ReadCatalog();
+    Result<IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>>> ReadCatalog(bool descriptions=true);
+    /// <summary>Ordered fixed cards before attribute bonuses, independent of any running player's deck.</summary>
+    Result<IReadOnlyList<string>> ReadBaseDeck();
     Result<IDisposable> RegisterProfile(string id,Func<Result<ConfiguredOpening?>> readOwnProfile);
 }
 

@@ -15,7 +15,7 @@ internal sealed partial class CompanionProjectionService
     // slot unconditionally and has exactly one writer during play, its original StartRound.
     private static string? VerifiedClockCard(string careerId)
     {
-        var career = GameConfigManager.Instance.GetOne(DataType.Career,careerId);
+        var career = GameConfigManager.Instance.AllowedRow(DataType.Career,careerId);
         if (career == null || !career.TryGetValue("Id", out var id) || !career.TryGetValue("SkillScript", out var program)) return null;
         var (card, digest) = id switch
         {
@@ -25,7 +25,7 @@ internal sealed partial class CompanionProjectionService
             _ => ("", "")
         };
         if (card.Length == 0 || !new[] { "Skill1", "Skill2" }.Any(slot =>
-            career.TryGetValue(slot, out var value) && value.Replace("*", "") == card)) return null;
+            career.TryGetValue(slot, out var value) && HostContentAccess.SkillId(value) == card)) return null;
         return Aura.Foundation.Storage.AtomicFileStore.Key(program.Replace("\r\n", "\n").Trim()) == digest ? card : null;
     }
 

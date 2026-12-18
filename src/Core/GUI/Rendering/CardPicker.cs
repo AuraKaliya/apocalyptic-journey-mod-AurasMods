@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Presentation;
+using Aura.Core.GUI;
 using Aura.Core.Combat.Cards;
 using Aura.Core.Content.Catalog;
 using TMPro;
@@ -17,6 +19,7 @@ namespace Aura.Core.Presentation;
 internal sealed partial class UnityViewHost
 {
     private int cardRevision;
+    private DisplayPool<int,CardTile>? pickerSpare;
     internal static TMP_Text Caption(Transform parent,string key,string label,ViewRect bounds,int size,bool center=true)
     {
         var go=Node(key,parent);Rect(go,bounds);Text(go,label,new ViewTheme(fontSize:size),center);
@@ -52,7 +55,16 @@ internal sealed partial class UnityViewHost
         var content=(RectTransform)Node("Rows",viewport).transform;
         content.anchorMin=new Vector2(0,1);content.anchorMax=Vector2.one;content.pivot=new Vector2(.5f,1);
         scroll.content=content;content.anchoredPosition=new Vector2(0,offer.Scroll);
-        var cells=new Dictionary<int,CardTile>();var spare=new Stack<CardTile>();
+        var cells=new Dictionary<int,CardTile>();
+        // One picker, one native face shape, at most twelve columns and six visible/overscan rows.
+        var spare=pickerSpare=new DisplayPool<int,CardTile>(12*6,tile=>{if(tile!=null)Destroy(tile.gameObject);});
+        void Park(CardTile tile)
+        {
+            if(SelectedObject==tile.gameObject)EventSystem.current?.SetSelectedGameObject(null);
+            tile.gameObject.SetActive(false);
+            tile.Bind(-1);
+            spare.Return(0,tile);
+        }
         int cols=1,rows=0;float width=0,height=0;
         var zoom=Node("Preview",root);zoom.AddComponent<CanvasGroup>().blocksRaycasts=false;zoom.SetActive(false);
         zoom.AddComponent<Image>().color=new Color(.055f,.046f,.12f,.98f);
@@ -103,8 +115,9 @@ internal sealed partial class UnityViewHost
             if(!show||!Current()||zoomFace==null||!cells.TryGetValue(index,out var tile)||tile.Face==null||!tile.Face.activeSelf)return;
             bool left=index%cols<cols/2;
             Rect(zoom,new ViewRect(left?.51f:.01f,.13f,left?.99f:.49f,.88f));
-            if(!Paint(zoomFace,tile.Tip,offer.Shown[index]))return;
-            zoom.SetActive(true);zoom.transform.SetAsLastSibling();
+            zoom.SetActive(true);
+            if(!Paint(zoomFace,tile.Tip,offer.Shown[index])){zoom.SetActive(false);return;}
+            zoom.transform.SetAsLastSibling();
             Fit(zoomFace,((RectTransform)art.transform).rect.size);
             var tip=tile.Tip;var text=new List<string>{tip.title,tip.text};
             var dictionary=Singleton<TempDataManager>.Instance?.keyWordsDic;
@@ -147,22 +160,23 @@ internal sealed partial class UnityViewHost
         void ShowRows()
         {
             if(!Current()||height<=0)return;
-            int first=Math.Max(0,Mathf.FloorToInt(content.anchoredPosition.y/height)-1)*cols;
-            int end=Math.Min(offer.Shown.Length,(Mathf.CeilToInt((content.anchoredPosition.y+viewport.rect.height)/height)+1)*cols);
+            var range=CollectionRange.Rows(offer.Shown.Length,cols,height,content.anchoredPosition.y,viewport.rect.height);
+            int first=range.First,end=range.End;
             foreach(int i in cells.Keys.Where(i=>i<first||i>=end).ToArray())
             {
-                var old=cells[i];old.gameObject.SetActive(false);spare.Push(old);cells.Remove(i);
+                Park(cells[i]);cells.Remove(i);
             }
             for(int i=first;i<end;i++)
             {
                 if(cells.ContainsKey(i))continue;
-                var tile=spare.Count==0?Create():spare.Pop();cells.Add(i,tile);
+                var tile=spare.Rent(0)??Create();cells.Add(i,tile);
                 tile.Bind(i);tile.gameObject.SetActive(true);
                 float x=i%cols*width,y=-(i/cols)*height;
                 Rect(tile.gameObject,new ViewRect(0,1,0,1,x+5,y-height+4,x+width-5,y-4));
                 var card=offer.Shown[i];
+                if(tile.Face!=null)tile.Face.SetActive(true);
                 bool painted=tile.Face!=null&&Paint(tile.Face,tile.Tip,card);
-                tile.Fallback.text=painted?"":card.NativeId+"\n"+card.CurrentCost+" 费";
+                tile.Fallback.text=painted?"":"卡面暂不可用"+"\n"+card.CurrentCost+" 费";
                 tile.Tip.enabled=false;
                 if(tile.Face!=null)
                 {
@@ -176,7 +190,8 @@ internal sealed partial class UnityViewHost
         {
             if(!Current()||viewport.rect.width<1||viewport.rect.height<1)return;
             zoom.SetActive(false);
-            foreach(var tile in cells.Values){tile.gameObject.SetActive(false);spare.Push(tile);}
+            bool reselect=cells.TryGetValue(offer.Focus,out var focused)&&SelectedObject==focused.gameObject;
+            foreach(var tile in cells.Values)Park(tile);
             cells.Clear();
             cols=Mathf.Clamp(Mathf.RoundToInt(viewport.rect.width/214f),3,12);
             width=viewport.rect.width/cols;
@@ -185,6 +200,7 @@ internal sealed partial class UnityViewHost
             content.sizeDelta=new Vector2(0,rows*height);
             content.anchoredPosition=new Vector2(0,Mathf.Clamp(content.anchoredPosition.y,0,Mathf.Max(0,rows*height-viewport.rect.height)));
             ShowRows();
+            if(reselect&&cells.TryGetValue(offer.Focus,out var same))same.Select();
         }
         scroll.onValueChanged.AddListener(_=>{if(!Current())return;offer.Scroll=content.anchoredPosition.y;if(zoom!=null)zoom.SetActive(false);ShowRows();});
         grid.AddComponent<PickerLayout>().Changed=Layout;
@@ -209,7 +225,7 @@ internal sealed partial class UnityViewHost
             NativeCardViews.Preview(face.transform,tip,data,card.CurrentCost,card.Tags);
             return true;
         }
-        catch(Exception error){ShowNotice("卡面无法显示　"+error.GetBaseException().Message);return false;}
+        catch(Exception error){Diag.For(log,"gui.card.preview")?.Write(("subject",id),("reason",error.GetBaseException()));return false;}
     }
     private static void Fit(GameObject face,Vector2 size,float y=0)
     {
@@ -237,10 +253,11 @@ internal sealed class CardTile:Button
     internal TMP_Text Label=null!,Fallback=null!;
     internal KeywordDisplay Tip=null!;
     internal Action<int> Pick=null!,Focused=null!;
-    public override void OnSelect(BaseEventData e){base.OnSelect(e);Focused?.Invoke(index);}
+    private bool Bound=>index>=0&&IsActive()&&IsInteractable();
+    public override void OnSelect(BaseEventData e){if(!Bound)return;base.OnSelect(e);Focused?.Invoke(index);}
     internal Action<int,MoveDirection> Move=null!;
     internal Action<int,bool> Hover=null!;
-    private int index,pressed=-1;
+    private int index=-1,pressed=-1;
     internal void Bind(int next){index=next;pressed=-1;}
     internal void Mark(int order,string zone)
     {
@@ -248,9 +265,9 @@ internal sealed class CardTile:Button
         Label.text=order<0?zone:(order+1)+"  ·  "+zone;
     }
     public override void OnPointerDown(PointerEventData e){pressed=index;base.OnPointerDown(e);}
-    public override void OnPointerClick(PointerEventData e){if(pressed==index&&e.button==PointerEventData.InputButton.Left)Pick(index);pressed=-1;}
-    public override void OnSubmit(BaseEventData e)=>Pick(index);
-    public override void OnMove(AxisEventData e){Move(index,e.moveDir);e.Use();}
+    public override void OnPointerClick(PointerEventData e){if(Bound&&pressed==index&&e.button==PointerEventData.InputButton.Left)Pick(index);pressed=-1;}
+    public override void OnSubmit(BaseEventData e){if(Bound&&EventSystem.current?.currentSelectedGameObject==gameObject)Pick(index);}
+    public override void OnMove(AxisEventData e){if(!Bound)return;Move(index,e.moveDir);e.Use();}
     public override void OnPointerEnter(PointerEventData e){base.OnPointerEnter(e);Hover(index,true);}
     public override void OnPointerExit(PointerEventData e){base.OnPointerExit(e);Hover(index,false);}
 }

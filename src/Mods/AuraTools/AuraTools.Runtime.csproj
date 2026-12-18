@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../../resource/UnityProject/Assets/AuraTools/GUI/Opening*.cs" Link="Presentation/%(Filename)%(Extension)" />
     <Compile Remove="Entry/**/*.cs" />
     <EmbeddedResource Include="Tools/Settings/Directory.json" LogicalName="AuraTools.Settings.Directory.json" />
     <ProjectReference Include="../../Core/Public/Aura.Core.Api.csproj" />

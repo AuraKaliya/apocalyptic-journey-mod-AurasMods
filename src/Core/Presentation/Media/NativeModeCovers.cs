@@ -71,10 +71,10 @@ internal sealed partial class NativeMediaSignals
                     if(highlighted)state.Highlight=sprite;else state.Normal=sprite;
                     foreach(var card in modeCards.Items)if(card.Subject==subject)AttachModeCover(card);
                     if(!highlighted&&focus.Length!=0)
-                        FrameWork.Enqueue(state.Lease+"/focus",()=>{Load(focus,0,true);return true;},Live);
+                        FrameWork.Enqueue(state.Lease+"/focus",()=>{Load(focus,0,true);return true;},Live,FramePriority.Interaction);
                 });
             }
-            FrameWork.Enqueue(state.Lease,()=>{Load(normal,0,false);return true;},Live);
+            FrameWork.Enqueue(state.Lease,()=>{Load(normal,0,false);return true;},Live,FramePriority.Visible);
         }
     }
     private void AttachModeCover(GUI.ModeCards.Card card)

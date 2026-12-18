@@ -166,8 +166,7 @@ namespace Aura.Core.Adventure.Modes
             {
                 int after=checked(state.OriginStart+delta);
                 if(role.VarsMap[name]!=state.OriginStart||Actual(role,order)!=state.Last)return Gap("本源施加前的角色已变更　"+name);
-                int cap=role.ChooseVars.Count>0&&role.ChooseVars[0]==name?role.MainVarUpperBound:
-                    role.ChooseVars.Contains(name)?role.SecondaryVarUpperBound:role.OtherVarUpperBound;
+                int cap=role.GetVarUpperBound(name);
                 if(after>cap)return Gap("当前原生上限不足以完成原分配　"+name);
                 var markers=role.ExtraordinaryBlessings.ToArray();
                 if(journal==null)role.UseVarsChanges(name,delta);

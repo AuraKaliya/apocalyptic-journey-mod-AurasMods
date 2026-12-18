@@ -23,7 +23,7 @@ namespace Aura.Core.Rewards
         {
             var game=Singleton<GameConfigManager>.Instance;var profile=Singleton<GameRuntimeData>.Instance;
             if(game==null||profile==null)return new List<Dictionary<string,string>>();
-            var all=game.GetTable(DataType.Relic).Getlines();
+            var all=game.AllowedRows(DataType.Relic);
             var excluded=new HashSet<string>(rule.ExcludedDefinitions,StringComparer.Ordinal);
             var invalidExamples=new List<string>();int invalid=0;
             bool Shown(Dictionary<string,string> row)

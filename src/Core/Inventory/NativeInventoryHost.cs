@@ -167,11 +167,12 @@ namespace Aura.Core.Inventory
             var role = RoleTable.Instance;
             var profile = GameRuntimeData.Instance;
             var items = new List<InventoryItem>();
+            var dlc=GameConfigManager.Instance?.Dlc;
             void Add(IEnumerable<DataConfig> list, InventoryContainer container, bool pending = false)
             {
                 foreach (var config in list)
                 {
-                    if (config?.data == null || string.IsNullOrEmpty(config.InstanceID)) continue;
+                    if (config?.data == null || string.IsNullOrEmpty(config.InstanceID)||dlc==null||dlc.IsBlockedItem(config)) continue;
                     config.data.TryGetValue("Id", out string definition);
                     string label = config.data.Localize("Name");
                     items.Add(new InventoryItem(config.InstanceID, definition ?? "", label ?? definition ?? "", container, pending));

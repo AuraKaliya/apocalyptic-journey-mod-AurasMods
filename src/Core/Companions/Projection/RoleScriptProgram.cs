@@ -57,7 +57,7 @@ internal sealed partial class CompanionProjectionService
     private static bool HasRoleScript(IDataConfig? c,string field)=>c?.data?.TryGetValue(field,out string text)==true&&!string.IsNullOrWhiteSpace(text);
     private static bool SameRoleScript(DataConfig card,string id,string digest,DataType type)
     {
-        var manager=GameConfigManager.Instance;var raw=manager?.GetOne(type,id);
+        var manager=GameConfigManager.Instance;var raw=manager?.AllowedRow(type,id);
         if(raw==null||manager==null||!manager.DataConfigCache.TryGetValue(id,out var cache)||cache.Type!=type||cache.isCompiling||
             RowHash(raw)!=digest||RowHash(cache.data)!=digest||!SeatRowMatches(card,raw,digest))return false;
         var original=cache.scriptExecutor as ScriptExecutor;var live=card.scriptExecutor as ScriptExecutor;

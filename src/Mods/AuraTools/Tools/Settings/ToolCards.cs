@@ -8,6 +8,8 @@ using AuraTools.Tools.Settings;
 
 namespace AuraTools.Presentation;
 
+internal enum OpeningScope { Unavailable, None, Global, PerRole }
+
 internal sealed partial class SettingsPanel
 {
     private readonly HashSet<string> expanded=new(StringComparer.Ordinal);
@@ -67,8 +69,20 @@ internal sealed partial class SettingsPanel
     private string categoryFocus="";
     private readonly HashSet<string> visibleSearchDetails=new(StringComparer.Ordinal);
 
+    internal Action? ReadOpeningSummary;
+    internal Func<OpeningScope>? OpeningSummary;
     private string Summary(string module,bool? enabled)
     {
+        if(module=="gameplay/start"&&OpeningSummary!=null)
+        {
+            var scope=OpeningSummary();
+            if(scope==OpeningScope.Unavailable)
+                return enabled==true?T("开局方案暂不可读取","開局方案暫時無法讀取","Loadout unavailable","設定を読み込めません"):"";
+            if(scope==OpeningScope.None)
+                return enabled==true?T("尚无生效方案，下次使用游戏默认","尚無生效方案，下次使用遊戲預設","No loadout applied · Game defaults","未適用 · 次回は初期設定"):"";
+            string mode=scope==OpeningScope.PerRole?T("按角色配置","依角色設定","By character","キャラ別"):T("全局配置","全域設定","Global","全体設定");
+            return enabled==true?mode:T("已设为","已設為","Configured · ","設定値 · ")+mode;
+        }
         string Value(string field)=>menuItems.TryGetValue("field:"+field,out var item)?item.Field?.EffectiveJson?.Trim('"')??"":"";
         string value=module switch
         {

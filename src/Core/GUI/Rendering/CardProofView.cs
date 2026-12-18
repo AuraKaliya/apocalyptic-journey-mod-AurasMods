@@ -27,9 +27,9 @@ internal sealed partial class UnityViewHost
             var config=new DataConfig {data=fields, Vars=new Dictionary<string,string>{{"Tag",fields["Tag"]}}};
             var tip=face.GetComponent<KeywordDisplay>()??face.AddComponent<KeywordDisplay>();
             var tags=fields["Tag"].Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
-            NativeCardViews.Preview(face.transform,tip,config,preview.Cost,tags);
+            NativeCardViews.Preview(face.transform,tip,config,preview.Cost,tags,ownArt:preview.Art!=null);
             var mount=obj.AddComponent<CardProofView>();
-            mount.Show(face,preview.Art);
+            mount.Show(face,preview.Art,appearances.Resources);
         }
         catch(Exception e)
         {
@@ -46,17 +46,16 @@ internal sealed partial class UnityViewHost
 internal sealed class CardProofView : MonoBehaviour
 {
     private GameObject? face;
-    private Texture2D? texture;
-    private Sprite? sprite;
-    internal void Show(GameObject card,ViewBitmap? art)
+    private Media.ResourceLease<Sprite>? artwork;
+    internal void Show(GameObject card,ViewBitmap? art,Media.MediaResourcePool pool)
     {
         face=card;
         if(art!=null)
         {
             var icon=card.transform.Find("Front/icon")?.GetComponent<Image>();
             if(icon==null)throw new InvalidOperationException("Missing card icon");
-            texture=PixelTexture.Create(art.Width,art.Height,art.Bytes);
-            sprite=Sprite.Create(texture,new Rect(0,0,art.Width,art.Height),new Vector2(.5f,.5f));
+            artwork=pool.DraftSprite(art);
+            var sprite=artwork.Value;
             icon.sprite=sprite;icon.preserveAspect=true;icon.enabled=true;
             if(card.TryGetComponent<KeywordDisplay>(out var keywords))keywords.icon=sprite;
         }
@@ -68,7 +67,6 @@ internal sealed class CardProofView : MonoBehaviour
     }
     private void OnDestroy()
     {
-        if(sprite!=null)Destroy(sprite);
-        if(texture!=null)Destroy(texture);
+        artwork?.Dispose();artwork=null;
     }
 }

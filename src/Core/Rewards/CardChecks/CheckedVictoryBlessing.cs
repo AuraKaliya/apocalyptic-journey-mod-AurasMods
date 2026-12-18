@@ -43,7 +43,7 @@ internal sealed partial class CheckedCardRewardService
         if(!consumed)
         {
             var game=Singleton<GameConfigManager>.Instance;
-            var included=game.CardPackCheck(game.GetTable(DataType.Bless).Getlines()).Where(row=>
+            var included=game.CardPackCheck(game.AllowedRows(DataType.Bless)).Where(row=>
                 int.TryParse(row.GetValueOrDefault("Rarity"),out var rarity)&&rarity==rule.Rarity&&
                 row.TryGetValue("Id",out var id)&&VisibleBlessing(id,rule.Excluded)).
                 GroupBy(row=>row["Id"],StringComparer.Ordinal).Select(g=>g.First()).ToArray();
@@ -144,7 +144,7 @@ internal sealed partial class CheckedCardRewardService
         if(o.Draw!=null)return o.Draw.Signature()==d.Signature()&&fact==o.OwnerProof?Ok():Fail<Unit>(CoreErrorCode.Conflict,"同场胜利已有另一份祝福结果。");
         if(d.Relic!="")
         {
-            var row=Singleton<GameConfigManager>.Instance.GetTable(DataType.Bless).GetOneById(d.Relic);
+            var row=Singleton<GameConfigManager>.Instance.AllowedRow(DataType.Bless,d.Relic);
             if(row==null||!int.TryParse(row.GetValueOrDefault("Rarity"),out int rarity)||rarity!=o.Rarity||
                 RowSignature(row)!=d.Source||publishedSource(DataType.Bless,d.Relic)!=d.Release||
                 NativePrizeAsset.Locate(Role(Disk(save),o.Actor),DataType.Bless,d.Asset,d.Relic)!=null)

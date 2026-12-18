@@ -37,7 +37,7 @@ internal sealed partial class CareerRuleService
     {if(IsFieldAuthority&&play.NativeAdventure)openingClosedAtHost.Add((scope,play.Player.Id));}
     internal string OpeningCardVersion(string id)
     {
-        var game=GameConfigManager.Instance;var row=game?.GetTable(DataType.Card)?.GetOneById(id);
+        var game=GameConfigManager.Instance;var row=game?.AllowedRow(DataType.Card,id);
         if(row==null||!game!.DataConfigCache.TryGetValue(id,out var cache)||cache.Type!=DataType.Card||cache.isCompiling||!SameBuffData(row,cache.data))
             throw new InvalidOperationException("原牌表与当前编译缓存不一致："+id);
         return OriginalBenefitSource(DataType.Card,id);
@@ -125,8 +125,7 @@ internal sealed partial class CareerRuleService
     private void MarkOpeningCard(ScopeRef scope,OperationId op,string definition,string physical)
     {
         if(!openingHandOperations.TryGetValue((scope,op),out var order)||order.Buff!=definition||order.PhysicalTags.Length==0)return;
-        if(!physicalTags.TryGetValue((scope,physical),out var value))physicalTags[(scope,physical)]=value=new PhysicalTags();
-        value.Sources.TryAdd(order.Id,new TagSource(new Marked{Tags=order.PhysicalTags}));
+        TagsOf(scope,physical).Add(order.Id,order.PhysicalTags);
         if (order.MarkerField != null && order.Marker != null && order.GeneratedCost.HasValue)
         {
             if (cards.Source is not Aura.Core.Combat.Cards.NativeCombatCards original || original.OriginalPhysicalCard(physical) is not DataConfig card)

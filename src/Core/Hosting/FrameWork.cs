@@ -6,9 +6,9 @@ using System.Threading.Tasks;
 
 namespace Aura.Core.Hosting;
 
-// Only the owner thread mutates this queue. One slice per job per frame, even
-// when the job appends work or requests another slice. A cancelled ticket
-// stays in FIFO order until observed and cannot cancel a replacement ticket.
+// The host thread owns all lanes. All priorities spend the same per-frame budget.
+internal enum FramePriority { Interaction, Visible, Opening, Prefetch, Idle }
+
 internal sealed class FrameQueue
 {
     private sealed class Ticket
@@ -18,51 +18,70 @@ internal sealed class FrameQueue
         internal Func<bool>? Live;
         internal int Created;
     }
-    private readonly Queue<Ticket> queue = new();
-    private readonly Dictionary<string,Ticket> pending = new(StringComparer.Ordinal);
+
+    private readonly LinkedList<Ticket>[] lanes={new(),new(),new(),new(),new()};
+    private readonly Dictionary<string,LinkedListNode<Ticket>> pending=new(StringComparer.Ordinal);
     private readonly Func<long> clock;
     private readonly long budget;
     private readonly Action<string,Exception> failed;
-    internal int Count => pending.Count;
-    internal bool HasWork => queue.Count!=0;
-    internal FrameQueue(long budget, Func<long> clock, Action<string,Exception> failed)
+    private readonly Action<string,long>? overrun;
+    private int? lastFrame;
+    internal int Count=>pending.Count;
+    internal bool HasWork=>Count!=0;
+
+    internal FrameQueue(long budget,Func<long> clock,Action<string,Exception> failed,Action<string,long>? overrun=null)
     {
-        this.budget = Math.Max(1,budget);
-        this.clock = clock;
-        this.failed = failed;
+        this.budget=Math.Max(1,budget);
+        this.clock=clock;
+        this.failed=failed;
+        this.overrun=overrun;
     }
-    internal bool Add(int frame, string key, Func<bool> step, Func<bool>? live)
+
+    internal bool Add(int frame,string key,Func<bool> step,Func<bool>? live,FramePriority priority=FramePriority.Opening)
     {
-        if (pending.ContainsKey(key)) return false;
-        var ticket = new Ticket { Key=key, Step=step, Live=live, Created=frame };
-        pending.Add(key,ticket);
-        queue.Enqueue(ticket);
+        if(pending.ContainsKey(key))return false;
+        var node=lanes[(int)priority].AddLast(new Ticket{Key=key,Step=step,Live=live,Created=frame});
+        pending.Add(key,node);
         return true;
     }
-    internal void Cancel(string key) => pending.Remove(key);
+
+    internal void Cancel(string key)
+    {
+        if(pending.Remove(key,out var node))node.List?.Remove(node);
+    }
+
+    internal void Clear()
+    {
+        foreach(var lane in lanes)lane.Clear();
+        pending.Clear();
+    }
+
     internal void Advance(int frame)
     {
-        if (queue.Count==0) return;
-        long start=clock();
-        int remaining=queue.Count;
-        while (remaining-->0 && queue.Count!=0)
+        if(!HasWork||lastFrame==frame)return;
+        lastFrame=frame;
+        long start=clock(),before=start;
+        foreach(var lane in lanes)
         {
-            var ticket=queue.Dequeue();
-            if (pending.TryGetValue(ticket.Key,out var current) && ticket==current)
+            // New and yielded tickets go to the tail. They cannot run again in this frame.
+            while(lane.First is {} node&&node.Value.Created!=frame)
             {
+                lane.RemoveFirst();
+                var ticket=node.Value;
                 bool done=true;
-                try
+                try { done=ticket.Live?.Invoke()==false||ticket.Step(); }
+                catch(Exception error){ failed(ticket.Key,error); }
+                // A step may cancel itself and replace its key, or close the whole generation.
+                if(pending.TryGetValue(ticket.Key,out var current)&&ReferenceEquals(current,node))
                 {
-                    done=ticket.Created!=frame && (ticket.Live?.Invoke()==false || ticket.Step());
+                    if(done)pending.Remove(ticket.Key);
+                    else {ticket.Created=frame;lane.AddLast(node);}
                 }
-                catch(Exception error) { failed(ticket.Key,error); }
-                if (pending.TryGetValue(ticket.Key,out current) && ticket==current)
-                {
-                    if (done) pending.Remove(ticket.Key);
-                    else {ticket.Created=frame;queue.Enqueue(ticket);}
-                }
+                long now=clock();
+                if(now-before>budget)overrun?.Invoke(ticket.Key,now-before);
+                if(now-start>=budget)return;
+                before=now;
             }
-            if(clock()-start>=budget) break;
         }
     }
 }
@@ -84,21 +103,27 @@ internal static class FrameWork
         lifetime=new CancellationTokenSource();
         log=sink;
         queue=new FrameQueue(Stopwatch.Frequency/500, Stopwatch.GetTimestamp,
-            (key,error)=>Diag.For(sink,"frame.job-failed")?.Write(("job",key),("reason",error.GetBaseException())));
+            (key,error)=>Diag.For(sink,"frame.job-failed")?.Write(("job",key),("reason",error.GetBaseException())),
+            (key,ticks)=>{
+                double ms=ticks*1000d/Stopwatch.Frequency;
+                Diag.Owner(sink)?.Measure("frame.overrun",1,ms);
+                Diag.For(sink,"frame.job-overrun")?.Write(("job",key),("elapsedMs",ms));
+            });
     }
     internal static void Stop()
     {
+        queue?.Clear();
         queue=null;
         log=null;
         lifetime?.Cancel();
         lifetime?.Dispose();
         lifetime=null;
     }
-    internal static bool Enqueue(string key, Func<bool> step, Func<bool>? live=null)
+    internal static bool Enqueue(string key, Func<bool> step, Func<bool>? live=null,FramePriority priority=FramePriority.Opening)
     {
         if(queue==null)return false;
         if(thread!=Environment.CurrentManagedThreadId)throw new InvalidOperationException("Frame jobs require the host thread.");
-        return queue.Add(UnityEngine.Time.frameCount,key,step,live);
+        return queue.Add(UnityEngine.Time.frameCount,key,step,live,priority);
     }
     internal static void Cancel(string key)=>queue?.Cancel(key);
     internal static void Pump()

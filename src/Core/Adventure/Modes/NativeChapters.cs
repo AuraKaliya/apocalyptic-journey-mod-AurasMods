@@ -74,7 +74,7 @@ namespace Aura.Core.Adventure.Modes
             foreach(var slot in route.Nodes)if(NativeRow(slot)==null)
                 return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The native chapter map or its destination is unavailable: "+slot.Map+" / "+slot.Content);
             var tables=Singleton<GameConfigManager>.Instance;
-            bool Has(DataType type,string id)=>tables?.GetTable(type)?.GetOneById(id)!=null;
+            bool Has(DataType type,string id)=>tables?.AllowedRow(type,id)!=null;
             foreach(var b in route.Encounters)
             {
                 if(!Has(DataType.Enemy,b.Enemy)||!Has(DataType.Buff,b.Trait))

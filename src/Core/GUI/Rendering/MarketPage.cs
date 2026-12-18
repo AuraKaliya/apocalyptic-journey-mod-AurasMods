@@ -13,6 +13,8 @@ internal sealed class MarketPage
     internal sealed class Lot
     {
         internal string Name="",Icon="",Description="",Rarity="",Cost="",Location="";
+        internal string Card="",Tags="",Summary="";
+        internal bool Curse;
         internal ViewComponent? Price,Unequip;
         internal bool Short,HasPrice;
     }

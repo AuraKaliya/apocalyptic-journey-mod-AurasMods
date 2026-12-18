@@ -78,7 +78,7 @@ internal sealed partial class CompanionProjectionService
         foreach(var (provider,rule) in cards.BattleDefinitionAdds(owner))
             state.Prices.Add(new RolePriceChange{Provider=provider,LocalId=rule.LocalId,Definition=rule.Match!,Add=rule.Add});
         if(CareerScriptBridge.Current?.SeatGuidance(entry.Input.Career) is {} saved)
-            state.Guide=SeatSample(saved.SourceInstance,saved.State,saved.Tags,saved.Enchant?.data.GetValueOrDefault("Id","")??"",null);
+            state.Guide=SeatSample(saved.SourceInstance,saved.State,saved.Tags,saved.Enchant?.data.GetValueOrDefault("Id","")??"",null,saved.Once);
         foreach(var row in board.Cards.Where(r=>r.Zone is CardZone.Hand or CardZone.DrawPile or CardZone.Discard))
         {
             var item=source.OriginalPhysicalCard(row.Id)??throw new InvalidOperationException("召唤时的原牌已移动。");
@@ -101,7 +101,7 @@ internal sealed partial class CompanionProjectionService
     private static bool ValidBattle(RoleBattleSnapshot? value)
     {
         bool Data(IReadOnlyDictionary<string,string> vars)=>vars is {Count:<=256}&&vars.All(v=>v.Key.Length<=256&&StateKey(v.Key,v.Value)&&v.Value is {Length:<=16384});
-        bool Installed(string id,DataType type)=>!string.IsNullOrWhiteSpace(id)&&GameConfigManager.Instance.GetOne(type,id)!=null;
+        bool Installed(string id,DataType type)=>!string.IsNullOrWhiteSpace(id)&&GameConfigManager.Instance.AllowedRow(type,id)!=null;
         return value!=null&&value.Health>0&&value.MaxHealth>=value.Health&&value.Defense>=0&&value.Energy>=0&&value.Maximum>=0&&value.HandLimit is >=0 and <=512&&value.Gold>=0&&
             value.Strength>=0&&value.Prices is {Count:<=512}&&value.Prices.All(c=>c!=null&&c.Provider is {Length:>0 and <=256}&&
                 c.LocalId is {Length:>0 and <=256}&&Installed(c.Definition,DataType.Card))&&
@@ -109,7 +109,8 @@ internal sealed partial class CompanionProjectionService
             value.OtherCareers is {Count:<=128}&&value.OtherCareers.All(p=>Installed(p.Key,DataType.Career)&&
                 p.Value is {Initialized:false,Guide:null,Values.Count:<=4096,Text.Count:<=4096,Clock.Count:<=512}&&
                 p.Value.Clock.Values.All(x=>x>=0))&&
-            (value.Guide==null||Installed(value.Guide.Definition,DataType.Card)&&Data(value.Guide.Values)&&value.Guide.Tags is {Length:<=256})&&
+            (value.Guide==null||Installed(value.Guide.Definition,DataType.Card)&&Data(value.Guide.Values)&&value.Guide.Tags is {Length:<=256}&&
+                value.Guide.Tags.All(t=>t is {Length:<=256})&&value.Guide.Once is {Length:<=256}&&value.Guide.Once.All(value.Guide.Tags.Contains))&&
             value.Cards is {Count:<=512}&&value.Cards.Select(c=>c.Id).Distinct(StringComparer.Ordinal).Count()==value.Cards.Count&&
             value.Cards.GroupBy(c=>c.Zone).All(g=>g.Select(c=>c.Position).OrderBy(i=>i).SequenceEqual(Enumerable.Range(0,g.Count())))&&
             value.Cards.All(c=>c.Zone is CardZone.Hand or CardZone.DrawPile or CardZone.Discard&&c.Id.Length>0&&c.FixedCost is not <0&&

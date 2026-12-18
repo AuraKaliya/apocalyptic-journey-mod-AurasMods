@@ -36,21 +36,19 @@ internal sealed class StartLabel
 [DataContract]
 internal sealed class StartProfile
 {
-    [DataMember(Name="enabled")] public bool Enabled;
     [DataMember(Name="perRole")] public bool PerRole;
-
-
     [DataMember(Name="global")] public StartLoadout Global=new();
     [DataMember(Name="roles")] public List<StartLoadout> Roles=new();
     [DataMember(Name="labels")] public List<StartLabel> Labels=new();
-    internal long Revision;
+    // Preview metadata travels only with a selected document, never with the editable or applied copy.
+    internal string PresetName="",PresetRole="";
+    [OnDeserializing]
+    private void ResetPreview(StreamingContext context){PresetName="";PresetRole="";}
     internal Dictionary<(StartSlot Slot,string Id),string>? Problems;
     internal string Reason(StartSlot slot,string id,string fallback)=>Problems!=null&&Problems.TryGetValue((slot,id),out var reason)?reason:fallback;
     internal StartLabel? Label(StartSlot slot,string id)=>Labels.FirstOrDefault(item=>item.Kind==slot.ToString()&&item.Id==id);
     internal IEnumerable<(StartSlot Slot,string Id)> References()
     {
-
-
         foreach(var load in Roles.Prepend(Global))
         {
             if(load!=Global)yield return(StartSlot.Career,load.Role);
@@ -67,16 +65,15 @@ internal sealed class StartProfile
     internal OrdinaryStartChoice Resolve(string role,Func<StartSlot,string,bool> available)
     {
         var local=PerRole?Roles.FirstOrDefault(r=>r.Role==role):null;
-        List<string>? Items(bool deck)
+        IReadOnlyList<string>? Items(bool deck)
         {
             var source=local==null||local.Mode(deck)=="inherit"?Global:local;
             if(source.Mode(deck)=="native")return null;
-            if(source.Mode(deck)=="empty")return new List<string>();
+            if(source.Mode(deck)=="empty")return Array.Empty<string>();
             if(source.Mode(deck)!="replace"||source.Items(deck).Count==0)
                 throw new InvalidOperationException("替换清单为空，请明确选择清空或沿用备战。");
-            var ids=source.Items(deck).Where(id=>available(deck?StartSlot.Deck:StartSlot.Relics,id)).ToList();
-            // Losing all references must never turn Replace into the explicit Empty command.
-            return ids.Count==0?null:ids;
+            var result=OpeningEquipment.Resolve(source.Items(deck),!deck,id=>available(deck?StartSlot.Deck:StartSlot.Relics,id));
+            return result.Fallback?null:result.Items;
         }
         return new OrdinaryStartChoice(null,null,Items(true),Items(false));
     }
@@ -89,29 +86,29 @@ internal sealed class StartWorkspace
     [DataMember(Name="applied",IsRequired=true)] public StartProfile Applied=new();
     [DataMember(Name="appliedRevision",IsRequired=true)] public long AppliedRevision;
     internal long Revision;
-    internal StartWorkspace Update(StartProfile? draft,bool apply,bool disable)
+    internal OwnerRef? Owner;
+    internal StartWorkspace Update(StartProfile draft,bool apply)
     {
-        var next=new StartWorkspace{Revision=Revision,Draft=ConfiguredStartFile.Copy(draft??Draft),
-            Applied=ConfiguredStartFile.Copy(Applied),AppliedRevision=AppliedRevision};
-        if(apply||disable)
-        {
-            if(apply)next.Applied=ConfiguredStartFile.Copy(next.Draft);
-            if(disable)next.Applied.Enabled=false;
-            next.AppliedRevision=checked(AppliedRevision+1);
-        }
-        return next;
+        return new StartWorkspace{Owner=Owner,Revision=Revision,Draft=ConfiguredStartFile.Copy(draft),
+            Applied=ConfiguredStartFile.Copy(apply?draft:Applied),AppliedRevision=apply?checked(AppliedRevision+1):AppliedRevision};
     }
 }
 
-internal sealed class ConfiguredStartFile
+internal sealed partial class ConfiguredStartFile
 {
     private readonly ISystemFileApi files;
     private readonly IOperationApi operations;
     private readonly IScopeLifecycle scopes;
-    private SystemFileId Preset(string name)=>new("ConfiguredStart","Preset/"+name,scopes.LocalPlayer);
+    private readonly ISystemFileManagementApi? management;
     private SystemFileId Workspace=>new("StartWorkspace","Personal",scopes.LocalPlayer);
     internal ConfiguredStartFile(ICoreSession session)
-    {files=session.GetService<ISystemFileApi>().Value;operations=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;}
+    {
+        files=session.GetService<ISystemFileApi>().Value;
+        operations=session.GetService<IOperationApi>().Value;
+        scopes=session.GetService<IScopeLifecycle>().Value;
+        var service=session.GetService<ISystemFileManagementApi>();
+        if(service.IsSuccess)management=service.Value;
+    }
     internal static string Encode<T>(T value)
     {
         using var output=new MemoryStream();
@@ -149,34 +146,39 @@ internal sealed class ConfiguredStartFile
         catch(Exception ex){return Result<T>.Failure(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
         finally{files.CloseSystemFile(file.Value,DirtyFilePolicy.Discard);}
     }
-    internal Result<StartProfile> ReadPreset(string name)=>Read(Preset(name),(json,revision)=>
-    {
-        var model=Decode<StartProfile>(json);Validate(model);model.Revision=revision;return model;
-    });
     internal Result<StartWorkspace> Load()
     {
         if(!scopes.HasLocalPlayer)return Result<StartWorkspace>.Failure(CoreErrorCode.SourceUnavailable,"请先载入本人档案。");
         var data=Read(Workspace,(json,revision)=>
         {
             var state=Decode<StartWorkspace>(json);Validate(state.Draft);Validate(state.Applied);
-            if(state.AppliedRevision<0||state.Applied.Enabled&&state.AppliedRevision==0)
+            if(state.AppliedRevision<0||state.AppliedRevision>revision)
                 throw new SerializationException("生效版本记录无法核对，请检查原件。");
-            state.Revision=revision;return state;
+            state.Revision=revision;state.Owner=scopes.LocalPlayer;return state;
         });
         return !data.IsSuccess&&data.Error.FieldPath=="systemFile.missing"
-            ?Result<StartWorkspace>.Success(new StartWorkspace()):data;
+            ?Result<StartWorkspace>.Success(new StartWorkspace{Owner=scopes.LocalPlayer}):data;
     }
-    internal Result<Unit> SavePreset(ScopeRef scope,StartProfile model,string name,long revision)=>
-        Save(scope,Preset(name),Encode(model),revision,_=>{});
-    internal Result<Unit> Save(ScopeRef scope,StartWorkspace model)=>
-        Save(scope,Workspace,Encode(model),model.Revision,next=>model.Revision=next);
-    private Result<Unit> Save(ScopeRef scope,SystemFileId id,string json,long expected,Action<long> success)
+    internal Result<Unit> Save(ScopeRef scope,StartWorkspace model)
     {
-        var file=files.OpenSystemFile(id);
-        if(!file.IsSuccess&&file.Error.FieldPath=="systemFile.missing"&&expected==0)file=files.CreateSystemFile(id,json);
+        if(!scopes.HasLocalPlayer||!scopes.LocalPlayer.Equals(model.Owner))
+            return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"本人档案已切换，请重新打开自定义开局。");
+        return Save(scope,Workspace,Encode(model),model.Revision,next=>model.Revision=next);
+    }
+    private Result<Unit> Save(ScopeRef scope,SystemFileId id,string json,long expected,Action<long> success,SystemFileEntry? existing=null)
+    {
+        var file=expected==0?files.CreateSystemFile(id,json):files.OpenSystemFile(id);
         if(!file.IsSuccess)return Result<Unit>.Failure(file.Error);
         try
         {
+            if(file.Value.IsReadOnly)return Result<Unit>.Failure(CoreErrorCode.Conflict,"这份开局记录正在被编辑，请稍后重试。");
+            if(existing!=null)
+            {
+                // Verify the exact document generation under the writer lease. A deleted and
+                // recreated preset can have the same name and revision as its predecessor.
+                var checkedEntry=CheckEntry(scope,existing);
+                if(!checkedEntry.IsSuccess)return checkedEntry;
+            }
             var current=files.ReadSystemFile(file.Value);if(!current.IsSuccess)return Result<Unit>.Failure(current.Error);
             if(current.Value.Revision.Value!=expected)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"开局记录已经改变，请重新载入或另存预设。");
             var begun=operations.BeginOperation(new OperationRequest(scope,Guid.NewGuid().ToString("N"),scopes.LocalPlayer,"AuraTools.ConfigureStart"));

@@ -168,7 +168,7 @@ namespace Aura.Core.Combat.Careers
             public void GrantCard(string definition,bool applyPartyTags=false)
             {
                 Check();
-                if(!active.Rule.Spec.Cards.Contains(definition)||GameConfigManager.Instance.GetOne(DataType.Card,definition)==null)
+                if(!active.Rule.Spec.Cards.Contains(definition)||GameConfigManager.Instance.AllowedRow(DataType.Card,definition)==null)
                     throw new InvalidOperationException("The declared native card is unavailable: "+definition);
                 if(ActorFrame!=null)
                 {

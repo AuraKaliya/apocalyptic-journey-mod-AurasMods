@@ -122,7 +122,7 @@ internal sealed partial class CompanionProjectionService
             !ReferenceEquals(body,RoleBody(actor.Data.Native)))return;
         var row=FightManager.Instance.roleQueue.FirstOrDefault(r=>r.InstanceId==actor.Data.Native);
         if(row==null||row.career?.data.GetValueOrDefault("Id","")==actor.Data.RoleCareer||
-            GameConfigManager.Instance.GetOne(DataType.Career,actor.Data.RoleCareer)==null)return;
+            GameConfigManager.Instance.AllowedRow(DataType.Career,actor.Data.RoleCareer)==null)return;
         try
         {
             row.career=new DataConfig(actor.Data.RoleCareer,DataType.Career);

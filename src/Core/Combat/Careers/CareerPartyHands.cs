@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Combat.Cards;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
@@ -43,7 +44,6 @@ namespace Aura.Core.Combat.Careers
         private IDisposable projection=null!;
         private readonly Dictionary<(ScopeRef Scope,string Id,string Member),Marked> marks=new Dictionary<(ScopeRef,string,string),Marked>();
         private readonly HashSet<(ScopeRef,string)> seen=new HashSet<(ScopeRef,string)>();
-        private readonly Dictionary<DataConfig,(ScopeRef Scope,Marked Mark)> generated=new Dictionary<DataConfig,(ScopeRef,Marked)>();
         private readonly Dictionary<(ScopeRef,string,string),int> cooldowns=new Dictionary<(ScopeRef,string,string),int>();
         private readonly Dictionary<(ScopeRef Scope,string Member,string Career),string> permits=new Dictionary<(ScopeRef,string,string),string>();
         private readonly Dictionary<(ScopeRef Scope,string Career),string> replicaPermits=new Dictionary<(ScopeRef,string),string>();
@@ -240,31 +240,23 @@ namespace Aura.Core.Combat.Careers
                 seen.Add((scope,id));
                 ReportHand(scope,id,m,false,0,"原手牌修订未取得或已经改变，无法核实这次同步的原手牌。");return;
             }
-            foreach(var pair in local.Items)ApplyPhysicalTags(scope,pair.Key,pair.Value,id,m);
+            foreach(var physical in local.Items.Keys)ApplyPhysicalTags(scope,physical,id,m);
             seen.Add((scope,id));
             ReportHand(scope,id,m,true,local.Items.Count,"");
         }
         private void MarkCreated(Active a,DataConfig data)
         {
-            if(!(a.Battle??cards.Current).HasValue)return;
-            var scope=(a.Battle??cards.Current)!.Value;
-            generated[data]=(scope,new Marked{Provider=a.Rule.Provider,Tags=a.Rule.Spec.PartyHandTags.ToArray(),Once=a.Rule.Spec.OnceHandTags.ToArray()});
-        }
-        private static void GeneratedCardInHand(ModHookContext input)
-        {
-            var w=CareerScriptBridge.Current;
-            if(w==null||input.Arguments.Length!=1||input.Arguments[0] is not DataConfig data)return;
-            if(w.cards.Current is ScopeRef battle){w.ObserveHand(battle,false);foreach(var entry in w.active.Values)entry.RecordDeck?.Invalidate();}
-            if(!w.generated.TryGetValue(data,out var pending))return;
-            var item=FightUI.cardItemList?.LastOrDefault(c=>c!=null&&ReferenceEquals(c.dataConfig,data));
-            if(item==null||w.cards.GetBattleCardId(item) is not string physical)return;
-            w.ApplyPhysicalTags(pending.Scope,physical,item,"generated/"+physical,pending.Mark);w.generated.Remove(data);
+            // A full hand sends the issued card straight to the draw pile. Its tags belong to
+            // the newly issued instance before either route can run scripts or take snapshots.
+            if(cards.Current is not ScopeRef scope||a.Battle is {} expected&&!expected.Equals(scope)||
+                cards.Source is not NativeCombatCards native)throw new InvalidOperationException("当前战斗无法绑定新生成的卡牌。");
+            string id=native.Identity(data);
+            TagsOf(scope,id).Add("generated/"+id,a.Rule.Spec.PartyHandTags,a.Rule.Spec.OnceHandTags);
         }
         private void ReleaseNetwork(ScopeRef scope)
         {
             foreach(var k in marks.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())marks.Remove(k);
             ReleaseHandEvidence(scope);ReleasePhysicalTags(scope);
-            foreach(var c in generated.Where(c=>c.Value.Scope.Equals(scope)).Select(c=>c.Key).ToArray())generated.Remove(c);
             foreach(var k in cooldowns.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())cooldowns.Remove(k);
             foreach(var k in permits.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())permits.Remove(k);
             foreach(var k in replicaPermits.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())replicaPermits.Remove(k);

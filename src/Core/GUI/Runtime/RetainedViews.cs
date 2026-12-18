@@ -27,17 +27,24 @@ internal sealed partial class UnityViewHost
         internal DiagramCanvasView? Diagram;
         internal PixelCanvasView? Pixels;
         internal GUI.GuiResourceSet<string,Sprite>? SelectionArt;
+        internal Media.ResourceLease<Sprite>? Illustration;
+        internal CardLayers? Layers;
+        internal string? ArtJob;
+        internal long ArtRevision;
         internal Widget(ViewComponent data,ViewHost.Instance binding,GameObject root)
         {Data=data;Binding=binding;Object=root;Content=root.transform;}
     }
     private sealed class BoundButton : Button
     {
         internal Func<long>? Generation;
-        private long down;
+        private long? down;
+        protected override void OnDisable(){down=null;base.OnDisable();}
         public override void OnPointerDown(PointerEventData e){down=Generation?.Invoke()??0;base.OnPointerDown(e);}
         public override void OnPointerClick(PointerEventData e)
         {
-            if(down==(Generation?.Invoke()??0))base.OnPointerClick(e);
+            bool accepted=down==(Generation?.Invoke()??0);
+            down=null;
+            if(accepted)base.OnPointerClick(e);
         }
     }
     private bool Live(Widget w)=>!w.Retired&&w.Object!=null&&w.Object.activeInHierarchy&&views.IsCurrent(w.Binding)&&
@@ -50,6 +57,8 @@ internal sealed partial class UnityViewHost
         if(old.DetailLayout.HasValue&&next.DetailLayout.HasValue&&
            (old.Children[1].Kind!=next.Children[1].Kind||HasSheet(old.Children[1])!=HasSheet(next.Children[1])))return false;
         if(existing.Object==null||old.Kind!=next.Kind||old.DetailLayout!=next.DetailLayout||old.GridColumns!=next.GridColumns||old.GridMinimum!=next.GridMinimum||(old.Hover==null)!=(next.Hover==null))return false;
+        if(IsTile(old)||IsTile(next))return IsTile(old)&&IsTile(next)&&new TileKey(old).Equals(new TileKey(next));
+        if(old.Placement!=null?!old.Placement.Matches(next.Placement)&&!old.Placement.CanUpdateValue(next.Placement):next.Placement!=null)return false;
         return next.Kind switch
         {
             ComponentKind.Row or ComponentKind.Column or ComponentKind.Text or ComponentKind.Search=>old.Resource==next.Resource,
@@ -80,9 +89,11 @@ internal sealed partial class UnityViewHost
             !tree.Widgets.TryGetValue(next.Root.Key,out var root)||root.Object==null||
             root.Object.transform.parent!=tree.Root.transform||!Compatible(root,next.Root))return false;
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
-        int changed=0,created=0,retired=0,reused=0;
+        int changed=0,created=0,retired=0,reused=0,rented=0,parked=0;
         bool navigationChanged=false;
         var previous=tree.Widgets;
+        tree.Images?.History.Prepare(next.Components.Values
+            .Where(n=>n.Placement?.Style=="Card"&&n.Artwork!=null).Select(n=>n.Artwork!.Definition));
         tree.Widgets=new Dictionary<string,Widget>(StringComparer.Ordinal);
         tree.Instance=next;
         var skin=next.View.Definition.Theme;
@@ -90,6 +101,12 @@ internal sealed partial class UnityViewHost
         {
             if(!previous.TryGetValue(node.Key,out var w)||!Compatible(w,node)||w.Object.transform.parent!=parent)
             {
+                if(TryRestoreTile(tree,node,parent,index))
+                {
+                    rented++;
+                    navigationChanged=true;
+                    return;
+                }
                 var instance=Draw(node,parent,skin,next,_=>false);
                 instance.transform.SetSiblingIndex(index);
                 navigationChanged=true;
@@ -110,6 +127,24 @@ internal sealed partial class UnityViewHost
             if(node.Hover!=null&&!ReferenceEquals(old.Hover,node.Hover))
                 go.GetComponent<HoverTableAnchor>().Bind(node.Hover);
             if(go.transform.GetSiblingIndex()!=index){go.transform.SetSiblingIndex(index);navigationChanged=true;}
+            if(IsTile(node))
+            {
+                if(UpdateTile(tree,w,old,node,ref navigationChanged))changed++;
+                return;
+            }
+            if(node.Placement is {} value&&old.Placement!.CanUpdateValue(value))
+            {
+                if(node.Kind==ComponentKind.Text)
+                {
+                    if(!old.Placement.Matches(value))
+                    {
+                        InventoryLayout.PatchMetric((RectTransform)go.transform,value);
+                        changed++;
+                    }
+                    return;
+                }
+                go.GetComponent<InventoryPosition>().Data=value;
+            }
             if(old.Enabled!=node.Enabled||old.Waiting!=node.Waiting||old.Selected!=node.Selected)
             {
                 if(go.TryGetComponent<Selectable>(out var control))control.interactable=node.Enabled&&!node.Waiting;
@@ -178,7 +213,7 @@ internal sealed partial class UnityViewHost
         // but never transfer its pointer press or the right to submit the old revision.
         var selected=SelectedObject;
         bool CanRestore()=>modal==null&&(!overlayOwnsInput||overlayFocus==tree.Root);
-        var focused=next.View.Definition.Mount.Surface==ViewSurface.SettingsPage&&CanRestore()&&
+        var focused=CanRestore()&&
             selected!=null&&selected.transform.IsChildOf(tree.Root.transform)&&
             previous.TryGetValue(selected.name,out var active)&&active.Object==selected&&active.Data.Kind==ComponentKind.Button
             ?active:null;
@@ -186,6 +221,11 @@ internal sealed partial class UnityViewHost
         try
         {
             Visit(next.Root,tree.Root.transform,0);
+            if(focused?.Data.Placement is {} priorCell&&tree.Widgets.TryGetValue(priorCell.Key,out var same)&&
+                same!=focused&&same.Data.Placement is {} rebound&&priorCell.ArtKind==rebound.ArtKind&&
+                priorCell.Art==rebound.Art&&priorCell.Identity==rebound.Identity&&
+                same.Object.TryGetComponent<Selectable>(out var nextControl)&&nextControl.IsInteractable())
+                restore=same.Object;
             foreach(var lost in previous.Values)
             {
                 if(lost.Object==null||lost.Data.Kind!=ComponentKind.Button||lost.Object.transform.parent is not {} row||
@@ -203,7 +243,9 @@ internal sealed partial class UnityViewHost
                     break;
                 }
             }
-            created=tree.Widgets.Count-reused;
+            if(CanRestore()&&previous.Values.Any(w=>w.Data?.Placement?.Style=="Large"))
+                restore=tree.Widgets.Values.FirstOrDefault(w=>w.Data.Placement is {Style:"Card",Selected:true})?.Object??restore;
+            created=tree.Widgets.Count-reused-rented;
             foreach(var lost in previous.Values)
             {
                 if(lost.Data.Kind==ComponentKind.ConfirmedInput&&lost.Object!=null&&lost.Object.GetComponent<TMP_InputField>() is {} edit&&
@@ -217,16 +259,21 @@ internal sealed partial class UnityViewHost
         {
             // Only already visited widgets moved to the new dictionary. An interrupted patch
             // must release the untouched part before the host closes the new tree.
-            foreach(var lost in previous.Values)RetireWidget(lost);
+            foreach(var lost in previous.Values)
+            {
+                if(!IsTile(lost.Data)||lost.Object==null)RetireWidget(lost);
+                else {if(ParkTile(tree,lost))parked++;else retired++;}
+            }
         }
         foreach(var lost in previous.Values)
         {
-            if(lost.Object==null)continue;
+            if(lost.Data==null||lost.Object==null)continue;
             lost.Object.SetActive(false);Destroy(lost.Object);retired++;
         }
         if(restore!=null&&restore.activeInHierarchy&&CanRestore())
             EventSystem.current?.SetSelectedGameObject(restore);
-        if(navigationChanged||retired>0)navigationRoot=null;
+        if(navigationChanged||retired>0||parked>0)navigationRoot=null;
+        PlanAdjacent(tree);
         if(retired>0||created>0)
         {
             var refs=new HashSet<string>(tree.Widgets.Values.Where(w=>w.Data.PickupDeadline.HasValue||w.Data.Kind is ComponentKind.Image or ComponentKind.Audio)
@@ -238,7 +285,9 @@ internal sealed partial class UnityViewHost
         }
         var diag=Diag.Owner(log);
         diag?.Measure("gui.patch",1,(System.Diagnostics.Stopwatch.GetTimestamp()-start)*1000d/System.Diagnostics.Stopwatch.Frequency);
-        diag?.Measure("gui.reused",reused,0);
+        diag?.Measure("gui.reused",reused+rented,0);
+        if(rented>0)diag?.Measure("gui.rented",rented,0);
+        if(parked>0)diag?.Measure("gui.parked",parked,0);
         if(created!=0)diag?.Measure("gui.created",created,0);
         if(retired!=0)diag?.Measure("gui.disposed",retired,0);
         Diag.For(log,"gui.tree.updated")?.Write(("provider",next.Owner.Provider),("view",next.View.Id.LocalId),
@@ -250,6 +299,10 @@ internal sealed partial class UnityViewHost
     private void HandleBack()
     {
         if(!HasWindow&&views.Gui.Expanded==null||backFrame==Time.frameCount||!modalArmed||SelectedObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
+        if(modal==null&&SelectedObject?.GetComponent<InventoryInspect>() is {} inspect&&
+           (UnityEngine.InputSystem.Keyboard.current?.spaceKey.wasPressedThisFrame==true||
+            UnityEngine.InputSystem.Gamepad.current?.buttonWest.wasPressedThisFrame==true))
+        {backFrame=Time.frameCount;inspect.Inspect();return;}
         if(UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame!=true &&
            UnityEngine.InputSystem.Gamepad.current?.buttonEast.wasPressedThisFrame!=true)return;
         backFrame=Time.frameCount;

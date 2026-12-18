@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using Aura.Core.Api.Adventure.Modes;
 
 namespace Aura.Core.Adventure.Modes;
 
@@ -9,7 +10,7 @@ internal sealed partial class NativeModes
     private const string PendingGrant="Aura.Core.Ordinary.Acquire";
     private static void SetPersonalRelics(RoleTable role,string identity,IReadOnlyList<string> definitions)
     {
-        const int equippedSlots=6;
+        const int equippedSlots=OpeningEquipment.EquippedSlots;
         string stamp=identity+"/Relics";
         var held=role.WithoutArmedRelicList.Where(r=>r.Vars.TryGetValue(Grant,out var origin)&&origin==stamp).ToArray();
         if(role.relicList.Select(r=>r.data["Id"]).SequenceEqual(definitions.Take(equippedSlots))&&

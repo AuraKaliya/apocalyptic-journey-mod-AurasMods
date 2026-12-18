@@ -169,7 +169,7 @@ namespace Aura.Core.Presentation
             Art=art;
             Sheet=body=="detail.sheet"||layout=="Form"&&split;
             Log=Sheet&&split;
-            FooterHint=Sheet||layout is "Objects" or "Resources";
+            FooterHint=Sheet||layout is "Objects" or "Resources"||body=="gui.inventory";
             ContentLimit=layout switch{"Form"=>Log?1428:FormWidth,"Objects"=>1536,"Resources"=>1680,_=>0};
             childControlHeight=childControlWidth=childForceExpandWidth=true;
             childForceExpandHeight=false;

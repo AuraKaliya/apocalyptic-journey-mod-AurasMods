@@ -13,19 +13,21 @@ namespace AuraTools.Storage
 {
     internal static class SettingsFiles
     {
-        private static SystemFileField Bool(string name, bool value = true) => new SystemFileField(name, FileValueKind.Boolean, false, value ? "true" : "false");
         private static SystemFileField Integer(string name, string value) => new SystemFileField(name, FileValueKind.Integer, false, value);
         private static SystemFileField Text(string name, string json) => new SystemFileField(name, FileValueKind.String, false, json);
-        private static SystemFileField ArrayField(string name, string json = "[]") => new SystemFileField(name, FileValueKind.Array, false, json);
-        private static SystemFileField Map(string name) => new SystemFileField(name, FileValueKind.Object, false, "{}");
         private static SystemFileField Section(string name) => new SystemFileField(name, FileValueKind.Object);
 
         internal static Result<Unit> Register(ISystemFileApi files)
         {
             var schemas = new[]
             {
-                new SystemFileSchema("ConfiguredStart",1,new[]{Bool("enabled",false),Bool("perRole",false),Text("career","\"\""),Text("familiar","\"\""),Map("global"),ArrayField("roles"),ArrayField("labels")}),
-                new SystemFileSchema("StartWorkspace",1,new[]{Section("draft"),Section("applied"),Integer("appliedRevision","0")}),
+                new SystemFileSchema(ConfiguredStartFile.PresetKind,1,new[]{
+                    new SystemFileField("format",FileValueKind.String),
+                    new SystemFileField("schemaVersion",FileValueKind.Integer),
+                    new SystemFileField("name",FileValueKind.String),
+                    new SystemFileField("role",FileValueKind.String),Section("profile")
+                },documentField:"name",validatorId:"AuraTools.CustomStart1",validate:ConfiguredStartFile.ValidatePreset),
+                new SystemFileSchema("StartWorkspace",1,new[]{Section("draft"),Section("applied"),new SystemFileField("appliedRevision",FileValueKind.Integer)}),
                 new SystemFileSchema("Preset",1,new[]{
                     new SystemFileField("format",FileValueKind.String),
                     new SystemFileField("schemaVersion",FileValueKind.Integer),

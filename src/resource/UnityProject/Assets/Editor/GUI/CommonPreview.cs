@@ -93,8 +93,7 @@ namespace Aura.Gui.Editor
 
         static void ApplyGuide(GameObject root, List<Object> temporary)
         {
-            var local = Path.GetFullPath(Path.Combine(Application.dataPath,
-                "../../../../开发参考资料/资源解包/25641160/ExportedProject/Assets/Resources/icon"));
+            var local = Path.Combine(ReferenceAssets,"Resources/icon");
             const string ui = "ui_icons/native/";
             var textures = new Dictionary<string, Texture2D>();
             Sprite Slice(string file, int x, int y, int w, int h, Vector4 border = default)
@@ -196,14 +195,56 @@ namespace Aura.Gui.Editor
                 label.font = font;
                 label.text = text.text;
                 label.fontSize = text.name == "Message" ? 28 : text.transform.parent.name is "Cancel" or "Confirm" ? 26 : Mathf.RoundToInt(text.fontSize);
+                if(text.enableAutoSizing&&text.GetComponentInParent<InventoryLayout>(true))
+                {
+                    label.resizeTextForBestFit=true;
+                    label.resizeTextMinSize=Mathf.RoundToInt(text.fontSizeMin);
+                    label.resizeTextMaxSize=Mathf.RoundToInt(text.fontSizeMax);
+                    label.fontSize=label.resizeTextMaxSize;
+                }
                 label.fontStyle = text.fontStyle.HasFlag(FontStyles.Bold) ? FontStyle.Bold : FontStyle.Normal;
                 label.alignByGeometry = true;
                 label.alignment = text.alignment == TextAlignmentOptions.MidlineLeft ? TextAnchor.MiddleLeft :
                     text.alignment == TextAlignmentOptions.MidlineRight ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
+                if(text.transform.parent.TryGetComponent<ScrollRect>(out var scroll)&&scroll.content==text.rectTransform&&
+                    scroll.transform.parent.TryGetComponent<InventoryPosition>(out var tile)&&tile.Data.Style=="ScrollText")
+                {
+                    label.alignment=TextAnchor.UpperLeft;
+                    label.horizontalOverflow=HorizontalWrapMode.Wrap;
+                    scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,Mathf.Max(tile.Data.H,Mathf.Ceil(label.preferredHeight)));
+                }
                 label.color = text.transform.parent.name == "Disabled" ? Color.gray : text.color;
                 label.raycastTarget = false;
                 label.supportRichText = false;
+                if(text.name=="Description"&&text.transform.parent.TryGetComponent<CardDisplay>(out var card))
+                    ColorPreviewTerms(label,card.GetComponent<InventoryPosition>().Data.Emphasis);
             }
+        }
+
+        // The temporary editor Text has no TMP mesh callback. Mark the same literal ranges,
+        // including overlapping terms. Never enable markup on text containing player tags.
+        static void ColorPreviewTerms(Text label,string terms)
+        {
+            string text=label.text;
+            if(string.IsNullOrEmpty(terms)||string.IsNullOrEmpty(text)||text.Contains('<')||text.Contains('>'))return;
+            var highlight=new bool[text.Length+1];
+            foreach(var term in terms.Split(new[]{'\n'},StringSplitOptions.RemoveEmptyEntries))
+            {
+                int start=0;
+                while((start=text.IndexOf(term,start,StringComparison.Ordinal))>=0)
+                {
+                    int end=start+term.Length;
+                    while(start<end)highlight[start++]=true;
+                }
+            }
+            var value=new System.Text.StringBuilder();
+            for(int i=0;i<=text.Length;i++)
+            {
+                if(highlight[i]!=(i!=0&&highlight[i-1]))value.Append(highlight[i]?"<color=#FFCD47>":"</color>");
+                if(i<text.Length)value.Append(text[i]);
+            }
+            label.supportRichText=true;
+            label.text=value.ToString();
         }
 
         static void Render(Camera camera, Canvas canvas, string name, int width = 1920, int height = 1080, Action<Texture2D> verify = null)

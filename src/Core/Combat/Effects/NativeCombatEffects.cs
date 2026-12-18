@@ -93,7 +93,7 @@ namespace Aura.Core.Combat.Effects
                 hooks.Patch(typeof(BuffItem),"ClearBuff",Type.EmptyTypes,nameof(Clear),nameof(End));
                 foreach(string name in new[]{"Damage","OnlineDamage","AddBuff","RemoveBuff","ChangeHp","PureChangeHp"})
                     hooks.Patch(typeof(ScriptExecutor),name,null,nameof(BeginScript),nameof(EndScript));
-                current=hooks;Diag.For(log, "combat.hooks")?.Write(("status", "attached"), ("game", "25641160"));
+                current=hooks;Diag.For(log, "combat.hooks")?.Write(("status", "attached"), ("witch", typeof(GameConfigManager).Module.ModuleVersionId));
             }
             catch(Exception ex){hooks.harmony.UnpatchAll(PatchId);hooks.enabled=false;Destroy(go);Diag.For(log, "combat.hooks")?.Write(("status", "unavailable"), ("reason", ex.GetBaseException()));}
             return hooks;

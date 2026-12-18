@@ -29,7 +29,7 @@ namespace Aura.Core.Adventure.Modes
             var definitions=new SortedDictionary<string,SortedDictionary<string,string>>(StringComparer.Ordinal);
             void Add(DataType type,string id)
             {
-                var row=data?.GetTable(type)?.GetOneById(id)??throw new InvalidOperationException("The original ending definition is unavailable: "+id);
+                var row=data?.AllowedRow(type,id)??throw new InvalidOperationException("The original ending definition is unavailable: "+id);
                 definitions[type+"/"+id]=new SortedDictionary<string,string>(row,StringComparer.Ordinal);
             }
             Add(DataType.Card,end.RequiredCard);

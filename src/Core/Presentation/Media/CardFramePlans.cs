@@ -11,6 +11,8 @@ internal sealed partial class MediaService
 {
     internal const string OriginalCardStyle="native:card";
     internal long CardVisualRevision=>content.CardVisualRevision;
+    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,Asset asset,UnityEngine.UI.Image target,UnityEngine.Sprite effect)=>
+        signals?.ApplyCardMaterial(scope,subject,asset,target,effect);
     private static bool Pinned(PublishedResourceRef source)=>source.Version!=null&&Address(source.Id.ToString())&&
         source.Sha256?.Length==64&&source.Sha256.All(Uri.IsHexDigit);
     private static bool ValidMapping(CardVisualMapping? mapping)=>mapping==null||Id(mapping.ContentOwner)&&

@@ -122,7 +122,7 @@ internal sealed partial class FamiliarSelectionService
     {
         if(!role.blessingConfigs.Any(x=>ReferenceEquals(x,data))||!ReferenceEquals(data.scriptExecutor,executor)||data.Type!=DataType.Bless||
             benefits.OriginalBenefitSource(DataType.Bless,blessing)!=release)return false;
-        var game=GameConfigManager.Instance;var row=game?.GetTable(DataType.Bless)?.GetOneById(blessing);
+        var game=GameConfigManager.Instance;var row=game?.AllowedRow(DataType.Bless,blessing);
         return row!=null&&game!.DataConfigCache.TryGetValue(blessing,out var cache)&&cache.Type==DataType.Bless&&!cache.isCompiling&&
             row.Count==data.data.Count&&row.Count==cache.data.Count&&row.All(p=>data.data.TryGetValue(p.Key,out var a)&&a==p.Value&&cache.data.TryGetValue(p.Key,out var b)&&b==p.Value)&&
             executor.ScriptDict.TryGetValue("FightScript",out var actual)&&cache.scriptExecutor.ScriptDict.TryGetValue("FightScript",out var expected)&&Equals(actual,expected);

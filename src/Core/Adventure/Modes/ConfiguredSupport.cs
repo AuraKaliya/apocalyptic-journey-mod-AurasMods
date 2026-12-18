@@ -89,7 +89,7 @@ internal sealed partial class AdventureModeService
                 var type=slot switch{StartSlot.Career=>DataType.Career,StartSlot.Familiar=>DataType.Partner,
                     StartSlot.Deck=>DataType.Card,StartSlot.Relics=>DataType.Relic,_=>throw new ArgumentOutOfRangeException(nameof(slot))};
                 var source=world.OpeningProvider(type,id);
-                var row=game.GetTable(type).GetOneById(id);
+                var row=game.AllowedRow(type,id);
                 if(row==null||!row.TryGetValue("Id",out var actual)||actual!=id)
                     return Result<StartReference>.Success(new StartReference("",source,"",
                         "来源未加载或条目已移除，请检查模组"));

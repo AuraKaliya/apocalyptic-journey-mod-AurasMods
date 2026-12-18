@@ -1,4 +1,5 @@
 using System;
+using Aura.Core.Api.GUI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,10 +16,11 @@ internal sealed partial class UnityViewHost
             private readonly bool inventory,card;
             private readonly GameObject root;
             private readonly Image icon;
-            private readonly Image? frame;
+            private readonly CardDisplay? display;
+            private CardLayers? layers;
+            internal Sprite? Icon=>Lot==null?null:icon.sprite;
             private readonly Image[] rank=Array.Empty<Image>();
-            private readonly TMP_Text name,description;
-            private readonly TMP_Text? cost;
+            private readonly TMP_Text? name,description;
             private readonly Control price;
             private readonly Control? unequip;
             internal MarketPage.Lot? Lot {get;private set;}
@@ -56,15 +58,15 @@ internal sealed partial class UnityViewHost
                 {
                     if(card)
                     {
-                        face.gameObject.AddComponent<RectMask2D>();
-                        // Native card sprites have a 384-square canvas with the 212-wide
-                        // painted frame offset from the left by 83 pixels.
-                        Tile(view,"Base",-81,-21,384,384,Pic(owner.template,"CardItem/Front/background"),Ink);
-                        icon=Tile(view,"Art",6,39,204,193,null,Color.clear);
-                        frame=Tile(view,"Frame",-81,-21,384,384,null,Color.clear);
-                        cost=owner.Label(view,"Cost",7,3,31,33,23);
-                        name=owner.Label(view,"Name",43,3,137,32,22);
-                        description=owner.Label(view,"Effect",13,241,191,78,18,false,true);
+                        face.color=Color.clear;
+                        var surface=Box(view,"CardDisplay",0,3,217,328);
+                        var model=new InventoryCell{Style="Card",W=217,H=328,Kind="Text"};
+                        surface.AddComponent<InventoryPosition>().Data=model;
+                        var sample=owner.Label(view,"Font",0,0,1,1,18);
+                        sample.enabled=false;
+                        display=surface.AddComponent<CardDisplay>();
+                        display.Create(model,sample,owner.host.common.Theme);
+                        icon=surface.transform.Find("InventoryArt").GetComponent<Image>();
                     }
                     else
                     {
@@ -77,29 +79,57 @@ internal sealed partial class UnityViewHost
                         for(int i=0;i<rank.Length;i++)rank[i]=Tile(view,"Rank",10+i*66,241,64,16,bar,Gold);
                         description=owner.Label(view,"Effect",12,263,193,61,18,false,true);
                     }
-                    description.color=new Color(.96f,.93f,.85f);
+                    if(description!=null)description.color=new Color(.96f,.93f,.85f);
                     price=new Control(owner,slot,"Buy",0,343,217,54,money:true,plain:true);
                 }
                 price.Root.AddComponent<MarketPreview>().Preview=Preview;
             }
+            internal void Release(){layers?.Dispose();layers=null;}
             internal void Set(MarketPage.Lot? lot)
             {
                 Lot=lot;root.SetActive(lot!=null);
-                if(lot==null)return;
-                name.text=lot.Name;
-                description.text=inventory?lot.Location:lot.Description;
-                var sprite=owner.Art(lot.Icon);
+                if(lot==null){Release();Show(icon,null);return;}
+                var scope=owner.widget.Binding.Context.Scope;
+                Sprite? sprite=null;
+                bool liveCard=lot.Card!=""&&GameConfigManager.Instance.AllowedRow(DataType.Card,lot.Card)!=null;
+                if(liveCard)
+                {
+                    try
+                    {
+                        sprite=owner.artwork.Replace(("card/"+lot.Card+"/"+lot.Icon,owner.revision),
+                            owner.host.CardArt(scope,lot.Card,lot.Icon));
+                    }
+                    catch(Exception ex){owner.Unavailable(lot.Card,ex);}
+                }
+                else if(lot.Card=="")sprite=owner.Art(lot.Icon);
                 if(card)
                 {
-                    cost!.text=lot.Cost;
-                    string style=lot.Rarity switch{"3"=>"彩卡","2"=>"金卡",_=>"铜卡"};
-                    Show(frame!,owner.Art("Icon/CardTemplate/NewTemplate/"+style)??Pic(owner.template,"CardItem/Front/FrontBack"));
-                    if(sprite==null&&lot.Icon.Length>0)sprite=owner.Art("Icon/Card/卡面占位");
+                    int.TryParse(lot.Rarity,out int stars);
+                    var cell=new InventoryCell{Style="Card",Kind="Text",W=217,H=328,Art=lot.Card,ArtKind="Card",
+                        Text=lot.Name,Cost=lot.Cost,Rank=stars,Note=lot.Summary,Tag=lot.Tags,Curse=lot.Curse};
+                    var old=layers;
+                    layers=null;
+                    InventoryLayout.PatchTile((RectTransform)display!.transform,cell);
+                    try
+                    {
+                        if(liveCard)
+                        {
+                            layers=new CardLayers(display);
+                            layers.Bind(owner.host.appearances,scope,lot.Card,cell,ex=>owner.Unavailable(lot.Card,ex));
+                        }
+                        if(liveCard&&sprite==null&&lot.Icon.Length>0)sprite=owner.Art("Icon/Card/卡面占位");
+                    }
+                    finally{old?.Dispose(layers==null);}
                 }
-                else if(!inventory)
+                else
                 {
-                    int.TryParse(lot.Rarity,out int level);
-                    for(int i=0;i<rank.Length;i++)rank[i].enabled=i<level;
+                    name!.text=lot.Name;
+                    description!.text=inventory?lot.Location:lot.Description;
+                    if(!inventory)
+                    {
+                        int.TryParse(lot.Rarity,out int level);
+                        for(int i=0;i<rank.Length;i++)rank[i].enabled=i<level;
+                    }
                 }
                 Show(icon,sprite);
                 if(lot.HasPrice)

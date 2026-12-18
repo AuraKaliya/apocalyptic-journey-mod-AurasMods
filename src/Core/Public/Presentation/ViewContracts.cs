@@ -78,6 +78,27 @@ namespace Aura.Core.Api.Presentation
     /// <summary>Stable keys identify controls through a redraw. A button dispatches its own key with its binding generation.</summary>
     public sealed class ViewComponent
     {
+        public InventoryCell? Placement { get; private set; }
+        /// <summary>Speculative artwork for the adjacent page. The host limits and revalidates every load.</summary>
+        public IReadOnlyList<SelectionArtwork> AdjacentArtwork {get;private set;}=Array.Empty<SelectionArtwork>();
+        public ViewComponent WithAdjacentArtwork(IEnumerable<SelectionArtwork> artwork)
+        {
+            if(Kind!=ComponentKind.Column||Resource!="gui.inventory")throw new InvalidOperationException("Collection sheet required.");
+            var hints=artwork?.ToArray()??throw new ArgumentNullException(nameof(artwork));
+            if(hints.Any(a=>a==null||a.Kind!=Content.ContentKind.Card))
+                throw new ArgumentException("Adjacent artwork requires card definitions.");
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.AdjacentArtwork=Array.AsReadOnly(hints);
+            return copy;
+        }
+        public ViewComponent OnSheet(InventoryCell placement)
+        {
+            if(placement==null||placement.Key!=Key||placement.W<1||placement.H<1||Children.Count!=0)
+                throw new ArgumentException("Invalid collection cell.");
+            var copy=(ViewComponent)MemberwiseClone();
+            copy.Placement=placement;
+            return copy;
+        }
         /// <summary>Optional read-only detail. The anchor keeps its normal action and focus.</summary>
         public HoverTable? Hover { get; private set; }
         /// <summary>Returns a new declaration. Refresh with the same key to replace the table under a stationary pointer.</summary>
@@ -124,7 +145,7 @@ namespace Aura.Core.Api.Presentation
         public SelectionArtwork? Artwork {get;private set;}
         public ViewComponent WithArtwork(SelectionArtwork artwork)
         {
-            if(Kind!=ComponentKind.Button||PickupDeadline.HasValue)throw new ArgumentException("An ordinary selection is required.");
+            if((Kind!=ComponentKind.Button&&!(Kind==ComponentKind.Text&&Placement!=null))||PickupDeadline.HasValue)throw new ArgumentException("An ordinary selection is required.");
             var copy=(ViewComponent)MemberwiseClone();
             copy.Artwork=artwork??throw new ArgumentNullException(nameof(artwork));return copy;
         }
@@ -248,6 +269,7 @@ namespace Aura.Core.Api.Presentation
         /// <summary>Language snapshot for this binding. Display text is never used as an object key.</summary>
         public string Language { get; }
         private readonly int objects,resources;
+        public bool CompactCards { get; }
         /// <summary>Full rows in the current overlay. Call again when rendering a new binding.</summary>
         public int DetailPageSize(GuiDetailLayout layout)=>layout switch
         {
@@ -255,8 +277,8 @@ namespace Aura.Core.Api.Presentation
             GuiDetailLayout.Resources=>resources,
             _=>throw new ArgumentOutOfRangeException(nameof(layout))
         };
-        internal ViewContext(ScopeRef scope,ViewId view,long generation,string language="zh-CN",int objectCount=3,int resourceCount=12)
-        { Scope=scope; View=view; Generation=generation; Language=language; objects=objectCount; resources=resourceCount; }
+        internal ViewContext(ScopeRef scope,ViewId view,long generation,string language="zh-CN",int objectCount=3,int resourceCount=12,bool compactCards=false)
+        { Scope=scope; View=view; Generation=generation; Language=language; objects=objectCount; resources=resourceCount; CompactCards=compactCards; }
     }
     public sealed class ViewRegistration
     {

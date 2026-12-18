@@ -33,7 +33,7 @@ namespace Aura.Core.Adventure.Modes
         private static List<Dictionary<string,string>> Rows(DataType type,bool personal)
         {
             var game=Singleton<GameConfigManager>.Instance??throw new InvalidOperationException("原生内容表尚未就绪。");
-            var values=game.GetTable(type).Getlines();
+            var values=game.AllowedRows(type);
             if(personal)values=game.CardPackCheck(values);
             return values.Where(x=>!string.IsNullOrWhiteSpace(KindValue(x,"Id"))&&!x["Id"].StartsWith("*",StringComparison.Ordinal)&&
                 KindValue(x,"Rarity")!="7"&&(!personal||Singleton<GameRuntimeData>.Instance?.IsLocked(x["Id"])==false)).ToList();
@@ -60,7 +60,7 @@ namespace Aura.Core.Adventure.Modes
         internal static bool PublishedCard(string id)
         {
             var game=Singleton<GameConfigManager>.Instance??throw new InvalidOperationException("原生内容表尚未就绪。");
-            var row=game.GetTable(DataType.Card).GetOneById(id);
+            var row=game.AllowedRow(DataType.Card,id);
             return row!=null&&KindValue(row,"Id")==id&&KindValue(row,"Rarity")!="7"&&!id.StartsWith("*",StringComparison.Ordinal);
         }
         internal static string[] PackCards(ExpeditionTerm term)=>FrozenCards(term.OfferedCards??Array.Empty<string>(),PublishedCard);

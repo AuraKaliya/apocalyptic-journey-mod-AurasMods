@@ -35,6 +35,7 @@ namespace Aura.Core.Combat.Cards
             internal RuleLink Cause=null!;
             internal int Before,After,Debit;
             internal string[] Tags=Array.Empty<string>();
+            internal Action? ConsumeTags;
             internal bool ActionReturnReported,ReportingActionReturn;
             internal readonly List<string> Steps=new List<string>();
             internal readonly SortedSet<int> Successful=new SortedSet<int>();
@@ -98,7 +99,8 @@ namespace Aura.Core.Combat.Cards
         }
         internal event Action<ScopeRef,OwnerRef,string,string,string,int,IReadOnlyCollection<string>>? NativeActionResolved;
         internal event Action<ScopeRef,OwnerRef,string,string,IReadOnlyCollection<string>>? CommittedPhysicalTags;
-        internal Func<string,IEnumerable<string>,IEnumerable<string>>? ProjectModeTags;
+        internal Func<string,HashSet<string>,CardItem?,HashSet<string>>? ProjectModeTags;
+        internal Func<ScopeRef,string,IReadOnlyCollection<string>,Action?>? CaptureTagUse;
         internal Func<ScopeRef,string,string,string?>? IdentifyTargetGeneration;
         internal PlayAttempt? BeginPlay(string instance,string? nativeTarget)
         {
@@ -131,6 +133,7 @@ namespace Aura.Core.Combat.Cards
                 try{result.VisualBirth=VisualBodyStamp?.Invoke(b.Scope,originalBody)??"";}catch(Exception error){Diag.For(Log, "card.visual-body-unavailable")?.Write(("reason", error.GetBaseException()));}
             }
             result.Tags=card.Tags.ToArray();
+            result.ConsumeTags=CaptureTagUse?.Invoke(b.Scope,instance,result.Tags);
             var rejection=ValidateUse?.Invoke(b.Scope,b.Owner,card.Definition,instance);
             if(rejection!=null){result.Reason=rejection;return result;}
             string? initialTarget=requested?.request.TargetInstance??nativeTarget;
@@ -314,7 +317,11 @@ namespace Aura.Core.Combat.Cards
             {
                 using var cause=attempt.Cause.Enter();
                 bool confirmed=attempt.ConfirmedEffects;
-                if(confirmed&&attempt.Steps.Count!=0)NotifyCareer(attempt,NativeActionResolved);
+                if(confirmed&&attempt.Steps.Count!=0)
+                {
+                    NotifyCareer(attempt,NativeActionResolved);
+                    attempt.ConsumeTags?.Invoke();
+                }
                 registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Resolved,confirmed?RuleDecision.Continue:RuleDecision.Uncertain);
                 return true;
             }

@@ -34,7 +34,8 @@ public sealed class AuraToolsModule : ICoreModule
         }
         ordinary=new OrdinaryStartPanel(session,preferences);
         var opening=ordinary.Register();if(!opening.IsSuccess)return opening;
-        panel=new SettingsPanel(session,preferences){GuardDetailExit=ordinary.GuardExit};
+        panel=new SettingsPanel(session,preferences){GuardDetailExit=ordinary.GuardExit,
+            ReadOpeningSummary=ordinary.ReadSummary,OpeningSummary=ordinary.AppliedScope};
         var settings = panel.Register();
         if (!settings.IsSuccess) return settings;
         mediaPanel=new MediaPanel(session);

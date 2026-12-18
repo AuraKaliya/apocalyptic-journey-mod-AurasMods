@@ -151,6 +151,7 @@ namespace AuraTools.Presentation
             var actual=CurrentScene();
             if(!actual.IsSuccess)return Result<Unit>.Failure(actual.Error);
             open=true;status="";
+            ReadOpeningSummary?.Invoke();
             var linked=BindContext(actual.Value);
             if(!linked.IsSuccess){Close();return linked;}
             if(lifecycleWatch==null)

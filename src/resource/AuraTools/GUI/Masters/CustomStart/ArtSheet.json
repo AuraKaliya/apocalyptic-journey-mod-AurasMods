@@ -1,0 +1,1077 @@
+{
+  "owner": "AuraTools",
+  "theme": "Common",
+  "family": "CustomStart",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "scope": "自定义开局的配置总览、开局卡牌、开局遗物和方案管理。静态美术母版，仅供排样与审阅。",
+  "origin": "继承 Core 详情大窗、控件与装饰，卡框和排版为可编辑矢量。插图、遗物和头像均在仓库内按相对位置引用，无外部下载或生成的图像。",
+  "license": "沿用项目内原件授权范围。未附带游戏解包件和字体。没有新增待发布分件。",
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "排样字体，正式界面使用游戏内 TMP",
+    "header": 35,
+    "section": 26,
+    "field": 22,
+    "cardName": [
+      17,
+      20
+    ],
+    "cardBody": 16
+  },
+  "layout": {
+    "inset": 14,
+    "contentInset": 24,
+    "header": 72,
+    "close": 64,
+    "footerLine": 980,
+    "overview": 1536,
+    "editor": [
+      1060,
+      24,
+      596
+    ],
+    "plans": [
+      466,
+      24,
+      1190
+    ],
+    "cardGrid": [
+      5,
+      2
+    ],
+    "candidateSize": [
+      196,
+      296
+    ],
+    "relicGrid": [
+      6,
+      3
+    ],
+    "equippedGrid": [
+      3,
+      2
+    ]
+  },
+  "template": {
+    "file": "../../../../Core/GUI/Masters/DetailWindows/Window.svg",
+    "sha256": "da91dc4ade0dbbe8c7b39753e66814dbb2501b69e55fb9c7c5e13458109ee3e8"
+  },
+  "tables": [
+    {
+      "file": "../../../../Terrias/Data/Card/terrias.csv",
+      "sha256": "1f8b556d6a5946b1f8efcadba0fd3df8832cd443ed8101223215566809cc81b3"
+    },
+    {
+      "file": "../../../../Terrias/Text/Card/terrias.csv",
+      "sha256": "79bd427ea6c3ec777288448d69541b2964535613ebee109ac7c0ce3551175462"
+    },
+    {
+      "file": "../../../../Terrias/Data/Relic/terrias.csv",
+      "sha256": "10f2c38ef012afde3fe74b3d562d0724a4cc096084ee4b6185cf32b9d239c71a"
+    },
+    {
+      "file": "../../../../Terrias/Text/Relic/terrias.csv",
+      "sha256": "82ec078cf2d7f777593784daa5adecb0316e079074eafc8c4fc2d438525ec20c"
+    },
+    {
+      "file": "../../../../Terrias/Text/CardPack/terrias.csv",
+      "sha256": "043f922e26efc1934bf32fec44515c7011b1bcfaa023475d850342cc8f9da0b9"
+    },
+    {
+      "file": "../../../../Terrias/Text/Buff/terrias.csv",
+      "sha256": "3babc22562853682a2d4642e5b10d9fb5f3e5cb1bb1a02f4c64c961a96f1bf77"
+    }
+  ],
+  "presentation": {
+    "enabled": true,
+    "applied": "全局配置",
+    "editing": "按角色配置",
+    "selectedPreset": "烬冠天幕",
+    "global": {
+      "deck": [
+        {
+          "card": "spark",
+          "name": "星火",
+          "cost": 0,
+          "copies": 3,
+          "art": "Card0"
+        },
+        {
+          "card": "solar_return",
+          "name": "日耀：回转",
+          "cost": 0,
+          "copies": 2,
+          "art": "Card8"
+        },
+        {
+          "card": "solar_ignition",
+          "name": "日耀：引燃",
+          "cost": 1,
+          "copies": 4,
+          "art": "Card3"
+        },
+        {
+          "card": "draw_flame",
+          "name": "引炎",
+          "cost": 1,
+          "copies": 2,
+          "art": "Card5"
+        },
+        {
+          "card": "solar_coronation",
+          "name": "日耀：授冕",
+          "cost": 2,
+          "copies": 3,
+          "art": "Card10"
+        },
+        {
+          "card": "blazing_crown_collapse",
+          "name": "炽冕崩落",
+          "cost": 3,
+          "copies": 1,
+          "art": "Card11"
+        }
+      ],
+      "relics": {
+        "equipped": [
+          "morning_shard",
+          "sun_orbit_mirror",
+          "sun_bottle",
+          "gathered_flame_charm",
+          "solar_phase_dial",
+          "blazing_crown_heart"
+        ],
+        "reserve": [
+          "ash_charm"
+        ]
+      }
+    },
+    "wuna": {
+      "deck": [
+        {
+          "card": "spark",
+          "name": "星火",
+          "cost": 0,
+          "copies": 3,
+          "art": "Card0"
+        },
+        {
+          "card": "solar_return",
+          "name": "日耀：回转",
+          "cost": 0,
+          "copies": 2,
+          "art": "Card8"
+        },
+        {
+          "card": "solar_ignition",
+          "name": "日耀：引燃",
+          "cost": 1,
+          "copies": 4,
+          "art": "Card3"
+        },
+        {
+          "card": "draw_flame",
+          "name": "引炎",
+          "cost": 1,
+          "copies": 2,
+          "art": "Card5"
+        },
+        {
+          "card": "solar_coronation",
+          "name": "日耀：授冕",
+          "cost": 2,
+          "copies": 3,
+          "art": "Card10"
+        },
+        {
+          "card": "blazing_crown_collapse",
+          "name": "炽冕崩落",
+          "cost": 3,
+          "copies": 1,
+          "art": "Card11"
+        },
+        {
+          "card": "spirit_ball",
+          "name": "精灵球",
+          "cost": 1,
+          "copies": 2,
+          "art": "Card12"
+        }
+      ],
+      "relics": {
+        "equipped": [
+          "morning_shard",
+          "sun_orbit_mirror",
+          "sun_bottle",
+          "gathered_flame_charm",
+          "solar_phase_dial",
+          "miniature_sunwheel"
+        ],
+        "reserve": [
+          "blazing_crown_heart"
+        ]
+      },
+      "costBands": [
+        5,
+        8,
+        3,
+        1
+      ]
+    },
+    "displayedRoles": [
+      {
+        "id": "Wuna",
+        "name": "乌娜",
+        "cardMode": "自定义",
+        "cards": "17 张",
+        "relicMode": "自定义",
+        "relics": "7 件"
+      },
+      {
+        "id": "Loneer",
+        "name": "洛奈尔",
+        "cardMode": "继承全局",
+        "cards": "15 张",
+        "relicMode": "自定义",
+        "relics": "3 件"
+      },
+      {
+        "id": "Columbina",
+        "name": "哥伦比娅",
+        "cardMode": "游戏默认",
+        "cards": "",
+        "relicMode": "继承全局",
+        "relics": "7 件"
+      },
+      {
+        "id": "Olimya",
+        "name": "奥莉米娅",
+        "cardMode": "继承全局",
+        "cards": "15 张",
+        "relicMode": "继承全局",
+        "relics": "7 件"
+      }
+    ],
+    "cardSearch": {
+      "pack": "日耀：烬冠天幕",
+      "keyword": "白曜",
+      "total": 19,
+      "page": 1,
+      "selected": "solar_ignition",
+      "items": [
+        {
+          "name": "星火",
+          "card": "spark",
+          "cost": 0,
+          "rarity": 1,
+          "art": "Card0"
+        },
+        {
+          "name": "晨光壁垒",
+          "card": "morning_light_bulwark",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card1"
+        },
+        {
+          "name": "凝烬成塔",
+          "card": "ember_tower",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card2"
+        },
+        {
+          "name": "日耀：引燃",
+          "card": "solar_ignition",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card3"
+        },
+        {
+          "name": "耀焰斩",
+          "card": "radiant_flame_slash",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card4"
+        },
+        {
+          "name": "引炎",
+          "card": "draw_flame",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card5"
+        },
+        {
+          "name": "灼热天幕",
+          "card": "scorching_canopy_card",
+          "cost": 1,
+          "rarity": 1,
+          "art": "Card6"
+        },
+        {
+          "name": "被燃尽的名字",
+          "card": "solar_origin_core",
+          "cost": 0,
+          "rarity": 2,
+          "art": "Card7"
+        },
+        {
+          "name": "日耀：回转",
+          "card": "solar_return",
+          "cost": 0,
+          "rarity": 2,
+          "art": "Card8"
+        },
+        {
+          "name": "焚污除秽",
+          "card": "impurity_purge",
+          "cost": 1,
+          "rarity": 2,
+          "art": "Card9"
+        }
+      ]
+    },
+    "relicSearch": {
+      "provider": "Terrias",
+      "selected": "blazing_crown_heart",
+      "items": [
+        {
+          "name": "黯淡星石",
+          "file": "DimStarStone",
+          "tier": 1,
+          "art": "Relic0"
+        },
+        {
+          "name": "洛奈尔的星石袋",
+          "file": "LoneerStarStonePouch",
+          "tier": 2,
+          "art": "Relic1"
+        },
+        {
+          "name": "黑日十字",
+          "file": "BlackSunCross",
+          "tier": 3,
+          "art": "Relic2"
+        },
+        {
+          "name": "狐女的竖琴",
+          "file": "FoxHarp",
+          "tier": 3,
+          "art": "Relic3"
+        },
+        {
+          "name": "无刻时钟",
+          "file": "TimelessClock",
+          "tier": 4,
+          "art": "Relic4"
+        },
+        {
+          "name": "晨辉碎片",
+          "file": "morning_shard",
+          "tier": 1,
+          "art": "Relic5"
+        },
+        {
+          "name": "烬衣衬布",
+          "file": "ember_cloak_lining",
+          "tier": 1,
+          "art": "Relic6"
+        },
+        {
+          "name": "日心棱镜",
+          "file": "solar_prism",
+          "tier": 1,
+          "art": "Relic7"
+        },
+        {
+          "name": "曜阳日晷",
+          "file": "blazing_sundial",
+          "tier": 1,
+          "art": "Relic8"
+        },
+        {
+          "name": "环日镜",
+          "file": "sun_orbit_mirror",
+          "tier": 2,
+          "art": "Relic9"
+        },
+        {
+          "name": "燃灾风带",
+          "file": "burning_calamity_wind_belt",
+          "tier": 2,
+          "art": "Relic10"
+        },
+        {
+          "name": "授冕圣座",
+          "file": "coronation_throne",
+          "tier": 2,
+          "art": "Relic11"
+        },
+        {
+          "name": "太阳瓶",
+          "file": "sun_bottle",
+          "tier": 2,
+          "art": "Relic12"
+        },
+        {
+          "name": "灰烬护符",
+          "file": "ash_charm",
+          "tier": 3,
+          "art": "Relic13"
+        },
+        {
+          "name": "聚炎护符",
+          "file": "gathered_flame_charm",
+          "tier": 3,
+          "art": "Relic14"
+        },
+        {
+          "name": "日相刻盘",
+          "file": "solar_phase_dial",
+          "tier": 3,
+          "art": "Relic15"
+        },
+        {
+          "name": "小型日轮",
+          "file": "miniature_sunwheel",
+          "tier": 3,
+          "art": "Relic16"
+        },
+        {
+          "name": "炽冠圣心",
+          "file": "blazing_crown_heart",
+          "tier": 4,
+          "art": "Relic17"
+        }
+      ]
+    }
+  },
+  "boards": [
+    {
+      "name": "Overview",
+      "title": "自定义开局 · 配置总览",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "PageHeader",
+        "ProfileScope",
+        "GlobalContents",
+        "RoleSearch",
+        "RoleOverrides",
+        "Footer"
+      ],
+      "assets": [
+        "CurrentMark",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "Sheet",
+        "SegmentWell",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "ButtonFace",
+        "ButtonRim",
+        "SectionLozenge",
+        "SectionLine",
+        "Candidate",
+        "ToolEntry",
+        "Card0",
+        "Card8",
+        "Card3",
+        "Card5",
+        "Card10",
+        "Card11",
+        "Relic5",
+        "Relic9",
+        "Relic12",
+        "Relic14",
+        "Relic15",
+        "Relic17",
+        "Relic13",
+        "SearchWell",
+        "SearchLens",
+        "Wuna",
+        "FocusCorners",
+        "Loneer",
+        "Columbina",
+        "Olimya",
+        "PrimaryFace",
+        "PrimaryRim",
+        "PrimaryFloret",
+        "KeyCap"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "source": "Overview.svg",
+      "sourceSha256": "ed3f6aea7d58696ab388b1aec4ddf8dca73e3f06f3540707571e6ff21259e058",
+      "preview": "Overview.png",
+      "previewSha256": "2ac980bc083a775ccee20c56d06c7dd85c399a800c6ab594e10d63f05a788ac0"
+    },
+    {
+      "name": "Cards",
+      "title": "乌娜的开局配置 · 开局卡牌",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "PageHeader",
+        "EditorModes",
+        "EditorDivider",
+        "CardSearch",
+        "CandidateCards",
+        "CardPagination",
+        "DeckAndCost",
+        "Footer"
+      ],
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "SegmentWell",
+        "SearchWell",
+        "SearchLens",
+        "Clear",
+        "ToolDisclosure",
+        "Card0",
+        "Card1",
+        "Card2",
+        "Card3",
+        "FocusCorners",
+        "Card4",
+        "Card5",
+        "Card6",
+        "Card7",
+        "Card8",
+        "Card9",
+        "SubtleSheet",
+        "SectionLozenge",
+        "SectionLine",
+        "StepLeft",
+        "StepWell",
+        "StepRight",
+        "Minus",
+        "Plus",
+        "Card10",
+        "Card11",
+        "Card12",
+        "DangerFace",
+        "DangerRim",
+        "PrimaryFace",
+        "PrimaryRim",
+        "PrimaryFloret",
+        "KeyCap"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "source": "Cards.svg",
+      "sourceSha256": "b0127648c5bc821df566e78c49b4a8fc5f415c58375b93a7de9c77ec25b2b9f4",
+      "preview": "Cards.png",
+      "previewSha256": "0d96a2339abce8ec3d4b18e789dfde013ac324b8f171959bdccfe6d5b0bf093c"
+    },
+    {
+      "name": "Relics",
+      "title": "乌娜的开局配置 · 开局遗物",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "PageHeader",
+        "EditorModes",
+        "EditorDivider",
+        "RelicSearch",
+        "RelicInventory",
+        "RelicDetails",
+        "RelicSlots",
+        "Footer"
+      ],
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "SegmentWell",
+        "SegmentSelected",
+        "SelectedLozenge",
+        "SearchWell",
+        "SearchLens",
+        "ToolDisclosure",
+        "Relic0",
+        "Relic1",
+        "Relic2",
+        "Relic3",
+        "Relic4",
+        "Relic5",
+        "CurrentMark",
+        "Relic6",
+        "Relic7",
+        "Relic8",
+        "Relic9",
+        "Relic10",
+        "Relic11",
+        "Relic12",
+        "Relic13",
+        "Relic14",
+        "Relic15",
+        "Relic16",
+        "CandidateSelected",
+        "FocusCorners",
+        "Relic17",
+        "Sheet",
+        "SubtleSheet",
+        "SectionLozenge",
+        "SectionLine",
+        "AstralDial",
+        "Clear",
+        "DangerFace",
+        "DangerRim",
+        "PrimaryFace",
+        "PrimaryRim",
+        "PrimaryFloret",
+        "KeyCap"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "source": "Relics.svg",
+      "sourceSha256": "529064bc1f368ab8523fc52a406c60f5886f2898fbbd2ee822cb099989d31c63",
+      "preview": "Relics.png",
+      "previewSha256": "bd2ac5d07252d63a5e0d71537f035d745f7c5e3246fe86c7004344759247cc00"
+    },
+    {
+      "name": "Presets",
+      "title": "开局方案管理",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "PageHeader",
+        "PresetDirectory",
+        "PresetTitle",
+        "PresetContents",
+        "PresetCareers",
+        "Footer"
+      ],
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "ToolEntry",
+        "TitleCrest",
+        "TitleFillet",
+        "CloseFrame",
+        "Close",
+        "SubtleSheet",
+        "SectionLozenge",
+        "SectionLine",
+        "CurrentMark",
+        "ToolStarter",
+        "SearchWell",
+        "SearchLens",
+        "CandidateSelected",
+        "Card3",
+        "SelectedLozenge",
+        "Candidate",
+        "Echo",
+        "Fate",
+        "DangerFace",
+        "DangerRim",
+        "Card0",
+        "Card8",
+        "Card5",
+        "Card10",
+        "Card11",
+        "Relic5",
+        "Relic9",
+        "Relic12",
+        "Relic14",
+        "Relic15",
+        "Relic17",
+        "Relic13",
+        "Wuna",
+        "Loneer",
+        "Columbina",
+        "PrimaryFace",
+        "PrimaryRim",
+        "PrimaryFloret",
+        "KeyCap"
+      ],
+      "width": 1920,
+      "height": 1080,
+      "source": "Presets.svg",
+      "sourceSha256": "27731e2e457f9e6eca59e6e1423956257d4a6a841f83beff38f39fe562bc06b8",
+      "preview": "Presets.png",
+      "previewSha256": "fd0d70c929a42ee0ca1edb7f6cd4393ca9c80e99c8f418b7d68a452977b6200a"
+    }
+  ],
+  "artwork": [
+    {
+      "id": "ButtonFace",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "id": "ButtonRim",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "id": "CloseFrame",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "id": "DangerFace",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+      "sha256": "e46e7d0f18cdbe2c926404c5428c7974bd59970f2af2b5f1b8e0002cbfc21d56"
+    },
+    {
+      "id": "DangerRim",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png",
+      "sha256": "339c0aa18a26a173252e0239197ca5f98c754df70a27a40ec9097f15c66af036"
+    },
+    {
+      "id": "PrimaryFace",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "id": "PrimaryFloret",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "id": "PrimaryRim",
+      "file": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "id": "SectionLozenge",
+      "file": "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "id": "TitleCrest",
+      "file": "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "id": "TitleFillet",
+      "file": "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "id": "Clear",
+      "file": "../../../../Core/GUI/Sources/Common/Icons/Clear.png",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e"
+    },
+    {
+      "id": "Close",
+      "file": "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "id": "Minus",
+      "file": "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "id": "Plus",
+      "file": "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "id": "SearchLens",
+      "file": "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "id": "FocusCorners",
+      "file": "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "id": "SelectedLozenge",
+      "file": "../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "id": "SearchWell",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "id": "SegmentSelected",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "id": "SegmentWell",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "id": "StepLeft",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "id": "StepRight",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "id": "StepWell",
+      "file": "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "id": "AstralDial",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Decorations/AstralDial.png",
+      "sha256": "051010ed23264b759635a3c528073edde153ba5171021c363d3ef7cb0f1938b7"
+    },
+    {
+      "id": "SectionLine",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "id": "CurrentMark",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Marks/CurrentMark.png",
+      "sha256": "a4152698381896a9a5cdd1f1a8ca2dfd49dc170d6b9a12b3c456c2da252cbe37"
+    },
+    {
+      "id": "KeyCap",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "id": "Candidate",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Surfaces/Candidate.png",
+      "sha256": "49334460dc4b3deec6e95b593a939b3f938cf8f737b5f55008c79f3ac47391f6"
+    },
+    {
+      "id": "CandidateSelected",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Surfaces/CandidateSelected.png",
+      "sha256": "9ebe665504c5978ffd88cd7a06cd1a8af1d145ec6a66285a130f8b4ae9f57d59"
+    },
+    {
+      "id": "Sheet",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Surfaces/Sheet.png",
+      "sha256": "5080c626c86f731d24d48ee5d8c4cb014d278c7c3ca123db0511b643faf714c1"
+    },
+    {
+      "id": "SubtleSheet",
+      "file": "../../../../Core/GUI/Sources/DetailWindows/Surfaces/SubtleSheet.png",
+      "sha256": "6a359c1df86fcf9fd42a16d46a04ec6e2774b62dba0290048fb81d488c8cb502"
+    },
+    {
+      "id": "ToolDisclosure",
+      "file": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+      "sha256": "15af2c53d34255c2ec551ccdc95644246b704fbc7a29c7a42e82f0e5d7b490c8"
+    },
+    {
+      "id": "ToolEntry",
+      "file": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+      "sha256": "796306a4926a7da13f771de9c68a0a182366cf6f25d1c50d8adcbb736090bfdf"
+    },
+    {
+      "id": "Fate",
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/fate_star.png",
+      "sha256": "6982d49982826bf1d0bd0862b71c04741c4a3d3d27734f7296d987953757bbd4"
+    },
+    {
+      "id": "Card12",
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+      "sha256": "5256e9cb1a7b8074a2ff1571c8b82e6bd6e1a49e3a174e7c2f3c9ab71a25c59f"
+    },
+    {
+      "id": "Echo",
+      "file": "../../../../Terrias/ModResource/Images/Card/MorningStar/star_score_echo.png",
+      "sha256": "9a1901d0e88b89ac3f03cea61538a057717c83f86ed1f033bb60e947783f755b"
+    },
+    {
+      "id": "Card11",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+      "sha256": "13a45760892a01a113a53c1eaadedc25b62e642d0ec1ea07b49bc24db1f90f64"
+    },
+    {
+      "id": "Card5",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+      "sha256": "8404c6798630760d7f990bff5f9b194161116f8d8135d65af9bafb7df802137b"
+    },
+    {
+      "id": "Card2",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "id": "Card9",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/impurity_purge.png",
+      "sha256": "60e1c6a00e4b42ca227639921afa6b14514ec4c8609099f08c7fa83bc6c52cf2"
+    },
+    {
+      "id": "Card1",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "id": "Card4",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "id": "Card6",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/scorching_canopy_card.png",
+      "sha256": "8857840178da222df417361587647e766007c913cbad2bbbe8d1050ceadfc973"
+    },
+    {
+      "id": "Card10",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "id": "Card3",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+      "sha256": "c20e6c41e26b6081bf7e965211b0b57401c3762b65f0724612dcb62cc70989a0"
+    },
+    {
+      "id": "Card7",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_origin_core.png",
+      "sha256": "893146177ed94ec1b94cb6af6dcd56a4bcae15fef51b38e779db968a4523b565"
+    },
+    {
+      "id": "Card8",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png",
+      "sha256": "1ef4742eb6a938e62684d370604692dd603d01304dbaf9a83974898f06b4c5fb"
+    },
+    {
+      "id": "Card0",
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    },
+    {
+      "id": "Columbina",
+      "file": "../../../../Terrias/ModResource/Images/Icon/Columbina2.png",
+      "sha256": "2b4e01af15460346f27e5dd26f7399379a6c5c0a51e80716a065b7d2ea176a9e"
+    },
+    {
+      "id": "Loneer",
+      "file": "../../../../Terrias/ModResource/Images/Icon/Loneer2.png",
+      "sha256": "573b4919b58f77b89ccf5e392a4abba107e688066fae675139375b612ac250af"
+    },
+    {
+      "id": "Olimya",
+      "file": "../../../../Terrias/ModResource/Images/Icon/Olimya2.png",
+      "sha256": "7cb3668397ff634f5131a24c37d759d577ac4561be772055e86607b383eab47f"
+    },
+    {
+      "id": "Relic13",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/ash_charm.png",
+      "sha256": "50a4bdf1fd4ae51d8e38a5cf9aa969f3daf1d5684eaba4e7b976c403584d857f"
+    },
+    {
+      "id": "Relic2",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+      "sha256": "c28814513a6d069da6f700b1bec57a749ece4a65b3ba65f1bb470912ad74ccd0"
+    },
+    {
+      "id": "Relic17",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/blazing_crown_heart.png",
+      "sha256": "d35691b9298eee48e62e9894513b524a2c006128e582f0c611bfe8af4a97dfdf"
+    },
+    {
+      "id": "Relic8",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/blazing_sundial.png",
+      "sha256": "95e5a9c67d9021edfbb26dddfacfff54446f9e63e81195f9b53cf4e33040c774"
+    },
+    {
+      "id": "Relic10",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/burning_calamity_wind_belt.png",
+      "sha256": "e47cfbc2cf033a82ecc46edee2b6ea777a6b3fb45a31073a58cd0b0a9cedd3e7"
+    },
+    {
+      "id": "Relic11",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/coronation_throne.png",
+      "sha256": "061f7b599413887db76899ceab77d2ba84d387b704b5a6d1ce67872f906f7485"
+    },
+    {
+      "id": "Relic0",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+      "sha256": "d5db75552af1938ec0e513adc4f7ef40d9dc894f1037376245af2744ab0284d1"
+    },
+    {
+      "id": "Relic6",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/ember_cloak_lining.png",
+      "sha256": "522118f15642091cf297e9f1b1ddd920293b095ef3ff155dab26305acb9feaa9"
+    },
+    {
+      "id": "Relic3",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+      "sha256": "eb8dcd44a665c7ac0f3237e93b2d09b788bf00f1750d4b3b8c3823d20a11ce04"
+    },
+    {
+      "id": "Relic14",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/gathered_flame_charm.png",
+      "sha256": "b315b5abb9c91a424d10b17aab6950cd5fc840283a710e0faa032bc395c4d673"
+    },
+    {
+      "id": "Relic1",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+      "sha256": "70fa0178dc6539adca569d37a7f3bd55ce2fd99d2b0e397abc085658e4b848ee"
+    },
+    {
+      "id": "Relic16",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/miniature_sunwheel.png",
+      "sha256": "cc2120d6b4828d86e12992e788ff6f263c4f8192d8878cecf129df8fd0a3d8ad"
+    },
+    {
+      "id": "Relic5",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/morning_shard.png",
+      "sha256": "042f8841a3ae3fc6e5a3d19c45c00e954c9ec24a98e7be9bb31d96fbe75a0e9b"
+    },
+    {
+      "id": "Relic15",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png",
+      "sha256": "f5e727b39fda10dd436e94a4674988fad62ec115b1e6df5469a0d40018439e27"
+    },
+    {
+      "id": "Relic7",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/solar_prism.png",
+      "sha256": "e97f5c3e0ec7eda0ce3381a8068a94879dacab76c25ba09338a2bfd101ddef82"
+    },
+    {
+      "id": "Relic12",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/sun_bottle.png",
+      "sha256": "ae6a2e0024844a1b0425cc13f7280dd9aecb535619a926c6bd7b583008b313c9"
+    },
+    {
+      "id": "Relic9",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/sun_orbit_mirror.png",
+      "sha256": "946d08d0018bd10f318da03319a97beb86bbcef7dbcd37e63e8c1f330e87f617"
+    },
+    {
+      "id": "Relic4",
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/TimelessClock.png",
+      "sha256": "657a1cad0a426b82926f9b8d51e76fd8e10a8ed87b769dcc6a8626bf6150a0bf"
+    },
+    {
+      "id": "Wuna",
+      "file": "../../../../Terrias/Resources/Characters/Wuna/Avatar.png",
+      "sha256": "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b"
+    },
+    {
+      "id": "ToolStarter",
+      "file": "../../Sources/ToolCards/Icons/StarterDeck.png",
+      "sha256": "028abd198645559ea28fc038a264abab1a85b1f1a611c7236dd5b9b90b7b3991"
+    }
+  ]
+}

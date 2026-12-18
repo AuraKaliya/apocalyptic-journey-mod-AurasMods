@@ -48,11 +48,11 @@ internal sealed partial class CareerRuleService
     private static readonly FieldInfo NativeSkillItems=AccessTools.Field(typeof(FightUI),"skillItems");
     private static string FormField(IDictionary<string,string> fields,string name)=>fields.TryGetValue(name,out var s)?s:"";
     private static string CareerId(DataConfig d)=>FormField(d.data,"Id");
-    private static string[] SkillIds(DataConfig d)=>new[]{FormField(d.data,"Skill1"),FormField(d.data,"Skill2")}.Select(a=>a.TrimStart('*')).Where(s=>s.Length!=0).Distinct().ToArray();
+    private static string[] SkillIds(DataConfig d)=>new[]{FormField(d.data,"Skill1"),FormField(d.data,"Skill2")}.Select(HostContentAccess.SkillId).Where(s=>s.Length!=0).Distinct().ToArray();
     private static CareerFormOption? FormDefinition(string id)
     {
         var config=GameConfigManager.Instance;
-        if(!ValidId(id)||config?.GetTable(DataType.Career)?.GetOneById(id) is not IDictionary<string,string> row||
+        if(!ValidId(id)||config?.AllowedRow(DataType.Career,id) is not IDictionary<string,string> row||
             !config.DataConfigCache.ContainsKey(id)||GameRuntimeData.Instance==null||GameRuntimeData.Instance.IsLocked(id))return null;
         var name=row.Localize("Name");
         string image=RoleArtwork.Card(row,config.GetOne(DataType.RoleData,id));

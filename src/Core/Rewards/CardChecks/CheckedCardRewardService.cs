@@ -166,7 +166,7 @@ internal sealed partial class CheckedCardRewardService : IDisposable
     {
         var game=Singleton<GameConfigManager>.Instance;var person=Singleton<GameRuntimeData>.Instance;
         if(game==null||person==null)throw new InvalidDataException("本人解锁或卡包原件尚不可读。");
-        var rows=game.CardPackCheck(game.GetTable(DataType.Relic).Getlines()).Where(r=>r.TryGetValue("Id",out var id)&&Visible(id,excluded)&&r.TryGetValue("Rarity",out var rank)&&
+        var rows=game.CardPackCheck(game.AllowedRows(DataType.Relic)).Where(r=>r.TryGetValue("Id",out var id)&&Visible(id,excluded)&&r.TryGetValue("Rarity",out var rank)&&
             int.TryParse(rank,out int value)&&value==rarity&&!person.IsLocked(id)).GroupBy(r=>r["Id"],StringComparer.Ordinal).Select(g=>g.First()).OrderBy(r=>r["Id"],StringComparer.Ordinal).ToArray();
         var fresh=prefer?rows.Where(r=>!role.relicGets.ContainsKey(r["Id"])).ToArray():Array.Empty<Dictionary<string,string>>();
         return fresh.Length>0?fresh:rows;

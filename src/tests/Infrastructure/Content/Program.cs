@@ -27,7 +27,7 @@ namespace Aura.Content.Tests
                     case "card-studio":CardStudioChecks.Run(root,Assembly.LoadFrom(args[2]));break;
                     case "settings":Assembly.LoadFrom(args[2]);SettingsContractChecks.Run(root);break;
                     case "difficulties":DifficultyChecks.Run(root,Assembly.LoadFrom(args[2]));break;
-                    case "content":ContentContractChecks.Run(root);break;
+                    case "content":HostCatalogChecks.Run(root);ContentContractChecks.Run(root);break;
                     case "Terrias":case "AuraTools":Standalone(root,args[0]);break;
                     case "automation":MorningFlowChecks.Automation();break;
                     case "morning":Assembly.LoadFrom(args[2]);CheckMorningRules();break;

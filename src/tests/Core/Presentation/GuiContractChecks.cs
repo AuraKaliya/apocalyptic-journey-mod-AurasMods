@@ -269,6 +269,22 @@ internal static class GuiContractChecks
             Expect(!w.Views.IsCurrent(fallback)&&Ok(w.Views.Mount(page,w.Scopes.Root)).Root.Template?.Registration==restored,
                 "Reinstalled component did not replace a visible fallback");
             Ok(views.Unregister(summary));
+            string? received=null;
+            var inventory=Ok(views.RegisterView(new ViewDefinition("Inventory","1",ScopeKind.Runtime,new MountSpec(ViewSurface.Codex,ViewRect.Fill)),
+                _=>new ViewComponent("Inventory",ComponentKind.Column,children:new[]{
+                    GuiControls.Action("Relic","遗物").OnSheet(new InventoryCell{Key="Relic",W=60,H=60,AllowInspect=true}),
+                    GuiControls.Action("Ordinary","普通操作"),
+                    GuiControls.Action("Disabled","不可用",false).OnSheet(new InventoryCell{Key="Disabled",W=60,H=60,AllowInspect=true})}),
+                (_,action)=>{received=action.Value;return Result<Unit>.Success(Unit.Value);}));
+            var sheet=w.Views.Visible(ViewSurface.Codex).Single(v=>v.Id.LocalId=="Inventory");
+            var bound=Ok(w.Views.Mount(sheet,w.Scopes.Root));
+            Expect(bound.Components["Relic"].Hover==null&&!w.Views.Input(bound,"Ordinary",InventoryCell.InspectAction).IsSuccess&&
+                !w.Views.Input(bound,"Disabled",InventoryCell.InspectAction).IsSuccess&&!w.Views.Input(bound,"Relic","Other").IsSuccess,
+                "unauthorized detail command");
+            Ok(w.Views.Input(bound,"Relic",InventoryCell.InspectAction));
+            Expect(received==InventoryCell.InspectAction,"right click did not reach active view");
+            Ok(views.Unregister(inventory));
+            Expect(!w.Views.Input(bound,"Relic",InventoryCell.InspectAction).IsSuccess,"old inventory still accepted inspection");
             int clicks=0;
             var item=new GuiEntry("Box","保险箱",GuiArea.MapTopBar,ScopeKind.Adventure);
             var handle=Ok(reader.Register(item,_=>{clicks++;return Result<Unit>.Success(Unit.Value);}));

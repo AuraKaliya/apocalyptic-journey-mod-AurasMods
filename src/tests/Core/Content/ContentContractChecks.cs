@@ -338,6 +338,8 @@ namespace Aura.Content.Tests
             var runtime=witch.GetType("GameRuntimeData",true)!;
             var game=config.BaseType!.GetProperty("Instance")!.GetValue(null)!;
             var profile=runtime.BaseType!.GetProperty("Instance")!.GetValue(null)!;
+            var dlc=config.GetProperty("Dlc")!;
+            var previousDlc=dlc.GetValue(game);
             var enabled=runtime.GetField("UseCardPack")!;
             var unlocked=runtime.GetField("UnLockDataConfigs")!;
             var locked=config.GetField("LockedIds")!;
@@ -350,7 +352,7 @@ namespace Aura.Content.Tests
             bool Unlocked(string id)=>!(bool)isLocked.Invoke(profile,new object[]{id})!;
             void AssertPool(string[] wanted)
             {
-                // 25641160 CardChoiceUI.Start. Draw the entire eligible set without replacement
+                // CardChoiceUI.Start. Draw the entire eligible set without replacement
                 // so a lucky draw cannot conceal a missing or unexpected candidate. Never call Select.
                 var packed=(List<Dictionary<string,string>>)config.GetMethod("CardPackCheck")!.Invoke(game,new object[]{all})!;
                 var candidates=packed.Where(row=>row["Type"]!="诅咒" && Unlocked(row["Id"])).ToList();
@@ -364,6 +366,7 @@ namespace Aura.Content.Tests
             }
             try
             {
+                dlc.SetValue(game,new DlcContent(true,new Dictionary<DataType,GameConfigData>()));
                 enabled.SetValue(profile,active); unlocked.SetValue(profile,granted); locked.SetValue(game,gated);
                 seeds.SetValue(null,new[]{.13f,.72f,.41f});
                 Check(expected.All(Unlocked) && all.Count(row=>expected.Contains(row["Id"]))==10,"All ten rows must exist and be unlocked before pack selection.");
@@ -376,6 +379,7 @@ namespace Aura.Content.Tests
             finally
             {
                 enabled.SetValue(profile,previous.Item1); unlocked.SetValue(profile,previous.Item2);
+                dlc.SetValue(game,previousDlc);
                 locked.SetValue(game,previous.Item3); seeds.SetValue(null,previous.Item4);
             }
         }

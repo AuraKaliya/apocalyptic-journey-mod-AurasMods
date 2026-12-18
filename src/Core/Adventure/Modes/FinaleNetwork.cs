@@ -26,7 +26,7 @@ namespace Aura.Core.Adventure.Modes
         internal void AttachEncounterCards(CombatCardService cards)
         {
             EncounterCards=cards;cards.CommittedPhysicalTags+=ObserveExpeditionPlay;
-            cards.ProjectModeTags=(id,tags)=>native?.PileCrackTags(id,tags)??tags;
+            cards.ProjectModeTags=(id,tags,item)=>native?.CrackTags(id,tags,item)??tags;
         }
         private void ObserveExpeditionPlay(ScopeRef scope,OwnerRef player,string play,string physical,IReadOnlyCollection<string> tags)=>
             native?.CountExpeditionPlay(scope,player,play,physical,tags);

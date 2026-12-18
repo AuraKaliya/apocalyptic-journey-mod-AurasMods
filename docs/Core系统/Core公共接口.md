@@ -81,7 +81,9 @@ RegisterChoice(rule, request, eligible) 要求 WaitBefore 为 Choice，最少和
 
 **实牌。** BattleCardRef 同时包含战斗、所有者和原件 ID。GetIdentity 只在有证据时给出冒险来源或受管复制关系，来源不能授权写入。ListContributions 按稳定身份返回。SetContribution 首次创建可省略修订，等价重复沿用原项。更新及 RemoveContribution 需要本方当前修订。AddTag 与 SuppressTag 同名时抑制优先。DescriptionLine 接收已本地化的一行文字。期限限回合或战斗，模块退出撤回本方贡献。
 
-标签影响 CardItem.Tags 和 Core 快照，直接读取共享 CardTags 表的原生脚本和排序仍按原值。永久附魔继续使用已有商店等业务入口。普通实牌贡献不会运行附魔装卸脚本。GameCapabilities.Cards 同步提供 GetIdentity、ListContributions、SetContribution、RemoveContribution 和四个新增时点 HandRegistered、HandEntryResolved、PaymentConfirmed、PlaySettled。
+战斗实牌先读取原生词条，再合入职业、模式和实牌贡献，最后处理抑制。`CardItem.Tags`、手牌及抽弃牌堆的牌面与说明、Core 牌区快照及可唯一定位实牌的 `ScriptExecutor.TagCheck` 共用有效词条。重绘使用临时显示数据，不重跑初始化脚本。仅按数据对象查找却无法区分实牌时保留原生结果。直接读取共享 `CardTags` 表的脚本和排序仍按原值。
+
+一次性词条按实牌和授予来源记录。出牌取值时固定本次可见的来源，确认结算后只消耗这些来源。随后获得的同名词条、固有词条和其他实牌不受影响。复制牌保留取样时的有效词条，单独记录和消耗一次性部分。永久附魔继续使用已有商店等业务入口。普通实牌贡献不会运行附魔装卸脚本。GameCapabilities.Cards 同步提供 GetIdentity、ListContributions、SetContribution、RemoveContribution 和四个新增时点 HandRegistered、HandEntryResolved、PaymentConfirmed、PlaySettled。
 
 ### 卡牌与牌区的类型化入口（0.1.148 起）
 
@@ -956,7 +958,11 @@ Core API 0.1.25 的 `Adventure.CareerProgression` 按提供者、本地轨道 ID
 
 `IConfiguredStartSupport.Inspect` 提供名称和来源说明，`RegisterPreparation` 在准备时读取本人已应用版本。`IStartSelectionApi.RegisterRandomOption` 单独注册天选入口。房主分别确认职业和使魔范围，启程才揭晓，重试保留未修改项的揭晓结果。
 
-`IConfiguredStartApi.ReadCatalog()` 按用途返回候选。职业和使魔遵守本人资格，卡牌和遗物允许未启用包和未解锁内容。`RegisterProfile` 按会话注册，多个来源同时启用返回冲突。`ConfiguredOpening` 按最终职业提供卡组和遗物，本机只对新角色应用一次。解析不到的条目跳过。见[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)。
+`IConfiguredStartApi.ReadCatalog()` 按用途返回候选及静态展示信息。职业和使魔遵守本人资格，卡牌和遗物允许未启用包和未解锁内容。展示只取表格和已有缓存，不实例化卡牌或执行脚本。`ReadCatalog(false)` 用于准备时的资格核对，省略展示信息。`ReadBaseDeck()` 返回原生固定起始牌序，不推算属性奖励。
+
+`RegisterProfile` 按会话注册，多个来源同时启用返回冲突。`ConfiguredOpening` 保存一次准备所采用的个人版本，按最终职业提供卡组和遗物，本机只对新角色应用一次。预览与发放共用 [OpeningEquipment.Resolve](../../src/resource/UnityProject/Assets/Core/GUI/OpeningEquipment.cs)，按顺序跳过失效项和重复遗物，返回跳过位置、装备数量和整栏失效标记。详见[自定义开局](../AuraTools功能/业务与流程.md#自定义开局)。
+
+个人文件服务的 [IPlayerJsonExport](../../src/Core/Public/Files/PlayerJsonExport.cs) 在当前提供者与本人目录导出最多 2 MiB 的 JSON 对象。调用方提供显示名，Core 在运行数据根目录下的 `Exports/Json` 中生成新文件并返回文件名。导入使用 `IPlayerJsonFiles` 选择文件，由声明方核对格式和业务范围。
 
 ## 运行诊断
 
@@ -1275,6 +1281,10 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 `NotationLayout` 与 `HoverTable` 由提供者声明，未提供新布局的调用与历史记录沿用原布局和签名。普通文字、图片或按钮可调用 `ViewComponent.WithHoverTable(table)` 获得带只读提示的新声明。沿用原控件键刷新即可替换悬停中的表格。技能附加说明随字段变化更新。限时图标用 `ViewComponent.TimedPickup`，本机倒计时只负责显示。详见[组件库](../GUI/业务/组件库.md#战斗组件)。
 
 ## GUI 组件与入口
+
+[开局候选](../../src/Core/Public/Adventure/Modes/OpeningPreparation.cs)提供当前语言的 `Description` 全文、可选的 `Summary` 简述、`Explanation` 词条解释、`Emphasis` 强调词、`OtherFace` 另一面和 `Curse` 框体标记。简体中文简述取 `Summary`，其他语言取 `Summary_<语言>`。未提供时展示当前语言的原文，保留完整阅读入口。数值取原生缓存及同一初始化脚本对应的原生预览快照。打开列表和读牌均不执行卡牌脚本。
+
+候选与直接查询都遵守宿主的 DLC 资格。可用范围、已启用卡包和进度解锁分别判断。开局工具可以列出暂未启用的卡包，但不能借用其他玩家的 DLC 资格。
 
 [详情窗口](../../src/Core/Public/GUI/DetailPages.cs)由 `GuiControls.Detail` 声明布局、顶栏、正文、可选底栏与当前返回键。`DetailHeader` 组合标题、关闭和可选的上一级。`DetailSplit` 按可用宽度排列两区，`DetailGrid` 以最小列宽与最大列数限制每行数量。`Stepper` 组合减、确认输入、加和可选的不限操作，范围和写权限由提供者核对。页面切换保留原入口所有者，原生选择框始终在详情之上。
 

@@ -90,7 +90,8 @@ namespace Aura.Core.Combat.Cards
         internal bool PriceReady(ScopeRef scope)=>OriginalPricesAvailable?.Invoke(scope)??true;
         internal const string PendingNativeCost="原房间难度尚未就绪，当前牌价正在核对。";
         internal Func<CardRecord,CardCostQuote,IReadOnlyList<CardCostContribution>>? CareerPrices;
-        internal Func<string,IReadOnlyCollection<string>>? CareerPhysicalTags;
+        internal Func<string,HashSet<string>,HashSet<string>>? CareerPhysicalTags;
+        internal void RefreshHandTags(string id)=>native?.RefreshHandTags(id);
         internal CardCostQuote? DispatchQuote;
         internal string? DispatchPlay;
         private NativeCombatCards? native;

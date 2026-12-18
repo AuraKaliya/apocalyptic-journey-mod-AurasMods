@@ -5,7 +5,6 @@ using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Combat.Cards;
 using HarmonyLib;
-using UnityEngine;
 
 namespace Aura.Core.Adventure.Modes;
 
@@ -30,12 +29,9 @@ internal sealed partial class NativeModes
     private ScopeRef? crackScope;
     private readonly Dictionary<string,Crack> cracks=new(StringComparer.Ordinal);
     private readonly HashSet<string> countedPlays=new(StringComparer.Ordinal);
-    private readonly Dictionary<GameObject,(string Id,DataConfig Data)> crackControls=new();
     [ThreadStatic]private static CardItem? selectingNativeUse;
     private void AttachCrackRules()
     {
-        patches.Patch(AccessTools.PropertyGetter(typeof(CardItem),nameof(CardItem.Tags)),
-            postfix:new HarmonyMethod(typeof(NativeModes),nameof(CrackHandTags)){after=new[]{"Aura.Core.Career.PhysicalHandTags"}});
         patches.Patch(AccessTools.Method(typeof(CommonCardItem),"TryUse"),
             prefix:new HarmonyMethod(typeof(NativeModes),nameof(BeforeCardUseRules)),finalizer:new HarmonyMethod(typeof(NativeModes),nameof(AfterCardUseRules)));
     }
@@ -71,38 +67,26 @@ internal sealed partial class NativeModes
     }
     private Crack? CurrentCrack(string? physical)=>physical!=null&&crackScope.HasValue&&World.EncounterBattle.Equals(crackScope)&&
         FightManager.Instance?.IsFake==false&&cracks.TryGetValue(physical,out var state)&&state.Count>=state.Rule.Threshold?state:null;
-    private static void CrackHandTags(CardItem __instance,ref HashSet<string> __result)
+    // Same transformation for hand, piled cards, display and copies. The special native use
+    // substitution only protects a second physical card sharing the original adventure row.
+    internal HashSet<string> CrackTags(string id,HashSet<string> source,CardItem? item)
     {
-        var h=current;
-        if(h==null||!h.crackScope.HasValue||__instance?.dataConfig==null||!h.World.EncounterBattle.Equals(h.crackScope))return;
-        string? id=h.World.EncounterCards?.GetBattleCardId(__instance);
-        var control=__instance.gameObject;
-        if(id==null&&h.crackControls.TryGetValue(control,out var old)&&ReferenceEquals(old.Data,__instance.dataConfig))id=old.Id;
-        var card=h.CurrentCrack(id);
-        if(card==null||!Cracked(card.Rule,__result))return;
-        h.crackControls[control]=(id!,__instance.dataConfig);
-        var rule=card.Rule;var hidden=new[]{rule.TrackedTag};
-        // A transform can bind two independent controls to the very same permanent DataConfig. Only its original
-        // battle identity may consume that permanent object. The other physical card still uses native battle burning.
-        if(ReferenceEquals(selectingNativeUse,__instance)&&rule.TemporaryTag=="Fragmented"&&!__result.Contains(rule.TemporaryTag)&&
-            id!=__instance.dataConfig.InstanceID&&RoleTable.Instance is RoleTable owner&&
-            owner.cardList.Concat(owner.UnCardList).Any(x=>ReferenceEquals(x,__instance.dataConfig)))
+        var card=CurrentCrack(id);
+        if(card==null||!Cracked(card.Rule,source))return source;
+        var rule=card.Rule;
+        var tags=card.Tags.Merge(source,new[]{rule.TemporaryTag},new[]{rule.TrackedTag});
+        if(item!=null&&ReferenceEquals(selectingNativeUse,item)&&rule.TemporaryTag=="Fragmented"&&!source.Contains(rule.TemporaryTag)&&
+            id!=item.dataConfig.InstanceID&&RoleTable.Instance is RoleTable owner&&
+            owner.cardList.Concat(owner.UnCardList).Any(x=>ReferenceEquals(x,item.dataConfig)))
         {
-            __result=new HashSet<string>(card.Tags.Merge(__result,new[]{rule.TemporaryTag},hidden),StringComparer.Ordinal);
-            __result.Remove(rule.TemporaryTag);__result.Add("Burnout");return;
+            var copy=new HashSet<string>(tags,StringComparer.Ordinal);
+            copy.Remove(rule.TemporaryTag);copy.Add("Burnout");return copy;
         }
-        __result=card.Tags.Merge(__result,new[]{rule.TemporaryTag},hidden);
-    }
-    internal IEnumerable<string> PileCrackTags(string physical,IEnumerable<string> source)
-    {
-        var state=CurrentCrack(physical);if(state==null)return source;
-        var tags=source.ToArray();var rule=state.Rule;if(!Cracked(rule,tags))return tags;
-        var hidden=new[]{rule.TrackedTag};
-        return state.Tags.Merge(tags,new[]{rule.TemporaryTag},hidden).ToArray();
+        return tags;
     }
     internal void EndCardCracks(ScopeRef? closing=null)
     {
         if(closing.HasValue&&!crackScope.Equals(closing))return;
-        crackScope=null;cracks.Clear();countedPlays.Clear();crackControls.Clear();
+        crackScope=null;cracks.Clear();countedPlays.Clear();
     }
 }

@@ -104,12 +104,14 @@ namespace Aura.Core.Adventure.Modes
         internal string OrdinaryStamp(string player)=>OrdinaryFor(player)?.Request??"";
         internal void NotifyOrdinaryView()=>NotifyOrdinary();
         private bool EditableOrdinary(string player)=>native?.OrdinaryEditable(player)==true;
-        private static Result<Unit> CheckSelections(OrdinaryPacket q,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> table)
+        private static Result<Unit> CheckSelections(OrdinaryPacket q,IReadOnlyDictionary<StartSlot,IReadOnlyList<OpeningCandidate>> table,bool peerRandom=false)
         {
             bool Contains(StartSlot slot,IEnumerable<string>? values,int cap)
             {
                 if(values==null)return true;
                 var list=values.ToArray();if(list.Length>cap)return false;
+                if(peerRandom&&slot is StartSlot.Career or StartSlot.Familiar)
+                    return list.All(id=>OrdinaryStartCatalog.PeerChoiceExists(slot,id));
                 if(slot==StartSlot.Relics&&list.Distinct(StringComparer.Ordinal).Count()!=list.Length)return false;
                 var ids=new HashSet<string>(table[slot].Select(v=>v.Id),StringComparer.Ordinal);
                 return list.All(id=>id!=null&&ids.Contains(id));
@@ -144,7 +146,8 @@ namespace Aura.Core.Adventure.Modes
                     q.Career==null&&q.Familiar==null)return No(CoreErrorCode.InvalidInput,"开局配置修订无效。");
             }
             else if(q.Withdraw||q.Selection!=null)return No(CoreErrorCode.InvalidInput,"手动开局指令不能撤回自动配置。");
-            return q.Withdraw?Ok():CheckSelections(q,OrdinaryStartCatalog.Read(false));
+            bool peerRandom=q.Source?.Profile==RandomProfile&&host.HasLocalPlayer&&player!=host.LocalPlayer.Id;
+            return q.Withdraw?Ok():CheckSelections(q,OrdinaryStartCatalog.Read(false),peerRandom);
         }
         private static bool NetworkCommandDigest(string? value)=>value?.Length==64&&value.All(c=>c>='0'&&c<='9'||c>='a'&&c<='f');
         private void AcceptOrdinary(ScopeRef scope,string player,OrdinaryPacket q)

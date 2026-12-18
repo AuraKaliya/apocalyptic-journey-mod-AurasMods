@@ -19,8 +19,7 @@ namespace Aura.Gui.Editor
             static readonly string[] Native={"音画","游戏","反馈","键位","妙妙工具"};
             const string Art="Resources/icon/ui_icons/native/";
             const string PanelArt=Art+"设置菜单栏ui/大设置/";
-            readonly string local=Path.GetFullPath(Path.Combine(Application.dataPath,
-                "../../../../开发参考资料/资源解包/25641160/ExportedProject/Assets"));
+            readonly string local=ReferenceAssets;
             readonly ShowcaseStage stage;
             readonly Library library=Read();
             readonly SettingsMenu directory=Menu();

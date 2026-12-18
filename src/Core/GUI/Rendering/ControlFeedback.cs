@@ -84,6 +84,12 @@ internal sealed partial class ControlFeedback : MonoBehaviour,IPointerEnterHandl
         Draw(false);
     }
 
+    internal void ResetBinding()
+    {
+        state.ResetBinding();
+        bound=false;
+        OnDisable();
+    }
     internal void Refresh(bool selected=false,bool waiting=false)
     {
         state.Refresh(selected,waiting);

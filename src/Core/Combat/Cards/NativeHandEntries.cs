@@ -136,6 +136,11 @@ namespace Aura.Core.Combat.Cards
             }
             if(h.specifics.Count==0 || !(c.Arguments[0] is DataConfig))return;
             var call=h.specifics.Pop();var p=call.input;
+            // Full-hand generation bypasses CardItem.Init. Register only the native base set
+            // for cards actually sent to the draw pile, leaving queued InitScript untouched.
+            if(call.fresh&&call.source==CardZone.Generated&&FightCardManager.Instance is {} manager&&
+                !manager.CardTags.ContainsKey(call.data)&&manager.cardList.Contains(call.data)&&call.data.Vars.ContainsKey("Tag"))
+                manager.CardTagCheck(call.data);
             if(p==null || p.Vacancies>0)
             {
                 if(call.fresh && UI?.createCardQueue.Contains(call.data)==true)h.world.RememberArrival(h.Incoming(call.data),h.EntryCause);
@@ -156,7 +161,12 @@ namespace Aura.Core.Combat.Cards
             }
             else if(!deck.cardList.Remove(call.data))return;
             string id=h.Identity(call.data);
-            if(p.Policy.Kind==OverflowKind.Native){deck.cardList.Add(call.data);h.world.ReceivedInPile(id,Definition(call.data));return;}
+            if(p.Policy.Kind==OverflowKind.Native)
+            {
+                deck.cardList.Add(call.data);
+                if(call.source==CardZone.Generated&&call.data.Vars.ContainsKey("Tag"))deck.CardTagCheck(call.data);
+                h.world.ReceivedInPile(id,Definition(call.data));return;
+            }
             if(call.source!=CardZone.Generated)
             {
                 var old=call.source==CardZone.Discard?deck.usedCardList:deck.cardList;

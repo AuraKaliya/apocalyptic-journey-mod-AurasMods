@@ -245,7 +245,7 @@ internal sealed partial class PersonalMarketService
         }
         catch(Exception error){IssueTrade(incoming.Id,error.GetBaseException().Message);return false;}
     }
-    private bool RowExists(DataType type,string id)=>GameConfigManager.Instance.GetTable(type).GetOneById(id)!=null;
+    private bool RowExists(DataType type,string id)=>GameConfigManager.Instance.AllowedRow(type,id)!=null;
 
     private void Deliver(SaveInfo save,RoleTable role,MarketOrder order)
     {

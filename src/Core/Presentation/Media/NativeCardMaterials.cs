@@ -99,6 +99,16 @@ internal sealed partial class NativeMediaSignals
         var release=use.ReturnBundle;use.ReturnBundle=null;
         release?.Invoke();
     }
+    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
+    {
+        var plan=media.MaterialStyle(asset);
+        if(plan==null||!scopes.IsLive(scope)||!owner.HasLocalPlayer||!picture||!picture.sprite||!effect)return null;
+        if(!MakeCardMaterial(scope,subject,asset,plan,false,picture.sprite.texture,effect.texture,out var use,out var reason))
+        {Diag.For(log,"presentation.card-material-preview-unavailable")?.Write(("reason",reason));return null;}
+        previewMaterials.Add(use);
+        use.Graphic=picture;use.Original=picture.material;picture.material=use.Owned;
+        return ()=>ReleaseCardMaterial(use);
+    }
     private Action? PreviewCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
     {
         var style=media.MaterialStyle(asset);if(style==null||!scopes.IsLive(scope)||!owner.HasLocalPlayer)return null;

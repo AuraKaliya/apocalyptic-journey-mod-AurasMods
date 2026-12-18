@@ -26,14 +26,18 @@ internal sealed partial class CompanionProjectionService
     private static void RoleTags(RoleDeckCard card)
     {
         var tags=card.Tags;tags.Clear();tags.UnionWith(card.InstanceTags);tags.UnionWith(card.OnceTags);
-        foreach(var config in new[]{card.Config,card.Enchantment})
+        Add(card.Config);
+        // The sampled card already includes its enchantment after all suppression rules.
+        // Keep the script, but do not re-import the raw enchantment tags over that snapshot.
+        if(!card.FrozenTags)Add(card.Enchantment);
+        void Add(DataConfig? config)
         {
-            if(config==null)continue;
-            foreach(var line in new[]{config.data.GetValueOrDefault("Tag",""),config.Vars.GetValueOrDefault("Tag",""),config.Vars.GetValueOrDefault("SpecialTag","")})
+            if(config==null)return;
+            foreach(var line in new[]{config.Vars.GetValueOrDefault("Tag",config.data.GetValueOrDefault("Tag","")),config.Vars.GetValueOrDefault("SpecialTag","")})
                 foreach(var t in (line??"").Split(new[]{',','|',';','，','；',' ','\t','\r','\n'},StringSplitOptions.RemoveEmptyEntries))tags.Add(t);
         }
         card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");
-        card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||card.Config?.Vars.GetValueOrDefault("NeedRemove","False")=="True";
+        card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||tags.Contains("Annihilation")||card.Config?.Vars.GetValueOrDefault("NeedRemove","False")=="True";
         card.Recycle=tags.Contains("Recycle");card.Ouroboros=tags.Contains("Ouroboros");card.Combo=tags.Contains("Combo");
     }
     private static bool PrepareNativeCard(RoleDeckCard card,RoleProgramFrame frame,bool refresh)

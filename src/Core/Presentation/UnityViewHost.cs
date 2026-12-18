@@ -47,6 +47,7 @@ namespace Aura.Core.Presentation
         private bool overlayOwnsInput;
         private ScopeRef? modalScope;
         private long lastView=-1, lastChoices=-1, lastResources=-1;
+        private long lastCardVisual=-1;
         private float nextSurfaceCheck;
         private bool nativeChanged=true;
         private Library.LibraryArchiveHost library=null!;
@@ -65,6 +66,8 @@ namespace Aura.Core.Presentation
             internal readonly Transform Container;
             internal readonly Dictionary<string,string?> ResourceFiles=new Dictionary<string,string?>(StringComparer.Ordinal);
             internal readonly Media.AppearanceSprites Portraits=new();
+            internal TileStore? Tiles;
+            internal SelectionCache? Images;
             internal bool Illustrated;
             internal Mounted(ViewHost.Instance instance,GameObject root,Transform container)
             { Instance=instance;Definition=instance.View.Definition;Root=root; Container=container; }
@@ -139,7 +142,7 @@ namespace Aura.Core.Presentation
                 // Same match factor as the overlay CanvasScaler. Only page-capacity changes invalidate a list.
                 float scale=Mathf.Sqrt((screen.x/1920f)*(screen.y/1080f));
                 var extent=(Vector2)screen/scale;
-                views.DetailCapacity(DetailGridLayout.PageSize(extent,true),DetailGridLayout.PageSize(extent,false));
+                views.DetailCapacity(DetailGridLayout.PageSize(extent,true),DetailGridLayout.PageSize(extent,false),InventoryCell.Compact(screen.x,screen.y));
             }
             choices.Tick();
             bool choiceResourcesChanged=choiceArt!=null&&lastResources!=resourceRevision();
@@ -153,7 +156,8 @@ namespace Aura.Core.Presentation
             SettingsSearchShortcut();
             KeepFocus(modal!=null?modal:overlayFocus);
             UpdateGameplayInput(HasWindow);
-            bool dirty=nativeChanged||lastView!=views.Revision||lastResources!=resourceRevision();
+            bool visuals=appearances.CardVisualRevision!=lastCardVisual||lastIconStyle!=guiIconRevision();
+            bool dirty=nativeChanged||lastView!=views.Revision||lastResources!=resourceRevision()||visuals;
             // Native hide/show and pool reuse can occur without an owned method callback.
             bool pollContainers=Time.unscaledTime>=nextSurfaceCheck;
             bool iconsChanged=lastIconStyle!=guiIconRevision();
@@ -177,7 +181,8 @@ namespace Aura.Core.Presentation
             if(!dirty&&!changed)return;
             nativeChanged=false;lastView=views.Revision;
             long catalogRevision=resourceRevision();
-            bool resourcesChanged=catalogRevision!=lastResources;lastResources=catalogRevision;
+            bool resourcesChanged=catalogRevision!=lastResources||visuals;lastResources=catalogRevision;
+            lastCardVisual=appearances.CardVisualRevision;
             try{Reconcile(resourcesChanged);}
             catch(Exception ex){Diag.For(log, "view.native-failed")?.Write(("reason", ex.GetBaseException()));}
         }
@@ -288,6 +293,14 @@ namespace Aura.Core.Presentation
                         if(!model.IsSuccess||model.Value.Root.Kind==ComponentKind.Hidden)
                         {if(surface==ViewSurface.SettingsDetail)closedInline=true;continue;}
                         retain.Add(key);
+                        if(old!=null&&resourcesChanged)
+                        {
+                            bool same=ReferenceEquals(old.Instance,model.Value);
+                            InvalidateTileImages(old,same);
+                            if(same&&MarketPage.TryGet(model.Value.Root,out var page)&&
+                                old.Widgets.TryGetValue(model.Value.Root.Key,out var main)&&marketViews.TryGetValue(main,out var market))
+                                market.Bind(page);
+                        }
                         if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
                         if(old!=null)
                         {
@@ -314,6 +327,7 @@ namespace Aura.Core.Presentation
                         var skin=view.Definition.Theme;
                         var content=Draw(model.Value.Root,item.transform,skin,model.Value,_=>false);
                         Stretch(content);
+                        PlanAdjacent(mounted[key]);
                         Diag.Owner(log)?.Measure("gui.created",model.Value.Components.Count,0);
                         Diag.For(log,"gui.view.rebuilt")?.Write(("provider",view.Id.Provider),("view",view.Id.LocalId),("components",model.Value.Components.Count));
                         if(focusedDiagram!=null)restoreDiagram=content.GetComponentsInChildren<DiagramCanvasView>(true)
@@ -455,6 +469,7 @@ namespace Aura.Core.Presentation
         {
             if(widget.Retired)return;
             widget.Retired=true;
+            ReleaseIllustration(widget,null);
             widget.SelectionArt?.Dispose();widget.SelectionArt=null;
             if(widget.Media!=null)widget.Media.Retire();
             settingsIcons.Remove(widget);
@@ -462,6 +477,8 @@ namespace Aura.Core.Presentation
         }
         private void RetireVisuals(Mounted old)
         {
+            old.Images?.Dispose();
+            old.Tiles?.Dispose();
             foreach(var widget in old.Widgets.Values)RetireWidget(widget);
             if(old.Root!=null){old.Root.SetActive(false);Destroy(old.Root);}
             old.Portraits.Dispose();
@@ -557,6 +574,7 @@ namespace Aura.Core.Presentation
         }
         private void CloseModal()
         {
+            pickerSpare?.Dispose();pickerSpare=null;
             choiceArt?.Dispose();choiceArt=null;
             if(modal==null)return;
             verticalChoice=false;
@@ -597,7 +615,7 @@ namespace Aura.Core.Presentation
                 binding?.View.Definition.Mount.Surface is ViewSurface.SettingsPage or ViewSurface.SettingsDetail;
             bool component=CommonControls.UsesTemplate(node,settings||UsesPanelControls(binding),binding==null);
             // Settings rows need a single layout group that can switch axes after the actual width is known.
-            var parts=component&&!IsSettingsRow(node)&&node.GridColumns==0&&!node.DetailLayout.HasValue&&
+            var parts=component&&!IsSettingsRow(node)&&node.Resource!="gui.inventory"&&node.GridColumns==0&&!node.DetailLayout.HasValue&&
                 !DetailCard.IsCard(node.Resource)&&!DetailStrip.Uses(node.Resource)&&node.Resource is not ("detail.header" or "detail.sheet")?
                 common.Create(node,parent):null;
             var obj=parts?.Size.gameObject??Node(node.Key,parent);
@@ -619,6 +637,12 @@ namespace Aura.Core.Presentation
             bool roster=binding?.Root.Resource=="roster.panel";
             bool panel=UsesPanelControls(binding);
             if(node.Kind==ComponentKind.Hidden){obj.SetActive(false);return obj;}
+            if(node.Resource=="gui.inventory"&&node.Kind==ComponentKind.Column)
+            {
+                obj.AddComponent<InventoryLayout>();
+                foreach(var child in node.Children)Draw(child,obj.transform,theme,binding,pressed);
+                return obj;
+            }
             if(widget!=null&&DrawMarket(widget))return obj;
             if(widget!=null&&node.PickupDeadline.HasValue&&binding?.View.Definition.Mount.Surface==ViewSurface.BattleHud)
             {DrawPickup(widget);return obj;}
@@ -767,23 +791,13 @@ namespace Aura.Core.Presentation
                         bool success=pressed(node.Key);
                         if(feedback!=null)feedback.Complete(success);
                     });
-                else
-                {
-                    button.Generation=()=>widget.Binding.Context.Generation;
-                    button.onClick.AddListener(()=>
-                    {
-                        if(!Live(widget)||feedback?.TryActivate()==false)return;
-                        var result=views.Input(widget.Binding,widget.Data.Key);
-                        if(feedback!=null)feedback.Complete(result.IsSuccess);
-                        Result(result);
-                    });
-                }
+                else BindButton(button,widget,feedback);
                 if(!styled&&!roster&&binding?.View.Definition.Mount.Surface==ViewSurface.FloatingDetail)
                 {
                     var caption=label.GetComponent<TMP_Text>();caption.textWrappingMode=TextWrappingModes.Normal;
                     obj.AddComponent<FloatingCaptionLayout>().Caption=caption;
                 }
-                if(node.Artwork!=null)DrawSelectionArt(obj,label.GetComponent<TMP_Text>(),size,node.Artwork,widget);
+                if(node.Artwork!=null&&node.Placement==null)DrawSelectionArt(obj,label.GetComponent<TMP_Text>(),size,node.Artwork,widget);
                 if(IsCategory(node))
                 {
                     if(node.Resource.StartsWith(CategoryIconPrefix,StringComparison.Ordinal))AddSettingsIcon(obj,node.Resource.Substring(CategoryIconPrefix.Length),widget,parts?.Icon);
@@ -918,6 +932,12 @@ namespace Aura.Core.Presentation
             {
                 Text(obj,node.Text,theme,false);
                 if(settings||panel||roster)StyleBody(obj.GetComponent<TMP_Text>(),node,size,settings);
+            }
+            if(node.Placement is {} placement&&widget!=null)
+            {
+                BindInventory(widget,placement);
+                if(node.Artwork!=null)
+                    DrawSelectionArt(obj,obj.GetComponentInChildren<TMP_Text>(),size,node.Artwork,widget);
             }
             if(node.Hover!=null)
             {

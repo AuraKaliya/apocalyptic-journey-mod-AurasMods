@@ -147,6 +147,7 @@ internal sealed partial class UnityViewHost
         var apply=accept?.Root.gameObject??Node("Confirm",input.transform);
         var cancel=reset?.Root.gameObject??Node("Cancel",input.transform);
         var step=input.transform.parent.GetComponent<DetailStepper>();
+        bool narrow=widget.Data.Placement is {W:<120};
         void SetEditing(bool editing)
         {
             if(!input||!apply||!cancel)return;
@@ -154,7 +155,15 @@ internal sealed partial class UnityViewHost
             // navigation on entry and exit, not on every character typed.
             if(apply.activeSelf!=editing||cancel.activeSelf!=editing)navigationRoot=null;
             apply.SetActive(editing);cancel.SetActive(editing);
-            if(step!=null)
+            if(narrow)
+            {
+                DetailStepper.AnchorDraft((RectTransform)apply.transform,true);
+                DetailStepper.AnchorDraft((RectTransform)cancel.transform,false);
+                ((RectTransform)apply.transform).anchoredPosition=new Vector2(-26,0);
+                ((RectTransform)cancel.transform).anchoredPosition=new Vector2(26,0);
+                if(editing)input.transform.SetAsLastSibling();
+            }
+            else if(step!=null)
             {
                 step.Edit((RectTransform)input.transform,(RectTransform)viewport.transform,editing);
                 input.GetComponent<StepLimitDisplay>()?.Edit(editing);

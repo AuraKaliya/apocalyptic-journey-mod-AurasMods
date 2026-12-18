@@ -320,6 +320,6 @@ internal sealed partial class UnityViewHost
             if(index<poses.Count)return false;
             Text(obj,node.Text,theme,true);return true;
         }
-        if(!FrameWork.Enqueue("view.portrait/"+obj.GetInstanceID(),Load,LivePortrait))Text(obj,node.Text,theme,true);
+        if(!FrameWork.Enqueue("view.portrait/"+obj.GetInstanceID(),Load,LivePortrait,FramePriority.Visible))Text(obj,node.Text,theme,true);
     }
 }

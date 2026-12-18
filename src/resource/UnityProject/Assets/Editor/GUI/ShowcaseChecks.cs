@@ -121,7 +121,7 @@ namespace Aura.Gui.Editor
                         }
                         if(step is 3 or 4)
                         {
-                            int total=step==3?4:3;
+                            int total=step==3?4:WindowSamples.Length;
                             for(int i=1;i<total;i++)
                             {
                                 content.Find("Sample-"+i).GetComponent<Button>().onClick.Invoke();
@@ -208,6 +208,7 @@ namespace Aura.Gui.Editor
                     Require(Visible()==entries.Count(item=>c.id=="all"||item.Key.StartsWith("Module/"+c.id+"/",StringComparison.Ordinal)),c.id);
                     Paint("SettingsShowcase-"+c.id);
                 }
+                CheckOpening(Click,Paint,Require);
                 Click("Category/media");
                 Click("Open/tool:AuraTools/Media.Skin");
                 Paint("SettingsShowcase-Detail-Roles");

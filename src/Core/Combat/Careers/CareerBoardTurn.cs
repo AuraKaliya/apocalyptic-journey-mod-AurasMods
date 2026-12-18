@@ -55,8 +55,8 @@ namespace Aura.Core.Combat.Careers
         private readonly List<Func<bool>> waitingForHand=new List<Func<bool>>();
         internal void ConfigureBoard(ChoiceRouter choices,RandomStreams random,OperationCoordinator ledger,CombatEffectsService effects)
         {choiceRouter=choices;streams=random;transactions=ledger;cards.CareerPrices=Prices;boardEffects=effects;effects.RecordOutcome+=OnSettledBuff;ConfigurePartyCards();ConfigureFields();ConfigureTargetedSkills();ConfigureTradeCommands();
-            cards.CareerPhysicalTags=id=>cards.Current is ScopeRef scope&&physicalTags.TryGetValue((scope,id),out var overlay)?
-                overlay.Sources.Values.SelectMany(s=>s.Tags).Distinct(StringComparer.Ordinal).ToArray():Array.Empty<string>();}
+            cards.CareerPhysicalTags=(id,native)=>physicalTags.Count>0&&cards.Current is ScopeRef scope&&physicalTags.TryGetValue((scope,id),out var overlay)?
+                overlay.Merge(native):native;}
         internal static CareerBuffPolarity Polarity(string id)
         {
             var row=GameConfigManager.Instance.GetTable(DataType.Buff)?.GetOneById(id);
@@ -219,7 +219,7 @@ namespace Aura.Core.Combat.Careers
             public CareerCardDefinition? CardInfo(string definition)
             {
                 CheckRead();var game=GameConfigManager.Instance;
-                var row=game.GetTable(DataType.Card)?.GetOneById(definition);
+                var row=game.AllowedRow(DataType.Card,definition);
                 if(row==null)return null;
                 bool enabled=Singleton<GameRuntimeData>.Instance?.UseCardPack!=null&&game.CardPackCheck(new List<Dictionary<string,string>>{row}).Count!=0;
                 return DefinitionRow(definition,row,enabled);
@@ -228,9 +228,10 @@ namespace Aura.Core.Combat.Careers
             {
                 CheckRead();var table=GameConfigManager.Instance.GetTable(DataType.Card);
                 if(table?.dataDic==null)return Array.Empty<CareerCardDefinition>();
+                var rows=GameConfigManager.Instance.AllowedRows(DataType.Card);
                 var enabled=Singleton<GameRuntimeData>.Instance?.UseCardPack==null?new HashSet<Dictionary<string,string>>():
-                    GameConfigManager.Instance.CardPackCheck(table.dataDic.Values.ToList()).ToHashSet();
-                return table.dataDic.Select(x=>DefinitionRow(x.Key,x.Value,enabled.Contains(x.Value))).Where(x=>tag==null||x.Tags.Contains(tag)).OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
+                    GameConfigManager.Instance.CardPackCheck(rows.ToList()).ToHashSet();
+                return rows.Select(x=>DefinitionRow(x["Id"],x,enabled.Contains(x))).Where(x=>tag==null||x.Tags.Contains(tag)).OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
             }
             public void Give(string definition,CardZone zone=CardZone.Hand,string? tag=null)
             {
@@ -445,7 +446,7 @@ namespace Aura.Core.Combat.Careers
             {
                 Check();if(ActorFrame!=null)return active.Rule.Spec.Equipment.Contains(id)&&ActorFrame.GrantBlessing(id);
                 var role=RoleTable.Instance;string? step=CombatCardService.CurrentEffectStep;
-                if(step==null||role==null||role.Id!=Player.Id||!active.Rule.Spec.Equipment.Contains(id)||GameConfigManager.Instance.GetTable(DataType.Bless)?.GetOneById(id)==null)return false;
+                if(step==null||role==null||role.Id!=Player.Id||!active.Rule.Spec.Equipment.Contains(id)||GameConfigManager.Instance.AllowedRow(DataType.Bless,id)==null)return false;
                 string key="Aura.Career.Bless/"+AtomicFileStore.Key(JsonConvert.SerializeObject(new[]{Player.Id,source.Provider.Value,active.Rule.Spec.Career,step}));
                 if(role.SpecialVarMap.TryGetValue(key,out var stored))
                 {
@@ -484,11 +485,7 @@ namespace Aura.Core.Combat.Careers
         private void StagePhysicalTag(ScopeRef scope,string physical,string tag,string provider)
         {
             if(!ValidId(tag))throw new ArgumentOutOfRangeException(nameof(tag));
-            var mark=new Marked{Provider=provider,Tags=new[]{tag}};
-            if(!physicalTags.TryGetValue((scope,physical),out var tags))physicalTags[(scope,physical)]=tags=new PhysicalTags();
-            string fact=provider+"/"+tag;if(!tags.Sources.ContainsKey(fact))tags.Sources.Add(fact,new TagSource(mark));
-            var item=FightUI.cardItemList?.FirstOrDefault(c=>c!=null&&cards.GetBattleCardId(c)==physical);
-            if(item!=null)ApplyPhysicalTags(scope,physical,item,fact,mark);
+            ApplyPhysicalTags(scope,physical,provider+"/"+tag,new Marked{Provider=provider,Tags=new[]{tag}});
         }
     }
 }

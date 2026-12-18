@@ -3,6 +3,8 @@ using System.IO;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Aura.Core.Api.GUI;
+using AuraTools.Opening;
 using Aura.Core.Presentation;
 using TMPro;
 using UnityEngine;
@@ -29,6 +31,8 @@ namespace Aura.Gui.Editor
             [NonSerialized] public StudioPart[] Children;
             [NonSerialized] public bool HeaderClose,HeaderBack;
             [NonSerialized] public string Example;
+            [NonSerialized] public InventoryCell Placement;
+            [NonSerialized] public Action<string,string> Dispatch;
             public GraphSample Diagram;
         }
         [Serializable] sealed class GraphSample
@@ -58,7 +62,7 @@ namespace Aura.Gui.Editor
                 bool section=data.Resource=="settings.section",heading=data.Resource=="settings.heading";
                 bool detail=!string.IsNullOrEmpty(root.Layout);
                 bool directory=root.Kind=="SettingsColumns"||root.Resource=="tool.card";
-                bool custom=data==root&&detail||data.GridColumns>0||DetailCard.IsCard(data.Resource)||DetailStrip.Uses(data.Resource)||data.Resource is "detail.header" or "detail.sheet"||
+                bool custom=data==root&&detail||data.GridColumns>0||DetailCard.IsCard(data.Resource)||DetailStrip.Uses(data.Resource)||data.Resource is "detail.header" or "detail.sheet" or "gui.inventory"||
                     data.Kind is "SplitColumns" or "Image" or "SettingsColumns" or "Hidden";
                 string id=custom?null:data.Kind switch
                 {
@@ -72,6 +76,12 @@ namespace Aura.Gui.Editor
                 var size=go.GetComponent<LayoutElement>()??go.AddComponent<LayoutElement>();
                 size.minWidth=size.preferredWidth=0;size.flexibleWidth=1;
                 if(data.Kind=="Hidden"){go.SetActive(false);return rect;}
+                if(data.Resource=="gui.inventory")
+                {
+                    go.AddComponent<InventoryLayout>();
+                    foreach(var part in data.Children)Add(rect,part);
+                    return rect;
+                }
                 if(data.Kind=="SettingsColumns")
                 {
                     rect.sizeDelta=new Vector2(962,874);
@@ -158,7 +168,7 @@ namespace Aura.Gui.Editor
                     if(group is DetailLayout frame)
                     {
                         var page=root.Children[1];
-                        frame.Configure(root.Layout,page.Children.Length>0?page.Children[0].Resource:page.Resource,page.Kind=="SplitColumns",fill,Theme(library));
+                        frame.Configure(root.Layout,page.Children.Length>0&&page.Resource!="gui.inventory"?page.Children[0].Resource:page.Resource,page.Kind=="SplitColumns",fill,Theme(library));
                     }
                     else if(parent.TryGetComponent<DetailGridLayout>(out _))DetailLayout.Tile(group,fill);
                     else if(data.Resource=="gui.detail-header"||data.Resource=="gui.detail-tools")
@@ -202,6 +212,17 @@ namespace Aura.Gui.Editor
                     var text=rect.Find(search?"Viewport/Hint":"Viewport/Value").GetComponent<TMP_Text>();
                     text.text=search?data.AccessibleName:data.Text;
                     if(!search)rect.Find("Viewport/Hint").GetComponent<TMP_Text>().text="";
+                    if(search&&data.Placement!=null)
+                    {
+                        bool filled=data.Text!="";
+                        rect.Find("Clear").gameObject.SetActive(filled);
+                        if(filled&&data.Dispatch==null)
+                        {
+                            text.text="";
+                            text=rect.Find("Viewport/Value").GetComponent<TMP_Text>();
+                            text.text=data.Text;
+                        }
+                    }
                     text.fontSize=20;text.color=new Color32(205,196,211,255);
                     return rect;
                 }
@@ -267,7 +288,15 @@ namespace Aura.Gui.Editor
             var page=Add(container,root);
             var theme=Theme(library);
             foreach(var pair in nodes)
+            {
                 if(pair.Value.TryGetComponent<Image>(out var surface))PreviewControl(theme,surface,map[pair.Key]);
+                var data=map[pair.Key];
+                if(data.Placement is not {} placement)continue;
+                InventoryLayout.Bind(pair.Value,placement,theme,data.Dispatch);
+                ApplyExampleFrame(placement,pair.Value,temporary);
+                if(!string.IsNullOrEmpty(placement.Art)&&OpeningIllustration(placement,temporary) is {} sprite)
+                    InventoryLayout.Illustrate(pair.Value,sprite);
+            }
             canvasGraph=graph;
             return page;
         }
@@ -299,14 +328,21 @@ namespace Aura.Gui.Editor
             foreach(string sample in new[]{"RoleOverview","RoleSelection","MaterialOverview","MaterialPreview",
                 "Settings-records","Settings-logs","Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session"})
                 RenderStudio(sample);
+            foreach(var row in WindowSamples.Where(w=>OpeningSample(w.sample)))RenderStudio(row.sample);
+            RenderStudio("CustomStartCards",true);
             ExportShowcases();
 
-            void RenderStudio(string filename)
+            void RenderStudio(string filename,bool compact=false)
             {
-                var parts=JsonUtility.FromJson<StudioSample>(File.ReadAllText(Path.Combine(Output,filename+".json"))).Items;
-                var map=parts.ToDictionary(p=>p.Key);
-                foreach(var part in parts)part.Children=part.ChildKeys.Select(k=>map[k]).ToArray();
-                var root=parts.First();
+                StudioPart root;
+                OpeningPage Opening()
+                {
+                    var session=ExampleSession();session.CompactCards=compact;
+                    return ExampleEditor(session,filename).Render();
+                }
+                var map=OpeningSample(filename)
+                    ?OpeningModel(Opening(),null,out root)
+                    :ReadModel(filename,out root);
                 PrepareExamples(filename,map);
                 var scene=EditorSceneManager.NewPreviewScene();
                 var temporary=new List<Object>();
@@ -345,10 +381,12 @@ namespace Aura.Gui.Editor
                     Canvas.ForceUpdateCanvases();
                     LayoutRebuilder.ForceRebuildLayoutImmediate(screen);
                     Canvas.ForceUpdateCanvases();
-                    ApplyGuide(owner,temporary);
+                    if(!OpeningSample(filename))ApplyGuide(owner,temporary);
                     if(!string.IsNullOrEmpty(root.Layout))
                     {
-                        CheckDetails(camera,canvas,filename,screen,nodes);
+                        CheckDetails(camera,canvas,filename,screen,nodes,compact);
+                        if(filename=="CustomStartCards"&&!compact)
+                            CheckOpeningFrames(camera,canvas,screen,nodes,temporary);
                         return;
                     }
                     var surface=nodes["Diagram"];

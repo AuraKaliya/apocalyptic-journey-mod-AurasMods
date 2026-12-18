@@ -16,8 +16,7 @@ namespace Aura.Gui.Preview
         readonly List<Object> temporary=new();
         readonly Dictionary<Transform,string> samples=new();
         static readonly string[] Names={"红心女仆","黑桃骑士","方片舞者","使魔猫猫","梅花侍从","混血龙裔"};
-        static string Native => Path.GetFullPath(Path.Combine(Application.dataPath,
-            "../../../../开发参考资料/资源解包/25641160/ExportedProject/Assets"));
+        static string Native=>HostReference.Assets;
 
         void OnEnable()
         {

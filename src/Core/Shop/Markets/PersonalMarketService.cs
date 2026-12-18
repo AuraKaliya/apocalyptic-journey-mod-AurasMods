@@ -348,7 +348,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private static string Title(DataType type,string id)
     {
         if(string.IsNullOrEmpty(id))return "空";
-        var row=GameConfigManager.Instance.GetTable(type).GetOneById(id);
+        var row=GameConfigManager.Instance.AllowedRow(type,id);
         if(row==null)return "暂不可用";
         var title=row.Localize("Name");return string.IsNullOrEmpty(title)?"未命名":title;
     }
@@ -357,12 +357,13 @@ internal sealed partial class PersonalMarketService : IDisposable
         var lot=new MarketPage.Lot{Name="空位"};
         if(id.Length==0)return lot;
         var manager=GameConfigManager.Instance;
-        var row=item?.data??manager.GetTable(type).GetOneById(id);
-        if(row==null){lot.Name="已下架";return lot;}
-        lot.Name=row.Localize("Name")??"未命名";lot.Icon=MarketCatalog.Read(row,"Icon");
+        var row=item?.data??manager.AllowedRow(type,id);
+        if(row==null||!HostContentAccess.Allows(manager.Dlc,id,row as IReadOnlyDictionary<string,string>)){lot.Name="已下架";return lot;}
+        lot.Name=row.Localize(item?.FaceKey("Name")??"Name")??"未命名";
+        lot.Icon=MarketCatalog.Read(row,item?.FaceKey("Icon")??"Icon");
         lot.Rarity=MarketCatalog.Read(row,"Rarity");lot.Cost=MarketCatalog.Read(row,"Expend");
         // ICard.SetCardMsg executes InitScript. A price preview must never run a purchased card.
-        string localized=row.Localize("Description");
+        string localized=row.Localize(item?.FaceKey("Description")??"Description");
         if(!string.IsNullOrEmpty(localized))
         {
             try
@@ -372,6 +373,17 @@ internal sealed partial class PersonalMarketService : IDisposable
                     !cached.isCompiling&&cached.data.Count==row.Count&&row.All(field=>
                         cached.data.TryGetValue(field.Key,out var value)&&value==field.Value))data=cached;
                 lot.Description=data!=null&&row.ContainsKey("Description")?data.Description():localized.Description();
+                if(type==DataType.Card)
+                {
+                    lot.Card=id;
+                    var tags=(data?.Vars?.GetValueOrDefault("Tag",MarketCatalog.Read(row,"Tag"))??MarketCatalog.Read(row,"Tag"))
+                        .Split(new[]{',',';','|'},StringSplitOptions.RemoveEmptyEntries);
+                    lot.Curse=tags.Contains("Curse")||MarketCatalog.Read(row,"Type")=="诅咒";
+                    lot.Tags=string.Join(" ",tags.Select(t=>t.Trim().Localize("Glossary")));
+                    var brief=MarketCatalog.Read(row,Globals.Language=="zh-CN"?"Summary":"Summary_"+Globals.Language);
+                    lot.Summary=brief!=""?brief.Replace("<br>","\n"):data!=null?
+                        data.Description(data.FaceKey("Description"),appendTags:false):lot.Description;
+                }
             }
             catch(Exception error){Log(error);lot.Description="暂时无法查看效果。";}
         }

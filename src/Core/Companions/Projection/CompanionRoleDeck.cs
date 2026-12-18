@@ -28,7 +28,7 @@ namespace Aura.Core.Companions
             internal bool NativeProgram,Prepared,Unavailable,Combo,UsesClock;
             internal string? CareerProgramVersion;
             internal long InitializedAt=-1;
-            internal bool Held,EmptySummon,Restored;
+            internal bool Held,EmptySummon,Restored,FrozenTags;
             internal int? FixedCost;
             internal string[] InstanceTags=Array.Empty<string>();
             internal int ReconsiderAfter;
@@ -100,7 +100,7 @@ namespace Aura.Core.Companions
         }
         private static RoleDeckCard? ReadDeckCard(string id,string attach,string? clockCard=null)
         {
-            var gm=GameConfigManager.Instance;var row=gm.GetOne(DataType.Card,id);
+            var gm=GameConfigManager.Instance;var row=gm.AllowedRow(DataType.Card,id);
             if(row==null)return null;
             bool verifiedClock=id==clockCard && UsesOriginalRoundClock(id,row);
             string? originalCost=row.GetValueOrDefault("Expend");
@@ -134,7 +134,7 @@ namespace Aura.Core.Companions
             if(!simple&&!safe)return null;
             if(attach.Length!=0)
             {
-                var ench=gm.GetOne(DataType.EnchTag,attach);
+                var ench=gm.AllowedRow(DataType.EnchTag,attach);
                 if(ench==null||!gm.DataConfigCache.TryGetValue(attach,out var proto)||proto.isCompiling||
                     RowHash(ench)!=RowHash(proto.data))return null;
                 simple=Read(ench)&&simple;safe=ActorRow(ench)&&safe;
@@ -142,27 +142,30 @@ namespace Aura.Core.Companions
                 card.AttachmentSource=RowHash(ench);
                 foreach(var s in (ench.GetValueOrDefault("Tag")??"").Split(','))tags.Add(s.Trim());
             }
-            card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");card.Burn=tags.Contains("Burnout");
+            card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||tags.Contains("Annihilation");
             card.Ouroboros=tags.Contains("Ouroboros");card.Recycle=tags.Contains("Recycle");
             card.NativeProgram=safe;
             card.Passive=!safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
-                (attach.Length==0||string.IsNullOrWhiteSpace(gm.GetOne(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")));
+                (attach.Length==0||string.IsNullOrWhiteSpace(gm.AllowedRow(DataType.EnchTag,attach)?.GetValueOrDefault("UseScript")));
             return card;
         }
-        private static RoleDeckCard MaterializeSeatCard(RoleDeck deck,RolePhysical item,string? clockCard)
+        private static RoleDeckCard MaterializeSeatCard(RoleDeck deck,RolePhysical item,string? clockCard,bool snapshot=false)
         {
             var card=ReadDeckCard(item.Definition,item.Attachment,clockCard);
             bool empty=deck.SummonCards.Contains(item.Definition);
             // Unsupported scripts stay attached to their own independent physical card.
             card??=new RoleDeckCard{Id=item.Definition,Source=InstalledCard(item.Definition),Passive=true,
-                Attachment=item.Attachment,AttachmentSource=item.Attachment==""?"":RowHash(GameConfigManager.Instance.GetOne(DataType.EnchTag,item.Attachment))};
+                Attachment=item.Attachment,AttachmentSource=item.Attachment==""?"":RowHash(GameConfigManager.Instance.AllowedRow(DataType.EnchTag,item.Attachment)??throw new InvalidOperationException("原附魔不可用。"))};
             card.VirtualId=Hash(deck.Token,item.Id);
             card.Price=item.BaseCost;card.FixedCost=item.FixedCost;card.Config=new DataConfig(item.Definition,DataType.Card);
             foreach(var v in item.Values)card.Config.Vars[v.Key]=v.Value;
             RestoreSeatTitle(card);
             if(empty){card.EmptySummon=true;card.Passive=false;card.NativeProgram=false;card.Use.Clear();}
             card.Restored=card.Prepared=true;card.OnceTags.UnionWith(item.Once);
-            card.InstanceTags=item.Tags.Except(item.Once).ToArray();RoleTags(card);
+            card.InstanceTags=item.Tags.Except(item.Once).ToArray();
+            card.FrozenTags=snapshot;
+            if(snapshot)card.Config.Vars=Combat.Cards.PhysicalTagView.ForDisplay(card.Config.Vars,card.InstanceTags);
+            RoleTags(card);
             return card;
         }
         private RoleDeck FreezeRoleDeck(RoleTable role,RoleInput original,string token)
@@ -179,7 +182,7 @@ namespace Aura.Core.Companions
             foreach(var time in state.Cooldowns)deck.SkillTime[time.Key]=time.Value;
             foreach(var item in state.Cards.OrderBy(x=>x.Zone).ThenBy(x=>x.Position))
             {
-                var card=MaterializeSeatCard(deck,item,original.ClockCard);
+                var card=MaterializeSeatCard(deck,item,original.ClockCard,snapshot:true);
                 deck.Members.Add(card.VirtualId);
                 (item.Zone==CardZone.Hand?deck.Hand:item.Zone==CardZone.DrawPile?deck.Draw:deck.Discard).Add(card);
             }

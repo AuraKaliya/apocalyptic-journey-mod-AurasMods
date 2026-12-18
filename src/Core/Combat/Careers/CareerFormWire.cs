@@ -49,7 +49,7 @@ internal sealed partial class CareerRuleService
             var row=c.Payload;var room=network.CurrentMembership;
             if(row==null||row.Player!=c.Player.Id||!IsFieldAuthority||row.Room!=room.RoomId||row.Epoch!=room.Generation||!RankSeat(c.Scope,row.Seat,row.Room,row.Epoch)||
                 !ValidId(row.Role)||!ValidId(row.OriginalForm)||row.Birth<1||row.Step<1||row.Sequence<1||!Guid.TryParseExact(row.Action,"N",out _)||
-                GameConfigManager.Instance.GetTable(DataType.Career)?.GetOneById(row.Role)==null)
+                GameConfigManager.Instance.AllowedRow(DataType.Career,row.Role)==null)
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"The original form owner, career or battle is unavailable.");
             formViews.TryGetValue((c.Scope,row.Player),out var old);
             bool returning=old!=null&&row.Returning&&old.Career==row.Career&&old.Carrier==row.Carrier&&old.Seat==row.Seat&&old.Birth==row.Birth;

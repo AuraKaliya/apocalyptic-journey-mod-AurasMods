@@ -138,7 +138,7 @@ internal sealed partial class CheckedCardRewardService
                 if(o.Draw!=null)return o.Draw.Signature()==d.Signature()&&o.Physical==m.Physical?Ok():Fail<Unit>(CoreErrorCode.Conflict,"原单已确认不同的检定。");
                 if(d.Relic!="")
                 {
-                    var row=Singleton<GameConfigManager>.Instance.GetTable(DataType.Relic).GetOneById(d.Relic);
+                    var row=Singleton<GameConfigManager>.Instance.AllowedRow(DataType.Relic,d.Relic);
                     if(row==null||!row.TryGetValue("Rarity",out var level)||!int.TryParse(level,out var value)||value!=o.Rarity||RowSignature(row)!=d.Source||publishedSource(DataType.Relic,d.Relic)!=d.Release)
                         return Fail<Unit>(CoreErrorCode.SourceUnavailable,"原遗物表已更换，保留原奖品。");
                     var r=Role(disk,member);if(NativePrizeAsset.Locate(r,DataType.Relic,d.Asset,d.Relic)!=null)

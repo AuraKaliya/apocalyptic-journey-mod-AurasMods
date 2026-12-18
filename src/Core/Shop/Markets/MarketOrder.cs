@@ -32,7 +32,7 @@ internal sealed class MarketOrder
     internal static string DefinitionSource(DataType type,string id,Func<DataType,string,string> resolve)
     {
         var manager=GameConfigManager.Instance;
-        var row=manager?.GetTable(type)?.GetOneById(id);
+        var row=manager?.AllowedRow(type,id);
         if(row==null || !manager!.DataConfigCache.TryGetValue(id,out var cached) || cached?.data==null || cached.Type!=type || cached.isCompiling ||
             JsonConvert.SerializeObject(row.OrderBy(x=>x.Key,StringComparer.Ordinal))!=JsonConvert.SerializeObject(cached.data.OrderBy(x=>x.Key,StringComparer.Ordinal)))
             throw new InvalidDataException("原商品已缺失、缓存仍在装载或已有另一版本。");

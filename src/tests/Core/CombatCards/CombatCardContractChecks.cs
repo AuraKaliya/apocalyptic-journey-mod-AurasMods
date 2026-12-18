@@ -251,6 +251,7 @@ namespace Aura.Combat.Tests
 
         public static void Run(string root)
         {
+            PhysicalTagChecks();
             var mutable=new CardBoard();
             var revisionCard=new CardRecord{Id="revisionCard",Tags=new[]{"tag"},Targets=new[]{"enemy"}};
             mutable.BetweenZones.Add(revisionCard);

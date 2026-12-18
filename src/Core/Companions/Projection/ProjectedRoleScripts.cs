@@ -135,7 +135,7 @@ internal sealed partial class CompanionProjectionService
         frame.OwnRelic=id=>state.Relics.Any(b=>b.Definition==id);
         frame.GrantBlessing=id=>
         {
-            if(frame.OwnBlessing(id)||GameConfigManager.Instance.GetOne(DataType.Bless,id)==null)return false;
+            if(frame.OwnBlessing(id)||GameConfigManager.Instance.AllowedRow(DataType.Bless,id)==null)return false;
             state.Blessings.Add(new RoleAsset{Definition=id});return true;
         };
         frame.Roll=candidates=>

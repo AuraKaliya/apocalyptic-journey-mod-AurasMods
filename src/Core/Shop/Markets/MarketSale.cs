@@ -105,6 +105,10 @@ internal sealed class MarketSale
         if(physical.Length==0)return "无法核实物品身份，已保留原物。";
         if(role.enchasedDict==null)return "无法核实附魔记录，已保留原物。";
         bool enchanted=role.enchasedDict.TryGetValue(physical,out var attachment);
+        var dlc=GameConfigManager.Instance?.Dlc;
+        if((RoleTable.Instance==null||role.Id==RoleTable.Instance.Id)&&
+            (dlc==null||dlc.IsBlockedItem(item)||enchanted&&dlc.IsBlockedItem(attachment)))
+            return "物品或附魔暂不可用，已保留原物。";
         return SourceIssue(item.data,enchanted,attachment?.Vars==null?null:attachment.data);
     }
     private static string Attachment(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?
@@ -159,6 +163,8 @@ internal sealed class MarketSale
                 (attached.Vars.TryGetValue("Tag",out var selected)?selected:MarketCatalog.Read(attached.data,"Tag")):"";
             if(tags.IndexOf("Eternal",StringComparison.OrdinalIgnoreCase)>=0||enchantTags.IndexOf("Eternal",StringComparison.OrdinalIgnoreCase)>=0)
                 throw new InvalidDataException("永恒牌不能出售。");
+            if(Data.Save.GameSaveManager.GetSaveType()=="Slot"&&(MarketCatalog.Read(item.data,"Type")=="诅咒"||tags.Contains("Curse")))
+                throw new InvalidDataException("当前模式下不能出售诅咒牌。");
             if(Location=="cardList"&&role.cardList.Count<=role.CardBottomCount)throw new InvalidDataException("主牌组已达原生下限。");
         }
         return item;

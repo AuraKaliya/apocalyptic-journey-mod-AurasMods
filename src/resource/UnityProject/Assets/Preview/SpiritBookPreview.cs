@@ -25,7 +25,7 @@ namespace Aura.Gui.Preview
         static readonly string[] Levels={"18","12","20","16","17","19"};
         static readonly string[] Parts={"flower","plume","sands","goblet","circlet","flower"};
         static readonly string[] Sets={"gladiators-finale","shimenawas-reminiscence","golden-troupe","deepwood-memories","husk-of-opulent-dreams","viridescent-venerer"};
-        static string Native=>Path.GetFullPath(Path.Combine(Application.dataPath,"../../../../开发参考资料/资源解包/25641160/ExportedProject/Assets"));
+        static string Native=>HostReference.Assets;
         static string Town=>Path.Combine(Native,"Resources/icon/ui_icons/native/魔女小镇");
         static string Artifact(int n)=>Path.GetFullPath(Path.Combine(Application.dataPath,"../../Terrias/Resources/Companions/Art",Sets[n]+"."+Parts[n]+".png"));
         static string Actor(int n,string folder)

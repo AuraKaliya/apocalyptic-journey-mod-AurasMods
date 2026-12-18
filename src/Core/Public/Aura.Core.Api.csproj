@@ -1,1 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk" />
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="../../resource/UnityProject/Assets/Core/GUI/InventoryCell.cs" Link="GUI/InventoryCell.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Core/GUI/OpeningEquipment.cs" Link="Adventure/Modes/OpeningEquipment.cs" />
+  </ItemGroup>
+</Project>

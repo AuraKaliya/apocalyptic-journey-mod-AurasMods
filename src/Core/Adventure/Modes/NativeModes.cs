@@ -83,9 +83,10 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable",ServerCollect);
             ModHookRegistry.AddBefore("GameEntryUI.NormalGame",BeforeLocalOpening);
             ModHookRegistry.AddAfter("GameEntryUI.NormalGame",AfterLocalOpening);
-            ModHookRegistry.AddAfter("GameEntryUI.OpenWindow",c=>Call(h=>h.InstallRandomOptions(c.Target as GameEntryUI)));
-            ModHookRegistry.AddAfter("GameEntryUI.ShowCareer",c=>Call(h=>h.InstallRandomOptions(c.Target as GameEntryUI)));
-            ModHookRegistry.AddAfter("GameEntryUI.ShowDetail",c=>Call(h=>h.SpecificChoice(c)));
+            ModHookRegistry.AddAfter("GameEntryUI.OpenWindow",c=>Call(h=>{h.buildingChoices=false;h.World.ResumeRandomSelection();}));
+            ModHookRegistry.AddBefore("GameEntryUI.ShowCareer",c=>Call(h=>h.buildingChoices=true));
+            ModHookRegistry.AddAfter("GameEntryUI.ShowCareer",c=>Call(h=>{h.buildingChoices=false;h.World.ResumeRandomSelection();}));
+            ModHookRegistry.AddAfter("GameEntryUI.ShowDetail",c=>Call(h=>h.ObserveSelection(c)));
             AttachOpeningGates();
             ModHookRegistry.AddAfter("MapManager.MapUIStart",AdventureSeen);
             ModHookRegistry.AddAfter("ModeChoiceUI.DataUpdate",Buttons);
@@ -94,7 +95,7 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddAfter("GameEntryUI.Init",LobbyChoices);
             ModHookRegistry.AddAfter("GameEntryUI.UpdateLobby",LobbyChoices);
         }
-        internal void Detach(){ClearRandomTiles();CloseModePrompt(promptOwner);cards.Dispose();if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
+        internal void Detach(){CloseModePrompt(promptOwner);cards.Dispose();if(ReferenceEquals(current,this))current=null;ReleaseSelection();patches.UnpatchAll(PatchId);
             foreach(var pair in serializing)pair.Key.modeType=pair.Value;serializing.Clear();}
         private static void Call(Action<NativeModes> f){var n=current;if(n==null)return;try{f(n);}catch(Exception e){Diag.For(n.World.Log, "mode.native-rejected")?.Write(("reason", e.GetBaseException()));}}
         internal static string? Attr(SaveInfo? save)=>save==null?null:Identify(save).CustomMode;
@@ -112,7 +113,7 @@ namespace Aura.Core.Adventure.Modes
         private static DataType TypeOf(StartSlot slot)=>slot==StartSlot.Career?DataType.Career:slot==StartSlot.Familiar?DataType.Partner:slot==StartSlot.Deck?DataType.Card:DataType.Relic;
         private static bool Exists(StartSlot slot,string id)
         {
-            var tables=Singleton<GameConfigManager>.Instance;var row=tables.GetTable(TypeOf(slot))?.GetOneById(id);
+            var tables=Singleton<GameConfigManager>.Instance;var row=tables.AllowedRow(TypeOf(slot),id);
             return row!=null && tables.DataConfigCache.ContainsKey(id) && (slot!=StartSlot.Familiar || row.TryGetValue("Bless",out var bless)&&tables.DataConfigCache.ContainsKey(bless));
         }
         private static void SaveSelected(ModHookContext c)=>Call(h=>
@@ -131,7 +132,8 @@ namespace Aura.Core.Adventure.Modes
             World.NewSelection();ReleaseDispatcher();needsSelection=false;collectingForLaunch=false;
             opening=context.Arguments.FirstOrDefault() is string id?World.Lookup(id):null;restored.Clear();freshlyCreated.Clear();
         }
-        private static void ReturningToMenu(ModHookContext c)=>Call(h=>{if(c.Target is GameApp app&&app.HouseItem!=null&&!app.HouseItem.activeSelf)h.World.LeavingRoom();});
+        // The no-argument entry forwards to the bool overload. Reconnect goes directly to it.
+        private static void ReturningToMenu(ModHookContext c)=>Call(h=>{if(c.Arguments.FirstOrDefault() is bool&&c.Target is GameApp app&&app.HouseItem!=null&&!app.HouseItem.activeSelf)h.World.LeavingRoom();});
         private static void LeavingLobby(ModHookContext c)=>Call(h=>h.World.LeavingRoom());
         internal void ReleaseSelection(){CancelReady();preparingOrdinaryRole=null;priorBlessings=null;readyOrders.Clear();needsSelection=true;creatingSlot=null;opening=null;nativeOpening=null;collectingForLaunch=false;restored.Clear();freshlyCreated.Clear();ReleaseDispatcher();}
         internal void ReleaseDispatcher()
@@ -283,6 +285,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private bool RejectLaunch(string reason)
         {
+            World.Loadout.Discard();
             collectingForLaunch=false;
             var entry=OrdinaryWindow();
             if(entry!=null)StartInProgress.SetValue(entry,false);

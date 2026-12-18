@@ -107,10 +107,17 @@ namespace Aura.Core.Presentation.Media
             var hook=current;if(hook==null||!hook.owner.HasLocalPlayer)return;
             try{callback(hook);}catch(Exception ex){Diag.For(hook.log, "presentation.signal-failed")?.Write(("reason", ex.GetBaseException()));}
         }
-        private static void CardStyled(Transform __0,DataConfig __1)=>Guard(h=>{
+        internal static void PaintReadOnlyCard(Transform face,DataConfig data,Action<Transform,DataConfig> render,bool ownArt)
+        {
+            BeforeCard(face);
+            render(face,data);
+            BindCard(face,data,ownArt);
+        }
+        private static void CardStyled(Transform __0,DataConfig __1)=>BindCard(__0,__1,false);
+        private static void BindCard(Transform __0,DataConfig __1,bool ownArt)=>Guard(h=>{
             if(__0==null||__1==null||!__1.data.TryGetValue("Id",out var id))return;
             h.SealOnCard(__0,__1);
-            h.Bind(__0.Find("Front/icon"),null,__1,id,PresentationSlot.CardArtwork);
+            if(!ownArt)h.Bind(__0.Find("Front/icon"),null,__1,id,PresentationSlot.CardArtwork);
             var front=__0.Find("Front/FrontBack");
             h.Bind(front,null,__1,id,PresentationSlot.CardFrame);
             h.Bind(front,null,__1,id,PresentationSlot.CardMaterial);});

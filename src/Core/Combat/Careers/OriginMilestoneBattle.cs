@@ -259,8 +259,8 @@ internal sealed partial class CareerRuleService
             var role = RoleTable.Instance;
             var ui = UIManager.Instance?.GetUI<FightUI>("FightUI");
             if (role == null || role.Id != Player.Id || ui == null || !ValidId(card) || !ValidId(enchantment) ||
-                tags == null || tags.Any(t => !ValidId(t)) || GameConfigManager.Instance.GetTable(DataType.Card)?.GetOneById(card) == null ||
-                GameConfigManager.Instance.GetTable(DataType.EnchTag)?.GetOneById(enchantment) == null)
+                tags == null || tags.Any(t => !ValidId(t)) || GameConfigManager.Instance.AllowedRow(DataType.Card,card) == null ||
+                GameConfigManager.Instance.AllowedRow(DataType.EnchTag,enchantment) == null)
                 throw new InvalidOperationException("原角色、卡牌或火漆原件不可用。");
             var original = new DataConfig(card,DataType.Card);
             var seal = new DataConfig(enchantment,DataType.EnchTag);
