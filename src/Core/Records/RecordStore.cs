@@ -298,6 +298,8 @@ namespace Aura.Core.Records
         {
             if(!book.HasArchive)throw new InvalidOperationException("记录尚未持久化，暂时不能封存。");
             book.Fence();
+            book=book.PersonalRead();
+            head=Math.Min(head,book.Head);
             var seal=new SealedView{Adventure=book.Header.Adventure,Perspective=book.Header.Perspective,Head=head,CreatedUtc=RecordJson.Stamp(),
                 Decisions=book.Decisions.Keys.Where(k=>k<=head).OrderBy(k=>k).ToArray()};
             seal.Facts=book.Facts.Keys.Where(n=>n<=head).ToArray();
@@ -322,7 +324,7 @@ namespace Aura.Core.Records
                 {
                     var h=Read<ArchiveHeader>(path);
                     if(h.Format!=1||h.Perspective!=owner||!string.Equals(BookPath(owner,h.Adventure),Path.GetFullPath(directory),StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Misplaced adventure record.");
-                    if(loaded.TryGetValue((owner,h.Adventure),out var weak)&&weak.TryGetTarget(out var book))rows.Add(book.Info(null));
+                    if(loaded.TryGetValue((owner,h.Adventure),out var weak)&&weak.TryGetTarget(out var book))rows.Add(book.PersonalRead().Info(null));
                     else
                     {
                         string folder=AtomicFileStore.Resolve(directory,"facts"),mark=AtomicFileStore.Resolve(directory,"authority-head.json");
@@ -373,6 +375,16 @@ namespace Aura.Core.Records
         private RecordJournal? journal;
         private RecordJournal.StreamState? stream;
         internal long Head {get;private set;}
+        internal RecordFact? LatestRound {get;private set;}
+        internal long ScoreRevision {get;private set;}
+        internal int JourneyRevision {get;private set;}
+        private readonly List<RecordFact> starts=new();
+        internal long FirstRecordedRound(string battle,long after)
+        {
+            long first=long.MaxValue;
+            foreach(var start in starts)if(start.Sequence>after&&start.Sequence<first&&start.BattleId==battle)first=start.Sequence;
+            return first;
+        }
         internal long LastMilliseconds {get;private set;}
         internal readonly ContributionStatistics.Index Contributions=new();
         /// <summary>False pauses every write into memory; On Attach those rows are submitted to the journal in order.</summary>
@@ -430,6 +442,30 @@ namespace Aura.Core.Records
                 if(from<rows.Length)pending.InsertRange(0,rows.Skip(from).ToArray());
             }
         }
+        private readonly HashSet<long> relayFacts=new(),relayPoints=new();
+        private readonly HashSet<string> relayObservations=new(StringComparer.Ordinal);
+        private RecordBook? personalView;
+        private (long Head,int Facts,int Observations,int Points,int Decisions,int Gaps) personalStamp;
+
+        // The authoritative book can also serve guests. Exclude relay-only rows without renumbering later facts.
+        internal RecordBook PersonalRead()
+        {
+            if(!HasRelayFacts)return this;
+            var state=(Head,Facts.Count,Observations.Count,Checkpoints.Count,Decisions.Count,Corrupt.Count);
+            if(personalView!=null&&personalStamp.Equals(state))return personalView;
+            long last=Head;
+            while(last>0&&relayFacts.Contains(last))last--;
+            var view=new SealedView
+            {
+                Head=last,Facts=Facts.Keys.Where(k=>!relayFacts.Contains(k)).ToArray(),
+                Checkpoints=Checkpoints.Keys.Where(k=>!relayPoints.Contains(k)&&!relayFacts.Contains(k)).ToArray(),
+                Decisions=Decisions.Keys.Where(k=>!relayPoints.Contains(k)).ToArray(),
+                Observations=Observations.Keys.Where(k=>!relayObservations.Contains(k)).ToArray()
+            };
+            personalView=Snapshot(view);personalStamp=state;
+            return personalView;
+        }
+
         internal RecordBook Snapshot(SealedView seal)
         {
             var result=new RecordBook(directory,Header);
@@ -542,6 +578,7 @@ namespace Aura.Core.Records
         {
             if(!ValidObservation(value))throw new InvalidDataException("Private observation owner or identity differs from its record.");
             if(Observations.ContainsKey(value.Id))return;
+            if(value.Kind==RecordObservationKind.AdventureJournal)JourneyRevision++;
             if(!PersistWrites||!HasArchive)
             {
                 Protect(value.Draw);Observations.Add(value.Id,value);
@@ -576,6 +613,15 @@ namespace Aura.Core.Records
             f.Party=Array.AsReadOnly(f.Party.ToArray());if(f.Before!=null)Protect(f.Before);if(f.After!=null)Protect(f.After);Protect(f.Draw);
             if(!string.IsNullOrEmpty(f.BattleId))battleHeads[f.BattleId]=Math.Max(seq,battleHeads.GetValueOrDefault(f.BattleId));
             identities[key]=seq;Facts[seq]=value;Head=Math.Max(Head,seq);LastMilliseconds=Math.Max(LastMilliseconds,f.PresentationMilliseconds);
+            if(f.Kind==RecordEventKind.RoundOpened)
+            {
+                starts.Add(f);
+                if(LatestRound==null||LatestRound.Sequence<seq)LatestRound=f;
+            }
+            if(f.Kind is RecordEventKind.MapAdvanced or RecordEventKind.BattleResult)JourneyRevision++;
+            if(f.Kind is RecordEventKind.RoundOpened or RecordEventKind.BattleOpened or RecordEventKind.BattleClosed or
+                RecordEventKind.AttributionResolved||f.Gap.HasValue||f.Effect==Aura.Core.Api.Combat.Effects.CombatEffectKind.Damage||seq<Head)
+                ScoreRevision++;
             Contributions.Added(f);
         }
         private static void Protect(RecordedUnit unit)=>unit.Buffs=Array.AsReadOnly(unit.Buffs.ToArray());
@@ -642,7 +688,7 @@ namespace Aura.Core.Records
             if(RecordStore.Exists(path)){IndexCheckpoint(cp.Sequence,RecordStore.Read<ArchivedCheckpoint>(path));return;}
             RecordStore.Write(path,cp);IndexCheckpoint(cp.Sequence,cp);
         }
-        internal RecordInfo Info(SealedView? seal)=>Describe(Header,seal,Head,Facts.Values.LastOrDefault()?.Fact.RecordedUtc??Header.UpdatedUtc);
+        internal RecordInfo Info(SealedView? seal)=>Describe(Header,seal,Head,Facts.TryGetValue(Head,out var entry)?entry.Fact.RecordedUtc:Facts.Values.LastOrDefault()?.Fact.RecordedUtc??Header.UpdatedUtc);
         internal static RecordInfo Describe(ArchiveHeader h,SealedView? seal,long head,string utc)=>new RecordInfo{Id=seal?.Id??h.Adventure,AdventureId=h.Adventure,Name=h.Name,
             Perspective=h.Perspective,Mode=h.Mode,Role=h.Role,GameBuild=h.GameBuild,CoreVersion=h.CoreVersion,RulesVersion=h.RulesVersion,
             ContentRevision=h.ContentRevision,LastSequence=seal?.Head??head,Sealed=seal!=null,UpdatedUtc=seal?.CreatedUtc??utc};

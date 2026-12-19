@@ -93,7 +93,7 @@ internal sealed partial class MediaService
 
         var rule = portraits[key] = new PortraitRule(who, spec, ++portraitRevision);
         if (old == null) who.OnClose(() => RemovePortrait(who, key));
-        signals?.RefreshBindings();
+        signals?.RefreshBindings(MediaRefresh.Roles);
         return Result<Revision>.Success(rule.Revision);
     }
 
@@ -101,7 +101,7 @@ internal sealed partial class MediaService
     {
         if (!portraits.TryGetValue(key, out var rule) || rule.Owner != who) return;
         portraits.Remove(key);
-        signals?.RefreshBindings();
+        signals?.RefreshBindings(MediaRefresh.Roles);
     }
 
     private sealed partial class Api : ICareerPortraitApi

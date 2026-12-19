@@ -30,18 +30,20 @@ namespace Aura.Core.Presentation.Media
             if(replacement!=null&&(id!=replacement||prior==null||!prior.Holders.Contains(actor)))
                 return Fail<string>(CoreErrorCode.NotAuthorized,"本模块没有持有这项声明。");
             if(prior!=null&&prior.Signature!=next.Signature&&replacement==null)return Fail<string>(CoreErrorCode.Conflict,"已有同名的不同声明。");
+            var affected=MediaChanges.For(spec.Slot);
+            if(prior!=null)affected|=MediaChanges.For(prior.Spec.Slot);
             declaredSubjects=null;
             if(prior==null)definitions.Add(id,prior=next);
             else if(prior.Signature!=next.Signature){foreach(var holder in prior.Holders)next.Holders.Add(holder);definitions[id]=prior=next;}
             if(prior.Holders.Add(actor))actor.OnClose(()=>Remove(actor,id));
             if(spec.Slot==PresentationSlot.GuiEntryIcon||replacement!=null)GuiIconsChanged();
-            optionsCache.Clear();dirty=true;signals?.RefreshBindings();return Result<string>.Success(id);
+            optionsCache.Clear();dirty=true;signals?.RefreshBindings(affected);return Result<string>.Success(id);
         }
         private void Remove(SessionAccess actor,string id)
         {
-            if(definitions.TryGetValue(id,out var row)&&row.Holders.Remove(actor)&&row.Holders.Count==0)
-            {definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
-            optionsCache.Clear();dirty=true;signals?.RefreshBindings();
+            if(!definitions.TryGetValue(id,out var row)||!row.Holders.Remove(actor)||row.Holders.Count!=0)return;
+            definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();
+            optionsCache.Clear();dirty=true;signals?.RefreshBindings(MediaChanges.For(row.Spec.Slot));
         }
         private sealed partial class Api:IPresentationApi,IVisualPreferences,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi,IPresentationSyncApi
         {

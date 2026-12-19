@@ -1,0 +1,1373 @@
+{
+  "owner": "Terrias",
+  "family": "DimensionMarket",
+  "hostBuild": "27493125",
+  "stage": "3A",
+  "purpose": "DesignReference",
+  "coordinates": "left-top",
+  "images": [
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
+    },
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
+    },
+    {
+      "file": "../../../../Core/GUI/Floating/claim.png",
+      "sha256": "c79506a4880b9298b4598e303848405b98f091a7336ebf13ef7d4891769e6888"
+    },
+    {
+      "file": "../../../../Core/GUI/Floating/toolbox.png",
+      "sha256": "17dc171885a4a17843fa01a44dd272bc5412709fd14ff58378e183aecb69fd53"
+    },
+    {
+      "file": "../../../../Terrias/Resources/Characters/Wuna/Avatar.png",
+      "sha256": "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/MoreDimension/bai_bian.png",
+      "sha256": "0979160e405f1ad58f9118e064216c285a0e193e8d22c26ac1a0a64fee5eab2a"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/MoreDimension/fate_star.png",
+      "sha256": "6982d49982826bf1d0bd0862b71c04741c4a3d3d27734f7296d987953757bbd4"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/MoreDimension/spirit_ball.png",
+      "sha256": "5256e9cb1a7b8074a2ff1571c8b82e6bd6e1a49e3a174e7c2f3c9ab71a25c59f"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/MorningStar/morning_star_stage.png",
+      "sha256": "9ddd793c75f31e5d93ba2a437cc5f23e5ad057d3adbe00fc7f88c0a0653d2fce"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/MorningStar/star_score_echo.png",
+      "sha256": "9a1901d0e88b89ac3f03cea61538a057717c83f86ed1f033bb60e947783f755b"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+      "sha256": "08697fe0474e4bb067ada85b3893c5ab682c252d70a4a58681e6eb9255b6fca8"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+      "sha256": "13a45760892a01a113a53c1eaadedc25b62e642d0ec1ea07b49bc24db1f90f64"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/burning_calamity.png",
+      "sha256": "b46e7fe881f4845a28f4937ffa9182b83a69175eae40fcf96c596fe3a24ac509"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/crown_radiance.png",
+      "sha256": "b59a62af426c6b0c446ac11693fc8f0a38c42b5612fc6c7dff17aa611f8f0bbd"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/draw_flame.png",
+      "sha256": "8404c6798630760d7f990bff5f9b194161116f8d8135d65af9bafb7df802137b"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/eclipse_hex.png",
+      "sha256": "bf1ed247b189d6503380a984b2c35d3fb47a13a98c0be4e7495272d0bc9c9248"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/ember_cloak_card.png",
+      "sha256": "0f07449d36c7847d737dc208bc08a1efd794ece8cd2e4213f5af8dbe9f61120b"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+      "sha256": "e9800e86bd79a1f29acadc3135826ac03ddbd9a605b02454f08c88e7a2bbf698"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/gathered_flame_cycle.png",
+      "sha256": "0b03d3935ab45a037cbffce05af830e7bec12f308891681ee121ac51f8a5298b"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+      "sha256": "2afe8c75ce33ba042ab22e4f01dafe5779dac6b3e12267b3371e1671f8561a51"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/scorching_canopy_card.png",
+      "sha256": "8857840178da222df417361587647e766007c913cbad2bbbe8d1050ceadfc973"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/scorching_flow_reclaim.png",
+      "sha256": "fea350022e12c2a1bc0339b4e6e1d6cfb023ad498f7d9ba5659308fe56c7c69a"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/solar_coronation.png",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/solar_ignition.png",
+      "sha256": "c20e6c41e26b6081bf7e965211b0b57401c3762b65f0724612dcb62cc70989a0"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/solar_origin_core.png",
+      "sha256": "893146177ed94ec1b94cb6af6dcd56a4bcae15fef51b38e779db968a4523b565"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/solar_prayer.png",
+      "sha256": "d5af2df1a9d4d65e207e1e52a326189779d3681e7b526dcb16fa7ed4616b7605"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/solar_return.png",
+      "sha256": "1ef4742eb6a938e62684d370604692dd603d01304dbaf9a83974898f06b4c5fb"
+    },
+    {
+      "file": "../../../ModResource/Images/Card/Terrias/spark.png",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/BlackSunCross.png",
+      "sha256": "c28814513a6d069da6f700b1bec57a749ece4a65b3ba65f1bb470912ad74ccd0"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/FoxHarp.png",
+      "sha256": "eb8dcd44a665c7ac0f3237e93b2d09b788bf00f1750d4b3b8c3823d20a11ce04"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/TimelessClock.png",
+      "sha256": "657a1cad0a426b82926f9b8d51e76fd8e10a8ed87b769dcc6a8626bf6150a0bf"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/ash_charm.png",
+      "sha256": "50a4bdf1fd4ae51d8e38a5cf9aa969f3daf1d5684eaba4e7b976c403584d857f"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/blazing_crown_heart.png",
+      "sha256": "d35691b9298eee48e62e9894513b524a2c006128e582f0c611bfe8af4a97dfdf"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/burning_calamity_wind_belt.png",
+      "sha256": "e47cfbc2cf033a82ecc46edee2b6ea777a6b3fb45a31073a58cd0b0a9cedd3e7"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/coronation_throne.png",
+      "sha256": "061f7b599413887db76899ceab77d2ba84d387b704b5a6d1ce67872f906f7485"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/gathered_flame_charm.png",
+      "sha256": "b315b5abb9c91a424d10b17aab6950cd5fc840283a710e0faa032bc395c4d673"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/miniature_sunwheel.png",
+      "sha256": "cc2120d6b4828d86e12992e788ff6f263c4f8192d8878cecf129df8fd0a3d8ad"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/morning_shard.png",
+      "sha256": "042f8841a3ae3fc6e5a3d19c45c00e954c9ec24a98e7be9bb31d96fbe75a0e9b"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/solar_phase_dial.png",
+      "sha256": "f5e727b39fda10dd436e94a4674988fad62ec115b1e6df5469a0d40018439e27"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/solar_prism.png",
+      "sha256": "e97f5c3e0ec7eda0ce3381a8068a94879dacab76c25ba09338a2bfd101ddef82"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/sun_bottle.png",
+      "sha256": "ae6a2e0024844a1b0425cc13f7280dd9aecb535619a926c6bd7b583008b313c9"
+    },
+    {
+      "file": "../../../ModResource/Images/Relic/Terrias/sun_orbit_mirror.png",
+      "sha256": "946d08d0018bd10f318da03319a97beb86bbcef7dbcd37e63e8c1f330e87f617"
+    }
+  ],
+  "sheets": [
+    {
+      "file": "Browse.svg",
+      "width": 3840,
+      "height": 4320,
+      "sha256": "3ec1af0c46268bf15658068bfa2b576b70a4e920f5d4a4ae3a0ce742094395e5",
+      "panels": [
+        {
+          "id": "Overview",
+          "title": "初入次元商店",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-Overview",
+            "Actions-Overview",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "Scroll",
+          "title": "主牌组底部",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-Scroll",
+            "Actions-Scroll",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "Reserve",
+          "title": "备用牌",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-Reserve",
+            "Actions-Reserve",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "FullReserve",
+          "title": "备用牌已满",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-FullReserve",
+            "Backpack-Overview",
+            "Inventory-FullReserve",
+            "Actions-FullReserve",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "Empty",
+          "title": "空仓库",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-Empty",
+            "Actions-Empty",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "Warehouse",
+          "title": "遗物仓库",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-Warehouse",
+            "Actions-Warehouse",
+            "Rail-Overview"
+          ]
+        },
+        {
+          "id": "FullGear",
+          "title": "六个位置已满",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Overview",
+            "Backpack-Overview",
+            "Inventory-FullGear",
+            "Actions-FullGear",
+            "Rail-Overview"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Cards.svg",
+      "width": 5760,
+      "height": 4320,
+      "sha256": "e8581cba11aeec5c8fbddbdbcbdc65f796a95565c339c441aebf83f160d43293",
+      "panels": [
+        {
+          "id": "CardPinned",
+          "title": "日耀回转 · 永久附魔",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-CardPinned",
+            "Actions-CardPinned",
+            "Rail-CardPinned",
+            "Preview-CardPinned"
+          ]
+        },
+        {
+          "id": "Hover",
+          "title": "指向卡牌",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-Hover",
+            "Actions-Hover",
+            "Rail-CardPinned",
+            "Preview-Hover"
+          ]
+        },
+        {
+          "id": "Photo",
+          "title": "同名牌 · 相片",
+          "box": [
+            3840,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-Photo",
+            "Actions-Photo",
+            "Rail-CardPinned",
+            "Preview-Photo"
+          ]
+        },
+        {
+          "id": "Compare",
+          "title": "锁定后查看另一张",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-Compare",
+            "Actions-Compare",
+            "Rail-CardPinned",
+            "Preview-Compare"
+          ]
+        },
+        {
+          "id": "Plain",
+          "title": "被燃尽的名字",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-Plain",
+            "Actions-Plain",
+            "Rail-CardPinned",
+            "Preview-Plain"
+          ]
+        },
+        {
+          "id": "ReadFront",
+          "title": "长文 · 词条",
+          "box": [
+            3840,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-ReadFront",
+            "Actions-ReadFront",
+            "Rail-CardPinned",
+            "Preview-ReadFront"
+          ]
+        },
+        {
+          "id": "ReadTail",
+          "title": "长文 · 触发效果",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-ReadFront",
+            "Actions-ReadFront",
+            "Rail-CardPinned",
+            "Preview-ReadTail"
+          ]
+        },
+        {
+          "id": "ReserveDetail",
+          "title": "备用牌 · 精灵球",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-ReserveDetail",
+            "Actions-ReserveDetail",
+            "Rail-CardPinned",
+            "Preview-ReserveDetail"
+          ]
+        },
+        {
+          "id": "FaceFront",
+          "title": "双面牌 · 正面",
+          "box": [
+            3840,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-FaceFront",
+            "Actions-FaceFront",
+            "Rail-CardPinned",
+            "Preview-FaceFront"
+          ]
+        },
+        {
+          "id": "FaceBack",
+          "title": "双面牌 · 真知形态",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-CardPinned",
+            "Backpack-CardPinned",
+            "Inventory-FaceFront",
+            "Actions-FaceFront",
+            "Rail-CardPinned",
+            "Preview-FaceBack"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Offers.svg",
+      "width": 3840,
+      "height": 3240,
+      "sha256": "b52450fc1f03807994314926c0a504b8dbc34d3063bed6481794c755bde14c1b",
+      "panels": [
+        {
+          "id": "RelicPinned",
+          "title": "装备遗物 · 日相刻盘",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-RelicPinned",
+            "Backpack-RelicPinned",
+            "Inventory-RelicPinned",
+            "Actions-RelicPinned",
+            "Rail-RelicPinned",
+            "Preview-RelicPinned"
+          ]
+        },
+        {
+          "id": "RelicVault",
+          "title": "仓库 · 炽冠圣心",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-RelicPinned",
+            "Backpack-RelicPinned",
+            "Inventory-RelicVault",
+            "Actions-RelicVault",
+            "Rail-RelicPinned",
+            "Preview-RelicVault"
+          ]
+        },
+        {
+          "id": "OnSale",
+          "title": "查看商品 · 百变",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-OnSale",
+            "Backpack-RelicPinned",
+            "Inventory-OnSale",
+            "Actions-OnSale",
+            "Rail-RelicPinned",
+            "Preview-OnSale"
+          ]
+        },
+        {
+          "id": "Sakura",
+          "title": "查看商品 · 胧月樱",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sakura",
+            "Backpack-RelicPinned",
+            "Inventory-OnSale",
+            "Actions-OnSale",
+            "Rail-RelicPinned",
+            "Preview-Sakura"
+          ]
+        },
+        {
+          "id": "Book",
+          "title": "查看商品 · 寒月的魔法书",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Book",
+            "Backpack-RelicPinned",
+            "Inventory-OnSale",
+            "Actions-OnSale",
+            "Rail-RelicPinned",
+            "Preview-Book"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Trade.svg",
+      "width": 5760,
+      "height": 4320,
+      "sha256": "f9608df3c27af63a6ebd97113330e661338bdccf84a4c0aae20173a4ca4b6d82",
+      "panels": [
+        {
+          "id": "QuickCard",
+          "title": "右键 · 附魔牌",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-QuickCard",
+            "Actions-QuickCard",
+            "Rail-QuickCard",
+            "Shortcut-QuickCard"
+          ]
+        },
+        {
+          "id": "QuickGear",
+          "title": "右键 · 装备遗物",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-QuickGear",
+            "Actions-QuickGear",
+            "Rail-QuickCard",
+            "Shortcut-QuickGear"
+          ]
+        },
+        {
+          "id": "SellEnchanted",
+          "title": "出售附魔卡牌",
+          "box": [
+            3840,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-QuickCard",
+            "Actions-QuickCard",
+            "Confirm-SellEnchanted"
+          ]
+        },
+        {
+          "id": "SellCopy",
+          "title": "同名且同状态",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-SellCopy",
+            "Actions-SellCopy",
+            "Confirm-SellCopy"
+          ]
+        },
+        {
+          "id": "SellPlain",
+          "title": "普通卡牌出售",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-SellPlain",
+            "Actions-SellPlain",
+            "Confirm-SellPlain"
+          ]
+        },
+        {
+          "id": "SellPhoto",
+          "title": "另一张同名牌",
+          "box": [
+            3840,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-SellPhoto",
+            "Actions-SellPhoto",
+            "Confirm-SellPhoto"
+          ]
+        },
+        {
+          "id": "SellReserve",
+          "title": "备用牌出售",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-SellReserve",
+            "Actions-SellReserve",
+            "Confirm-SellReserve"
+          ]
+        },
+        {
+          "id": "SellGear",
+          "title": "出售已装备遗物",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-QuickGear",
+            "Actions-QuickGear",
+            "Confirm-SellGear"
+          ]
+        },
+        {
+          "id": "SellVault",
+          "title": "出售仓库遗物",
+          "box": [
+            3840,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-SellVault",
+            "Actions-SellVault",
+            "Confirm-SellVault"
+          ]
+        },
+        {
+          "id": "TakeOff",
+          "title": "确认卸下遗物",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-QuickCard",
+            "Backpack-QuickCard",
+            "Inventory-QuickGear",
+            "Actions-QuickGear",
+            "Confirm-TakeOff"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Purchase.svg",
+      "width": 3840,
+      "height": 4320,
+      "sha256": "ff6b9cb2efe57974bcc88f9cdb48ed42278df10d0c318a19166ee8aa00f1f401",
+      "panels": [
+        {
+          "id": "Purchased",
+          "title": "已购买百变",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Purchased",
+            "Backpack-Purchased",
+            "Inventory-Purchased",
+            "Actions-Purchased",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "Located",
+          "title": "定位新卡",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Purchased",
+            "Backpack-Purchased",
+            "Inventory-Located",
+            "Actions-Located",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "AutoEquipped",
+          "title": "购买后自动装备",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-AutoEquipped",
+            "Backpack-Purchased",
+            "Inventory-AutoEquipped",
+            "Actions-AutoEquipped",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "WarehouseBuy",
+          "title": "装备已满 · 购买入仓",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-AutoEquipped",
+            "Backpack-Purchased",
+            "Inventory-WarehouseBuy",
+            "Actions-WarehouseBuy",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "LocatedVault",
+          "title": "仓库收货",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-AutoEquipped",
+            "Backpack-Purchased",
+            "Inventory-LocatedVault",
+            "Actions-LocatedVault",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "Reroll",
+          "title": "普通刷新",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Reroll",
+            "Backpack-Purchased",
+            "Inventory-Reroll",
+            "Actions-Reroll",
+            "Rail-Purchased"
+          ]
+        },
+        {
+          "id": "Refreshed",
+          "title": "刷新后保留背包分类",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Refreshed",
+            "Backpack-Purchased",
+            "Inventory-Refreshed",
+            "Actions-Refreshed",
+            "Rail-Purchased"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Results.svg",
+      "width": 5760,
+      "height": 4320,
+      "sha256": "6aa98bb4c2c4e6b706d90936ba33b7cb031270fb9d7e547ebafbb3d89939007c",
+      "panels": [
+        {
+          "id": "Pending",
+          "title": "等待房主",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Pending",
+            "Backpack-Pending",
+            "Inventory-Pending",
+            "Actions-Pending",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "Sold",
+          "title": "附魔卡牌已售出",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-Sold",
+            "Actions-Sold",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldPhoto",
+          "title": "同名牌 · 相片已售出",
+          "box": [
+            3840,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldPhoto",
+            "Actions-SoldPhoto",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldCopy",
+          "title": "同名同状态出售结果",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldCopy",
+            "Actions-SoldCopy",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldPlain",
+          "title": "普通出售完成",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldPlain",
+            "Actions-SoldPlain",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldGear",
+          "title": "已装备遗物售出",
+          "box": [
+            3840,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldGear",
+            "Actions-SoldGear",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldReserve",
+          "title": "备用牌出售完成",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldReserve",
+            "Actions-SoldReserve",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "SoldVault",
+          "title": "仓库遗物出售完成",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-SoldVault",
+            "Actions-SoldVault",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "Unequipped",
+          "title": "卸下后 · 保持分类",
+          "box": [
+            3840,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-Unequipped",
+            "Actions-Unequipped",
+            "Rail-Pending"
+          ]
+        },
+        {
+          "id": "LocatedGear",
+          "title": "定位已卸下遗物",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Sold",
+            "Backpack-Pending",
+            "Inventory-LocatedGear",
+            "Actions-LocatedGear",
+            "Rail-Pending"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Recovery.svg",
+      "width": 3840,
+      "height": 4320,
+      "sha256": "e50e4a36fa25bf622c78dfcbd8827a3f137bd6ab6c615aec37396ad31c8b9d46",
+      "panels": [
+        {
+          "id": "Minimum",
+          "title": "牌组数量下限",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Minimum",
+            "Backpack-Minimum",
+            "Inventory-Minimum",
+            "Actions-Minimum",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Protected",
+          "title": "永恒保护",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Minimum",
+            "Backpack-Minimum",
+            "Inventory-Protected",
+            "Actions-Protected",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Missing",
+          "title": "物品来源缺失",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Missing",
+            "Backpack-Minimum",
+            "Inventory-Missing",
+            "Actions-Missing",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Poor",
+          "title": "真理不足",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Poor",
+            "Backpack-Minimum",
+            "Inventory-Poor",
+            "Actions-Poor",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Changed",
+          "title": "原报价过期",
+          "box": [
+            0,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Minimum",
+            "Backpack-Minimum",
+            "Inventory-Changed",
+            "Actions-Changed",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Waiting",
+          "title": "连接中断",
+          "box": [
+            1920,
+            2160,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Waiting",
+            "Backpack-Minimum",
+            "Inventory-Waiting",
+            "Actions-Waiting",
+            "Rail-Minimum"
+          ]
+        },
+        {
+          "id": "Credit",
+          "title": "金币接近上限",
+          "box": [
+            0,
+            3240,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Waiting",
+            "Backpack-Minimum",
+            "Inventory-Credit",
+            "Actions-Credit",
+            "Rail-Minimum"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Tools.svg",
+      "width": 3840,
+      "height": 2160,
+      "sha256": "122eb85d05c8d3134a7724f34edfe6d48b51ae51ecd3ab92c4a8f3a0f8ea583d",
+      "panels": [
+        {
+          "id": "Tools",
+          "title": "工具箱展开",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Tools",
+            "Backpack-Tools",
+            "Inventory-Tools",
+            "Actions-Tools",
+            "Rail-Tools"
+          ]
+        },
+        {
+          "id": "Journey",
+          "title": "在店内查看历程",
+          "box": [
+            1920,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Journey",
+            "Backpack-Tools",
+            "Inventory-Journey",
+            "Actions-Journey",
+            "Rail-Journey",
+            "Records-Journey"
+          ]
+        },
+        {
+          "id": "Dpt",
+          "title": "在店内查看 DPT",
+          "box": [
+            0,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Tools",
+            "Backpack-Tools",
+            "Inventory-Tools",
+            "Actions-Tools",
+            "Rail-Dpt",
+            "Records-Dpt"
+          ]
+        },
+        {
+          "id": "Pad",
+          "title": "手柄焦点",
+          "box": [
+            1920,
+            1080,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Tools",
+            "Backpack-Tools",
+            "Inventory-Pad",
+            "Actions-Pad",
+            "Rail-Pad"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Compact.svg",
+      "width": 1920,
+      "height": 1080,
+      "sha256": "5a2f1d96da6dd2e7e8a3132f7e0ac76595fe339bf39cd419c97358328c0165a2",
+      "panels": [
+        {
+          "id": "Compact",
+          "title": "1280 × 720",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Booth-Compact",
+            "Backpack-Compact",
+            "Inventory-Compact",
+            "Actions-Compact",
+            "Rail-Compact"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Narrow.svg",
+      "width": 1560,
+      "height": 1170,
+      "sha256": "496c750d16fcb7cbdb387bfe356297d9f0a8f7f15050a291079248590c5da46b",
+      "panels": [
+        {
+          "id": "Narrow",
+          "title": "1280 × 960",
+          "box": [
+            0,
+            0,
+            1560,
+            1170
+          ],
+          "layers": [
+            "Outside-Narrow",
+            "Booth-Narrow",
+            "Backpack-Narrow",
+            "Inventory-Narrow",
+            "Actions-Narrow",
+            "Rail-Narrow"
+          ]
+        }
+      ]
+    },
+    {
+      "file": "Wide.svg",
+      "width": 2520,
+      "height": 1080,
+      "sha256": "33a7c640895e286ef60824dd7a2a2e6cc3c373a99ae67cd9fbec66821812cf28",
+      "panels": [
+        {
+          "id": "Wide",
+          "title": "2520 × 1080",
+          "box": [
+            0,
+            0,
+            2520,
+            1080
+          ],
+          "layers": [
+            "Outside-Wide",
+            "Booth-Wide",
+            "Backpack-Wide",
+            "Inventory-Wide",
+            "Actions-Wide",
+            "Rail-Wide",
+            "Preview-Wide"
+          ]
+        }
+      ]
+    }
+  ]
+}

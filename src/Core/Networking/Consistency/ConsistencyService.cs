@@ -109,6 +109,8 @@ namespace Aura.Core.Networking.Consistency
             selectedRoots.Clear();
             ProjectedResourcesChanged?.Invoke(null);
         }
+        internal RoomPackage[] EnabledLocalPackages()=>installed.Values.Where(p=>p.Enabled)
+            .OrderBy(p=>p.Name,StringComparer.CurrentCulture).ThenBy(p=>p.Id,StringComparer.Ordinal).ToArray();
         internal void RefreshLocal()
         {
             if(room.Length==0)return;

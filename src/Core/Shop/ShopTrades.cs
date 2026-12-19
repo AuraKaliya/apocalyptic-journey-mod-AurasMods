@@ -371,8 +371,7 @@ namespace Aura.Core.Shop
                 if(row.Phase=="Claiming"||row.Phase=="Delivered")return Claim(access,id,row.Selection!);
                 if(row.Phase=="Cancelled")return Result<ShopReceipt>.Success(row.Receipt(row.Status));
                 if(displayedChoices.TryGetValue(id,out var old)&&choices.Read(old).IsSuccess)return Result<ShopReceipt>.Success(row.Receipt(row.Status));
-                var opened=choices.Request(new ChoiceRequest("Shop/"+id.Value,adventure,"选择商店祝福",
-                    row.Options.Select(o=>new ChoiceOption(o.Id,o.Title)),canCancel:true,allowReselect:true,allowInspection:true),
+                var opened=choices.Request(ShopBlessings.Request(id.Value,adventure,row.Options),
                     selected=>{var claimed=Claim(host,id,selected);return claimed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(claimed.Error);},
                     state=>{
                         if(state.Status==ChoiceStatus.Active)

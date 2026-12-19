@@ -25,7 +25,7 @@ internal sealed partial class GuiCatalog
         return e.Area!=GuiArea.Toolbox||e.DetailView==null||Name(e.DetailView)&&Path(e.Icon)&&Path(e.Toolbar);
     }
     private static bool FloatingEqual(GuiEntry a,GuiEntry b)=>a.GetType()==b.GetType()&&a.State==b.State&&a.Icon==b.Icon&&a.DetailView==b.DetailView&&a.Toolbar==b.Toolbar&&
-        a.WideDetail==b.WideDetail&&(a as GuiFloatingButtonSpec)?.Host==(b as GuiFloatingButtonSpec)?.Host&&(a as GuiFloatingButtonSpec)?.Dock==(b as GuiFloatingButtonSpec)?.Dock&&
+        (a as GuiMapTool)?.Browsing==(b as GuiMapTool)?.Browsing&&a.WideDetail==b.WideDetail&&(a as GuiFloatingButtonSpec)?.Host==(b as GuiFloatingButtonSpec)?.Host&&(a as GuiFloatingButtonSpec)?.Dock==(b as GuiFloatingButtonSpec)?.Dock&&
         (a as GuiFloatingButtonSpec)?.Movable==(b as GuiFloatingButtonSpec)?.Movable;
     internal bool HasFloatingHost(ViewSurface surface)=>items.Values.Any(i=>i.Owner.IsActive&&i.Entry is GuiFloatingButtonSpec b&&b.Host==surface);
     private void RetireFloating(Item item)

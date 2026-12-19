@@ -48,6 +48,13 @@ description: 为《魔女：终末旅途》的 Core、Terrias、AuraTools 或第
 - 用[加载与释放](../../../docs/GUI/架构/主题与资源管理.md#加载与释放)确定谁持有原件。窗口、控件、图鉴页和预览使用现有 Core 入口。换绑、翻页、异常重绘与关闭均清退旧绑定，临时隐藏仍要区分保留的画面和应取消的等候。
 - 观察两个消费者共用一张图或一段声音时的先后退出。检查冷缓存与热缓存、临时覆盖与真实原件、切换玩家、迟到结果、原生控件复用和错帧。改资源持有时按需加 `resource-lifetime` 和显式 `unity-resources`。
 
+### 场地闪回与卡牌残留
+
+- 先画出宿主实际写图的所有入口。排查开局牌面、场地和战斗手牌时，同时查原生换材质、翻面完成与中断回调、内容热更新、异步加载和回池。区分组件暂时禁用与整个视觉根退出。参考[卡牌交接](../../../src/Core/Presentation/Media/NativeCardDeparture.cs)。
+- 让档案读写、无关选择框开关和图标偏好各跑一轮。统计同帧受影响的对象，检查未改变的卡图、卡框、牌底及场地没有归还后重新申请。同一场地叠层只更新表现参数。静止镜头保留几何，移动、缩放、父变换和窗口变化要重算。
+- 换场时分别持有当前画面和待显示画面。先复核归属、有效选择和首帧，再在同一帧交接。检查快速连换、失败、撤回、断线、重开和失效回调。未启用的根也要显式归还材质、网格和申请。
+- 使用 [Unity 资源检查](../../../src/resource/UnityProject/Assets/Editor/BattlePresentationChecks.cs) 和[按需测试](../../../docs/测试/按需测试.md#战斗表现交接)。对照同速的原生、主题框、框与牌底、再加材质。分别判定原生文字提前淡出、额外图层残留、结束后回写和同名牌串图。
+
 ## 样张与验证
 
 - 通用组件用 [CoreCommon](../../../src/resource/UnityProject/Assets/Preview/Components/CoreCommon.unity) 和 [CoreSettings](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)，书卷用 [GuiComponents](../../../src/resource/UnityProject/Assets/Preview/GuiComponents.unity)。样例数据仅留在编辑器。改动预制体或清单后按[构建入口](../../../docs/构建发布/开发环境.md#通用界面组件)重建生成件与包。

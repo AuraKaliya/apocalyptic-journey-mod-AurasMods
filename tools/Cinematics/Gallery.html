@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>终末旅途 · 演出审片室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eee6d9;font:16px/1.65 "Microsoft YaHei",sans-serif;background:radial-gradient(ellipse at top right,#291c34,transparent 65%),#0a0b15;min-height:100vh}
+main{max-width:1280px;margin:auto;padding:clamp(16px,3vw,48px)}
+header,nav,section,footer{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:1.3rem;border-bottom:1px solid #514453;margin-bottom:1.2rem}
+h1,h2{font-family:"Songti SC",SimSun,serif;font-weight:500;margin:0;letter-spacing:.1em}
+h1{font-size:1.9rem}h2{color:#ffdfaa;font-size:1.65rem}small{color:#d1aca6;letter-spacing:.14em}
+button,a{font:inherit;font-size:.95rem}button{border-radius:4px;border:1px solid #51485c;padding:.36rem .88rem;color:#ded7e8;cursor:pointer;background:#171421}
+button:hover,button:focus-visible{border-color:#ffdea3;color:#fff}
+button[aria-pressed=true]{color:#ffe4a8;background:#352933;border-color:#c49654}
+figure{background:#050611;display:grid;place-items:center;margin:1rem 0;border:1px solid #514156;box-shadow:0 14px 26px #0004}
+video,img{display:block;max-height:67vh;width:100%;object-fit:contain}
+[hidden]{display:none!important}p{margin:.5em 0;color:#cec3d7}a{color:#f9d8a3}
+footer{margin-top:1.6em;border-top:1px solid #403541;padding-top:1rem;justify-content:space-between}
+#shapes{margin-left:auto}#shapes button{font-size:.82rem}#branches{margin-top:.7em}
+@media(max-width:700px){#shapes{margin-left:0}header{gap:1em}}
+</style>
+<main>
+<header><div><small>魔女 · 终末旅途</small><h1>演出审片室</h1></div>
+<nav id="works" aria-label="选择演出"><button data-id="Reel">三段连映</button><button data-id="Amilia">神选</button><button data-id="Crown">炽冕崩落</button><button data-id="Prayer">晨星祈愿</button><button data-id="Battle">战斗转场</button></nav></header>
+<section><h2 id="title"></h2><nav id="shapes" aria-label="查看构图"><button data-id="">动态样片</button><button data-id="standard">16∶9</button><button data-id="classic">4∶3</button><button data-id="laptop">16∶10</button><button data-id="wide">21∶9</button></nav></section>
+<nav id="variants" aria-label="神选动作对比" hidden><button data-id="Amilia">原画与牌阵</button><button data-id="AmiliaH3">H3 动作与牌阵</button></nav>
+<nav id="branches" aria-label="查看状态"><button data-id="Crown">已显化</button><button data-id="CrownRecoil">未显化</button><button data-id="CrownNeutral">状态未知</button><button data-id="CrownQuiet">减弱动效</button></nav>
+<figure><video controls playsinline preload="metadata" id="film" aria-label="播放样片"></video><img id="still" alt="画幅检查" hidden></figure>
+<p id="note" aria-live="polite"></p>
+<footer><small>离线美术母版　·　无声　·　30 帧每秒</small><a id="open" target="_blank" rel="noopener">单独打开</a></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const data={
+Reel:['三段连映','先看选牌，再看冠冕破碎与湖面回应。冠冕有短促的局部反相，可在「炽冕崩落」选择减弱动效。'],
+Battle:['战斗转场','以玩家提供的同一张战斗截图检查进出场。连续剪辑仅用于审片，画中角色与触发关系不代表实机结果。'],
+AmiliaH3:['神选','H3 动作对照　·　2.4 秒　／　原画驱动眨眼和发丝，牌阵跟随棱晶位置。候选片已移除模型音轨。'],
+Amilia:['神选','阿米莉娅　·　2.4 秒　／　从五张象征性的牌背中选出一张。留意棱晶、指尖和金色牌背之间的视线方向。'],
+Crown:['炽冕崩落','已显化　·　2 秒　／　冠齿脱落，金环冲出日蚀。仅在冠冕和碎片亮部短暂反相。'],
+CrownNeutral:['炽冕崩落','状态未知　·　2 秒　／　只展示共同的冠冕碎裂与余烬。'],
+CrownRecoil:['炽冕崩落','未显化　·　2 秒　／　冠冕破碎后，红光从外侧回涌到日蚀中心。'],
+CrownQuiet:['炽冕崩落','减弱动效　·　2 秒　／　保留完整金冠，停止反相、爆裂与快速冲击。'],
+Prayer:['晨星祈愿','洛奈尔　·　2.5 秒　／　合眼托星，睁眼后星光落向湖面。使用原工程预渲染动作。']}
+let group='Reel',item=group,shape=''
+function press(id,key){for(const b of $(id).querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.id===key))}
+function show(){
+  $('film').pause()
+  $('branches').hidden=group!=='Crown'
+  $('variants').hidden=group!=='Amilia'||!$('variants').childElementCount
+  press('variants',item)
+  $('shapes').hidden=group!==item||['Reel','Battle'].includes(group)
+  press('works',group);press('branches',item);press('shapes',shape)
+  $('title').textContent=data[item][0]
+  $('note').textContent=data[item][1]+(shape?'　当前为按此比例独立合成的关键帧。':'')
+  $('film').hidden=!!shape;$('still').hidden=!shape
+  const file=item+(shape&&shape!=='standard'?'-'+shape:'')+(shape?'.png':'.mp4')
+  if(shape)$('still').src=file
+  else{
+    $('film').poster=(item==='Reel'?'Amilia':item)+'.png'
+    if(item==='Battle')$('film').removeAttribute('poster')
+    $('film').src=file
+  }
+  $('open').href=file
+}
+for(const nav of ['works','branches','variants','shapes'])$(nav).onclick=e=>{
+  const b=e.target.closest('button');if(!b)return
+  const key=b.dataset.id
+  if(nav==='works')group=item=key
+  if(nav==='branches'||nav==='variants')item=key
+  shape=nav==='shapes'?key:''
+  show()
+}
+show()
+</script>
+</html>

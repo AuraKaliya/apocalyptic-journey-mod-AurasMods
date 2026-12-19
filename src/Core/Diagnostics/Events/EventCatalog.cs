@@ -277,6 +277,8 @@ internal static class EventCatalog
             "network.projection.sent");
         Define("Core.Networking", LogCategory.Network, Severity.Warning,
             "network.projection-deferred", "network.projection-too-large");
+        Define("Core.Presentation", LogCategory.Performance, Severity.Debug,
+            "presentation.transition");
         Define("Core.Presentation", LogCategory.Business, Severity.Debug,
             "presentation.admitted", "presentation.battle-opening-finished", "presentation.battle-opening-started",
             "presentation.character-orbit", "presentation.closed", "presentation.original-notation",

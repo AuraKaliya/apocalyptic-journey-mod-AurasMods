@@ -37,7 +37,10 @@ switch ($Name) {
         & ./tools/Build/Read-GameCode.ps1 -SteamApps $steamApps -VerifyOnly
         & ./tools/Build/Read-GameAssets.ps1 -SteamApps $steamApps -VerifyOnly
     }
-    'unity-resources' {& ./tools/Build/Build-Gui.ps1 -Task VerifyMedia -Configuration $Configuration -DesktopSession:$DesktopSession}
+    'unity-resources' {
+        & ./tools/Build/Build-Gui.ps1 -Task VerifyMedia -Configuration $Configuration -DesktopSession:$DesktopSession
+        if($DesktopSession){& ./tools/Build/Build-Gui.ps1 -Task PreviewBattle -Configuration $Configuration -DesktopSession}
+    }
     'unity-studio' {
         & ./tools/Build/Build-Gui.ps1 -Task PreviewStudio -Configuration $Configuration -DesktopSession:$DesktopSession
         & ./tools/Build/Build-Gui.ps1 -Task VerifyShowcase -Configuration $Configuration -DesktopSession:$DesktopSession

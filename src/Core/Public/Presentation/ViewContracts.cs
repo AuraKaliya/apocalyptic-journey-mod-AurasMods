@@ -78,6 +78,13 @@ namespace Aura.Core.Api.Presentation
     /// <summary>Stable keys identify controls through a redraw. A button dispatches its own key with its binding generation.</summary>
     public sealed class ViewComponent
     {
+        public SceneSheet? Scene {get;private set;}
+        public static ViewComponent SceneWindow(SceneSheet sheet)
+        {
+            sheet.Seal();
+            return new ViewComponent("SceneWindow",ComponentKind.Column,children:sheet.Parts.Where(p=>p.Key.Length!=0)
+                .Select(p=>new ViewComponent(p.Key,ComponentKind.Button,p.Text,enabled:p.Enabled))){Scene=sheet};
+        }
         public InventoryCell? Placement { get; private set; }
         /// <summary>Speculative artwork for the adjacent page. The host limits and revalidates every load.</summary>
         public IReadOnlyList<SelectionArtwork> AdjacentArtwork {get;private set;}=Array.Empty<SelectionArtwork>();

@@ -15,7 +15,7 @@ namespace Aura.Gui.Editor
     {
         sealed partial class Showcase : IDisposable
         {
-            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗","蓝图编辑器","卡牌创作","作品库","交换与发布","试算与检查","表现资源"};
+            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗","蓝图编辑器","卡牌创作","作品库","交换与发布","试算与检查","表现资源","场景小窗","物品交易"};
             static readonly string[] Native={"音画","游戏","反馈","键位","妙妙工具"};
             const string Art="Resources/icon/ui_icons/native/";
             const string PanelArt=Art+"设置菜单栏ui/大设置/";
@@ -105,7 +105,7 @@ namespace Aura.Gui.Editor
             public void Show(bool components)
             {
                 ExitStudio();
-                game=false;gallery=components;
+                sceneInSettings=false;game=false;gallery=components;
                 ResetDirectory();
                 tab=4;detail="";closed=false;
                 Draw();
@@ -122,6 +122,14 @@ namespace Aura.Gui.Editor
             }
             public void Back()
             {
+                if(sceneInSettings){sceneInSettings=false;Draw();return;}
+                if((game&&examplePage==7||gallery&&page==12)&&market)
+                {
+                    if(sampleShop.Confirm!=null){MarketAction("Close");return;}
+                    if(market.Back())return;
+                    if(game&&fullView){fullView=false;Draw();return;}
+                }
+                if(game&&examplePage>=3&&sceneOpen){SceneAct("Close");return;}
                 if(game){if(drawerOpen){drawerOpen=false;gameApplied=worn;Draw();}else Show(false);return;}
                 if(cancelPending!=null){cancelPending();return;}
                 if(detail.Length!=0){ReturnDetail();return;}
@@ -143,7 +151,11 @@ namespace Aura.Gui.Editor
                 }
                 else if(detail.Length!=0)DrawDetail();
                 else if(gallery)DrawGallery();
-                else DrawSettings();
+                else
+                {
+                    DrawSettings();
+                    if(sceneInSettings)DrawSceneSettings();
+                }
                 Canvas.ForceUpdateCanvases();
                 LayoutRebuilder.ForceRebuildLayoutImmediate(content);
                 Canvas.ForceUpdateCanvases();

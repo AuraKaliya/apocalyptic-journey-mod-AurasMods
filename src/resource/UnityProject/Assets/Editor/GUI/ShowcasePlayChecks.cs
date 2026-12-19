@@ -197,6 +197,11 @@ namespace Aura.Gui.Editor
                         if(button!=target.gameObject)throw new InvalidOperationException("Card action did not own "+probe.name);
                         return;
                     }
+                    if(button&&button.TryGetComponent<MarketButton>(out _))
+                    {
+                        ExecuteEvents.Execute(button,pointer,ExecuteEvents.pointerDownHandler);
+                        ExecuteEvents.Execute(button,pointer,ExecuteEvents.pointerUpHandler);
+                    }
                     if(!button||!ExecuteEvents.Execute(button,pointer,ExecuteEvents.pointerClickHandler))
                         throw new InvalidOperationException("Blocked control "+target.name);
                 }
@@ -480,11 +485,24 @@ namespace Aura.Gui.Editor
                 Click(content.Find("PreviewTools/查看原版"));
                 if(gameApplied)throw new InvalidOperationException("Game reference comparison did not change");
                 Click(content.Find("PreviewTools/备战换装"));
-                Click(content.Find("DrawerRim/Drawer/应用"));
+                Click(content.Find("Dress/Scene/Apply"));
                 if(!worn||drawerOpen)throw new InvalidOperationException("Outfit apply");
-                Click(content.Find("角色皮肤"));Click(content.Find("DrawerRim/Drawer/‹"));
-                Click(content.Find("DrawerRim/Drawer/取消"));
+                Click(content.Find("Cape"));Click(content.Find("Dress/Scene/Prev"));
+                Click(content.Find("Dress/Scene/Cancel"));
                 if(!gameApplied||drawerOpen)throw new InvalidOperationException("Outfit cancellation changed worn selection");
+                Click(content.Find("PreviewTools/备战大厅"));
+                Click(content.Find("Reader/Scene/Detail"));Click(content.Find("Reader/Scene/Back"));
+                Click(content.Find("PreviewTools/冒险地图"));Click(content.Find("Reader/Scene/Event"));
+                Click(content.Find("Reader/Scene/Back"));
+                Click(content.Find("PreviewTools/战斗统计"));Click(content.Find("Reader/Scene/Pin"));
+                if(!scenePin||content.Find("Rail"))throw new InvalidOperationException("Pinned battle statistics left a second panel.");
+                Click(content.Find("Reader/Scene/Pin"));Click(content.Find("Reader/Scene/Round"));
+                Click(content.Find("Reader/Scene/Battle"));Click(content.Find("Reader/Scene/Member"));
+                Click(content.Find("Reader/Scene/Back"));Click(content.Find("Reader/Scene/Close"));
+                Click(content.Find("toolbox"));
+                if(sceneRail||sceneOpen)throw new InvalidOperationException("Toolbar failed to collapse.");
+                Debug.Log("[CoreCommon] Room differences, timeline, DPT pin, turn, member and return passed");
+                ProbeMarket(Click,system);
                 Click(content.Find("PreviewTools/表情与气泡"));
                 Click(content.Find("EmojiPanelUI/SendPreview"));
                 if(!content.Find("Emoji")||!content.Find("EmojiPanelUI/Favorite"))throw new InvalidOperationException("Favorite feedback");

@@ -156,7 +156,7 @@ internal sealed partial class NativeMediaSignals
         if(image==null&&renderer==null){finished(false);return;}
         var original=mesh?renderer!.material:image!.material;
         player.Probe(asset,lease,ok=>{
-            if(b.Lease!=lease||b.Node==null||b.Node.parent!=front||node==null||!node.gameObject.activeInHierarchy||
+            if(b.Exit!=null||b.Lease!=lease||b.Node==null||b.Node.parent!=front||node==null||!node.gameObject.activeInHierarchy||
                 !owner.HasLocalPlayer||profile!=owner.LocalPlayer.Id||!scopes.IsLive(b.Scope)||!currentSelection())return;
             if(mesh?renderer==null||renderer.sharedMaterial!=original:image==null||image.material!=original)return;
             var texture=mesh?original?.mainTexture:image!.overrideSprite?.texture;

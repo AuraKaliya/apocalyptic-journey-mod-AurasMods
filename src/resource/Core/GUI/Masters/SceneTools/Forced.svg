@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">
+<title>强制选择时避让</title>
+<desc>仅展示本轮附加界面的退让状态。强制操作结束后再恢复原先固定的窗口。</desc>
+<defs>
+<linearGradient id="Edge" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffefb4"/><stop offset="0.25" stop-color="#987643"/><stop offset="0.5" stop-color="#5e4930"/><stop offset="0.75" stop-color="#d1b278"/><stop offset="1" stop-color="#675032"/></linearGradient>
+<linearGradient id="Navy" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#151442"/><stop offset="0.3333333333333333" stop-color="#090830"/><stop offset="0.6666666666666666" stop-color="#070629"/><stop offset="1" stop-color="#09082c"/></linearGradient>
+<linearGradient id="Tint" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#322853"/><stop offset="1" stop-color="#1d193f"/></linearGradient>
+<linearGradient id="Gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#896846"/><stop offset="0.5" stop-color="#654430"/><stop offset="1" stop-color="#513121"/></linearGradient>
+<linearGradient id="Blue" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#37335c"/><stop offset="1" stop-color="#1a173e"/></linearGradient>
+<linearGradient id="Shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0d0b33"/><stop offset="1" stop-color="#131238"/></linearGradient>
+<linearGradient id="Sea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a6f8dc"/><stop offset="1" stop-color="#469e9d"/></linearGradient>
+<linearGradient id="Amber" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe3a4"/><stop offset="1" stop-color="#ce905a"/></linearGradient>
+<linearGradient id="Wine" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a94455"/><stop offset="1" stop-color="#601333"/></linearGradient>
+<linearGradient id="Spot" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b4744c"/><stop offset="0.5" stop-color="#614035"/><stop offset="1" stop-color="#2b2143"/></linearGradient>
+<linearGradient id="Ribbon" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#423254"/><stop offset="0.5" stop-color="#251c44"/><stop offset="1" stop-color="#1b143a"/></linearGradient></defs>
+<g data-part="YieldToHost"/>
+</svg>

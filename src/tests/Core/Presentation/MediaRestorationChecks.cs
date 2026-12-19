@@ -655,6 +655,7 @@ internal static partial class MediaRestorationChecks
     {
         string isolated=Path.Combine(root,"MediaRestoration-"+Guid.NewGuid().ToString("N").Substring(0,6));
         Directory.CreateDirectory(isolated);
+        CheckBattlePresentation(isolated);
         CheckSettingsAndDeprecation(Path.Combine(isolated,"settings"));
         CheckSwitchesAndRoleCgBoundaries(Path.Combine(isolated,"switches"));
         CheckMultiplayerSyncAndFallback(Path.Combine(isolated,"sync"));

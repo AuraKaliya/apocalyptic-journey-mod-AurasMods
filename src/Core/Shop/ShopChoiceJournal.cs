@@ -66,7 +66,7 @@ namespace Aura.Core.Shop
                 row.Identity!=Identity(row.Player,row.Adventure,row.Operation)||
                 string.IsNullOrEmpty(row.Entry)||row.Price<0||row.Seen<0||row.MoneyBefore<row.Price||row.PurchasesBefore<0||
                 row.PurchasesBefore==int.MaxValue||row.Options==null||row.Options.Length==0||
-                row.Options.Any(o=>o==null||string.IsNullOrWhiteSpace(o.Id)||o.Assets==null||o.Assets.Length==0||
+                row.Options.Any(o=>o==null||string.IsNullOrWhiteSpace(o.Id)||o.Assets==null||o.Assets.Length==0||o.IllustratedCount<0||o.IllustratedCount>o.Assets.Length||
                     o.Assets.Any(a=>a==null||string.IsNullOrWhiteSpace(a.Instance)||string.IsNullOrWhiteSpace(a.Definition)||a.Variables==null)||
                     o.Assets.Select(a=>a.Instance).Distinct(StringComparer.Ordinal).Count()!=o.Assets.Length)||
                 row.Options.Select(o=>o.Id).Distinct(StringComparer.Ordinal).Count()!=row.Options.Length||row.Facts==null||
@@ -86,12 +86,13 @@ namespace Aura.Core.Shop
                 throw new InvalidDataException("Shop order identity, candidates or phase is invalid: "+Path.GetFileName(path));
             return order;
         }
+        internal Action? Changed;
         internal long Revision {get;private set;}
         private void Write(IShopAccount account,ChoiceOrder row)
         {
             if(!Healthy(row,account))throw new InvalidDataException("Invalid candidate or order identity.");
             AtomicFileStore.Write(OrderPath(account,row.Operation),AtomicFileStore.Utf8(JsonConvert.SerializeObject(row,Formatting.None)));
-            Revision++;
+            Revision++;Changed?.Invoke();
             Diag.For(log, "shop.choice")?.Write(
                 ("order", row.Operation), ("owner", account.Player), ("save", AtomicFileStore.Key(account.Adventure)),
                 ("phase", row.Phase), ("amount", row.Price), ("walletBefore", row.MoneyBefore),

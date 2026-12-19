@@ -409,7 +409,7 @@ namespace Aura.Core.Presentation.Media
                 lastBroadcastSkin=null;
                 SyncLocalRoleSkin(prior.Scope,prior.Career);
             }
-            signals?.RefreshBindings();
+            signals?.RefreshBindings(MediaRefresh.Roles|MediaRefresh.Field);
         }
         internal void ClearRemoteSyncState()
         {
@@ -537,14 +537,14 @@ namespace Aura.Core.Presentation.Media
             if(wire.Kind=="skin-clear")
             {
                 remoteSkins.Remove(packet.PlayerId);
-                signals?.RefreshBindings();
+                signals?.RefreshBindings(MediaRefresh.Roles);
                 return;
             }
             if(wire.Kind=="skin")
             {
                 if(wire.Slot!=PresentationSlot.RoleSkin||!Subject(wire.Career)||wire.Career=="*"||wire.Candidates.Length==0)return;
                 remoteSkins[packet.PlayerId]=new RemoteSkin{Room=wire.Room,Generation=wire.Generation,Career=wire.Career,Candidates=wire.Candidates};
-                signals?.RefreshBindings();
+                signals?.RefreshBindings(MediaRefresh.Roles);
                 return;
             }
             if(wire.Kind!="trigger"||wire.Slot is not (PresentationSlot.SkillScene or PresentationSlot.MealScene or

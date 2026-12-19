@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">
+<title>战斗定位 · 实机标记</title>
+<desc>保留图 6 的红框，核对按钮和回合操作的间距。</desc>
+<defs>
+<linearGradient id="Edge" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffefb4"/><stop offset="0.25" stop-color="#987643"/><stop offset="0.5" stop-color="#5e4930"/><stop offset="0.75" stop-color="#d1b278"/><stop offset="1" stop-color="#675032"/></linearGradient>
+<linearGradient id="Navy" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#151442"/><stop offset="0.3333333333333333" stop-color="#090830"/><stop offset="0.6666666666666666" stop-color="#070629"/><stop offset="1" stop-color="#09082c"/></linearGradient>
+<linearGradient id="Tint" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#322853"/><stop offset="1" stop-color="#1d193f"/></linearGradient>
+<linearGradient id="Gold" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#896846"/><stop offset="0.5" stop-color="#654430"/><stop offset="1" stop-color="#513121"/></linearGradient>
+<linearGradient id="Blue" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#37335c"/><stop offset="1" stop-color="#1a173e"/></linearGradient>
+<linearGradient id="Shade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0d0b33"/><stop offset="1" stop-color="#131238"/></linearGradient>
+<linearGradient id="Sea" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a6f8dc"/><stop offset="1" stop-color="#469e9d"/></linearGradient>
+<linearGradient id="Amber" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffe3a4"/><stop offset="1" stop-color="#ce905a"/></linearGradient>
+<linearGradient id="Wine" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#a94455"/><stop offset="1" stop-color="#601333"/></linearGradient>
+<linearGradient id="Spot" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b4744c"/><stop offset="0.5" stop-color="#614035"/><stop offset="1" stop-color="#2b2143"/></linearGradient>
+<linearGradient id="Ribbon" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#423254"/><stop offset="0.5" stop-color="#251c44"/><stop offset="1" stop-color="#1b143a"/></linearGradient></defs>
+<g data-part="Toolbar">
+<g data-part="Toolbox">
+<g transform="translate(1832 711) scale(1)"><g transform="translate(-2 0) scale(1)"><path fill="#040318" d="M5 0H69v2h3v3h2V70h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g><g transform="translate(0 0) scale(1)"><path fill="url(#Edge)" d="M4 0H66v2h2v2h2V66h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g><g transform="translate(2 2) scale(1)"><path fill="#37243a" d="M3 0H63v2h1v1h2V63h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g><g transform="translate(3 3) scale(1)"><path fill="#07062c" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g><rect x="6" y="1" width="58" height="1" fill="#fff2bc" opacity="0.7"/><rect x="6" y="68" width="58" height="1" fill="#f4d995" opacity="0.6"/><image x="3.5" y="0.5" width="63" height="63" xlink:href="../../Floating/toolbox.png"/></g>
+</g>
+
+</g>
+
+</svg>

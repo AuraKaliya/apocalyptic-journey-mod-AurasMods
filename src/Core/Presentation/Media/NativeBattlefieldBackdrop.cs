@@ -14,82 +14,181 @@ internal sealed partial class NativeMediaSignals
     private sealed class FieldArtwork
     {
         internal ScopeRef Scope;
-        internal string Subject="",Lease="";
+        internal string Subject="",Lease="",Applied="";
+        internal string AssetId="";
+        internal float FirstFrameDeadline;
+        internal string[] Candidates=Array.Empty<string>();
+        internal (bool Enabled,bool Backdrop,bool Reduced,float Strength) Config;
         internal FightManager Fight=null!;
         internal object Epoch=null!;
         internal FightUI Page=null!;
         internal GameObject Background=null!;
+        internal Transform Ground=null!;
         internal Camera Camera=null!;
         internal SceneryBackdrop? View;
-        internal bool LostField;
         internal int Stacks;
         internal long Revision;
+
+        internal void Observe(BattleFieldSnapshot state)
+        {
+            Stacks=state.Stacks;
+            if(Revision==state.Revision)return;
+            Revision=state.Revision;
+            View?.Pulse();
+        }
     }
-    private FieldArtwork? fieldArt;
+    private readonly BattlefieldTransition<FieldArtwork> field=new();
     private ICareerWorldApi? fieldReader;
-    private long artworkResources=-1;
+    private IDisposable? fieldSubscription;
+    private bool fieldDirty;
+    private float fieldRetry;
+    private string retrySubject="";
     private void ReleaseScenery(ScopeRef? scope)
     {
-        if(fieldArt!=null&&(!scope.HasValue||scope.Value.Equals(fieldArt.Scope)))DropFieldArtwork();
+        if(!scope.HasValue||scope.Value.Kind==ScopeKind.Battle&&scope.Equals(battle))
+        {
+            fieldSubscription?.Dispose();fieldSubscription=null;
+            fieldDirty=false;fieldRetry=0;
+            field.Clear(ReleaseField);
+        }
         foreach(var b in mapArt.Values.Where(v=>!scope.HasValue||scope.Value.Equals(v.Scope)).ToArray())DropMapArtwork(b);
         if(!scope.HasValue||scope.Value.Kind==ScopeKind.Adventure){mapAnchors.Clear();changedMapOwners.Clear();mapCandidates.Clear();awaitingMap.Clear();scannedMap=null;}
     }
-    private void DropFieldArtwork()
+    private void ReleaseField(FieldArtwork b)
     {
-        var b=fieldArt;fieldArt=null;if(b==null)return;
-        string lease=b.Lease;b.Lease="";
-        if(b.View!=null){b.View.gameObject.SetActive(false);UnityEngine.Object.Destroy(b.View.gameObject);}
-        if(lease.Length!=0)player.Stop(lease);
+        Transition(b.View!=null?"field.hide":"field.cancel",b.Lease,b.Revision);
+        if(b.View!=null){b.View.gameObject.SetActive(false);b.View.ReleaseResources();UnityEngine.Object.Destroy(b.View.gameObject);}
+        if(b.Lease.Length!=0)player.Stop(b.Lease);
+        b.Lease="";
     }
-    private bool FieldStillHere(FieldArtwork b)=>ReferenceEquals(fieldArt,b)&&owner.HasLocalPlayer&&scopes.IsLive(b.Scope)&&
-        b.Fight!=null&&!b.Fight.IsFake&&!FightUI.IsReset&&b.Fight.fightType is not (FightType.Win or FightType.Loss or FightType.Escape)&&
+    private bool FieldStillHere(FieldArtwork b)=>field.Owns(b)&&owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&
+        battle.Equals(b.Scope)&&scopes.IsLive(b.Scope)&&b.Fight!=null&&!b.Fight.IsFake&&!FightUI.IsReset&&
+        b.Fight.fightType is not (FightType.Win or FightType.Loss or FightType.Escape)&&
         ReferenceEquals(FightManager.Instance,b.Fight)&&ReferenceEquals(b.Fight.TempVarsMap,b.Epoch)&&
         b.Page!=null&&b.Page.isActiveAndEnabled&&ReferenceEquals(UIManager.Instance?.GetUI<FightUI>("FightUI"),b.Page)&&
         b.Background!=null&&b.Background.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.NowBackground,b.Background)&&
-        b.Camera!=null&&b.Camera.isActiveAndEnabled&&ReferenceEquals(Camera.main,b.Camera);
-    private void RefreshScenery(bool changed)
+        b.Camera!=null&&b.Camera.isActiveAndEnabled&&ReferenceEquals(Camera.main,b.Camera)&&b.Ground!=null;
+
+    private string[] FieldChoices(ScopeRef scope,string subject)=>
+        media.PersonalAssets(scope,PresentationSlot.BattlefieldBackdrop,subject).Select(media.ScenerySignature).ToArray();
+
+    private void FieldFallback(FieldArtwork candidate)
     {
-        if(artworkResources!=media.SceneryResourceRevision){artworkResources=media.SceneryResourceRevision;changed=true;}
-        RefreshMapArtwork(changed);
-        if(changed||fieldArt!=null&&(fieldArt.LostField||!FieldStillHere(fieldArt)))DropFieldArtwork();
-        if(!battle.HasValue||!scopes.IsLive(battle.Value)){DropFieldArtwork();return;}
-        fieldReader??=careers.BindWorld(owner);var state=fieldReader.ReadField(battle.Value);
-        if(!state.IsSuccess||state.Value.Stacks<=0||state.Value.Field.Length==0){DropFieldArtwork();return;}
-        var active=state.Value;
-        if(fieldArt!=null&&fieldArt.Subject==active.Field&&fieldArt.Scope.Equals(battle.Value))
+        if(field.Loading!=candidate)return;
+        field.Clear(ReleaseField);
+        fieldRetry=Time.unscaledTime+2;
+        Diag.Owner(log)?.Measure("field.fallback",1,0);
+    }
+
+    private void ShowField(FieldArtwork candidate)
+    {
+        if(candidate.View==null){FieldFallback(candidate);return;}
+        bool shown=field.Present(candidate,candidate.View.DrawFirstFrame,ready=>
         {
-            fieldArt.Stacks=active.Stacks;
-            if(active.Revision!=fieldArt.Revision){fieldArt.Revision=active.Revision;fieldArt.View?.Pulse();}
+            Transition("field.ready",ready.Lease,ready.Revision);
+            ready.View!.gameObject.SetActive(true);
+        },ReleaseField);
+        if(!shown)
+        {
+            // The camera may be moving through an unusable plane. Keep both
+            // leases and reuse this geometry until the next validated check.
+            if(Time.unscaledTime>=candidate.FirstFrameDeadline)FieldFallback(candidate);
             return;
         }
-        DropFieldArtwork();
-        var config=media.SceneryPreferences(battle.Value);
-        var fight=FightManager.Instance;var page=UIManager.Instance?.GetUI<FightUI>("FightUI");var scene=GameApp.Instance?.NowBackground;var camera=Camera.main;
-        if(!config.Enabled||fight==null||fight.IsFake||page==null||!page.isActiveAndEnabled||scene==null||!scene.activeInHierarchy||camera==null||
-            scene.transform.Find("com/groundPos")==null)return;
-        var b=new FieldArtwork{Scope=battle.Value,Subject=active.Field,Fight=fight,Epoch=fight.TempVarsMap,Page=page,Camera=camera,Background=scene,
-            Lease="field-art/"+(++serial),Stacks=active.Stacks,Revision=active.Revision};
-        fieldArt=b;
-        ProbeScenery(b.Scope,PresentationSlot.BattlefieldBackdrop,b.Subject,b.Lease,()=>FieldStillHere(b),(asset,sprite)=>
+        Diag.Owner(log)?.Measure("field.publish",1,0);
+        Transition("field.publish",candidate.Lease,candidate.Revision);
+        media.Actual(candidate.Scope,PresentationSlot.BattlefieldBackdrop,candidate.Subject,candidate.AssetId);
+    }
+
+    private void RefreshScenery(bool changed)
+    {
+        fieldDirty=false;
+        if(!battle.HasValue||!scopes.IsLive(battle.Value)){field.Clear(ReleaseField);return;}
+        var scope=battle.Value;
+        fieldReader??=careers.BindWorld(owner);
+        if(fieldSubscription==null)
         {
-            var currentField=fieldReader.ReadField(b.Scope);
-            if(!currentField.IsSuccess||currentField.Value.Field!=b.Subject||currentField.Value.Stacks<=0)
-            {b.LostField=true;return;}
-            var shader=Shader.Find("Sprites/Default");if(shader==null)return;
+            var subscription=fieldReader.ObserveField(scope,_=>fieldDirty=true);
+            if(subscription.IsSuccess)fieldSubscription=subscription.Value;
+        }
+        // A peer can lose its authoritative projection without a replacement snapshot.
+        var state=fieldReader.ReadField(scope);
+        if(!state.IsSuccess||state.Value.Stacks<=0||state.Value.Field.Length==0)
+        {field.Clear(ReleaseField);fieldRetry=0;return;}
+        var active=state.Value;
+        if(field.Visible is {} old&&(!FieldStillHere(old)||!old.View||!old.View!.isActiveAndEnabled))
+            field.Clear(ReleaseField);
+        if(field.Loading is {} pending&&!FieldStillHere(pending))field.Cancel(ReleaseField);
+        var target=field.Loading??field.Visible;
+        bool awaitingFrame=field.Loading is {Applied.Length:>0};
+        if(!changed&&!awaitingFrame&&target!=null&&target.Subject==active.Field)
+        {target.Observe(active);return;}
+        if(!changed&&retrySubject==active.Field&&Time.unscaledTime<fieldRetry)return;
+        retrySubject=active.Field;
+        var config=media.SceneryPreferences(scope);
+        if(!config.Enabled){field.Clear(ReleaseField);return;}
+        var fight=FightManager.Instance;var page=UIManager.Instance?.GetUI<FightUI>("FightUI");var scene=GameApp.Instance?.NowBackground;var camera=Camera.main;
+        if(fight==null||fight.IsFake||FightUI.IsReset||fight.fightType is FightType.Win or FightType.Loss or FightType.Escape||
+            page==null||!page.isActiveAndEnabled||scene==null||!scene.activeInHierarchy||camera==null||!camera.isActiveAndEnabled||
+            scene.transform.Find("com/groundPos") is not Transform ground)
+        {field.Clear(ReleaseField);return;}
+        var choices=FieldChoices(scope,active.Field);
+        if(choices.Length==0){field.Clear(ReleaseField);fieldRetry=Time.unscaledTime+1;return;}
+        bool Same(FieldArtwork item)=>item.Subject==active.Field&&item.Config==config&&item.Ground==ground&&
+            item.Candidates.SequenceEqual(choices,StringComparer.Ordinal);
+        if(field.Visible is {} visible)
+        {
+            if(Same(visible)){field.Cancel(ReleaseField);visible.Observe(active);return;}
+            // Never retain a withdrawn or disabled surface while waiting for the next one.
+            if(!config.Backdrop&&visible.Config.Backdrop||
+                !(visible.Subject==active.Field?choices:FieldChoices(scope,visible.Subject)).Contains(visible.Applied,StringComparer.Ordinal))
+                field.Clear(ReleaseField);
+        }
+        if(field.Loading is {} same&&Same(same))
+        {
+            same.Observe(active);
+            if(awaitingFrame)ShowField(same);
+            return;
+        }
+        var b=new FieldArtwork{Scope=scope,Subject=active.Field,Fight=fight,Epoch=fight.TempVarsMap,Page=page,Camera=camera,Background=scene,
+            Ground=ground,Config=config,Candidates=choices,Lease="field-art/"+(++serial),Stacks=active.Stacks,Revision=active.Revision};
+        fieldRetry=0;
+        field.Start(b,ReleaseField);
+        Diag.Owner(log)?.Measure("field.prepare",1,0);
+        Transition("field.prepare",b.Lease,b.Revision);
+        void Miss(bool retry)
+        {
+            if(field.Loading!=b)return;
+            if(!retry){FieldFallback(b);return;}
+            field.Cancel(ReleaseField);
+            RefreshBindings(MediaRefresh.Field);
+        }
+        ProbeScenery(scope,PresentationSlot.BattlefieldBackdrop,b.Subject,b.Lease,()=>field.Loading==b&&FieldStillHere(b),(asset,sprite)=>
+        {
+            var currentField=fieldReader.ReadField(scope);
+            if(!currentField.IsSuccess||currentField.Value.Field!=b.Subject||currentField.Value.Stacks<=0||
+                config!=media.SceneryPreferences(scope)){Miss(true);return;}
+            b.Observe(currentField.Value);
+            var shader=Shader.Find("Sprites/Default");if(shader==null){Miss(false);return;}
             var go=new GameObject("Aura.BattlefieldArtwork");
-            go.transform.SetParent(b.Background.transform,false);
-            b.View=go.AddComponent<SceneryBackdrop>();
-            bool Live()
+            go.SetActive(false);
+            try
             {
-                if(!FieldStillHere(b)){b.LostField=true;return false;}
-                var v=fieldReader.ReadField(b.Scope);
-                if(v.IsSuccess&&v.Value.Field==b.Subject&&v.Value.Stacks>0)return true;
-                b.LostField=true;return false;
+                go.transform.SetParent(b.Background.transform,false);
+                b.View=go.AddComponent<SceneryBackdrop>();
+                b.View.Initialize(shader,sprite,b.Camera,b.Ground,media.Atmosphere(asset),config.Backdrop,config.Reduced,config.Strength,
+                    ()=>FieldStillHere(b),()=>b.Stacks);
+                b.Applied=media.ScenerySignature(asset);
+                b.AssetId=asset.Id;
+                b.FirstFrameDeadline=Time.unscaledTime+2;
+                ShowField(b);
             }
-            b.View.Initialize(shader,sprite,b.Camera,b.Background.transform.Find("com/groundPos"),media.Atmosphere(asset),
-                config.Backdrop,config.Reduced,config.Strength,Live,()=>b.Stacks);
-            media.Actual(b.Scope,PresentationSlot.BattlefieldBackdrop,b.Subject,asset.Id);
-        });
+            catch
+            {
+                if(field.Loading==b){b.View?.ReleaseResources();b.View=null;b.Applied="";go.SetActive(false);UnityEngine.Object.Destroy(go);}
+                throw;
+            }
+        },()=>Miss(false),()=>Miss(true));
     }
 }
 
@@ -134,24 +233,49 @@ internal sealed class SceneryBackdrop : MonoBehaviour
         float d=-ray.origin.z/ray.direction.z;if(d<0)return false;
         p=ray.GetPoint(d);return !float.IsNaN(p.x)&&!float.IsInfinity(p.x)&&!float.IsNaN(p.y)&&!float.IsInfinity(p.y);
     }
+    private Matrix4x4 lastProjection,lastView,lastRoot;
+    private Rect bounds;
+    private int lastLevel=-1;
+    private Vector3 lastGround;
+    internal bool DrawFirstFrame()=>Draw(true);
     private void LateUpdate()
     {
         if(live==null||!live()){gameObject.SetActive(false);return;}
-        if(viewCamera==null||image==null||ground==null||!OnPlane(viewCamera,0,0,out var min)||!OnPlane(viewCamera,1,1,out var max))return;
-        float w=max.x-min.x,h=max.y-min.y;if(w<.01f||h<.01f||w>10000f||h>10000f)return;
-        var bounds=new Rect(min.x,min.y,w,h);
-        if(backdrop!=null)
+        Draw(false);
+    }
+    private bool Draw(bool force)
+    {
+        if(viewCamera==null||image==null||ground==null)return false;
+        var projection=viewCamera.projectionMatrix;
+        var view=viewCamera.worldToCameraMatrix;
+        var root=(backdrop??particles)?.ParentMatrix??Matrix4x4.identity;
+        bool moving=force||bounds.width==0||projection!=lastProjection||view!=lastView||root!=lastRoot;
+        if(moving)
         {
-            float ratio=imageRegion.width/imageRegion.height,screen=w/h;
+            if(!OnPlane(viewCamera,0,0,out var min)||!OnPlane(viewCamera,1,1,out var max))return false;
+            float width=max.x-min.x,height=max.y-min.y;
+            if(width<.01f||height<.01f||width>10000f||height>10000f)return false;
+            bounds=new Rect(min.x,min.y,width,height);
+            lastProjection=projection;lastView=view;lastRoot=root;
+        }
+        if(moving&&backdrop!=null)
+        {
+            float ratio=imageRegion.width/imageRegion.height,screen=bounds.width/bounds.height;
             var crop=ratio>screen?new Rect((1-screen/ratio)/2,0,screen/ratio,1):new Rect(0,(1-ratio/screen)/2,1,ratio/screen);
             crop=new Rect((imageRegion.x+imageRegion.width*crop.x)/image.width,(imageRegion.y+imageRegion.height*crop.y)/image.height,
                 imageRegion.width*crop.width/image.width,imageRegion.height*crop.height/image.height);
             backdrop.Clear();backdrop.Quad(bounds,Color.white,Color.white,crop);backdrop.Commit();
         }
-        float now=Time.unscaledTime;if(now<nextFrame||style==null||particles==null||groundLight==null)return;
-        clock=reduced?0:now;nextFrame=now+(reduced?1f/12:1f/30);
-        float strength=intensity*Mathf.Clamp01(.4f+.12f*(stacks?.Invoke()??1));pulse=reduced?0:Mathf.Max(0,pulse-1f/27);
-        DrawAir(bounds,strength);DrawGround(ground.position,w,strength);
+        float now=Time.unscaledTime;
+        if(style==null||particles==null||groundLight==null||!force&&now<nextFrame)return true;
+        int level=stacks?.Invoke()??1;
+        bool redraw=lastLevel!=level||moving||lastGround!=ground.position;
+        if(reduced&&!redraw)return true;
+        lastGround=ground.position;lastLevel=level;
+        clock=reduced?0:now;nextFrame=now+(reduced?0:1f/30);
+        float strength=intensity*Mathf.Clamp01(.4f+.12f*level);pulse=reduced?0:Mathf.Max(0,pulse-1f/27);
+        DrawAir(bounds,strength);DrawGround(lastGround,bounds.width,strength);
+        return true;
     }
     private static Color Alpha(Color c,float a){c.a=Mathf.Clamp01(a);return c;}
     private void DrawAir(Rect r,float power)
@@ -189,9 +313,13 @@ internal sealed class SceneryBackdrop : MonoBehaviour
         }
         mesh.Commit();
     }
-    private void OnDestroy()
+    private void OnDestroy()=>ReleaseResources();
+    // A never-activated GameObject may not receive OnDestroy after a failed first frame.
+    internal void ReleaseResources()
     {
         live=null;stacks=null;backdrop?.Dispose();particles?.Dispose();groundLight?.Dispose();
+        backdrop=particles=groundLight=null;
         if(photo!=null)Destroy(photo);if(light!=null)Destroy(light);
+        photo=light=null;
     }
 }

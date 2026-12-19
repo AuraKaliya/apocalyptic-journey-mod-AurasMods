@@ -29,7 +29,14 @@ internal sealed class FloatingToolbar : MonoBehaviour
     private GuiCatalog.Item? showing,hinted;
     private readonly Dictionary<GuiCatalog.Item,(string Icon,string Caption)> appearance=new();
     private long iconRevision=-1;
-    private bool expanded,right,wide;
+    private bool expanded,right,wide,visiting;
+    private SceneSheet? sheet;
+    internal bool Pinned=>sheet?.Place==ScenePlace.Pin;
+    internal void SetSheet(SceneSheet? value)
+    {
+        if(sheet?.Width==value?.Width&&sheet?.Height==value?.Height&&sheet?.Place==value?.Place)return;
+        sheet=value;Layout();
+    }
     private float height=.52f;
     internal Action? DetailLayoutChanged;
     internal ViewSurface Host=>((GuiFloatingButtonSpec)launcher.Entry).Host;
@@ -43,8 +50,12 @@ internal sealed class FloatingToolbar : MonoBehaviour
         var bar=mount.gameObject.AddComponent<FloatingToolbar>();
         bar.catalog=catalog;bar.launcher=route;bar.icon=icon;bar.submit=submit;bar.host=parent;bar.root=mount;
         var spec=(GuiFloatingButtonSpec)route.Entry;
-        bar.right=spec.Dock==GuiDockEdge.Right;bar.height=Mathf.Clamp(.52f-index*.12f,.2f,.8f);
-        if(route.Item.Dock is {} dock&&dock.Scope.Equals(route.Context.Scope)){bar.right=dock.Right;bar.height=dock.Height;}
+        bar.right=spec.Dock==GuiDockEdge.Right;
+        bar.height=spec.Host switch {ViewSurface.Lobby=>.748f,ViewSurface.BattleHud=>.309f,_=>.515f};
+        bar.height=Mathf.Clamp(bar.height-index*.11f,.2f,.81f);
+        if(route.Item.Dock is {} dock){bar.right=dock.Right;bar.height=dock.Height;}
+        bar.visiting=spec.Host==ViewSurface.Map&&parent.GetComponent<Witch.UI.Window.MapSelectUI>()==null;
+        if(bar.visiting){bar.right=false;bar.height=.135f;}
         try{bar.Initialize(spec);return bar;}
         catch{bar.Retire();throw;}
     }
@@ -63,7 +74,7 @@ internal sealed class FloatingToolbar : MonoBehaviour
     {
         main=MakeButton(root,launcher,()=>submit(catalog.ToggleButton(launcher)),true);
         if(spec.Movable)main.gameObject.AddComponent<FloatingDrag>().Bind(this);
-        rail=Child(root,"Tools");Background(rail,new Color(.12f,.085f,.16f,.97f));
+        rail=Child(root,"Tools");SceneSurface.Frame(rail,SceneFrame.Kind.Panel,true);
         var viewport=Child(rail,"Viewport");viewport.anchorMin=Vector2.zero;viewport.anchorMax=Vector2.one;
         viewport.offsetMin=new Vector2(4,2);viewport.offsetMax=new Vector2(-4,-2);viewport.gameObject.AddComponent<RectMask2D>();
         content=Child(viewport,"Icons");scroll=rail.gameObject.AddComponent<ScrollRect>();
@@ -76,13 +87,22 @@ internal sealed class FloatingToolbar : MonoBehaviour
     }
     private Button MakeButton(RectTransform parent,GuiCatalog.Route route,Action activate,bool primary=false)
     {
-        var rect=Child(parent,route.Entry.Title);var hit=Background(rect,primary?Color.clear:new Color(.21f,.16f,.25f,.95f));
-        var b=rect.gameObject.AddComponent<Button>();b.targetGraphic=hit;b.onClick.AddListener(()=>{
-            if(Host==ViewSurface.Map&&(Witch.UI.UIManager.Instance is not {} ui||NativeMapTopBar.Visible(ui)==null||catalog.InputBusy?.Invoke()==true))return;
+        var rect=Child(parent,route.Entry.Title);
+        var hit=SceneSurface.Frame(rect,SceneFrame.Kind.Tile,true);
+        var b=rect.gameObject.AddComponent<Button>();b.targetGraphic=hit;hit.Track(b);
+        b.onClick.AddListener(()=>{
+            if(!gameObject.activeInHierarchy||catalog.InputBusy?.Invoke()==true)return;
+            if(Host==ViewSurface.Map&&host.GetComponentInParent<MarketSurface>() is {} market)
+            {
+                if(!market.CanBrowse||host!=market.ToolHost||!primary&&route.Entry is not GuiMapTool {Browsing:true})return;
+            }
+            else if(Host==ViewSurface.Map&&(Witch.UI.UIManager.Instance is not {} ui||
+                NativeMapTopBar.Visible(ui)==null&&(!(primary||route.Entry is GuiMapTool {Browsing:true})||
+                NativeMapTopBar.BrowsePage(ui,host.GetComponent<Witch.UI.Window.BreaksUI>())?.transform!=host)))return;
             activate();
         });
         var art=Child(rect,"Icon");art.anchorMin=Vector2.zero;art.anchorMax=Vector2.one;
-        float inset=primary?1:7;art.offsetMin=new Vector2(inset,inset);art.offsetMax=-art.offsetMin;
+        float inset=primary?8:9;art.offsetMin=new Vector2(inset,inset);art.offsetMax=-art.offsetMin;
         var image=art.gameObject.AddComponent<Image>();image.preserveAspect=true;image.raycastTarget=false;
         var hint=rect.gameObject.AddComponent<FloatingHint>();
         hint.Show=()=>{if(tip==null)return;hinted=route.Item;tip.text=EntryBadge.Hint(route,catalog.State(route));tip.gameObject.SetActive(true);Reveal(b);};
@@ -93,10 +113,20 @@ internal sealed class FloatingToolbar : MonoBehaviour
     {
         var art=(RectTransform)button.transform.Find("Icon");
         var image=art.GetComponent<Image>();
-        image.sprite=icons.Replace(route.Item,icon(route,state.Icon));image.enabled=image.sprite!=null;
-        if(primary)button.targetGraphic=image.enabled?image:button.GetComponent<Image>();
+        var path=state.Icon.Length==0?route.Entry.Icon:state.Icon;
+        var sprite=icons.Replace(route.Item,icon(route,state.Icon));
+        image.sprite=sprite;image.enabled=sprite!=null;
+        var pixel=art.Find("Glyph");
+        bool useGlyph=!image.enabled&&SceneGlyphs.Rows.ContainsKey(path);
+        if(useGlyph&&pixel==null)
+        {
+            var node=SceneSurface.Child(art,"Glyph");pixel=node;
+            node.anchorMin=Vector2.zero;node.anchorMax=Vector2.one;node.offsetMin=node.offsetMax=Vector2.zero;
+            SceneSurface.Frame(node,SceneFrame.Kind.Glyph);
+        }
+        if(pixel!=null){pixel.gameObject.SetActive(useGlyph);if(useGlyph)pixel.GetComponent<SceneFrame>().Bind(SceneFrame.Kind.Glyph,motif:path);}
         var fallback=art.Find("Fallback");
-        if(!image.enabled&&fallback==null)
+        if(!useGlyph&&!image.enabled&&fallback==null)
         {
             var rect=Child(art,"Fallback");fallback=rect;
             rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
@@ -105,7 +135,7 @@ internal sealed class FloatingToolbar : MonoBehaviour
         }
         string caption=state.Caption.Length==0?route.Entry.Title:state.Caption;
         appearance[route.Item]=(state.Icon,state.Caption);
-        if(fallback!=null){fallback.GetComponent<TMP_Text>().text=caption.Substring(0,1);fallback.gameObject.SetActive(!image.enabled);}
+        if(fallback!=null){fallback.GetComponent<TMP_Text>().text=caption.Substring(0,1);fallback.gameObject.SetActive(!image.enabled&&!useGlyph);}
     }
     private void Reveal(Button button)
     {
@@ -156,13 +186,16 @@ internal sealed class FloatingToolbar : MonoBehaviour
                 SetButtonIcon(pair.Button,pair.Route,state,false);
             if(hinted==pair.Route.Item)tip.text=EntryBadge.Hint(pair.Route,state);
             pair.Button.interactable=state.Enabled;
+            pair.Button.GetComponent<SceneFrame>().Bind(SceneFrame.Kind.Tile,pair.Route.Item==next);
             EntryBadge.Set(pair.Button.transform,state.Count);
             if(state.Count>0)pending=1;
         }
         iconRevision=resources;
         EntryBadge.Set(main.transform,active?0:pending,true);
+        main.GetComponent<SceneFrame>().Bind(SceneFrame.Kind.Tile,active&&!Pinned);
+        if(prior!=next)sheet=null;
         bool wasWide=wide;
-        expanded=active;showing=next;wide=nextWide;rail.gameObject.SetActive(active);detail.gameObject.SetActive(next!=null);
+        expanded=active;showing=next;wide=nextWide;rail.gameObject.SetActive(active&&!Pinned);detail.gameObject.SetActive(next!=null);
         if(rebuild||was!=active||prior!=next||wasWide!=nextWide)Layout();
         if(was&&!active)main.Select();
         else if(active&&(!was||prior!=null&&next==null))
@@ -180,11 +213,13 @@ internal sealed class FloatingToolbar : MonoBehaviour
     private void Layout()
     {
         float w=host.rect.width,h=host.rect.height;if(w<=0||h<=0)return;
-        float size=Mathf.Min(78,w*.14f,h*.15f),step=Mathf.Min(56,size);
-        float x=right?w-12-size:12;
-        float minY=h*.13f,maxY=Mathf.Max(minY,h*.87f-size);
+        float size=Mathf.Min(70,w*.14f,h*.15f),step=Mathf.Min(Host==ViewSurface.BattleHud?71:76,size+6);
+        float edge=Host==ViewSurface.Lobby?w*.034f:Mathf.Min(18,w*.012f);
+        float x=right?w-edge-size:edge;
+        float minY=h*(Host==ViewSurface.BattleHud?.275f:visiting?.08f:.13f),maxY=Mathf.Max(minY,h*.87f-size);
         float y=Mathf.Clamp(h*height-size/2,minY,maxY);
-        bool wideLayout=wide&&catalog.Detail!=null;
+        if(visiting&&host.GetComponentInParent<MarketSurface>()!=null){x=w*.026f;y=minY+10;}
+        bool wideLayout=wide&&catalog.Detail!=null&&sheet==null;
         float topEdge=Host==ViewSurface.Map?h*.88f:h*.96f,bottomEdge=h*.12f;
         float aboveWide=topEdge-(minY+size+8),belowWide=maxY-8-bottomEdge;
         bool wideAbove=Host==ViewSurface.Map||!(height>.5f&&(belowWide>=640f||belowWide>aboveWide));
@@ -197,17 +232,45 @@ internal sealed class FloatingToolbar : MonoBehaviour
         content.sizeDelta=new Vector2(buttons.Count*step,step-4);
         for(int i=0;i<buttons.Count;i++)
         {
-            var b=buttons[i].Button;Size((RectTransform)b.transform,i*step,0,step-3,step-4);
-            var nav=new Navigation{mode=Navigation.Mode.Explicit,selectOnLeft=i>0?buttons[i-1].Button:!right?main:b,
-                selectOnRight=i+1<buttons.Count?buttons[i+1].Button:right?main:b};
+            var b=buttons[i].Button;Size((RectTransform)b.transform,(right?buttons.Count-1-i:i)*step+4,4,step-12,step-12);
+            var inner=i+1<buttons.Count?buttons[i+1].Button:b;
+            var outer=i>0?buttons[i-1].Button:main;
+            var nav=new Navigation{mode=Navigation.Mode.Explicit,selectOnLeft=right?inner:outer,selectOnRight=right?outer:inner};
             if(showing!=null){nav.selectOnUp=b.navigation.selectOnUp;nav.selectOnDown=b.navigation.selectOnDown;}
             b.navigation=nav;
         }
         var mainNav=new Navigation{mode=Navigation.Mode.Automatic};
-        if(expanded&&buttons.Count>0){mainNav.mode=Navigation.Mode.Explicit;if(right)mainNav.selectOnLeft=buttons.Last().Button;else mainNav.selectOnRight=buttons[0].Button;}
+        if(expanded&&buttons.Count>0&&!Pinned){mainNav.mode=Navigation.Mode.Explicit;if(right)mainNav.selectOnLeft=buttons[0].Button;else mainNav.selectOnRight=buttons[0].Button;}
         main.navigation=mainNav;
         bool detailAbove;
-        if(wideLayout)
+        rail.gameObject.SetActive(expanded&&!Pinned);
+        detail.GetComponent<Image>().enabled=sheet==null;
+        main.GetComponent<SceneFrame>().Bind(SceneFrame.Kind.Tile,expanded&&!Pinned);
+        detail.localScale=Vector3.one;
+        if(sheet!=null)
+        {
+            float scale=Mathf.Min(1,(w-20)/sheet.Width,(h-102)/sheet.Height);
+            scale=Mathf.Max(.1f,scale);
+            float pw=sheet.Width*scale,ph=sheet.Height*scale;
+            float top=Host==ViewSurface.Lobby?.02f:Host==ViewSurface.Map?.124f:sheet.Place==ScenePlace.Normal?.015f:.095f;
+            float end=Host==ViewSurface.Lobby?.697f:Host==ViewSurface.Map?.735f:sheet.Place==ScenePlace.Normal?.642f:.99f;
+            if(visiting&&host.GetComponentInParent<MarketSurface>()!=null)
+            {
+                scale=Mathf.Min(scale,.8f);pw=sheet.Width*scale;ph=sheet.Height*scale;
+                end=(pw+12)/w;top=1-(barY+size+20+ph)/h;
+            }
+            float dx=Mathf.Clamp(w*end-pw,10,Mathf.Max(10,w-pw-10));
+            float dy=Mathf.Clamp(h*(1-top)-ph,10,Mathf.Max(10,h-ph-10));
+            if(dx<rx+width+8&&dx+pw>rx-8&&dy<barY+size+8&&dy+ph>barY-8)
+            {
+                if(barY-10>=ph+8)dy=barY-ph-8;
+                else if(h-barY-size-10>=ph+8)dy=barY+size+8;
+                else dx=Mathf.Clamp(right?rx-pw-8:rx+width+8,10,Mathf.Max(10,w-pw-10));
+            }
+            detailAbove=dy>barY;Size(detail,dx,dy,sheet.Width,sheet.Height);
+            detail.localScale=new Vector3(scale,scale,1);
+        }
+        else if(wideLayout)
         {
             detailAbove=wideAbove;
             float marginX=Mathf.Clamp(w*.02f,12f,24f);
@@ -244,7 +307,7 @@ internal sealed class FloatingToolbar : MonoBehaviour
         if(expanded)catalog.CollapseFloating();
         var area=host.rect;
         height=Mathf.Clamp01((p.y-area.yMin)/area.height);right=p.x>=area.center.x;
-        if(finish)launcher.Item.Dock=(launcher.Context.Scope,right,height);
+        if(finish&&!visiting)launcher.Item.Dock=(launcher.Context.Scope,right,height);
         Layout();
         if(!finish){var r=(RectTransform)main.transform;var pos=r.anchoredPosition;pos.x=Mathf.Clamp(p.x-area.xMin-r.rect.width/2,0,area.width-r.rect.width);r.anchoredPosition=pos;}
     }

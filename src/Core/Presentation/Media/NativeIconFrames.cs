@@ -213,7 +213,6 @@ internal sealed partial class NativeMediaSignals
         if(page!=null&&page.isActiveAndEnabled)
         {
             if(page.EnemyList!=null)BindEnemyPage(page.EnemyList);
-            if(page.CardList!=null)BindCardPage(page.CardList);
             var pane=page.transform.Find("Content/Window Manager/Windows/祝福/Content/Des");
             if(lastBlessing?.GetValue(page) is BlessItem currentItem&&pane!=null)BlessDetailIcon(currentItem,pane);
         }

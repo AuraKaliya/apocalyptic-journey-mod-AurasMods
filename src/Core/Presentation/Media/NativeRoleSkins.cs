@@ -196,7 +196,7 @@ internal sealed partial class NativeMediaSignals
                     ReferenceEquals(actor.AnimatedStateSprites,hold.Originals),set=>{
                         var now=ResolveForUnit();
                         string actual=media.SceneryResourceRevision+"/"+string.Join("\n",now.Select(media.ScenerySignature));
-                        if(!string.Equals(actual,hold.Key,StringComparison.Ordinal)){DropFightSkin(body);refresh=true;return;}
+                        if(!string.Equals(actual,hold.Key,StringComparison.Ordinal)){DropFightSkin(body);RefreshBindings(MediaRefresh.Roles);return;}
                         if(set==null){hold.Lease="";player.Stop(attempt);Prepare(index+1);return;}
                         var next=new Dictionary<IStatusManager.AnimatedState,Sprite[]>(hold.Originals);
                         foreach(var track in set.Tracks)

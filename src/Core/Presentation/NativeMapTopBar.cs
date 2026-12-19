@@ -29,6 +29,26 @@ internal static class NativeMapTopBar
         return bar;
     }
 
+    // An extra reader can sit on a browsing page. Map transactions always require Visible instead.
+    internal static MonoBehaviour? BrowsePage(UIManager ui,BreaksUI? rest=null)
+    {
+        if(ui.WindowObj!=null||ui.InputObj!=null||RoleTable.Instance==null||MapManager.Instance?.ModeMapManager==null||
+            FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.None)return null;
+        MonoBehaviour? candidate=rest!=null&&rest.isActiveAndEnabled?rest:null;
+        foreach(var page in ui.GetAllUI())
+        {
+            if(page==null||!page.isActiveAndEnabled)continue;
+            if(page is ShopUI or BackpackUI or DictionaryUI or OutDeckUI)
+            {
+                if(candidate!=null)return null;
+                candidate=page;
+            }
+            else if(page is not (MapSelectUI or TopBarUI)&&(page.IsUpperUI||page is SettingUI or EventUI or DialogueUI or DeckUI
+                or BattleRewardsUI or CardChoiceUI or FightUI or SafeBoxUI))return null;
+        }
+        return candidate;
+    }
+
     internal static void Reserve(GameObject item,Transform parent)
     {
         if(parent.Find("CardBack") is not RectTransform native||item.transform is not RectTransform rect)return;

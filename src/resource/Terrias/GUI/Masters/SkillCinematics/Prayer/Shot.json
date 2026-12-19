@@ -1,0 +1,83 @@
+{
+  "revision": 1,
+  "status": "review",
+  "id": "Prayer",
+  "name": "晨星祈愿",
+  "slot": "SkillScene",
+  "provider": "Terrias",
+  "subject": "Terrias_loneer_loneer_morning_star_prayer",
+  "definition": "Scene.Loneer.morningstarprayer",
+  "input": {
+    "actor": "洛奈尔",
+    "portrait": "src/resource/Terrias/Resources/Media/Scenes/Loneermorningstarprayer.png",
+    "description": "主动技能使本次自然晨星生效，正常完成后本场职业袋的黑石上限减 2，最低为 1。",
+    "receipt": "ConfirmedOwnSkillCompletion",
+    "motifs": [
+      "湖心夜幕",
+      "掌星",
+      "水中回应"
+    ]
+  },
+  "references": [
+    [
+      "https://www.youtube.com/watch?v=9dMRIV8dijI",
+      "星象构图只取引导视线的方法。保留湖心工程自己的星幕、长发、服装和角色，掌光与水纹相隔一个节拍。"
+    ]
+  ],
+  "art": {
+    "animation": "Prayer.psd2live",
+    "motion": "DawnAnswer"
+  },
+  "strategies": {
+    "paint": "reuseRig",
+    "focus": "rig",
+    "layers": "artMeshes",
+    "sky": "starLake",
+    "action": "oneShot",
+    "vfx": "ripples"
+  },
+  "focus": [
+    [
+      0.444,
+      0.15
+    ],
+    [
+      0.5,
+      0.21
+    ],
+    [
+      0.5,
+      0.773
+    ]
+  ],
+  "timeline": [
+    [
+      0,
+      "睁眼静立"
+    ],
+    [
+      0.4,
+      "合眼托星"
+    ],
+    [
+      1.13,
+      "指尖金光收束"
+    ],
+    [
+      1.43,
+      "睁眼，星落水中"
+    ],
+    [
+      1.79,
+      "湖面回光，衣摆缓收"
+    ]
+  ],
+  "duration": 2.5,
+  "poster": 46,
+  "delivery": [
+    "motion",
+    "film",
+    "still",
+    "skip"
+  ]
+}

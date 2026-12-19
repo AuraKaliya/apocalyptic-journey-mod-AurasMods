@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/Market*.cs" Link="GUI/Rendering/%(Filename)%(Extension)" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneFrame.cs" Link="GUI/Rendering/SceneFrame.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneSurface.cs" Link="GUI/Rendering/SceneSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneGlyphs.cs" Link="GUI/Rendering/SceneGlyphs.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/FrameStrip.cs" Link="GUI/Rendering/FrameStrip.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/InventoryLayout.cs" Link="GUI/Rendering/InventoryLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/CardDisplay.cs" Link="GUI/Rendering/CardDisplay.cs" />

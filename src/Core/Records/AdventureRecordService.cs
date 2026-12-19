@@ -203,6 +203,7 @@ namespace Aura.Core.Records
         }
         private void OpenBattle(ScopeRef scope,bool observedStart)
         {
+            using var timing=Diag.Time(log,"battle.open.records");
             bool freshScope=!battle.HasValue||!battle.Value.Equals(scope);
             if(freshScope)battleCaptureAtOpen=ShouldCapture;
             if(battle.HasValue&&battle.Value.Equals(scope)&&battleId.Length>0)return;
@@ -367,6 +368,7 @@ namespace Aura.Core.Records
             {checkpointDue=false;Capture(active,battle.Value);}
             PollJourney();
             PollPresentation();
+            if(activity.Count>0)PollActivity();
             if(projectionDirty&&clock.ElapsedMilliseconds-lastProjectionTick>=180)FlushProjection();
         });
         private long nextAudioPoll;

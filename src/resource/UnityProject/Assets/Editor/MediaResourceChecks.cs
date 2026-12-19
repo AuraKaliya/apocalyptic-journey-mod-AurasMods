@@ -14,6 +14,36 @@ namespace Aura.Gui.Editor
         const BindingFlags Static=BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.Static;
         const string Media="Aura.Core.Presentation.Media.";
 
+        static void CheckSamplerPixels(Texture2D tile,Texture2D clamp)
+        {
+            Require(tile.graphicsFormat==clamp.graphicsFormat&&tile.mipmapCount==clamp.mipmapCount&&
+                tile.isReadable==clamp.isReadable,"matching sampler formats");
+            void VerifyPixels(Texture2D texture)=>Require(texture.GetPixel(0,0).r>.95f&&texture.GetPixel(3,3).b>.95f,"sampler pixels");
+            if(tile.isReadable)
+            {
+                VerifyPixels(tile);VerifyPixels(clamp);
+                Debug.Log("[CoreMedia] PASS readable sampler pixels");
+                return;
+            }
+            var previous=RenderTexture.active;
+            var buffer=RenderTexture.GetTemporary(4,4,0);
+            var result=new Texture2D(4,4,TextureFormat.RGBA32,false);
+            try
+            {
+                foreach(var image in new[]{tile,clamp})
+                {
+                    Graphics.Blit(image,buffer);RenderTexture.active=buffer;
+                    result.ReadPixels(new Rect(0,0,4,4),0,0);result.Apply();
+                    VerifyPixels(result);
+                }
+                Debug.Log("[CoreMedia] PASS GPU-only sampler pixels");
+            }
+            finally
+            {
+                RenderTexture.active=previous;RenderTexture.ReleaseTemporary(buffer);Object.DestroyImmediate(result);
+            }
+        }
+
         public static void Verify()
         {
             string[] args=Environment.GetCommandLineArgs();
@@ -25,6 +55,7 @@ namespace Aura.Gui.Editor
             Load("Aura.Foundation");
             Load("Aura.Core.Api");
             var core=Load("Aura.Core");
+            BattlePresentationChecks.Verify(core);
             var poolType=core.GetType(Media+"MediaResourcePool",true);
             var fileType=core.GetType(Media+"MediaFile",true);
             var texture=poolType.GetMethod("Texture",Instance,null,new[]{typeof(string),typeof(Func<byte[]>),typeof(TextureWrapMode),typeof(bool)},null);
@@ -37,7 +68,7 @@ namespace Aura.Gui.Editor
             AudioClip sound=null;
             try
             {
-                fixture.SetPixel(0,0,Color.red);
+                for(int i=0;i<4;i++)for(int j=0;j<4;j++)fixture.SetPixel(i,j,i<2?Color.red:Color.blue);
                 fixture.Apply();
                 var bytes=fixture.EncodeToPNG();
                 string digest;
@@ -62,6 +93,7 @@ namespace Aura.Gui.Editor
                 var thumbnail=Value<Sprite>(scaled);
                 Require(reads==1&&tile==Value<Texture2D>(other)&&pixel!=tile,"source sharing");
                 Require(tile.wrapMode==TextureWrapMode.Repeat&&pixel.wrapMode==TextureWrapMode.Clamp,"sampler isolation");
+                CheckSamplerPixels(tile,pixel);
                 Require(picture.texture==pixel&&thumbnail.texture==pixel&&picture!=thumbnail&&thumbnail.pixelsPerUnit==64,"sprite geometry");
                 Require(idleSprite!=walkSprite&&idleSprite.name=="Idle"&&walkSprite.name=="Walk"&&
                     idleSprite.texture==pixel&&walkSprite.texture==pixel,"independent replay frame names");

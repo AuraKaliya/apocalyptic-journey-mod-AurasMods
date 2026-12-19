@@ -59,7 +59,7 @@ public sealed class BundledGuiIcons : ICoreModule
         var media=session.GetService<IPresentationApi>();
         if(!media.IsSuccess)return Result<Unit>.Failure(media.Error);
         var appearance=media.Value.RegisterPresentation(new PresentationDefinition("Gui.RoomCheck","版本与资源检查",
-            PresentationSlot.GuiEntryIcon,"Core/RoomSync",session.Provider.Value+"/Gui.mod-sync",true));
+            PresentationSlot.GuiEntryIcon,"Core/RoomSync",session.Provider.Value+"/Gui.mod-sync",false));
         return appearance.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(appearance.Error);
     }
 

@@ -1,0 +1,1160 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1920" height="1080" viewBox="0 0 1920 1080" font-family="Noto Sans SC, Microsoft YaHei, sans-serif">
+<defs>
+<linearGradient id="Edge" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#ffefb4"/>
+<stop offset="0.25" stop-color="#987643"/>
+<stop offset="0.5" stop-color="#5e4930"/>
+<stop offset="0.75" stop-color="#d1b278"/>
+<stop offset="1" stop-color="#675032"/></linearGradient>
+<linearGradient id="Navy" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#151442"/>
+<stop offset="0.3333333333333333" stop-color="#090830"/>
+<stop offset="0.6666666666666666" stop-color="#070629"/>
+<stop offset="1" stop-color="#09082c"/></linearGradient>
+<linearGradient id="Tint" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#322853"/>
+<stop offset="1" stop-color="#1d193f"/></linearGradient>
+<linearGradient id="Gold" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#896846"/>
+<stop offset="0.5" stop-color="#654430"/>
+<stop offset="1" stop-color="#513121"/></linearGradient>
+<linearGradient id="Blue" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#37335c"/>
+<stop offset="1" stop-color="#1a173e"/></linearGradient>
+<linearGradient id="Shade" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#0d0b33"/>
+<stop offset="1" stop-color="#131238"/></linearGradient>
+<linearGradient id="Sea" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#a6f8dc"/>
+<stop offset="1" stop-color="#469e9d"/></linearGradient>
+<linearGradient id="Amber" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#ffe3a4"/>
+<stop offset="1" stop-color="#ce905a"/></linearGradient>
+<linearGradient id="Wine" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#a94455"/>
+<stop offset="1" stop-color="#601333"/></linearGradient>
+<linearGradient id="Spot" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#b4744c"/>
+<stop offset="0.5" stop-color="#614035"/>
+<stop offset="1" stop-color="#2b2143"/></linearGradient>
+<linearGradient id="Ribbon" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#423254"/>
+<stop offset="0.5" stop-color="#251c44"/>
+<stop offset="1" stop-color="#1b143a"/></linearGradient></defs>
+<defs>
+<linearGradient id="dmCoin" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#dbbb7c"/>
+<stop offset="0.5" stop-color="#fff6c1"/>
+<stop offset="1" stop-color="#ac7045"/></linearGradient>
+<linearGradient id="dmGlint" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#fff3bf"/>
+<stop offset="0.25" stop-color="#af8d56"/>
+<stop offset="0.5" stop-color="#694a32"/>
+<stop offset="0.75" stop-color="#d7ba87"/>
+<stop offset="1" stop-color="#826f48"/></linearGradient>
+<linearGradient id="dmHold" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#60432f"/>
+<stop offset="0.5" stop-color="#423037"/>
+<stop offset="1" stop-color="#37263b"/></linearGradient>
+<linearGradient id="dmWarm" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#916044"/>
+<stop offset="0.5" stop-color="#693a3c"/>
+<stop offset="1" stop-color="#331e33"/></linearGradient>
+<linearGradient id="dmTile" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#211e46"/>
+<stop offset="0.5" stop-color="#111033"/>
+<stop offset="1" stop-color="#0e0c32"/></linearGradient>
+<linearGradient id="dmHue" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#353361"/>
+<stop offset="1" stop-color="#1c1842"/></linearGradient>
+<linearGradient id="dmPaper" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#20183f"/>
+<stop offset="0.5" stop-color="#0b0b32"/>
+<stop offset="1" stop-color="#08072e"/></linearGradient>
+<linearGradient id="dmLip" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#3d2f51"/>
+<stop offset="1" stop-color="#2e2142"/></linearGradient>
+<linearGradient id="dmDanger" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#a74941"/>
+<stop offset="0.5" stop-color="#752535"/>
+<stop offset="1" stop-color="#52152c"/></linearGradient>
+<linearGradient id="dmMute" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#29243c"/>
+<stop offset="1" stop-color="#1c1830"/></linearGradient>
+<linearGradient id="dmSoft" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#161333"/>
+<stop offset="1" stop-color="#09082a"/></linearGradient>
+<linearGradient id="dmTeal" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#295064"/>
+<stop offset="1" stop-color="#16324b"/></linearGradient>
+<linearGradient id="dmGray" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#514963"/>
+<stop offset="1" stop-color="#342d4c"/></linearGradient></defs><title>Components</title>
+<defs>
+<clipPath id="PageClip">
+<rect width="1920" height="1080"/></clipPath>
+<g id="Components-Components">
+<g data-part="Frame">
+<rect x="0" y="0" width="1920" height="1080" fill="#070627"/>
+<rect x="10" y="10" width="1900" height="1060" fill="url(#dmPaper)"/>
+<g transform="translate(10 10) scale(1)">
+<g transform="translate(0 0) scale(2 2)">
+<path fill="#efd494" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1900 0) scale(-2 2)">
+<path fill="#efd494" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(0 1060) scale(2 -2)">
+<path fill="#efd494" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1900 1060) scale(-2 -2)">
+<path fill="#efd494" d="M0 0H12V3H3V12H0Z"/></g></g>
+<g data-art="Book" transform="translate(51 40.5) scale(2.5)">
+<path fill="#fffdeb" d="M17 0h4v1h-4zM16 1h3v1h-3zM14 2h2v1h-2zM3 3h8v1h-8zM13 3h2v1h-2zM13 4h1v1h-1zM12 5h1v1h-1zM11 6h1v1h-1zM11 7h1v1h-1zM10 8h1v1h-1zM9 9h1v1h-1zM8 10h1v1h-1zM2 15h11v1h-11z"/>
+<path fill="#e2d9ff" d="M19 1h2v1h-2zM16 2h4v1h-4zM15 3h1v1h-1zM17 3h2v1h-2zM14 4h4v1h-4zM13 5h2v1h-2zM16 5h1v1h-1zM12 6h2v1h-2zM15 6h1v1h-1zM12 7h1v1h-1zM11 8h1v1h-1zM10 9h1v1h-1zM9 10h1v1h-1zM2 16h3v1h-3z"/>
+<path fill="#e9c572" d="M2 2h11v1h-11zM1 3h1v1h-1zM11 3h1v1h-1zM1 4h1v1h-1zM3 4h1v1h-1zM11 4h1v1h-1zM1 5h1v1h-1zM1 6h1v1h-1zM1 7h1v1h-1zM1 8h1v1h-1zM1 9h1v1h-1zM6 9h1v1h-1zM1 10h1v1h-1zM6 10h1v1h-1zM15 10h1v1h-1zM1 11h1v1h-1zM7 11h2v1h-2zM13 11h1v1h-1zM15 11h1v1h-1zM1 12h1v1h-1zM6 12h2v1h-2zM13 12h1v1h-1zM15 12h1v1h-1zM1 13h1v1h-1zM3 13h10v1h-10zM14 13h2v1h-2zM1 14h1v1h-1zM13 14h3v1h-3zM1 15h1v1h-1zM14 15h2v1h-2zM13 16h2v1h-2zM2 17h4v1h-4zM10 17h4v1h-4z"/>
+<path fill="#9b8edd" d="M20 2h1v1h-1zM16 3h1v1h-1zM19 3h1v1h-1zM18 4h1v1h-1zM15 5h1v1h-1zM17 5h1v1h-1zM14 6h1v1h-1zM13 7h1v1h-1zM12 8h1v1h-1zM11 9h1v1h-1zM10 10h1v1h-1z"/>
+<path fill="#fff3b2" d="M2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM2 7h1v1h-1zM2 8h1v1h-1zM2 9h1v1h-1zM7 9h1v1h-1zM2 10h1v1h-1zM7 10h1v1h-1zM14 10h1v1h-1zM2 11h1v1h-1zM14 11h1v1h-1zM2 12h1v1h-1zM14 12h1v1h-1zM2 13h1v1h-1zM13 13h1v1h-1zM2 14h1v1h-1zM13 15h1v1h-1zM1 16h1v1h-1z"/>
+<path fill="#b47943" d="M4 4h1v1h-1zM10 4h1v1h-1zM3 5h1v1h-1zM10 5h1v1h-1zM3 6h1v1h-1zM3 7h1v1h-1zM3 8h1v1h-1zM3 9h1v1h-1zM3 10h1v1h-1zM3 11h1v1h-1zM3 12h1v1h-1zM3 14h1v1h-1z"/>
+<path fill="#e68e9c" d="M5 4h5v1h-5zM4 5h3v1h-3zM4 6h2v1h-2zM4 7h1v1h-1zM4 8h1v1h-1zM4 9h1v1h-1zM6 17h2v1h-2zM6 18h1v1h-1zM6 19h1v1h-1z"/>
+<path fill="#9d405f" d="M7 5h3v1h-3zM6 6h4v1h-4zM5 7h4v1h-4zM5 8h3v1h-3zM5 9h1v1h-1zM4 10h2v1h-2zM4 11h2v1h-2zM4 12h1v1h-1zM8 12h5v1h-5zM6 16h2v1h-2zM8 17h2v1h-2zM7 18h3v1h-3zM9 19h1v1h-1z"/>
+<path fill="#434075" d="M16 6h1v1h-1zM14 7h2v1h-2z"/>
+<path fill="#241839" d="M9 7h1v1h-1zM8 8h1v1h-1zM8 9h1v1h-1zM6 11h1v1h-1zM5 12h1v1h-1z"/>
+<path fill="#6a3b32" d="M4 14h9v1h-9zM15 16h1v1h-1zM14 17h1v1h-1z"/>
+<path fill="#ffcb91" d="M5 16h1v1h-1zM8 16h5v1h-5z"/></g>
+<text x="127" y="81" fill="#fff1b4" font-size="40" font-weight="500" text-anchor="start" data-limit="451">物品与交易</text>
+<text x="396" y="79" fill="#efd494" font-size="24" font-weight="500" text-anchor="start" data-limit="124">次元商店</text>
+<text x="1864" y="77" fill="#b4b5d2" font-size="25" font-weight="500" text-anchor="end" data-limit="222">组 件 图 鉴</text>
+<g transform="translate(52 115) scale(1)">
+<rect x="0" y="0" width="1816" height="1" fill="#796047"/>
+<rect x="0" y="1" width="1816" height="1" fill="#34253f"/>
+<rect x="20" y="-1" width="55" height="2" fill="#b9a274"/>
+<rect x="1742" y="-1" width="42" height="2" fill="#c6ad78"/>
+<path fill="#efd494" d="M4 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#efd494" d="M1812 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#af8759" d="M908 -6l6 6 -6 6 -6 -6z"/>
+<path fill="#06052b" d="M908 -4l4 4 -4 4 -4 -4z"/>
+<path fill="#fff1b4" d="M908 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M896 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M920 -2l2 2 -2 2 -2 -2z"/></g>
+</g>
+<g data-part="Inventory">
+<g transform="translate(55 168) scale(1)">
+<path fill="#efd494" d="M9 -8l8 8 -8 8 -8 -8z"/>
+<path fill="#06052b" d="M9 -5l5 5 -5 5 -5 -5z"/>
+<g transform="translate(9 0) scale(0.56)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<text x="29" y="9" fill="#fff1b4" font-size="25" font-weight="500" text-anchor="start" data-limit="255">装备与分类</text>
+<rect x="180" y="1" width="429" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="180" y="2" width="429" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M180 -1l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M609 -1l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(58 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#fff1b4" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#080419" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png" x="6" y="6" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-2 -2) scale(1.1 1.1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(70 -2) scale(-1.1 1.1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-2 70) scale(1.1 -1.1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(70 70) scale(-1.1 -1.1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<path fill="#06052b" d="M34 61l7 7 -7 7 -7 -7z"/>
+<path fill="#fff1b4" d="M34 63l5 5 -5 5 -5 -5z"/>
+</g>
+</g>
+<text x="92" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">选中</text>
+<g transform="translate(164 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#8e704d" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#080419" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/morning_shard.png" x="6" y="6" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-4 -4) scale(1 1)">
+<path fill="#fff8e2" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(72 -4) scale(-1 1)">
+<path fill="#fff8e2" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-4 72) scale(1 -1)">
+<path fill="#fff8e2" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(72 72) scale(-1 -1)">
+<path fill="#fff8e2" d="M0 0H12V3H3V12H0Z"/></g>
+</g>
+</g>
+<text x="198" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">焦点</text>
+<g transform="translate(270 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#fff1b4" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#080419" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/sun_bottle.png" x="6" y="6" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-2 -2) scale(1.1 1.1)">
+<path fill="#94e2cf" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(70 -2) scale(-1.1 1.1)">
+<path fill="#94e2cf" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-2 70) scale(1.1 -1.1)">
+<path fill="#94e2cf" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(70 70) scale(-1.1 -1.1)">
+<path fill="#94e2cf" d="M0 0H12V3H3V12H0Z"/></g>
+<path fill="#06052b" d="M34 61l7 7 -7 7 -7 -7z"/>
+<path fill="#94e2cf" d="M34 63l5 5 -5 5 -5 -5z"/>
+<g transform="translate(4 3) scale(1.3)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<g transform="translate(62 7) scale(0.88)">
+<path fill="#94e2cf" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+</g>
+</g>
+<text x="304" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">新获得</text>
+<g transform="translate(376 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#8e704d" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#080419" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/coronation_throne.png" x="6" y="6" width="56" height="56" preserveAspectRatio="xMidYMid meet"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#dbc289" d="M0 0H12V3H3V12H0Z"/></g>
+</g>
+</g>
+<text x="410" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">常态</text>
+<g transform="translate(482 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#58506a" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#10102c" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<path fill="#373353" d="M34 25l9 9 -9 9 -9 -9z"/>
+<path fill="#10102c" d="M34 27l7 7 -7 7 -7 -7z"/>
+<path fill="#554769" d="M34 31l3 3 -3 3 -3 -3z"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(3 3) scale(1)">
+<path fill="#24203e" d="M3 0H59v2h1v1h2V59h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<text x="34" y="45" fill="#efd494" font-size="34" font-weight="500" text-anchor="middle" data-limit="50">?</text>
+</g>
+</g>
+<text x="516" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">缺失</text>
+<g transform="translate(588 210) scale(1)">
+<g data-part="EquipmentSocket">
+<g transform="translate(0 0) scale(1)">
+<path fill="#58506a" d="M4 0H64v2h2v2h2V64h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#080721" d="M3 0H61v2h1v1h2V61h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="#10102c" d="M2 0H58v2h0v0h2V58h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<path fill="#373353" d="M34 25l9 9 -9 9 -9 -9z"/>
+<path fill="#10102c" d="M34 27l7 7 -7 7 -7 -7z"/>
+<path fill="#554769" d="M34 31l3 3 -3 3 -3 -3z"/>
+<g transform="translate(1 1) scale(0.6 0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 1) scale(-0.6 0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 67) scale(0.6 -0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(67 67) scale(-0.6 -0.6)">
+<path fill="#796a69" d="M0 0H12V3H3V12H0Z"/></g>
+</g>
+</g>
+<text x="622" y="310" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="middle" data-limit="94">空位</text>
+<g transform="translate(56 344) scale(1)">
+<g transform="translate(0 0) scale(1)">
+<path fill="#fff1b4" d="M5 0H180v2h3v3h2V44h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="url(#dmHold)" d="M4 0H177v2h2v2h2V41h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<text x="42" y="32" fill="#fff1b4" font-size="21" font-weight="500" text-anchor="start" data-limit="65">主牌组</text>
+<text x="143" y="32" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="end" data-limit="30">26</text>
+<rect x="6" y="3" width="173" height="1" fill="#e6ba76"/>
+<path fill="#fff1b4" d="M4 20l4 4 -4 4 -4 -4z"/>
+<path fill="#fff1b4" d="M181 20l4 4 -4 4 -4 -4z"/>
+<path fill="#fff1b4" d="M92.5 43l6 6 -6 6 -6 -6z"/>
+<path fill="#88613d" d="M92.5 45l3 3 -3 3 -3 -3z"/></g>
+<g transform="translate(249 344) scale(1)">
+<g transform="translate(0 0) scale(1)">
+<path fill="#756377" d="M5 0H189v2h3v3h2V44h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="url(#dmTile)" d="M4 0H186v2h2v2h2V41h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<text x="41" y="32" fill="#b4b5d2" font-size="21" font-weight="500" text-anchor="start" data-limit="65">备用牌</text>
+<text x="153" y="32" fill="#ffaf91" font-size="20" font-weight="500" text-anchor="end" data-limit="42">5/5</text></g>
+<g transform="translate(451 344) scale(1)">
+<g transform="translate(0 0) scale(1)">
+<path fill="#756377" d="M5 0H207v2h3v3h2V44h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="url(#dmTile)" d="M4 0H204v2h2v2h2V41h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<text x="50.5" y="32" fill="#b4b5d2" font-size="21" font-weight="500" text-anchor="start" data-limit="86">遗物仓库</text>
+<text x="161.5" y="32" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="18">7</text></g>
+<g transform="translate(55 456) scale(1)">
+<path fill="#efd494" d="M9 -8l8 8 -8 8 -8 -8z"/>
+<path fill="#06052b" d="M9 -5l5 5 -5 5 -5 -5z"/>
+<g transform="translate(9 0) scale(0.56)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<text x="29" y="9" fill="#fff1b4" font-size="25" font-weight="500" text-anchor="start" data-limit="255">物品条目</text>
+<rect x="155" y="1" width="454" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="155" y="2" width="454" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M155 -1l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M609 -1l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(56 497) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#554b6c" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTile)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#554b6c"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">0</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_origin_core.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="167">被燃尽的名字</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(132.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">40</text>
+</g>
+</g>
+<text x="61" y="597" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">普通卡牌</text>
+<g transform="translate(369 497) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#eadbb9" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmHue)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#eadbb9"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">1</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="167">日耀：引燃</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#d49e73" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#d49e73" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#d49e73" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">20</text>
+<g transform="translate(1 1) scale(0.82 0.82)">
+<path fill="#ffe5ad" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(292 1) scale(-0.82 0.82)">
+<path fill="#ffe5ad" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(1 69) scale(0.82 -0.82)">
+<path fill="#ffe5ad" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(292 69) scale(-0.82 -0.82)">
+<path fill="#ffe5ad" d="M0 0H12V3H3V12H0Z"/></g>
+</g>
+</g>
+<text x="374" y="597" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">悬停</text>
+<g transform="translate(56 628) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#fff1b4" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmHold)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#fff1b4"/>
+<rect x="290" y="3" width="3" height="64" fill="#fff1b4"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">0</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff1b4" font-size="22" font-weight="500" text-anchor="start" data-limit="167">日耀：回转</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(132.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<rect x="144" y="43" width="1" height="18" fill="#87738b"/>
+<g data-host="ench-双生" data-box="148 30 36 36">
+<g transform="translate(148 30) scale(1.2857142857142858)">
+<path fill="#7f6da9" d="M14 0l14 14 -14 14 -14 -14z"/>
+<path fill="#241644" d="M14 2l12 12 -12 12 -12 -12z"/>
+<path fill="#bf90ff" d="M14 6l8 8 -8 8 -8 -8z"/>
+<g transform="translate(14 14) scale(1.05)">
+<path fill="#fff8e2" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g></g></g>
+<text x="183" y="58" fill="#e2beff" font-size="16" font-weight="500" text-anchor="start" data-limit="36">双生</text>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">40</text>
+<g transform="translate(0 0) scale(1 1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(293 0) scale(-1 1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(0 70) scale(1 -1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(293 70) scale(-1 -1)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<rect x="10" y="1" width="273" height="1" fill="#fff1b4"/>
+<rect x="10" y="68" width="273" height="1" fill="#fff1b4"/>
+<path fill="#32243c" d="M2 28l7 7 -7 7 -7 -7z"/>
+<path fill="#fff1b4" d="M2 30l5 5 -5 5 -5 -5z"/>
+</g>
+</g>
+<text x="61" y="728" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">选中 · 双生</text>
+<g transform="translate(369 628) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#554b6c" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTile)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#554b6c"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">0</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="167">日耀：回转</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(132.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<rect x="144" y="43" width="1" height="18" fill="#87738b"/>
+<g data-host="ench-相片" data-box="148 30 36 36">
+<g transform="translate(148 30) scale(1.2857142857142858)">
+<path fill="#7f6da9" d="M14 0l14 14 -14 14 -14 -14z"/>
+<path fill="#241644" d="M14 2l12 12 -12 12 -12 -12z"/>
+<path fill="#bf90ff" d="M14 6l8 8 -8 8 -8 -8z"/>
+<g transform="translate(14 14) scale(1.05)">
+<path fill="#fff8e2" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g></g></g>
+<text x="183" y="58" fill="#e2beff" font-size="16" font-weight="500" text-anchor="start" data-limit="36">相片</text>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">40</text>
+<g transform="translate(-3 -3) scale(1.2 1.2)">
+<path fill="#fff7d3" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(296 -3) scale(-1.2 1.2)">
+<path fill="#fff7d3" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-3 73) scale(1.2 -1.2)">
+<path fill="#fff7d3" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(296 73) scale(-1.2 -1.2)">
+<path fill="#fff7d3" d="M0 0H12V3H3V12H0Z"/></g>
+</g>
+</g>
+<text x="374" y="728" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">焦点 · 相片</text>
+<g transform="translate(56 759) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#554b6c" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTile)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#554b6c"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">2</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="167">日耀：授冕</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(132.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(143.08 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<text x="162" y="58" fill="#b4b5d2" font-size="17" font-weight="500" text-anchor="start" data-limit="43">第2张</text>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">60</text>
+</g>
+</g>
+<text x="61" y="859" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">同名 · 序号</text>
+<g transform="translate(369 759) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#94e2cf" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTeal)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#94e2cf"/>
+<rect x="290" y="3" width="3" height="64" fill="#94e2cf"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">1</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/MoreDimension/bai_bian.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="167">百变</text>
+<g transform="translate(121 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(132.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(143.08 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#dfafff" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#dfafff" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#dfafff" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">60</text>
+<g transform="translate(284 9) scale(1.15)">
+<path fill="#94e2cf" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<g transform="translate(270 7) scale(0.6)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+</g>
+</g>
+<text x="374" y="859" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">刚刚购买</text>
+<g transform="translate(56 890) scale(1)">
+<g data-part="RelicRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#554b6c" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTile)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#554b6c"/>
+<rect x="11" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/morning_shard.png" x="12" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="81" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="202">晨辉碎片</text>
+<g transform="translate(86 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#d49e73" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#d49e73" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#d49e73" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g data-host="Gold" data-box="233 42 19 19">
+<g transform="translate(233 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="30">70</text>
+</g>
+</g>
+<text x="61" y="990" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">一阶遗物</text>
+<g transform="translate(369 890) scale(1)">
+<g data-part="RelicRow">
+<rect x="0" y="0" width="293" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#554b6c" d="M3 0H290v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmTile)" d="M2 0H289v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#a18a62"/>
+<rect x="290" y="3" width="3" height="64" fill="#554b6c"/>
+<rect x="11" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/blazing_crown_heart.png" x="12" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="81" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="202">炽冠圣心</text>
+<g transform="translate(86 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(97.04 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(108.08 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(119.12 52) scale(0.92)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g data-host="Gold" data-box="221 42 19 19">
+<g transform="translate(221 42) scale(0.95)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="280" y="59" fill="#efd494" font-size="20" font-weight="500" text-anchor="end" data-limit="44">280</text>
+</g>
+</g>
+<text x="374" y="990" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="start" data-limit="254">四阶遗物</text>
+</g>
+<g data-part="Inspect">
+<g transform="translate(726 168) scale(1)">
+<path fill="#efd494" d="M9 -8l8 8 -8 8 -8 -8z"/>
+<path fill="#06052b" d="M9 -5l5 5 -5 5 -5 -5z"/>
+<g transform="translate(9 0) scale(0.56)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<text x="29" y="9" fill="#fff1b4" font-size="25" font-weight="500" text-anchor="start" data-limit="255">物品预览</text>
+<rect x="155" y="1" width="457" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="155" y="2" width="457" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M155 -1l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M612 -1l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(725 214) scale(1)">
+<g data-part="InspectCard">
+<rect x="5" y="8" width="601" height="491" fill="#04021c" opacity="0.6"/>
+<g transform="translate(-2 0) scale(1)">
+<path fill="#040318" d="M7 0H598v2h5v5h2V489h-2v5h-5v2H7v-2h-5v-5H0V7h2V2h5z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="url(#Edge)" d="M6 0H595v2h4v4h2V485h-2v4h-4v2H6v-2h-4v-4H0V6h2V2h4z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#37243a" d="M5 0H592v2h3v3h2V482h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(3 3) scale(1)">
+<path fill="url(#Navy)" d="M5 0H590v2h3v3h2V480h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<rect x="10" y="3" width="581" height="1" fill="#574259"/>
+<rect x="13" y="486" width="575" height="1" fill="#392c47"/>
+<g transform="translate(4 4) scale(0.75 0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(597 4) scale(-0.75 0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(4 487) scale(0.75 -0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(597 487) scale(-0.75 -0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(599 2) scale(-1 1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(2 489) scale(1 -1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(599 489) scale(-1 -1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<rect x="241.5" y="488" width="118" height="1" fill="#fff2bc"/>
+<path fill="#957544" d="M300.5 484l5 5 -5 5 -5 -5z"/>
+<path fill="#fff2bc" d="M300.5 486l3 3 -3 3 -3 -3z"/>
+<path fill="#efd494" d="M25 29l6 6 -6 6 -6 -6z"/>
+<text x="42" y="44" fill="#fff1b4" font-size="23" font-weight="500" text-anchor="start" data-limit="304">主牌组</text>
+<g transform="translate(476 22) scale(1)">
+<g data-art="Pin" transform="translate(1 0.8666666666666671) scale(1.7333333333333334)">
+<path fill="#fff3b2" d="M8 0h2v1h-2zM7 1h3v1h-3zM7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM2 6h2v1h-2zM3 7h1v1h-1zM5 8h1v1h-1zM6 9h1v1h-1zM8 10h1v1h-1z"/>
+<path fill="#e9c572" d="M10 0h2v1h-2zM10 1h3v1h-3zM7 2h6v1h-6zM6 3h1v1h-1zM8 3h6v1h-6zM5 4h1v1h-1zM7 4h6v1h-6zM2 5h3v1h-3zM6 5h5v1h-5zM4 6h5v1h-5zM4 7h4v1h-4zM4 8h1v1h-1zM6 8h3v1h-3zM5 9h1v1h-1zM7 9h2v1h-2zM7 10h1v1h-1zM8 11h1v1h-1z"/>
+<path fill="#b47943" d="M13 2h1v1h-1zM14 3h1v1h-1zM13 4h1v1h-1zM12 5h2v1h-2zM9 6h1v1h-1zM8 7h1v1h-1zM9 9h1v1h-1zM9 10h1v1h-1z"/>
+<path fill="#6a3b32" d="M14 4h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1zM9 8h1v1h-1zM6 10h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1z"/>
+<path fill="#e2d9ff" d="M4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1zM1 12h1v1h-1z"/>
+<path fill="#9b8edd" d="M4 10h1v1h-1zM3 11h1v1h-1zM2 12h1v1h-1zM0 13h1v1h-1z"/></g>
+<text x="32" y="21" fill="#efd494" font-size="19" font-weight="500" text-anchor="start" data-limit="66">已锁定</text></g>
+<g transform="translate(21 65) scale(1)">
+<rect x="0" y="0" width="559" height="1" fill="#796047"/>
+<rect x="0" y="1" width="559" height="1" fill="#34253f"/>
+<rect x="20" y="-1" width="55" height="2" fill="#b9a274"/>
+<rect x="485" y="-1" width="42" height="2" fill="#c6ad78"/>
+<path fill="#efd494" d="M4 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#efd494" d="M555 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#af8759" d="M279.5 -6l6 6 -6 6 -6 -6z"/>
+<path fill="#06052b" d="M279.5 -4l4 4 -4 4 -4 -4z"/>
+<path fill="#fff1b4" d="M279.5 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M267.5 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M291.5 -2l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(24 86) scale(1.1255813953488372)">
+<g data-part="FullCard">
+<rect x="1" y="2" width="211" height="328" fill="#06052b"/>
+<image xlink:href="../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png" x="4" y="39" width="206" height="194" preserveAspectRatio="xMidYMid meet"/>
+<image xlink:href="../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
+<text x="21" y="30" fill="#fff1b4" font-size="24" font-weight="500" text-anchor="middle" data-limit="24">0</text>
+<text x="112" y="28" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="middle" data-limit="141">日耀：回转</text>
+<g transform="translate(6 41) scale(1)">
+<path fill="#0a0526" d="M3 0H31v2h1v1h2V18h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(16 51) scale(1.06)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(28.72 51) scale(1.06)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#ffdb81" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#ffdb81" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#ffdb81" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<text x="107" y="262" fill="#fff8e2" font-size="17" font-weight="500" text-anchor="middle" data-limit="199">获得1层日耀，</text>
+<text x="107" y="285" fill="#fff8e2" font-size="17" font-weight="500" text-anchor="middle" data-limit="199">然后抽1张牌。</text>
+<text x="107" y="311" fill="#ffdc64" font-size="18" font-weight="500" text-anchor="middle" data-limit="200">白曜</text>
+</g>
+</g>
+<text x="288" y="108" fill="#efd494" font-size="23" font-weight="500" text-anchor="start" data-limit="104">技能牌</text>
+<text x="577" y="108" fill="#b4b5d2" font-size="20" font-weight="500" text-anchor="end" data-limit="158">二阶    0 费</text>
+<rect x="288" y="127" width="289" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="288" y="128" width="289" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M288 125l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M577 125l2 2 -2 2 -2 -2z"/>
+<text x="288" y="158" fill="#fff1b4" font-size="21" font-weight="500" text-anchor="start" data-limit="250">日耀</text>
+<text x="288" y="187" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">每次行动时，获得等同于</text>
+<text x="288" y="214" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">日耀层数 5 倍的超凡。</text>
+<text x="288" y="261" fill="#fff1b4" font-size="21" font-weight="500" text-anchor="start" data-limit="250">白曜</text>
+<text x="288" y="290" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">没有圣冕显化时，打出后</text>
+<text x="288" y="317" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">获得等同本次费用的日耀。</text>
+<text x="288" y="344" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">已有圣冕显化时，触发一次</text>
+<text x="288" y="371" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">圣冕显化。</text>
+<rect x="288" y="386" width="289" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="288" y="387" width="289" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M288 384l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M577 384l2 2 -2 2 -2 -2z"/>
+<g data-host="ench-双生" data-box="283 390 42 42">
+<g transform="translate(283 390) scale(1.5)">
+<path fill="#7f6da9" d="M14 0l14 14 -14 14 -14 -14z"/>
+<path fill="#241644" d="M14 2l12 12 -12 12 -12 -12z"/>
+<path fill="#bf90ff" d="M14 6l8 8 -8 8 -8 -8z"/>
+<g transform="translate(14 14) scale(1.05)">
+<path fill="#fff8e2" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g></g></g>
+<text x="329" y="420" fill="#e2beff" font-size="21" font-weight="500" text-anchor="start" data-limit="238">永久附魔 · 双生</text>
+<text x="288" y="453" fill="#fff8e2" font-size="20" font-weight="500" text-anchor="start" data-limit="289">附着卡打出次数 +1。</text>
+</g>
+</g>
+<g transform="translate(737 741) scale(1)">
+<g transform="translate(0 0) scale(1)">
+<g data-part="InspectRelic">
+<rect x="5" y="8" width="574" height="295" fill="#04021c" opacity="0.6"/>
+<g transform="translate(-2 0) scale(1)">
+<path fill="#040318" d="M7 0H571v2h5v5h2V293h-2v5h-5v2H7v-2h-5v-5H0V7h2V2h5z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="url(#Edge)" d="M6 0H568v2h4v4h2V289h-2v4h-4v2H6v-2h-4v-4H0V6h2V2h4z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#37243a" d="M5 0H565v2h3v3h2V286h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(3 3) scale(1)">
+<path fill="url(#Navy)" d="M5 0H563v2h3v3h2V284h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<rect x="10" y="3" width="554" height="1" fill="#574259"/>
+<rect x="13" y="290" width="548" height="1" fill="#392c47"/>
+<g transform="translate(4 4) scale(0.75 0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(570 4) scale(-0.75 0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(4 291) scale(0.75 -0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(570 291) scale(-0.75 -0.75)">
+<path fill="#ad8a59" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(572 2) scale(-1 1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(2 293) scale(1 -1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<g transform="translate(572 293) scale(-1 -1)">
+<path fill="#bb955d" d="M0 0H39V1H19V3H12V5H8V8H5V12H3V19H1V38H0Z"/>
+<path fill="#fff2bc" d="M6 2l4 4 -4 4 -4 -4z"/>
+<path fill="#a46940" d="M6 4l2 2 -2 2 -2 -2z"/>
+<rect x="20" y="0" width="11" height="2" fill="#fff2bc"/></g>
+<rect x="228" y="292" width="118" height="1" fill="#fff2bc"/>
+<path fill="#957544" d="M287 288l5 5 -5 5 -5 -5z"/>
+<path fill="#fff2bc" d="M287 290l3 3 -3 3 -3 -3z"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Relic/Terrias/blazing_crown_heart.png" x="28" y="26" width="99" height="99" preserveAspectRatio="xMidYMid meet"/>
+<text x="154" y="64" fill="#fff1b4" font-size="28" font-weight="500" text-anchor="start" data-limit="259">炽冠圣心</text>
+<g transform="translate(452 34) scale(1)">
+<g data-art="Pin" transform="translate(1 0.8666666666666671) scale(1.7333333333333334)">
+<path fill="#fff3b2" d="M8 0h2v1h-2zM7 1h3v1h-3zM7 3h1v1h-1zM6 4h1v1h-1zM5 5h1v1h-1zM2 6h2v1h-2zM3 7h1v1h-1zM5 8h1v1h-1zM6 9h1v1h-1zM8 10h1v1h-1z"/>
+<path fill="#e9c572" d="M10 0h2v1h-2zM10 1h3v1h-3zM7 2h6v1h-6zM6 3h1v1h-1zM8 3h6v1h-6zM5 4h1v1h-1zM7 4h6v1h-6zM2 5h3v1h-3zM6 5h5v1h-5zM4 6h5v1h-5zM4 7h4v1h-4zM4 8h1v1h-1zM6 8h3v1h-3zM5 9h1v1h-1zM7 9h2v1h-2zM7 10h1v1h-1zM8 11h1v1h-1z"/>
+<path fill="#b47943" d="M13 2h1v1h-1zM14 3h1v1h-1zM13 4h1v1h-1zM12 5h2v1h-2zM9 6h1v1h-1zM8 7h1v1h-1zM9 9h1v1h-1zM9 10h1v1h-1z"/>
+<path fill="#6a3b32" d="M14 4h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM9 7h1v1h-1zM9 8h1v1h-1zM6 10h1v1h-1zM7 11h1v1h-1zM9 11h1v1h-1z"/>
+<path fill="#e2d9ff" d="M4 9h1v1h-1zM3 10h1v1h-1zM2 11h1v1h-1zM1 12h1v1h-1z"/>
+<path fill="#9b8edd" d="M4 10h1v1h-1zM3 11h1v1h-1zM2 12h1v1h-1zM0 13h1v1h-1z"/></g>
+<text x="32" y="21" fill="#efd494" font-size="19" font-weight="500" text-anchor="start" data-limit="66">已锁定</text></g>
+<g transform="translate(161 102) scale(1.25)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(176 102) scale(1.25)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(191 102) scale(1.25)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<g transform="translate(206 102) scale(1.25)">
+<path fill="#100d27" d="M-6 0L0 -9L6 0L0 9Z"/>
+<path fill="#8ae5fd" d="M0 -5l5 5 -5 5 -5 -5z"/>
+<path fill="#8ae5fd" d="M0 -7L5 0H0L-5 0Z"/>
+<path fill="#fff8e2" d="M0 -7V0H-5Z"/>
+<path fill="#8ae5fd" d="M0 7V0H5Z"/>
+<path fill="#9484a2" d="M0 7V0H-5Z"/></g>
+<text x="233" y="109" fill="#b4b5d2" font-size="21" font-weight="500" text-anchor="start" data-limit="308">四阶遗物    ·    遗物仓库</text>
+<g transform="translate(26 144) scale(1)">
+<rect x="0" y="0" width="522" height="1" fill="#796047"/>
+<rect x="0" y="1" width="522" height="1" fill="#34253f"/>
+<rect x="20" y="-1" width="55" height="2" fill="#b9a274"/>
+<rect x="448" y="-1" width="42" height="2" fill="#c6ad78"/>
+<path fill="#efd494" d="M4 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#efd494" d="M518 -3l3 3 -3 3 -3 -3z"/>
+<path fill="#af8759" d="M261 -6l6 6 -6 6 -6 -6z"/>
+<path fill="#06052b" d="M261 -4l4 4 -4 4 -4 -4z"/>
+<path fill="#fff1b4" d="M261 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M249 -2l2 2 -2 2 -2 -2z"/>
+<path fill="#efd494" d="M273 -2l2 2 -2 2 -2 -2z"/></g>
+<text x="31" y="184" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="490">战斗开始时，获得 8 层日耀、1 层圣冕显化，</text>
+<text x="31" y="220" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="490">并为场地铺上 2 层灼热天幕。</text>
+<rect x="26" y="242" width="522" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="26" y="243" width="522" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M26 240l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M548 240l2 2 -2 2 -2 -2z"/>
+<g data-host="Gold" data-box="30 255 22 22">
+<g transform="translate(30 255) scale(1.1)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="65" y="274" fill="#efd494" font-size="21" font-weight="500" text-anchor="start" data-limit="247">出售可得 280 金币</text>
+<text x="546" y="274" fill="#b4b5d2" font-size="19" font-weight="500" text-anchor="end" data-limit="251">存放于遗物仓库</text>
+</g>
+</g></g>
+</g>
+<g data-part="Transactions">
+<g transform="translate(1400 168) scale(1)">
+<path fill="#efd494" d="M9 -8l8 8 -8 8 -8 -8z"/>
+<path fill="#06052b" d="M9 -5l5 5 -5 5 -5 -5z"/>
+<g transform="translate(9 0) scale(0.56)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<text x="29" y="9" fill="#fff1b4" font-size="25" font-weight="500" text-anchor="start" data-limit="255">交易状态</text>
+<rect x="155" y="1" width="301" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="155" y="2" width="301" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M155 -1l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M456 -1l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(1413 226) scale(1.375)">
+<path fill="#7f8bdd" d="M2 0L18 9V24L2 15Z"/>
+<path fill="#d3e7ff" d="M2 0L18 9L12 11L6 5Z"/>
+<path fill="#c4f9ff" d="M6 5L12 11V18L5 14Z"/>
+<path fill="#9fc2ff" d="M12 11L18 9V24L12 18Z"/>
+<path fill="#fff" d="M1 0H5V4H7V7H4V13H2V8H0Z"/>
+<rect x="15" y="14" width="2" height="6" fill="#dffaff"/></g>
+<text x="1460" y="252" fill="#99d9ff" font-size="23" font-weight="500" text-anchor="start">真理</text>
+<text x="1520" y="252" fill="#fff8e2" font-size="24" font-weight="500" text-anchor="start">16557</text>
+<g data-host="Gold" data-box="1684 224 30 30">
+<g transform="translate(1684 224) scale(1.5)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="1726" y="252" fill="#efd494" font-size="23" font-weight="500" text-anchor="start">金币</text>
+<text x="1790" y="252" fill="#fff8e2" font-size="24" font-weight="500" text-anchor="start">150</text>
+<g transform="translate(1404 300) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="url(#dmGlint)" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmHue)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#bdbaf1" opacity="0.25"/>
+<text x="108" y="36.480000000000004" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="middle" data-limit="200">取消</text>
+<path fill="#fff1b4" d="M4 26l3 3 -3 3 -3 -3z"/>
+<path fill="#fff1b4" d="M212 26l3 3 -3 3 -3 -3z"/>
+<g transform="translate(-4 -4) scale(1.15 1.15)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(220 -4) scale(-1.15 1.15)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(-4 62) scale(1.15 -1.15)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g>
+<g transform="translate(220 62) scale(-1.15 -1.15)">
+<path fill="#fff1b4" d="M0 0H12V3H3V12H0Z"/></g></g>
+<text x="1656" y="338" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">初始焦点</text>
+<g transform="translate(1404 382) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="url(#dmGlint)" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmHue)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#bdbaf1" opacity="0.25"/>
+<text x="108" y="36.480000000000004" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="middle" data-limit="200">卸下</text></g>
+<text x="1656" y="420" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">保留原物</text>
+<g transform="translate(1404 464) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="#eda773" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmDanger)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#fff1b4" opacity="0.25"/>
+<text x="44.7" y="36.480000000000004" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="47">出售</text>
+<g data-host="Gold" data-box="101.7 18 23 23">
+<g transform="translate(101.7 18) scale(1.15)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="171.3" y="36.480000000000004" fill="#fff1b4" font-size="22" font-weight="500" text-anchor="end" data-limit="164">+40</text>
+<path fill="#fff1b4" d="M4 26l3 3 -3 3 -3 -3z"/>
+<path fill="#fff1b4" d="M212 26l3 3 -3 3 -3 -3z"/></g>
+<text x="1656" y="502" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">卡牌报价</text>
+<g transform="translate(1404 546) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="#eda773" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmDanger)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#fff1b4" opacity="0.25"/>
+<text x="37.989999999999995" y="36.480000000000004" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="47">出售</text>
+<g data-host="Gold" data-box="94.99 18 23 23">
+<g transform="translate(94.99 18) scale(1.15)">
+<path fill="#aa7640" d="M6 0H15V2H18V4H20V16H17V19H5V17H2V15H0V4H3V2H6Z"/>
+<path fill="#fff1b4" d="M6 0H14V2H18V5H20V13H17V16H14V18H6V16H3V14H1V5H4V2H6Z"/>
+<rect x="5" y="4" width="11" height="11" fill="#c79353"/>
+<rect x="7" y="5" width="8" height="9" fill="#edc682"/>
+<rect x="6" y="3" width="6" height="2" fill="white"/></g></g>
+<text x="178.01" y="36.480000000000004" fill="#fff1b4" font-size="22" font-weight="500" text-anchor="end" data-limit="164">+210</text>
+<path fill="#fff1b4" d="M4 26l3 3 -3 3 -3 -3z"/>
+<path fill="#fff1b4" d="M212 26l3 3 -3 3 -3 -3z"/></g>
+<text x="1656" y="584" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">遗物报价</text>
+<g transform="translate(1404 628) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="#5e5867" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmMute)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#bdbaf1" opacity="0.05"/>
+<text x="108" y="36.480000000000004" fill="#b6b2c2" font-size="22" font-weight="500" text-anchor="middle" data-limit="200">不可出售</text></g>
+<text x="1656" y="666" fill="#b4b5d2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">主牌组已达下限</text>
+<g transform="translate(1404 710) scale(1)">
+<g transform="translate(0 2) scale(1)">
+<path fill="#03021e" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(0 0) scale(1)">
+<path fill="#5e5867" d="M5 0H211v2h3v3h2V53h-2v3h-3v2H5v-2h-3v-3H0V5h2V2h3z"/></g>
+<g transform="translate(2 2) scale(1)">
+<path fill="#08051a" d="M4 0H208v2h2v2h2V50h-2v2h-2v2H4v-2h-2v-2H0V4h2V2h2z"/></g>
+<g transform="translate(4 4) scale(1)">
+<path fill="url(#dmMute)" d="M3 0H205v2h1v1h2V47h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<rect x="7" y="4" width="202" height="2" fill="#bdbaf1" opacity="0.05"/>
+<text x="108" y="36.480000000000004" fill="#b6b2c2" font-size="22" font-weight="500" text-anchor="middle" data-limit="200">结算中</text></g>
+<text x="1656" y="748" fill="#b4b5d2" font-size="21" font-weight="500" text-anchor="start" data-limit="196">等待房主确认</text>
+<g transform="translate(1400 845) scale(1)">
+<path fill="#efd494" d="M9 -8l8 8 -8 8 -8 -8z"/>
+<path fill="#06052b" d="M9 -5l5 5 -5 5 -5 -5z"/>
+<g transform="translate(9 0) scale(0.56)">
+<path fill="#fff1b4" d="M-1 -9H1V-4H2V-2H4V-1H8V1H4V2H2V4H1V9H-1V4H-2V2H-4V1H-8V-1H-4V-2H-2V-4H-1Z"/></g>
+<text x="29" y="9" fill="#fff1b4" font-size="25" font-weight="500" text-anchor="start" data-limit="255">受限与缺失</text>
+<rect x="180" y="1" width="276" height="1" fill="#95784d" opacity="0.75"/>
+<rect x="180" y="2" width="276" height="1" fill="#050422"/>
+<path fill="#d0ae7c" d="M180 -1l2 2 -2 2 -2 -2z"/>
+<path fill="#d0ae7c" d="M456 -1l2 2 -2 2 -2 -2z"/></g>
+<g transform="translate(1404 884) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="449" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#786879" d="M3 0H446v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmMute)" d="M2 0H445v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#665568"/>
+<rect x="446" y="3" width="3" height="64" fill="#786879"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">0</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<image xlink:href="../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png" x="47" y="6" width="58" height="58" preserveAspectRatio="xMidYMid meet"/>
+<text x="116" y="29" fill="#fff8e2" font-size="22" font-weight="500" text-anchor="start" data-limit="323">日耀：回转</text>
+<text x="116" y="57" fill="#ffaf91" font-size="18" font-weight="500" text-anchor="start" data-limit="324">永恒牌无法出售</text>
+</g>
+</g>
+<g transform="translate(1404 966) scale(1)">
+<g data-part="CardRow">
+<rect x="0" y="0" width="449" height="70" fill="#06052b"/>
+<g transform="translate(0 0) scale(1)">
+<path fill="#786879" d="M3 0H446v2h1v1h2V67h-2v1h-1v2H3v-2h-1v-1H0V3h2V2h1z"/></g>
+<g transform="translate(1 1) scale(1)">
+<path fill="url(#dmMute)" d="M2 0H445v2h0v0h2V66h-2v0h-0v2H2v-2h-0v-0H0V2h2V2h0z"/></g>
+<rect x="0" y="3" width="3" height="64" fill="#665568"/>
+<rect x="446" y="3" width="3" height="64" fill="#786879"/>
+<rect x="6" y="6" width="38" height="58" fill="#080727"/>
+<rect x="43" y="7" width="1" height="56" fill="#6c5d56"/>
+<text x="25" y="45" fill="#fff1b4" font-size="27" font-weight="500" text-anchor="middle" data-limit="34">–</text>
+<rect x="46" y="5" width="60" height="60" fill="#06052b"/>
+<text x="76" y="46" fill="#b4b5d2" font-size="36" font-weight="500" text-anchor="middle" data-limit="54">?</text>
+<text x="116" y="29" fill="#b4b5d2" font-size="22" font-weight="500" text-anchor="start" data-limit="323">物品暂不可用</text>
+<text x="116" y="57" fill="#ffaf91" font-size="18" font-weight="500" text-anchor="start" data-limit="324">来源缺失</text>
+</g>
+</g>
+</g>
+</g>
+</defs>
+<view id="Components" viewBox="0 0 1920 1080"/>
+<g id="Page-Components" transform="translate(0 0)" clip-path="url(#PageClip)">
+<title>物品与交易 · 组件图鉴</title>
+<use xlink:href="#Components-Components"/>
+</g>
+</svg>

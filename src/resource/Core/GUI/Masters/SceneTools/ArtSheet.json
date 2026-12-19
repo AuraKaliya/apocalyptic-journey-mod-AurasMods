@@ -1,0 +1,641 @@
+{
+  "family": "SceneTools",
+  "owner": "Core",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "units": "左上原点。anchor 为入口中心与热区边长，area 为小窗左上角和宽高。坐标仅描述样张。",
+  "font": "Noto Sans SC / Microsoft YaHei",
+  "resources": [
+    {
+      "source": "../../Floating/toolbox.png",
+      "sha256": "17dc171885a4a17843fa01a44dd272bc5412709fd14ff58378e183aecb69fd53"
+    },
+    {
+      "source": "../../../../Terrias/Resources/Characters/Wuna/Avatar.png",
+      "sha256": "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b"
+    },
+    {
+      "source": "../../Floating/claim.png",
+      "sha256": "c79506a4880b9298b4598e303848405b98f091a7336ebf13ef7d4891769e6888"
+    }
+  ],
+  "artwork": [
+    {
+      "id": "Cape",
+      "title": "名字下方的披肩",
+      "section": "换装",
+      "source": "Cape.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": null,
+      "focus": "乌娜的名字下方只放一枚金色披肩。保留左侧三项原生分类。",
+      "sha256": "e5b000d00f790bd0834cc83ae56a32faad11f2c959705395fbf107b774ca6756"
+    },
+    {
+      "id": "CapeHint",
+      "title": "指向披肩",
+      "section": "换装",
+      "source": "CapeHint.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": null,
+      "focus": "指针或手柄指向时提亮边框并显示用途。",
+      "sha256": "09a6f9b63f86a9b5a6877eccf16b1c9f37d8033a4a0bd165329804e2df292e62"
+    },
+    {
+      "id": "Active",
+      "title": "打开换装小窗",
+      "section": "换装",
+      "source": "Active.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": [
+        223,
+        230,
+        370,
+        300
+      ],
+      "focus": "当前使用原装，尚未产生改动。",
+      "sha256": "b96f489d4633b9f9db67cbcae63a688de0d94fa36feebdc1cc8608297a5afcd5"
+    },
+    {
+      "id": "TryOn",
+      "title": "试穿夏日清凉",
+      "section": "换装",
+      "source": "TryOn.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": [
+        223,
+        230,
+        370,
+        300
+      ],
+      "focus": "观察原立绘和左下角角色。试穿只预览，应用后保存。",
+      "sha256": "7d4191d65603adb8966e6e0769217d7afe329f0b5f0e90ef032e41936305d7f1"
+    },
+    {
+      "id": "Worn",
+      "title": "已应用",
+      "section": "换装",
+      "source": "Worn.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": null,
+      "focus": "应用后收起小窗，用右下角金星标记当前外观。",
+      "sha256": "90b827eae34d8870d9d1f1c310582e7cb107edb18bde34d2773d9fce1073369a"
+    },
+    {
+      "id": "OriginalPick",
+      "title": "选定原版",
+      "section": "换装",
+      "source": "OriginalPick.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": [
+        223,
+        230,
+        370,
+        300
+      ],
+      "focus": "明确选用原版，仍需应用才生效。",
+      "sha256": "e1e655bf9dd4c8fdf690dc027225c799bbf0f34dc62585ca860d3c8ef6679555"
+    },
+    {
+      "id": "Default",
+      "title": "恢复默认",
+      "section": "换装",
+      "source": "Default.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        223,
+        60
+      ],
+      "area": [
+        223,
+        230,
+        370,
+        300
+      ],
+      "focus": "预览本例中继承的原装。恢复默认清除个人指定，与选定原版分别处理。",
+      "sha256": "28a61de63fe81b65ac9a8623c3d86afa257e6f0ba30986cd6ec895f83f231c00"
+    },
+    {
+      "id": "LongName",
+      "title": "长名 · 阿米莉娅",
+      "section": "换装",
+      "source": "LongName.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        343,
+        60
+      ],
+      "area": null,
+      "focus": "沿竖排名字下移，保留技能列、切换箭头和下方选角区。",
+      "sha256": "734ebdfbaa590327157b0bb13db5d9760d80d41f5996d1b799c546f8f5a1646f"
+    },
+    {
+      "id": "Latin",
+      "title": "拉丁竖排 · AMELIA",
+      "section": "换装",
+      "source": "Latin.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1226,
+        510,
+        60
+      ],
+      "area": null,
+      "focus": "按拉丁大写文字的实际下沿下移。在本例中仍有空间放在末字下方。",
+      "sha256": "0c12a3369443711825a6e1034108a1a380853890bf8a3500357dd56750ea8673"
+    },
+    {
+      "id": "SideCape",
+      "title": "超长名字 · 侧移",
+      "section": "换装",
+      "source": "SideCape.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1151,
+        591,
+        60
+      ],
+      "focus": "假定当前形态有可选外观。末字下方接近头像栏，入口向名字外侧让位。",
+      "sha256": "4013fb0583afc6fde1683978d426043a4b876fd0b523547ede80c3b98d609617"
+    },
+    {
+      "id": "Lobby",
+      "title": "备战 · 收起",
+      "section": "备战",
+      "source": "Lobby.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": null,
+      "rail": [],
+      "focus": "右上返回键下方收纳全部工具，启程与表情保留原位。",
+      "sha256": "7a3bcf8b2143f290cba00e89eb5619df3b0210a1e5f6617a98b0e606421a2357"
+    },
+    {
+      "id": "LobbyRail",
+      "title": "备战 · 展开",
+      "section": "备战",
+      "source": "LobbyRail.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": null,
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "focus": "从箱子往内分别为一致性检查、大厅状态、历史 DPT 和历史冒险历程。",
+      "sha256": "e7cee35672ec15cfd4a7fa202d13289c2a497d6937116741c2db5c338845423d"
+    },
+    {
+      "id": "RoomCheck",
+      "title": "MOD 一致性检查",
+      "section": "备战",
+      "source": "RoomCheck.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        770,
+        22,
+        568,
+        421
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Check",
+      "focus": "成员差异和准备状态分开。点成员查看依据，主动进入完整管理。",
+      "sha256": "87ff4faa5bf856b84c9b07cdf51b2fe9ce796c1e74a49813c835232cc55df13d"
+    },
+    {
+      "id": "RoomDetail",
+      "title": "差异明细",
+      "section": "备战",
+      "source": "RoomDetail.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        770,
+        22,
+        568,
+        427
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Check",
+      "focus": "同一位置展开房主与成员的版本、资源差异，不自动执行安装。",
+      "sha256": "1294e6611a33225eb4d71f961e4ec79eaf029eba2d84a5d37d1bf314c8086a95"
+    },
+    {
+      "id": "RoomWait",
+      "title": "等待上报",
+      "section": "备战",
+      "source": "RoomWait.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        770,
+        22,
+        568,
+        421
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Check",
+      "focus": "成员清单还没有到齐时保留等待状态。",
+      "sha256": "d7d5357b703c310f7b00361ea0b036057760613f61937fb82b112a0bf35dc7d1"
+    },
+    {
+      "id": "RoomMatch",
+      "title": "检查一致",
+      "section": "备战",
+      "source": "RoomMatch.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        770,
+        22,
+        568,
+        421
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Check",
+      "focus": "房间清单完整，完成比对后显示结果。",
+      "sha256": "fa146b05abae57bbd0b7449a07cfe86a77d7498aad714cb38583b207172663b6"
+    },
+    {
+      "id": "LocalCheck",
+      "title": "本机检查",
+      "section": "备战",
+      "source": "LocalCheck.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        904,
+        22,
+        434,
+        350
+      ],
+      "rail": [
+        "Check",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Check",
+      "focus": "单人备战仅显示本机能够核对的内容。",
+      "sha256": "92751c60809cba7c6804ebc5e4b6ede0a0e75068a4db3060460bee4b08a3d0d4"
+    },
+    {
+      "id": "Map",
+      "title": "地图 · 收起",
+      "section": "冒险",
+      "source": "Map.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": null,
+      "rail": [],
+      "focus": "原有紫色箱子继续靠右，待处理事项以小角标提示。",
+      "sha256": "9d0f3b04e33ab3fef22cfb9e7814ad49e54fbfbfd5ef043e417c0a9ce07f7276"
+    },
+    {
+      "id": "MapRail",
+      "title": "地图 · 展开",
+      "section": "冒险",
+      "source": "MapRail.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": null,
+      "rail": [
+        "Dpt",
+        "Book",
+        "Gift",
+        "Cat"
+      ],
+      "focus": "本局统计和历程常驻，领取与本局使魔按当前资格出现。",
+      "sha256": "d7a7f7b778971d585e4bfa36b5319735248de36b3b81c247f89c881a5a58c045"
+    },
+    {
+      "id": "Claim",
+      "title": "继续领取",
+      "section": "冒险",
+      "source": "Claim.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        990,
+        214,
+        420,
+        249
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Gift",
+        "Cat"
+      ],
+      "active": "Gift",
+      "focus": "仅展示入口和当前状态。继续选择交回原生祝福窗口。",
+      "sha256": "78683a9adc9181d89c782ed853984b63376971a61d435884953d00afc8b547cb"
+    },
+    {
+      "id": "ShopRail",
+      "title": "冒险 · 商店浏览",
+      "section": "冒险",
+      "source": "ShopRail.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        85,
+        942,
+        70
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "focus": "沿用你的商店测试图，只排左侧停靠的工具栏。保留两项记录入口，暂停领取和使魔操作。",
+      "sha256": "3a9b561bd6e3f4bf927ad9ab785cf65431f65f054c22c3366ca431bc128885bb"
+    },
+    {
+      "id": "Battle",
+      "title": "战斗 · 收起",
+      "section": "战斗",
+      "source": "Battle.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": null,
+      "rail": [],
+      "focus": "工具箱在结束回合上方，保留手牌、重开与结束回合的位置。",
+      "sha256": "9aca76196236bc2402ff00eb4183823cbcb5aaa27789853acbcae52c3a167c66"
+    },
+    {
+      "id": "BattleRail",
+      "title": "战斗 · 展开",
+      "section": "战斗",
+      "source": "BattleRail.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": null,
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "focus": "两项战斗工具向左打开，指向时显示名称。",
+      "sha256": "394a440b74a39e8a8866fdd2b9b17b88bb04543b223d1bd0e564b65e3b1d7ad4"
+    },
+    {
+      "id": "Forced",
+      "title": "强制选择时避让",
+      "section": "战斗",
+      "source": "Forced.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": null,
+      "area": null,
+      "rail": [],
+      "focus": "仅展示本轮附加界面的退让状态。强制操作结束后再恢复原先固定的窗口。",
+      "sha256": "fd63ff946b8604ff744f39665ab087dbbae4eb746be2407ffc21907f22a3ca64"
+    },
+    {
+      "id": "Palette",
+      "title": "细看图标与控件",
+      "section": "尺寸与对照",
+      "source": "Palette.svg",
+      "size": [
+        1600,
+        860
+      ],
+      "focus": "右下角的小星标表示已经换装。指向时提亮，手柄焦点增加外侧四角。",
+      "sha256": "e8739653be63f1d1090005ae77569e533a0744a2cbe9cf90069ff7e751de36bb"
+    },
+    {
+      "id": "Marked",
+      "title": "战斗定位 · 实机标记",
+      "section": "尺寸与对照",
+      "source": "Marked.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": null,
+      "rail": [],
+      "focus": "保留图 6 的红框，核对按钮和回合操作的间距。",
+      "sha256": "a0fe32b2d604dab152cdeced7b56a1465183fd6ef2d782732e49d5bf2cf3b7aa"
+    },
+    {
+      "id": "Narrow",
+      "title": "4∶3 · 长名",
+      "section": "尺寸与对照",
+      "source": "Narrow.svg",
+      "size": [
+        1662.7688,
+        1247.0766
+      ],
+      "anchor": [
+        1061.7471608333333,
+        597.5575375000001,
+        51.961525
+      ],
+      "area": null,
+      "focus": "等比保留游戏可见范围，额外空间以留边示意。当前为比例排样，实际字形和窗口缩放待接入确认。",
+      "sha256": "e13975ed78812da9714a6de90f496faf3d884be1d2ce2de45f70365f59063b5b"
+    },
+    {
+      "id": "Wide",
+      "title": "21∶9 · 试穿",
+      "section": "尺寸与对照",
+      "source": "Wide.svg",
+      "size": [
+        2199.6363,
+        942.7013
+      ],
+      "anchor": [
+        1332.0019887037038,
+        194.6503610185185,
+        52.37229444444444
+      ],
+      "area": [
+        456.5117999074075,
+        200.76046203703703,
+        370,
+        300
+      ],
+      "focus": "等比保留游戏可见范围，额外空间以留边示意。当前为比例排样，实际字形和窗口缩放待接入确认。",
+      "sha256": "db1c0ff12d058a8ad56d4bfd45f5a859c6e608c5a92a340617725e4243e09617"
+    }
+  ]
+}

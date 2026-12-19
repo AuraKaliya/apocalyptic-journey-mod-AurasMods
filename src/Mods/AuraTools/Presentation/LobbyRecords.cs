@@ -14,7 +14,7 @@ namespace AuraTools.Presentation;
 internal sealed partial class RecordsPanel
 {
     private const int LobbyPageSize=5;
-    private const string MapNoRecordNotice="本局未开启记录；可查看已有历史记录。";
+    private const string MapNoRecordNotice="本局暂无可读取的记录。";
     private ViewRegistration lobbyPanel=null!,mapPanel=null!;
     private GuiRegistration mapDpt=null!,mapJourney=null!;
     private GuiRegistration dptTool=null!,journeyTool=null!;
@@ -38,35 +38,33 @@ internal sealed partial class RecordsPanel
     {
         floating=(IGuiFloatingApi)gui;
         var detail=views.RegisterView(new ViewDefinition("LobbyRecordDetail","1",ScopeKind.Lobby,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
-            LobbyRender,(ctx,action)=>{
+            SceneReader,(ctx,action)=>{
                 if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer)||!lobbyActions.TryGetValue(action.Key,out var work))
                     return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"记录小窗已改变。");
                 work();return views.Refresh(lobbyPanel);
             });
         if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);lobbyPanel=detail.Value;handles.Add(lobbyPanel);
-        var dpt=gui.Register(new GuiEntry("LobbyDpt","DPT 记录",10,"AuraTools/Gui.damage-statistics","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,false),_=>scopes.HasLocalPlayer);
+        var dpt=gui.Register(new GuiEntry("LobbyDpt","DPT 记录",10,"Dpt","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,false),_=>scopes.HasLocalPlayer);
         if(!dpt.IsSuccess)return Result<Unit>.Failure(dpt.Error);dptTool=dpt.Value;
-        var journey=gui.Register(new GuiEntry("LobbyJourney","冒险历程",20,"AuraTools/Gui.adventure-archive","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,true),_=>scopes.HasLocalPlayer);
+        var journey=gui.Register(new GuiEntry("LobbyJourney","冒险历程",20,"Book","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,true),_=>scopes.HasLocalPlayer);
         if(!journey.IsSuccess)return Result<Unit>.Failure(journey.Error);journeyTool=journey.Value;
         return Result<Unit>.Success(Unit.Value);
     }
-    // Only one floating detail can be active. Both hosts reuse the reader, never a historical
-    // selection. Opening a map detail resolves the running record for this player; when recording
-    // is off it falls back to the readable history list with a notice.
+    // Map browsing and battle readers can only read the current player's records.
     private Result<Unit> RegisterMapRecords(IGuiApi gui)
     {
         var detail=views.RegisterView(new ViewDefinition("MapRecordDetail","1",ScopeKind.Adventure,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
-            LobbyRender,(ctx,action)=>{
+            SceneReader,(ctx,action)=>{
                 if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer)||!lobbyActions.TryGetValue(action.Key,out var work))
                     return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本局记录已改变。");
                 work();return views.Refresh(mapPanel);
             });
         if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);
         mapPanel=detail.Value;handles.Add(mapPanel);
-        var dpt=gui.Register(new GuiMapTool("MapDpt","本局 DPT",10,"AuraTools/Gui.damage-statistics","MapRecordDetail",LeaveLobbyRecords).WithWideDetail(),
+        var dpt=gui.Register(new GuiMapTool("MapDpt","本局 DPT",10,"Dpt","MapRecordDetail",LeaveLobbyRecords).WithBrowsing(),
             c=>OpenMapRecords(c.Scope,false),c=>scopes.HasLocalPlayer);
         if(!dpt.IsSuccess)return Result<Unit>.Failure(dpt.Error);mapDpt=dpt.Value;
-        var journey=gui.Register(new GuiMapTool("MapJourney","本局冒险历程",20,"AuraTools/Gui.adventure-archive","MapRecordDetail",LeaveLobbyRecords).WithWideDetail(),
+        var journey=gui.Register(new GuiMapTool("MapJourney","本局冒险历程",20,"Book","MapRecordDetail",LeaveLobbyRecords).WithBrowsing(),
             c=>OpenMapRecords(c.Scope,true),_=>scopes.HasLocalPlayer);
         if(!journey.IsSuccess)return Result<Unit>.Failure(journey.Error);mapJourney=journey.Value;
         return Result<Unit>.Success(Unit.Value);
@@ -75,10 +73,7 @@ internal sealed partial class RecordsPanel
     {
         if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请先载入本人档案。");
         LeaveLobbyRecords();room=scope;lobbyPlayer=scopes.LocalPlayer;journeyView=journey;
-        var current=records.ReadCurrentRecord(scope,scopes.LocalPlayer);
-        if(current.IsSuccess){run=current.Value;viewingCurrent=true;mapHasCurrent=true;}
-        else{run=null;viewingCurrent=false;mapHasCurrent=false;lobbyNotice=MapNoRecordNotice;ReloadLibrary();}
-        return views.Refresh(mapPanel);
+        return StartLive(scope);
     }
     private Result<Unit> OpenLobbyRecords(ScopeRef scope,bool journey)
     {
@@ -88,11 +83,13 @@ internal sealed partial class RecordsPanel
     }
     private void LeaveLobbyRecords()
     {
+        activity?.Dispose();activity=null;
+        history=extended=pinned=liveDirty=false;range="";focusEvent=null;roundKey="";notice="";memberPage=0;
         interactionKey=null;interactions=Array.Empty<RecordObservation>();
         room=null;lobbyPlayer=null;lobbyNotice="";libraryError="";run=null;viewingCurrent=false;mapHasCurrent=false;lobbyBars=false;
         lobbyBattle=member="";journalTab="概览";listPage=detailPage=interactionPage=0;
         library=Array.Empty<RecordInfo>();viewedRun="";lobbyNames.Clear();lobbyActions.Clear();summaries.Clear();damageByRun.Clear();
-        if(lobbyPanel!=null)views.Refresh(lobbyPanel);if(mapPanel!=null)views.Refresh(mapPanel);
+        if(lobbyPanel!=null)views.Refresh(lobbyPanel);if(mapPanel!=null)views.Refresh(mapPanel);if(battlePanel!=null)views.Refresh(battlePanel);
     }
     private Result<AdventureRunSummary> RunSummary(string recordId)
     {
@@ -119,8 +116,8 @@ internal sealed partial class RecordsPanel
     {
         interactionKey=null;interactions=Array.Empty<RecordObservation>();summaries.Clear();damageByRun.Clear();
         var current=records.ReadCurrentRecord(scope,scopes.LocalPlayer);
-        if(current.IsSuccess){run=current.Value;viewingCurrent=true;mapHasCurrent=true;lobbyNotice="";return;}
-        run=null;viewingCurrent=false;mapHasCurrent=false;lobbyBattle="";member="";detailPage=0;interactionPage=0;lobbyNotice=MapNoRecordNotice;ReloadLibrary();
+        if(current.IsSuccess){if(run?.Id!=current.Value.Id){member="";focusEvent=null;roundKey="";lobbyBattle="";}run=current.Value;viewingCurrent=true;mapHasCurrent=true;lobbyNotice="";return;}
+        run=null;viewingCurrent=false;mapHasCurrent=false;lobbyBattle="";member="";detailPage=0;interactionPage=0;lobbyNotice=MapNoRecordNotice;focusEvent=null;pinned=false;
     }
     // Refresh never creates or resolves a record: only the current run is re-read with
     // ReadCurrentRecord; historical views re-read their own document and the list only.

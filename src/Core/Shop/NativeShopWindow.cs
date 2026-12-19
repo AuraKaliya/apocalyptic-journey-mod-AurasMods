@@ -210,7 +210,7 @@ namespace Aura.Core.Shop
             var result=(List<Tuple<List<DataConfig>,List<DataConfig>>>)method.Invoke(generator,null);
             return result.Select((bundle,index)=>{
                 var assets=bundle.Item1.Concat(bundle.Item2).ToArray();
-                return new ShopBundle{Id="option/"+index,Title=string.Join(" + ",assets.Select(DataTitle)),
+                return new ShopBundle{Id="option/"+index,IllustratedCount=bundle.Item1.Count,Title=string.Join(" + ",assets.Select(DataTitle)),
                     Assets=assets.Select(a=>new ShopAsset{Definition=a.data["Id"],Instance=a.InstanceID,
                         Variables=new SortedDictionary<string,string>(a.Vars,StringComparer.Ordinal)}).ToArray()};
             }).Where(o=>o.Assets.Length>0).ToArray();

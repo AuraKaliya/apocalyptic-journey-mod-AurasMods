@@ -61,12 +61,12 @@ namespace Aura.Gui.Editor
             {
                 var trim=Box(content,"GalleryNavigation",0,475,1736,64);
                 TextAt(Box(trim,"Heading",-726,0,284,64),"组件图鉴",34,TextAnchor.MiddleLeft).fontStyle=FontStyle.Bold;
-                float left=-620;
+                float left=-650;
                 for(int i=0;i<Chapters.Length;i++)
                 {
                     int n=i;
                     var r=Action(trim,"Page"+i,Chapters[i],()=>Choose(n),n==page);
-                    float width=Chapters[i].Length*19+20;
+                    float width=Chapters[i].Length*19+10;
                     r.sizeDelta=new Vector2(width,52);r.anchoredPosition=new Vector2(left+width/2,0);
                     foreach(var label in r.GetComponentsInChildren<Text>())label.fontSize=19;
                     left+=width+5;
@@ -74,7 +74,17 @@ namespace Aura.Gui.Editor
                 var jump=Action(trim,"Settings","查看设置  ›",()=>Show(false));
                 jump.anchoredPosition=new Vector2(756,0);jump.sizeDelta=new Vector2(224,52);
                 string note;
-                if(page==0)
+                if(page==12)
+                {
+                    DrawMarketGallery();
+                    note="点选实物、比较附魔，右键打开快捷操作。示例交易只影响本页，切换示例后重置。";
+                }
+                else if(page==11)
+                {
+                    DrawSceneGallery();
+                    note="小窗与游戏共用控件。F9 可在备战、地图和战斗画面上试用。";
+                }
+                else if(page==0)
                 {
                     DrawControlSheet();
                     note="试试切换开关、勾选、搜索和调节数值。操作只影响本页。";

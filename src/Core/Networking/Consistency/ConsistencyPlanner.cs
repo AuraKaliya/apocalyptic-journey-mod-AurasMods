@@ -86,7 +86,7 @@ namespace Aura.Core.Networking.Consistency
             else ComparePackages(host,local,differences);
             return new ConsistencyPlan(token,room,differences,result.Select(c=>new RoomResource(c.Release,c.Sources,c.State,c.Reason)),unverified);
         }
-        private static void ComparePackages(MemberReleaseManifest host,MemberReleaseManifest local,List<PackageDifference> result)
+        internal static void ComparePackages(MemberReleaseManifest host,MemberReleaseManifest local,List<PackageDifference> result)
         {
             if(host.RunningCore.Length==0 || local.RunningCore.Length==0)
                 result.Add(new PackageDifference("Core",PackageDifferenceKind.Unknown,"Running Core version is unverified."));

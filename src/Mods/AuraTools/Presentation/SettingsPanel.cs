@@ -38,13 +38,10 @@ namespace AuraTools.Presentation
         private string frozenSourceName="";
         private readonly ScopeRef runtime;
         private ScopeRef context;
-        private ScopeRef? inspected;
         private ScopeRef? chosenContext;
         private IDisposable? lifecycleWatch;
         private ViewRegistration? panel;
         private IDisposable? subscription;
-        private IDisposable? readOnly,inspectorWatch;
-        private string inspectorQuery="";
         private PresetPlan? previewPlan;
         private readonly HashSet<string> selectedPreset=new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<SettingWriter,string> groupResults=new Dictionary<SettingWriter,string>();
@@ -87,11 +84,6 @@ namespace AuraTools.Presentation
                 new MountSpec(ViewSurface.SettingsPage,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),RenderDirectory,DirectoryClick);
             if(!main.IsSuccess)return Result<Unit>.Failure(main.Error);
             panel=main.Value;
-            var overlay=views.RegisterView(new ViewDefinition("SourceInspector","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Inspector,"Close"),
-                ctx=>readOnly==null?new ViewComponent("Hidden",ComponentKind.Hidden):Render(ctx),Click);
-            if(!overlay.IsSuccess)return Result<Unit>.Failure(overlay.Error);
-            inspectorPanel=overlay.Value;
             var gui=((IGuiSource)views).Gui;
             directory=(IGuiSettingsDirectory)gui;
             menuWatch=directory.ObserveTools(()=>{if(homeVisible)Refresh();});
@@ -99,8 +91,6 @@ namespace AuraTools.Presentation
                 .WithLocalizedTitle(new GuiText("妙妙工具","妙妙工具","AuraTools","AuraTools")),
                 _=>{homeVisible=true;return Open();});
             if(!launcher.IsSuccess)return Result<Unit>.Failure(launcher.Error);
-            var inspector=choices.RegisterInspector("Sources","查看来源",Inspect);
-            if(!inspector.IsSuccess)return inspector;
             return Result<Unit>.Success(Unit.Value);
         }
         private Result<IReadOnlyList<ScopeRef>> SceneScopes()
@@ -130,22 +120,6 @@ namespace AuraTools.Presentation
             if(chosenContext.HasValue&&active.Value.Contains(chosenContext.Value))return Result<ScopeRef>.Success(chosenContext.Value);
             chosenContext=null;return Result<ScopeRef>.Success(active.Value[0]);
         }
-        private void Inspect(ScopeRef request)
-        {
-            if(readOnly!=null)return;
-            var lease=choices.OpenReadOnly(request);
-            if(!lease.IsSuccess)return;
-            readOnly=lease.Value;inspected=request;inspectorQuery="";inspectionPage=0;
-            var player=scopes.LocalPlayer;
-            var observer=scopes.Observe(change=>{
-                if(change.Kind==ScopeChangeKind.Closed&&change.Scope.Equals(request)||!scopes.HasLocalPlayer||!player.Equals(scopes.LocalPlayer))
-                {CloseInspection();Refresh();}
-            });
-            if(observer.IsSuccess)inspectorWatch=observer.Value;else CloseInspection();
-            Refresh();
-        }
-        private void CloseInspection()
-        {inspectorWatch?.Dispose();inspectorWatch=null;readOnly?.Dispose();readOnly=null;inspected=null;inspectorQuery="";}
         private Result<Unit> Open()
         {
             var actual=CurrentScene();
@@ -190,22 +164,13 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> Refresh()
         {
-            if(inspectorPanel!=null)views.Refresh(inspectorPanel);
             return panel==null?Result<Unit>.Success(Unit.Value):views.Refresh(panel);
         }
         private static ViewComponent Button(string key,string text,bool enabled=true)=>new ViewComponent(key,ComponentKind.Button,text,enabled:enabled);
         private static ViewComponent Label(string key,string text)=>new ViewComponent(key,ComponentKind.Text,text);
         private static ViewComponent Row(string key,params ViewComponent[] children)=>new ViewComponent(key,ComponentKind.Row,children:children);
-        private ViewComponent Render(ViewContext ctx)
-        {
-            if(readOnly==null||!inspected.HasValue)return new ViewComponent("Panel",ComponentKind.Hidden);
-            var items=new List<ViewComponent>();
-            Sources(items,inspected.Value,inspectorQuery,true);
-            var header=new ViewComponent("Heading",ComponentKind.Column,children:new[]{GuiControls.Heading("Title","来源查询"),items[0]});
-            return GuiControls.Detail("Panel",GuiDetailLayout.Records,header,GuiControls.List("Body",items.Skip(1)),GuiControls.Primary("Close","返回选择"));
-        }
-        private int sourcePage,inspectionPage;
-        private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query,bool inspecting=false)
+        private int sourcePage;
+        private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query)
         {
             items.Add(GuiControls.Search("Search",query,"搜索卡牌或素材"));
             var matches=new List<(string Key,string Name,string Provider)>();
@@ -232,8 +197,7 @@ namespace AuraTools.Presentation
             if(matches.Count==0){items.Add(Label("FindCard",query.Length==0?"输入名称查看卡牌来源。":"没有匹配的内容。"));return;}
             const int pageSize=14;
             int count=(matches.Count+pageSize-1)/pageSize;
-            int at=Math.Clamp(inspecting?inspectionPage:sourcePage,0,count-1);
-            if(inspecting)inspectionPage=at;else sourcePage=at;
+            int at=sourcePage=Math.Clamp(sourcePage,0,count-1);
             foreach(var item in matches.Skip(at*pageSize).Take(pageSize))
                 items.Add(GuiControls.TableRow(item.Key,Label("Title/"+item.Key,item.Name),Label("From/"+item.Key,item.Provider)));
             if(count>1)items.Add(GuiControls.TableRow("SourcePages",Button("PrevSource","上页",at>0),
@@ -241,20 +205,10 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
-            if(ctx.View.LocalId=="SourceInspector")
-            {
-                if(readOnly==null)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"来源查询已关闭。");
-                if(action.Key=="Close")CloseInspection();
-                else if(action.Key=="Search"){inspectionPage=0;inspectorQuery=action.Value?.Trim()??"";}
-                else if(action.Key is "PrevSource" or "NextSource")inspectionPage+=action.Key=="PrevSource"?-1:1;
-                else return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"来源查询只读。");
-                return Refresh();
-            }
             if(!open)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"设置页已关闭。");
             var key=action.Key;var value=action.Value;
             if(key.StartsWith("Scope/",StringComparison.Ordinal))
             {
-                if(readOnly!=null)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"检查面板属于原选择请求。");
                 var active=SceneScopes();
                 if(!active.IsSuccess)return Result<Unit>.Failure(active.Error);
                 var target=active.Value.Where(s=>s.Kind.ToString()==key.Substring(6)).ToArray();
@@ -264,7 +218,6 @@ namespace AuraTools.Presentation
             if(key=="Search"){sourcePage=0;query=value?.Trim()??"";return Refresh();}
             if(detailId=="page:sources"&&key is ("PrevSource" or "NextSource"))
             {sourcePage+=key=="PrevSource"?-1:1;return Refresh();}
-            if(readOnly!=null)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前是只读浏览。");
             if(key.StartsWith("Pick/",StringComparison.Ordinal))
             {
                 string id=key.Substring(5);
@@ -503,6 +456,6 @@ namespace AuraTools.Presentation
         }
         private void Close(){open=false;lifecycleWatch?.Dispose();lifecycleWatch=null;subscription?.Dispose();subscription=null;
             StopMedia();ResetPlan();context=runtime;chosenContext=null;}
-        public void Dispose(){menuWatch?.Dispose();menuWatch=null;LeaveHome(true);CloseInspection();Close();}
+        public void Dispose(){menuWatch?.Dispose();menuWatch=null;LeaveHome(true);Close();}
     }
 }

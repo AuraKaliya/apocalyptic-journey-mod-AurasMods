@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Aura.Core.Api.GUI;
-using TMPro;
+using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation.Media;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,134 +12,58 @@ internal sealed partial class UnityViewHost
 {
     private sealed partial class MarketRenderer
     {
-        private sealed class Slot
-        {
-            private readonly MarketRenderer owner;
-            private readonly bool inventory,card;
-            private readonly GameObject root;
-            private readonly Image icon;
-            private readonly CardDisplay? display;
-            private CardLayers? layers;
-            internal Sprite? Icon=>Lot==null?null:icon.sprite;
-            private readonly Image[] rank=Array.Empty<Image>();
-            private readonly TMP_Text? name,description;
-            private readonly Control price;
-            private readonly Control? unequip;
-            internal MarketPage.Lot? Lot {get;private set;}
+        private readonly Dictionary<Image,(string Key,long Revision,ResourceLease<Sprite> Lease)> images=new();
+        private readonly Dictionary<CardDisplay,(InventoryCell Model,long Resources,long Visual,CardLayers Layers)> frames=new();
 
-            internal Slot(MarketRenderer owner,int index,bool inventory)
+        // Each visible slot keeps its own lease. Validate the object before even a warm rebind.
+        public void Paint(Image target,string path,MarketSheet.Lot? item=null)
+        {
+            string id=item?.Card??"";
+            if(id!=""&&GameConfigManager.Instance.AllowedRow(DataType.Card,id)==null){id="";path="";}
+            if(id!=""&&item?.Back==true)id=VisualScope.BackArt(id);
+            string key=(id.Length==0?"":host.appearances.CardVisualRevision+"/"+id)+"\n"+path;
+            if(images.TryGetValue(target,out var old)&&old.Key==key&&old.Revision==revision&&
+                old.Lease.Active&&old.Lease.Value)return;
+            ResourceLease<Sprite>? lease=null;
+            Sprite? sprite=null;
+            try
             {
-                this.owner=owner;this.inventory=inventory;
-                card=!inventory&&index<MarketPage.Columns;
-                float x=inventory?1166:432+231*(index%MarketPage.Columns);
-                float y=inventory?121+73*index:card?118:539;
-                root=Box(owner.board,inventory?"Held":card?"Card":"Relic",x,y,inventory?588:217,inventory?67:398);
-                var slot=root.transform;
-                var face=Tile(slot,"Preview",0,0,inventory?358:217,inventory?66:334,null,
-                    inventory?new Color(.10f,.09f,.23f):Ink);
-                var view=face.transform;
-                var inspect=owner.Interactive(face.gameObject,face);
-                void Preview()
-                {
-                    if(owner.host.Live(owner.widget)&&owner.page.Confirm==null&&Lot!=null)owner.Inspect(this);
-                }
-                inspect.onClick.AddListener(()=>Preview());
-                face.gameObject.AddComponent<MarketPreview>().Preview=Preview;
-                if(inventory)
-                {
-                    Tile(view,"Edge",0,0,4,66,null,Gold);
-                    icon=Tile(view,"Icon",12,6,54,54,null,Color.clear);
-                    name=owner.Label(view,"Name",78,4,273,32,24,true);
-                    description=owner.Label(view,"Location",78,36,273,25,19,true);
-                    description.color=Muted;
-                    unequip=new Control(owner,slot,"Unequip",362,5,98,55);
-                    unequip.Root.AddComponent<MarketPreview>().Preview=Preview;
-                    price=new Control(owner,slot,"Sell",462,5,126,55,money:true);
-                }
-                else
-                {
-                    if(card)
-                    {
-                        face.color=Color.clear;
-                        var surface=Box(view,"CardDisplay",0,3,217,328);
-                        var model=new InventoryCell{Style="Card",W=217,H=328,Kind="Text"};
-                        surface.AddComponent<InventoryPosition>().Data=model;
-                        var sample=owner.Label(view,"Font",0,0,1,1,18);
-                        sample.enabled=false;
-                        display=surface.AddComponent<CardDisplay>();
-                        display.Create(model,sample,owner.host.common.Theme);
-                        icon=surface.transform.Find("InventoryArt").GetComponent<Image>();
-                    }
-                    else
-                    {
-                        Tile(view,"Base",0,0,217,334,Pic(owner.template,"Item/background"),Ink);
-                        Tile(view,"Frame",44,38,130,126,Pic(owner.template,"Item/Normal/frame"),Violet);
-                        icon=Tile(view,"Art",56,49,106,104,null,Color.clear);
-                        name=owner.Label(view,"Name",11,197,195,31,21);
-                        var bar=Pic(owner.template,"Item/RarityList/1");
-                        rank=new Image[3];
-                        for(int i=0;i<rank.Length;i++)rank[i]=Tile(view,"Rank",10+i*66,241,64,16,bar,Gold);
-                        description=owner.Label(view,"Effect",12,263,193,61,18,false,true);
-                    }
-                    if(description!=null)description.color=new Color(.96f,.93f,.85f);
-                    price=new Control(owner,slot,"Buy",0,343,217,54,money:true,plain:true);
-                }
-                price.Root.AddComponent<MarketPreview>().Preview=Preview;
+                if(path=="@coin")sprite=Native(path);
+                else if(id!="")
+                    lease=host.CardArt(widget.Binding.Context.Scope,id,path)??
+                        host.appearances.Resources.TableSprite("Icon/Card/卡面占位");
+                else if(path!="")lease=host.appearances.Resources.TableSprite(path);
+                if(lease!=null)sprite=lease.Value;
             }
-            internal void Release(){layers?.Dispose();layers=null;}
-            internal void Set(MarketPage.Lot? lot)
+            catch(Exception error){Unavailable(path,error);}
+            target.sprite=sprite;target.enabled=sprite!=null;
+            target.color=Color.white;target.preserveAspect=true;
+            if(lease==null)images.Remove(target);
+            else images[target]=(key,revision,lease);
+            old.Lease?.Dispose();
+        }
+        public void Frame(CardDisplay display,InventoryCell? cell)
+        {
+            if(cell!=null&&GameConfigManager.Instance.AllowedRow(DataType.Card,cell.Art)==null)cell=null;
+            long visual=host.appearances.CardVisualRevision;
+            if(frames.TryGetValue(display,out var old))
             {
-                Lot=lot;root.SetActive(lot!=null);
-                if(lot==null){Release();Show(icon,null);return;}
-                var scope=owner.widget.Binding.Context.Scope;
-                Sprite? sprite=null;
-                bool liveCard=lot.Card!=""&&GameConfigManager.Instance.AllowedRow(DataType.Card,lot.Card)!=null;
-                if(liveCard)
-                {
-                    try
-                    {
-                        sprite=owner.artwork.Replace(("card/"+lot.Card+"/"+lot.Icon,owner.revision),
-                            owner.host.CardArt(scope,lot.Card,lot.Icon));
-                    }
-                    catch(Exception ex){owner.Unavailable(lot.Card,ex);}
-                }
-                else if(lot.Card=="")sprite=owner.Art(lot.Icon);
-                if(card)
-                {
-                    int.TryParse(lot.Rarity,out int stars);
-                    var cell=new InventoryCell{Style="Card",Kind="Text",W=217,H=328,Art=lot.Card,ArtKind="Card",
-                        Text=lot.Name,Cost=lot.Cost,Rank=stars,Note=lot.Summary,Tag=lot.Tags,Curse=lot.Curse};
-                    var old=layers;
-                    layers=null;
-                    InventoryLayout.PatchTile((RectTransform)display!.transform,cell);
-                    try
-                    {
-                        if(liveCard)
-                        {
-                            layers=new CardLayers(display);
-                            layers.Bind(owner.host.appearances,scope,lot.Card,cell,ex=>owner.Unavailable(lot.Card,ex));
-                        }
-                        if(liveCard&&sprite==null&&lot.Icon.Length>0)sprite=owner.Art("Icon/Card/卡面占位");
-                    }
-                    finally{old?.Dispose(layers==null);}
-                }
-                else
-                {
-                    name!.text=lot.Name;
-                    description!.text=inventory?lot.Location:lot.Description;
-                    if(!inventory)
-                    {
-                        int.TryParse(lot.Rarity,out int level);
-                        for(int i=0;i<rank.Length;i++)rank[i].enabled=i<level;
-                    }
-                }
-                Show(icon,sprite);
-                if(lot.HasPrice)
-                    price.Set(lot.Price,inventory?owner.proceeds:owner.payment,
-                        inventory?owner.page.Proceeds.Name:owner.page.Payment.Name,lot.Short);
-                else price.Set(lot.Price);
-                unequip?.Set(lot.Unequip);
+                if(cell!=null&&old.Resources==revision&&old.Visual==visual&&old.Model.SameTarget(cell)&&
+                    old.Model.Curse==cell.Curse&&old.Model.Rank==cell.Rank)return;
+                frames.Remove(display);old.Layers.Dispose();
             }
+            if(cell==null)return;
+            var layers=new CardLayers(display);
+            frames.Add(display,(cell,revision,visual,layers));
+            try{layers.Bind(host.appearances,widget.Binding.Context.Scope,cell.Art,cell,ex=>Unavailable(cell.Art,ex));}
+            catch(Exception error){Unavailable(cell.Art,error);}
+        }
+        public void Dispose()
+        {
+            if(ReferenceEquals(host.openMarket,Surface))host.openMarket=null;
+            foreach(var slot in frames.Values)slot.Layers.Dispose();
+            foreach(var value in images.Values)value.Lease.Dispose();
+            images.Clear();frames.Clear();
         }
     }
 }

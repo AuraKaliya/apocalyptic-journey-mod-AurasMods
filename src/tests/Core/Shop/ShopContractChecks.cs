@@ -39,6 +39,17 @@ namespace Aura.Economy.Tests
             MissingSaleSources();
             ObservedMarketItem();
             MarketPageChecks.Run();
+            var order=new MarketOrder{Save="adventure",Player="self",Profile="owner",Id="first"};
+            foreach(string reason in new[]{"withdrawn","no-space","insufficient"})
+            {
+                order.Id=reason;
+                var original=new MarketDecline(root,order);
+                Check(original.Read()==""&&original.Keep(reason)==reason,"First refusal was not durable.");
+                var resumed=new MarketDecline(root,order);
+                Check(resumed.Read()==reason&&resumed.Keep("insufficient")==reason,"Delayed projection changed the original refusal.");
+                order.Id="another";
+                Check(new MarketDecline(root,order).Read()=="","Another purchase inherited a refusal.");
+            }
             FrozenRole(Path.Combine(root,"frozen-role"));
             Orders(Path.Combine(root,"orders"));Edits(Path.Combine(root,"edits"));RandomOrders(Path.Combine(root,"random"));
             Evidence(Path.Combine(root,"evidence"));FrozenFacts(Path.Combine(root,"facts"));Queued(Path.Combine(root,"queue"));
@@ -73,7 +84,7 @@ namespace Aura.Economy.Tests
                 "Missing rows must not block unrelated stock, or a quote after its definition returns.");
             var neighbor=page.Command("SellReady","出售");
             var controls=page.Publish().Children;
-            Check(controls.Contains(neighbor)&&neighbor.Enabled&&controls.All(c=>!c.Key.StartsWith("SaleBlocked",StringComparison.Ordinal)||!c.Enabled)&&
+            Check(controls.Single(c=>c.Key==neighbor.Key).Enabled&&neighbor.Enabled&&controls.All(c=>!c.Key.StartsWith("SaleBlocked",StringComparison.Ordinal)||!c.Enabled)&&
                 page.Backpack.SequenceEqual(new[]{missing,attached,ready})&&item.Count==1&&enchant.Count==1,
                 "A missing definition changed the rest of the backpack or its active controls.");
         }
@@ -269,6 +280,10 @@ namespace Aura.Economy.Tests
             next.Service.ChoiceRestriction=(_,_)=>"";
             next.Service.RestorePurchasedChoices();
             Check(next.Choices.Bind(next.A).HasPendingInput,"A blocked recovery was marked complete.");
+            var restored=next.Choices.Active!.Definition;
+            Check(!restored.AllowInspection&&ShopBlessings.TryGet(restored,out var frozen)&&frozen.Length==2&&
+                frozen[0].IllustratedCount==1&&frozen[0].Assets.Select(a=>a.Definition).SequenceEqual(new[]{"BlessA","BlessB"}),
+                "Recovered native blessing columns rerolled, lost split or exposed the generic inspector.");
             Take(next.Api.ConfirmTrade(id,"left"));
             Check(account.Grants==2&&account.Purchases==1,"Recovery paid twice or lost the frozen grant.");
         }

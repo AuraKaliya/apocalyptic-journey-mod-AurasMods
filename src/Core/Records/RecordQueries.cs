@@ -69,7 +69,17 @@ namespace Aura.Core.Records
             public Result<RecordInfo> ReadCurrentRecord(ScopeRef scope,OwnerRef perspective)
             {
                 var health=Perspective(scope,perspective);if(!health.IsSuccess)return Result<RecordInfo>.Failure(health.Error);
-                return Query(owner=>service.ReadCurrentRecordCore(scope,owner));
+                return Query(owner=>
+                {
+                    var info=service.ReadCurrentRecordCore(scope,owner);
+                    if(scope.Kind==ScopeKind.Battle&&scope.Equals(service.battle)&&service.battleId.Length>0)
+                    {
+                        info.CurrentBattle=service.battleId;
+                        var last=(info.Temporary?service.temporaryBook:service.active)?.LatestRound;
+                        if(last?.BattleId==info.CurrentBattle&&(!info.Temporary||last.Sequence>service.temporaryAfter))info.CurrentRound=last.RoundId??"";
+                    }
+                    return info;
+                });
             }
             public Result<RecordInfo> BeginTemporaryDpt(ScopeRef battle,OwnerRef perspective)
             {
@@ -144,7 +154,21 @@ namespace Aura.Core.Records
                 return view.Book.ReadResources(entry.Fact.Resources);
             });
             public Result<ContributionSummary> QueryContributions(string recordId,ContributionRange range,ContributionGroup group=ContributionGroup.Player)=>Query(owner=>
-            {var view=ResolveRead(owner,recordId);return ContributionStatistics.Query(view.Book,view.Info.LastSequence,range,group);});
+                Totals(owner,recordId,range,group,false));
+            private ContributionSummary Totals(string owner,string id,ContributionRange range,ContributionGroup group,bool compact)
+            {
+                if(range==null)throw new ArgumentNullException(nameof(range));
+                var view=ResolveRead(owner,id);
+                if(view.Info.Temporary)
+                {
+                    if(!string.IsNullOrEmpty(range.BattleId)&&range.BattleId!=service.battleId)
+                        throw new ArgumentException("临时统计只覆盖当前战斗。");
+                    var first=view.Book.FirstRecordedRound(service.battleId,service.temporaryAfter);
+                    range=new ContributionRange(service.battleId,range.RoundId,Math.Max(first,range.FromSequence),
+                        Math.Max(first,range.ThroughSequence),range.Team);
+                }
+                return ContributionStatistics.Query(view.Book,view.Info.LastSequence,range,group,compact);
+            }
             public Result<IDisposable> SubscribeEvents(string recordId,long afterSequence,Action<RecordFact> listener)=>Query<IDisposable>(owner=>
             {
                 if(afterSequence<0||listener==null)throw new ArgumentException("A nonnegative cursor and callback are required.");

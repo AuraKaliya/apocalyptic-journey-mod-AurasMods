@@ -31,6 +31,8 @@ internal sealed class SceneryMesh : IDisposable
         renderer.allowOcclusionWhenDynamic = false;
     }
 
+    internal Matrix4x4 ParentMatrix=>root.transform.worldToLocalMatrix;
+
     public void Clear()
     {
         vertices.Clear();

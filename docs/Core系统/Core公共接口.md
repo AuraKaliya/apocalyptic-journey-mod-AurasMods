@@ -217,7 +217,7 @@ public interface IOperationApi
 | `Networking.Consistency` · `IRoomConsistencyApi` | 在 Lobby 作用域读 `GetSessionConfiguration` 和 `CompareSessionConfiguration`。资源作业用 `RequestResourceSync`、`GetJob`、`RetryJob`。包作业接受明确选项及同意，经 `RequestPackageSync`、`GetPackageJob` 和 `RetryPackageJob` 返回每包实况。 | 包比对区分磁盘清单、待重启时已知的运行目标和证据缺项。资源按房主或全员目标组装并验证摘要。入房时按稳定身份取得已核实的房间版本；离开后个人偏好和本机发布选择继续生效。DLL 来自可核实的发布来源，房间里的受管资源传输只交换登记的发布资源。 |
 | `Settings.Personal` · `ISettingsApi.RequestSharedPreset` | 用已预览的预设、共享组和稳定意图 ID 向主机申请。个人组使用原有本地事务，客户端按 `NetworkTicket` 查询共享申请。 | 主机复查字段可见性、声明版本、权限与实际修订。任一共享项过期则拒绝该组并回传当前修订。重新预览后可只申请共享组，个人组保持原回执与修订。 |
 
-在实际游戏中，从整备房间的“版本与资源检查”读取差异、勾选需安装的发布包并明确确认。房间成员的原生准备、退出和开局由游戏决定。工坊安装维持本机原生启停状态，校验磁盘文件后，分别显示已安装、仍需本机启用或须重启生效。[契约源码](../../src/Core/Public/Networking) · [单机与房间设计](联机配置与共享数据.md)
+在实际游戏中，从整备房间的【MOD 一致性检查】读取差异、勾选需安装的发布包并明确确认。房间成员的原生准备、退出和开局由游戏决定。工坊安装维持本机原生启停状态，校验磁盘文件后，分别显示已安装、仍需本机启用或须重启生效。[契约源码](../../src/Core/Public/Networking) · [单机与房间设计](联机配置与共享数据.md)
 
 ### SDK 0.1.4 的战后奖励、商店和本机库存
 
@@ -860,6 +860,7 @@ flowchart TD
 | --- | --- | --- |
 | `CaptureSnapshot(scope, perspective, purpose) → SnapshotRef`、`SubscribeEvents(filter, afterSequence)`、`QueryRecords(scope, perspective, range) → Page` | 快照含游戏构建、Core／规则及内容修订、作用域、可见字段及摘要；按冒险／战斗／行动／步骤读取展示、意图、已提交、拒绝和表现事件及有序序号 | 日志串起语义主人、实际执行单位、前后生命与盾、随机结果、来源、记录视角。缺来源、序列缺口和未观测到的随机决策均有标记；事实记录保留原值。 |
 | `StartRecording(scope, perspective, channels) → Recording`、`SealRecording(recording) → RecordRef`、`GetCoverage(record)` | 封存初始快照、检查点、事件与表现时间线、可用规则和资源清单，保留未覆盖字段及区段 | 冒险历程跨读档按冒险身份、视角和战斗关联。回放只读已提交事实。原窗口退出时，所属模块可在生命周期回调内通过 CloseReplay 释放本人的播放会话，同时结束声音和未完成的导出。保存的记录不变。 |
+| `IRecordActivityApi.ObserveActivity`、`ReadScore` | 本人可见的地图或战斗记录发生变化时合并通知，回合起点即时更新。只看贡献时跳过音画观察。 | 小窗读取统计范围内的有效伤害、最高一击和影响回合判定的缺口。回放、声音与资源完整度另查 `GetCoverage`。临时会话从本人开启后可核实的首轮开始。 |
 | `QueryContributions(record, metric, range) → ContributionSummary` | `OutputDpt / HealthDpt / ShieldDpt` 分别以友方对敌方造成的有效损血加实耗护盾、仅有效损血、仅实耗护盾为分子。返回分子合计、分项、实际回合数、均值、统计阵营与范围、未归属项和完整度。支持按回合、玩家、执行单位、来源和实际类型展开。 | 主机按每次整轮意图批次建立 `RoundId`，按目标步骤 `StepId` 去重，迟到结果补原轮。伙伴明细在所属玩家合计计一次。全队使用相同已开始回合数，包含进行中及零输出轮。过量、限伤、治疗、得盾和主动扣盾单列。开局段独立，零轮均值为空，证据缺失返回已知分量和缺项。跨战按总分子／总分母计算。[每回合伤害统计](战斗效果结算与归属.md#dpt-的统计范围与回合分母) |
 | `RequestReplay(record, perspective) → PlaybackSession`、`Seek(session, tick)`、`SetPlayback(session, state, speed)`、`ReadFrame(session, tick)`、`CloseReplay(session)` | 从检查点和记录的结果还原该时点的可见状态，给出逻辑序号与表现时间。快进、暂停、跳转共用同一回放会话 | 只还原有证据的状态区间，标出缺口及下一有效检查点，允许从该检查点继续。缺少音画素材单列。历史规则逐步再执行的能力由 `GetCoverage` 单列，需经专项对比验证。 |
 | `ExportVideo(record, perspective, range, profile, destination) → Job` | 使用同一回放时间线按时间戳取画面和音轨；返回进度、缺失资源、媒体能力、取消或输出结果 | 默认导出玩家选择的连续可还原区间。仅缺音轨或装饰素材时，列出可降级项，由玩家决定继续或取消。缺状态时给出缺段及可选区间。编码器、格式、音画对齐阈值在实现阶段验证。取消释放读者／媒体资源并标记不完整产物，保留原记录。 |

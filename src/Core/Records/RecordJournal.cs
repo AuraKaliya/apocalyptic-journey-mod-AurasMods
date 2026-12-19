@@ -263,6 +263,9 @@ internal sealed partial class RecordBook
         if(relayOnly&&row.Resources==null&&row.Fact?.Fact.Kind!=RecordEventKind.CoverageGap)
         {
             HasRelayFacts=true;
+            if(row.Fact!=null)relayFacts.Add(row.Fact.Fact.Sequence);
+            if(row.Point!=null)relayPoints.Add(row.Point.Sequence);
+            if(row.Local!=null)relayObservations.Add(row.Local.Id);
             return;
         }
         pending.Add(row);

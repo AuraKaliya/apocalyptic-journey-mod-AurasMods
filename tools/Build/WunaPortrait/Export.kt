@@ -18,7 +18,7 @@ import kotlinx.serialization.json.Json
 
 // Cubism needs distinct normal and blend-shape parameters, even when the author drives both
 // from one curve. Keep the native document untouched. Duplicate only axes used in both spaces.
-private fun separateBindings(ir: RigIR): RigIR {
+internal fun separateBindings(ir: RigIR): RigIR {
     val regular = mutableSetOf<String>()
     val shapes = mutableSetOf<String>()
     fun axes(grid: KeyGrid<*>?) { grid?.axes?.forEach { regular += it.parameter } }

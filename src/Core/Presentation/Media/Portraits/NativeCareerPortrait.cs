@@ -45,7 +45,7 @@ internal sealed partial class NativeMediaSignals
     {
         if (!owner.HasLocalPlayer || profile != owner.LocalPlayer.Id)
         {
-            refresh = true;
+            RefreshBindings(MediaRefresh.Roles);
             return false;
         }
         var image = binding.Node.GetComponent<Image>();
@@ -65,7 +65,7 @@ internal sealed partial class NativeMediaSignals
             if (!handover || media.TryOn(binding.Scope, new CharacterAppearance(binding.Subject,
                 ResourceUse.CareerPortrait, AppearanceMotion.Live2D),binding.Trial).Choices
                 .FirstOrDefault()?.Id == (fallbackFrom ?? spec.Skin)) return true;
-            RefreshBindings();
+            RefreshBindings(MediaRefresh.Roles);
             return false;
         }
         bool reused = true;

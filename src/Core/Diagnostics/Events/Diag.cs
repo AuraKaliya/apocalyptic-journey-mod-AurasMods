@@ -39,6 +39,19 @@ internal static class Diag
         ("event=" + name + string.Concat(fields.Select(f => " " + f.Key + "=" +
             (f.Value is Exception ex ? ex.Message : f.Value)))).Replace("\r", "\\r").Replace("\n", "\\n");
     internal static RuntimeDiagnostics? Owner(Action<string>? sink) => sink?.Target as RuntimeDiagnostics;
+
+    // Do not allocate a timer, infer a player identity or format a message on the frame thread.
+    internal static Sample Time(Action<string>? sink,string metric)=>
+        Owner(sink) is {MetricsEnabled:true} owner?new Sample(owner,metric):default;
+    internal readonly struct Sample : IDisposable
+    {
+        private readonly RuntimeDiagnostics? owner;
+        private readonly string metric;
+        private readonly long start;
+        internal Sample(RuntimeDiagnostics owner,string metric)
+        {this.owner=owner;this.metric=metric;start=System.Diagnostics.Stopwatch.GetTimestamp();}
+        public void Dispose()=>owner?.Measure(metric,1,Hosting.FrameWork.Elapsed(start));
+    }
 }
 
 internal readonly struct Definition

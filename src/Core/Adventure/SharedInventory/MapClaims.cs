@@ -65,7 +65,7 @@ internal sealed class MapClaims : IDisposable
             new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),Render,Click);
         if(!view.IsSuccess)throw new InvalidOperationException(view.Error.Message);
         panel=view.Value;
-        var entry=gui.Register(new GuiMapTool("MapClaims","领取",40,"claim","MapClaims",Close,
+        var entry=gui.Register(new GuiMapTool("MapClaims","待领取",25,"claim","MapClaims",Close,
             _=>new GuiEntryState(count>0?"领取 · "+count+" 项":"查看处理进度",count)),c=>{
                 if(!Current(c.Scope))return Stale();
                 opened=true;changed=true;return views.Refresh(panel);
@@ -179,10 +179,31 @@ internal sealed class MapClaims : IDisposable
         var result=invoke();if(!result.IsSuccess)message=result.Error.Message;
         changed=true;return views.Refresh(panel);
     }
+    private Result<Unit> Resume(ScopeRef scope,ShopReceipt order)
+    {
+        var reason=restriction(scope,true);
+        if(reason.Length!=0)return Result<Unit>.Failure(CoreErrorCode.Conflict,reason);
+        var result=shop.ResumeChoice(scope,order.Operation);
+        if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
+        return ((IGuiFloatingApi)gui).CloseDetail(tool,scope);
+    }
     private ViewComponent Render(ViewContext ctx)
     {
         commands.Clear();render++;
         if(!opened||!Current(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
+        if(paid.Count==1&&offered.Count==0&&pending.Count==0&&message.Length==0&&blocked.Length==0&&
+            paid[0].Continuation==ShopContinuation.Choose&&!claims.Any(c=>c.Items.Any(i=>i.State is not (SharedClaimState.Delivered or SharedClaimState.Rejected))))
+        {
+            var order=paid[0];
+            var sheet=new SceneSheet(420,249,"待领取","Book");
+            sheet.Label("随机祝福",24,75,205,46,24,SceneInk.Gold);
+            sheet.Label("已付款  "+order.ActualAmount,226,75,170,46,20,SceneInk.Mint,1);
+            sheet.Label("继续后由游戏显示原来的祝福选项。",23,124,374,48,19);
+            string key="Claim."+render;
+            commands[key]=()=>Resume(ctx.Scope,order);
+            sheet.Footer(key,"继续选择");
+            return ViewComponent.SceneWindow(sheet);
+        }
         var rows=new List<ViewComponent>();
         void Label(string title)=>rows.Add(new ViewComponent("L"+rows.Count,ComponentKind.Text,title));
         void Action(string title,Func<Result<Unit>> work)
@@ -205,13 +226,7 @@ internal sealed class MapClaims : IDisposable
                 ShopContinuation.ResumeDelivery=>"已选定 · 核对并续发　",_=>"核对付款进度　"})+"商品 "+(++number)+"　"+(order.Continuation==ShopContinuation.ReconcilePayment?
                 "标价 "+order.SeenPrice:"实付 "+order.ActualAmount);
             if(blocked.Length!=0){Label(title);continue;}
-            Action(title,()=>{
-                var reason=restriction(ctx.Scope,true);
-                if(reason.Length!=0)return Result<Unit>.Failure(CoreErrorCode.Conflict,reason);
-                var result=shop.ResumeChoice(ctx.Scope,order.Operation);
-                if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
-                return ((IGuiFloatingApi)gui).CloseDetail(tool,ctx.Scope);
-            });
+            Action(title,()=>Resume(ctx.Scope,order));
         }
         if(offered.Count>0)
         {

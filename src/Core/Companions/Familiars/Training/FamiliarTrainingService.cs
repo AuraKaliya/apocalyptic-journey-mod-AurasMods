@@ -99,6 +99,7 @@ internal sealed partial class FamiliarSelectionService
     {
         if(trainingStore==null||DateTime.UtcNow<nextTraining||!host.HasLocalPlayer||OwnProfile is not string profile||FightManager.Instance?.IsFake==true)return;
         nextTraining=DateTime.UtcNow.AddSeconds(1);
+        using var timing=Diag.Time(log,"familiar.check");
         var blocked=new HashSet<string>(StringComparer.Ordinal);
         try
         {

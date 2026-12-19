@@ -26,7 +26,7 @@ internal sealed partial class RoomConsistencyPanel
             if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请先选择玩家。");
             if(shown.HasValue)Close();
             if(!jobRoom.Equals(lobby)||!SamePlayer){job=packageJob=null;jobRoom=lobby;jobPlayer=scopes.LocalPlayer;}
-            shown=lobby;panel=target;mode=id;inline=inSettings;resources=false;
+            shown=lobby;panel=target;mode=id;inline=inSettings;resources=management=false;
             return Compare(lobby);
         }
 
@@ -42,7 +42,7 @@ internal sealed partial class RoomConsistencyPanel
         var lobbyView=views.RegisterView(new ViewDefinition("LobbyStatusPanel","1",ScopeKind.Lobby,
             new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
             ctx=>!inline&&mode=="LobbyStatus"?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click).Value;
-        statusRoute=gui.Register(new GuiEntry("LobbyOverview","大厅状态",29,"settings","LobbyStatusPanel",Close).WithWideDetail(),
+        statusRoute=gui.Register(new GuiEntry("LobbyOverview","大厅状态",2,"People","LobbyStatusPanel",Close).WithWideDetail(),
             ctx=>Start(ctx.Scope,"LobbyStatus",lobbyView,false),ctx=>{
                 var choice=settings.GetEffectiveSetting("AuraTools/Tools.LobbyHealth",ctx.Scope);
                 return choice.IsSuccess&&choice.Value.EffectiveJson=="true";}).Value;

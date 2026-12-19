@@ -122,6 +122,41 @@ namespace Aura.Content.Tests
                 var lobby=world.Scopes.Open(ScopeKind.Lobby,runtime,OwnerRef.System,"setup-room");
                 var toolbar=world.Views.Gui.Routes(Aura.Core.Api.GUI.GuiArea.Toolbox).Select(r=>r.Entry.Id).ToArray();
                 Require(toolbar.Contains("LobbyDpt")&&toolbar.Contains("LobbyJourney")&&!toolbar.Contains("OrdinaryStart"),"The lobby did not expose the two record readers independently of pre-departure setup");
+                var catalog=world.Views.Gui;
+                var hosts=catalog.Routes(GuiArea.FloatingButton);
+                Require(hosts.Any(x=>x.Entry.Id=="BattleToolbox")&&hosts.Any(x=>x.Entry.Id=="Toolbox")&&hosts.Any(x=>x.Entry.Id=="MapToolbox"),
+                    "Missing scene-specific launcher.");
+                foreach(var check in new[]{("Toolbox","LobbyDpt",lobby),("Toolbox","LobbyJourney",lobby),("Toolbox","RoomSync",lobby),
+                    ("MapToolbox","MapDpt",journey),("MapToolbox","MapJourney",journey),
+                    ("BattleToolbox","BattleDpt",fight),("BattleToolbox","BattleJourney",fight)})
+                {
+                    var launch=hosts.Single(x=>x.Entry.Id==check.Item1);
+                    var entry=catalog.Routes(GuiArea.Toolbox).Single(x=>x.Entry.Id==check.Item2);
+                    Ok(catalog.ToggleButton(launch));Ok(catalog.ToggleTool(entry));
+                    var view=world.Views.Visible(ViewSurface.FloatingDetail).Single(v=>v.Id.LocalId==entry.Entry.DetailView);
+                    var window=Ok(world.Views.Mount(view,check.Item3));
+                    Require(window.Root.Scene!=null&&window.Root.Scene.Width<=600&&window.Components.ContainsKey("Close"),check.Item2+" is not a small window.");
+                    if(check.Item2=="RoomSync")Require(!window.Components.ContainsKey("Manage")&&window.Root.Scene!.Parts.Any(p=>p.Text.Contains("本机")),"Solo lobby implied agreement.");
+                    if(check.Item2.StartsWith("Map"))
+                    {
+                        Require(!world.Views.Input(window,"History").IsSuccess,"Missing native map context accepted input.");
+                        world.Views.MapInteractive=instance=>instance.Context.Scope.Equals(journey);
+                    }
+                    if(check.Item2.StartsWith("Battle")||check.Item2.StartsWith("Map"))
+                    {
+                        Require(window.Components.ContainsKey("History")&&window.Components.ContainsKey("StartTemp")==(check.Item2=="BattleDpt"),
+                            "Missing-record view changed scope or started capture.");
+                        Ok(world.Views.Input(window,"History"));
+                        window=Ok(world.Views.Mount(view,check.Item3));
+                        Require(window.Components.ContainsKey("Back")&&!window.Components.ContainsKey("StartTemp"),"No manual history/back transition.");
+                        Ok(world.Views.Input(window,"Back"));
+                        window=Ok(world.Views.Mount(view,check.Item3));
+                        Require(window.Components.ContainsKey("History"),"Did not return to current run.");
+                    }
+                    Ok(world.Views.Input(window,"Close"));catalog.CollapseFloating();
+                    world.Views.MapInteractive=null;
+                    Require(!world.Views.Input(window,"Close").IsSuccess,"A released scene accepted a stale click.");
+                }
                 world.Scopes.Close(lobby);
                 Ok(world.Views.Input(Current(),"DirectorySearch","自定义开局"));
                 Require(Current().Components["SearchResults"].Children.Count(item=>item.Key=="Module/gameplay/start")==1&&
@@ -301,13 +336,10 @@ namespace Aura.Content.Tests
                     Ok(world.Views.Input(current,current.Components.Keys.Single(k=>k.StartsWith("Select/Scopes/Mode@",StringComparison.Ordinal))));
                 }
                 ChooseMode();var original=world.Choices.Active!;
-                var inspect=world.Choices.Inspectors.Values.Single(i=>i.Label=="查看来源").Open;
-                inspect(original.State.Request);
-                Require(world.Choices.Active==null,"Source inspector did not suspend the pending choice.");
-                Ok(world.Views.Input(At(ViewSurface.Overlay,"SourceInspector"),"Close"));
-                Require(world.Choices.Active==original&&Current().Root.Kind!=ComponentKind.Hidden,"Inspector closed its parent editor.");
+                Require(!world.Choices.Inspectors.Values.Any(i=>i.Label=="查看来源")&&world.Choices.Active==original&&
+                    Current().Root.Kind!=ComponentKind.Hidden,"Ordinary choices must not inject or open the global source inspector.");
                 Ok(world.Choices.Input(original,"b"));
-                Require(Ok(live.GetEffectiveSetting("Scopes/Mode",fight)).EffectiveJson=="\"b\"","Could not commit after inspecting the source.");
+                Require(Ok(live.GetEffectiveSetting("Scopes/Mode",fight)).EffectiveJson=="\"b\"","Could not commit the setting choice.");
                 var battlePage=Current();
                 Require(!battlePage.Components.Keys.Any(k=>k.StartsWith("Edit/Scopes/Adventure@"))&&battlePage.Components.ContainsKey("ShowScopes"),"Incorrect active context.");
                 Ok(world.Views.Input(battlePage,Editor(battlePage,"Battle"),"5"));
@@ -342,10 +374,8 @@ namespace Aura.Content.Tests
                 Require(Editor(Current(),"Runtime").Length!=0 && !Current().Components.ContainsKey("ShowScopes"),
                     "Closed scopes remained selectable after the adventure ended.");
                 ChooseMode();var retiring=world.Choices.Active!;
-                inspect(retiring.State.Request);
                 world.Views.Navigation.HideSettings();world.Choices.Tick();
-                Require(!world.Choices.Pending&&At(ViewSurface.Overlay,"SourceInspector").Root.Kind==ComponentKind.Hidden,
-                    "Session closure retained a suspended editor choice or its source inspector.");
+                Require(!world.Choices.Pending&&world.Choices.Active!=retiring,"Settings closure retained a pending editor choice.");
                 Require(Current().Root.Kind==ComponentKind.Hidden,"Actual settings close did not release its visible model.");
                 Ok(world.Views.Navigation.Settings());
                 Require(Current().Components["PageTitle"].Text=="全部","New window retained the previous category.");

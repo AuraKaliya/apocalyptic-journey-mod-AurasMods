@@ -57,6 +57,9 @@ namespace Aura.Core.Api.Records
         public bool HasFavorites { get; internal set; }
         /// <summary>An active in-memory DPT view that is not part of the persisted history.</summary>
         public bool Temporary { get; internal set; }
+        /// <summary>Present only for a live battle read. Neither identity is a display label.</summary>
+        public string CurrentBattle {get;internal set;}="";
+        public string CurrentRound {get;internal set;}="";
         internal RecordInfo() { }
     }
 
@@ -282,9 +285,10 @@ namespace Aura.Core.Api.Records
         public double? HealthDpt { get; }
         public double? ShieldDpt { get; }
         public double? OutputDpt { get; }
+        public long? HighestHit {get;}
         public IReadOnlyList<long> Sequences { get; }
-        internal ContributionRow(string id,long health,long shield,int rounds,bool denominatorKnown,IReadOnlyList<long> sequences)
-        {Id=id;HealthLost=health;ShieldAbsorbed=shield;StartedRounds=rounds;Sequences=sequences;
+        internal ContributionRow(string id,long health,long shield,int rounds,bool denominatorKnown,IReadOnlyList<long> sequences,long? highestHit=null)
+        {Id=id;HealthLost=health;ShieldAbsorbed=shield;StartedRounds=rounds;Sequences=sequences;HighestHit=highestHit;
          if(rounds>0&&denominatorKnown){HealthDpt=(double)health/rounds;ShieldDpt=(double)shield/rounds;OutputDpt=((double)health+shield)/rounds;}}
     }
 
@@ -304,6 +308,13 @@ namespace Aura.Core.Api.Records
     public interface IBattleInteractionHistory
     {
         Result<IReadOnlyList<RecordObservation>> ReadBattleInteractions(string recordId,string battleId,long throughSequence);
+    }
+    /// <summary>Coalesced live changes for a currently visible reader. No historical replay on subscription.</summary>
+    public interface IRecordActivityApi
+    {
+        Result<IDisposable> ObserveActivity(ScopeRef scope,OwnerRef owner,bool includeJourney,Action changed);
+        /// <summary>Live totals with statistical gaps only. Use GetCoverage for replay and media diagnostics.</summary>
+        Result<ContributionSummary> ReadScore(string recordId,ContributionRange range,ContributionGroup group=ContributionGroup.Player);
     }
     public interface IRecordApi
     {

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Settings;
@@ -32,6 +33,12 @@ internal sealed partial class MediaService
             return Result<IDisposable>.Success(new ReleaseAction(Close));
         }
     }
+    internal string? InheritedOutfit(ScopeRef scope,string subject)
+    {
+        var inherited=Choices(scope,PresentationSlot.RoleSkin,subject,null,skipLocal:true);
+        return inherited.IsSuccess?inherited.Value.Effective??OriginalCardStyle:null;
+    }
+
     internal Outfit TryOn(ScopeRef scope,CharacterAppearance request,PresentationOption? preview)
     {
         if(preview==null)return ResolveOutfit(scope,request);
@@ -60,10 +67,19 @@ internal sealed partial class NativeMediaSignals
 {
     private Binding? dressing;
     private GameObject? drawer;
+    private bool drawerAllowed;
+    private bool DrawerVisibilityChanged()
+    {
+        if(dressing==null&&!bound.Values.Any(b=>b.CareerDetail))return false;
+        return drawerAllowed!=(media.DrawerEnabled?.Invoke()==true);
+    }
     internal void UpdateDrawers()
     {
+        drawerAllowed=media.DrawerEnabled?.Invoke()==true;
         var active=bound.Values.FirstOrDefault(x=>x.CareerDetail&&x.Node&&x.Node.gameObject.activeInHierarchy);
+        var trial=dressing?.Trial!=null?dressing:null;
         if(dressing!=null)DetachDrawer(dressing);
+        if(trial!=null&&trial.Node&&trial.Node.gameObject.activeInHierarchy&&scopes.IsLive(trial.Scope))Apply(trial);
         if(active!=null)AttachDrawer(active);
     }
     private void DetachDrawer(Binding b)
@@ -76,7 +92,8 @@ internal sealed partial class NativeMediaSignals
     private void AttachDrawer(Binding b)
     {
         if(dressing!=null)DetachDrawer(dressing);
-        if(!b.Node||!b.Node.parent||media.DrawerEnabled?.Invoke()!=true||!owner.HasLocalPlayer||
+        drawerAllowed=media.DrawerEnabled?.Invoke()==true;
+        if(!b.Node||!b.Node.parent||!drawerAllowed||!owner.HasLocalPlayer||
             !media.PersonalSlotEnabled(b.Scope,PresentationSlot.RoleSkin))return;
         var read=media.Bind(owner).GetPresentationChoices(b.Scope,PresentationSlot.RoleSkin,b.Subject);
         if(!read.IsSuccess)return;
@@ -84,86 +101,55 @@ internal sealed partial class NativeMediaSignals
         var options=before.Options.Where(x=>x.Available).ToArray();
         if(options.Length==0||options.Length<2&&before.Selection==null)return;
         var user=owner.LocalPlayer;
-        var page=b.Node.parent;
-        var template=page.GetComponentInChildren<TMP_Text>(true);
-        if(!template)return;
+        if(b.Node.parent is not RectTransform page||page.Find("Content/Top/Name")?.GetComponent<TMP_Text>() is not {} name)return;
         dressing=b;
-        int index=Math.Max(0,Array.FindIndex(options,o=>o.Id==before.Effective));
-        bool reset=false;
-        bool Live()=>dressing==b&&b.Node&&b.Node.gameObject.activeInHierarchy&&b.Node.parent==page&&
+        var root=SceneSurface.Child(page,"Aura.Outfit");
+        drawer=root.gameObject;
+        drawer.AddComponent<LayoutElement>().ignoreLayout=true;
+        root.anchorMin=Vector2.zero;root.anchorMax=Vector2.one;root.offsetMin=root.offsetMax=Vector2.zero;
+        bool Live()=>dressing==b&&drawer==root.gameObject&&b.Node&&b.Node.gameObject.activeInHierarchy&&b.Node.parent==page&&
             owner.HasLocalPlayer&&owner.LocalPlayer.Equals(user)&&scopes.IsLive(b.Scope)&&media.DrawerEnabled?.Invoke()==true&&
             b.Node.TryGetComponent<CareerDetailVisibility>(out var watch)&&ReferenceEquals(watch.Career,b.Definition);
-        void Draw(bool expanded,string error="")
+        int current=Math.Max(0,Array.FindIndex(options,o=>o.Id==(before.Effective??VisualScope.Original)));
+        int index=current;
+        bool reset=false;
+        var view=drawer.AddComponent<CareerWardrobe>();
+        void Draw(string error="")
         {
-            if(drawer){drawer!.SetActive(false);Object.Destroy(drawer);}
-            drawer=null;
             if(!Live())return;
-            void Select(int step)
-            {
-                reset=false;index=(index+step+options.Length)%options.Length;b.Trial=options[index];Apply(b);Draw(true);
-            }
-            void Cancel()
-            {
-                reset=false;index=Math.Max(0,Array.FindIndex(options,o=>o.Id==before.Effective));
-                b.Trial=null;Apply(b);Draw(false);
-            }
-            void Commit()
-            {
-                var answer=media.Wear(b.Scope,before,reset?null:options[index].Id);
-                if(!answer.IsSuccess){Draw(true,answer.Error.Message);return;}
-                if(!Live())return;
-                DetachDrawer(b);Apply(b);AttachDrawer(b);
-            }
-            var root=new GameObject("Aura.Outfit",typeof(RectTransform),typeof(LayoutElement));
-            drawer=root;root.GetComponent<LayoutElement>().ignoreLayout=true;root.transform.SetParent(page,false);
-            static void Place(RectTransform r,float x,float y,float w,float h)
-            {
-                r.anchorMin=r.anchorMax=r.pivot=new Vector2(0,1);r.anchoredPosition=new Vector2(x,-y);r.sizeDelta=new Vector2(w,h);
-            }
-            Place((RectTransform)root.transform,expanded?36:64,expanded?171:110,expanded?420:211,expanded?432:68);
-            var border=root.AddComponent<Image>();border.color=new Color32(181,151,95,255);
-            var plate=new GameObject("Panel",typeof(RectTransform),typeof(Image));plate.transform.SetParent(root.transform,false);
-            Place((RectTransform)plate.transform,2,2,expanded?416:207,expanded?428:64);
-            plate.GetComponent<Image>().color=new Color32(10,8,34,253);
-            void Cell(string label,float x,float y,float w,float h,Action? action=null,bool primary=false)
-            {
-                var box=new GameObject(label,typeof(RectTransform));box.transform.SetParent(plate.transform,false);
-                Place((RectTransform)box.transform,x,y,w,h);
-                if(action!=null)
-                {
-                    var image=box.AddComponent<Image>();image.color=primary?new Color32(89,69,60,255):new Color32(37,32,65,255);
-                    var button=box.AddComponent<Button>();button.targetGraphic=image;
-                    button.onClick.AddListener(()=>{if(Live()&&drawer==root)action();});
-                }
-                var title=new GameObject("Text",typeof(RectTransform));title.transform.SetParent(box.transform,false);
-                Place((RectTransform)title.transform,3,0,w-6,h);
-                var text=title.AddComponent<TextMeshProUGUI>();text.font=template.font;text.text=label;text.richText=false;text.raycastTarget=false;
-                text.enableAutoSizing=true;text.fontSizeMin=16;text.fontSizeMax=25;text.alignment=TextAlignmentOptions.Center;
-                text.color=primary?new Color32(255,222,152,255):new Color32(246,238,219,255);
-            }
-            if(!expanded){Cell("◇   角色皮肤",0,0,207,64,()=>Draw(true),true);return;}
-            Cell("◇    角色皮肤",18,12,242,62,null,true);Cell("×",338,12,56,54,Cancel);
-            var portrait=new GameObject("Preview",typeof(RectTransform));
-            portrait.transform.SetParent(plate.transform,false);Place((RectTransform)portrait.transform,20,84,120,101);
-            var pick=options[index];
-            if(pick.Id==VisualScope.Original)
-            {
-                var art=portrait.AddComponent<Image>();art.sprite=b.Node.GetComponent<Image>()?.sprite;
-                art.preserveAspect=true;art.raycastTarget=false;art.enabled=art.sprite!=null;
-            }
-            else try
-            {
-                portrait.AddComponent<VisualPoseView>().Bind(media,b.Scope,new VisualPose(PresentationSlot.RoleSkin,b.Subject,pick));
-            }
-            catch(Exception ex){portrait.SetActive(false);Diag.For(log,"presentation.drawer")?.Write(("reason",ex.GetBaseException().Message));}
-            Cell(pick.Title,150,84,225,49,null,true);
-            Cell((reset?"恢复默认":pick.Id==before.Effective?"使用中":"试穿中")+"   ·   "+(index+1)+" / "+options.Length,146,130,232,44);
-            Cell("‹",22,179,58,56,()=>Select(-1));Cell("›",336,179,58,56,()=>Select(1));
-            Cell(error.Length>0?error:b.Definition.data.Localize("Name"),82,177,252,66);
-            Cell("恢复默认",22,286,178,55,()=>{index=Math.Max(0,Array.FindIndex(options,o=>o.Id==VisualScope.Original));reset=true;b.Trial=options[index];Apply(b);Draw(true);});
-            Cell("管理皮肤",215,286,178,55,()=>{Cancel();media.ManageSkin?.Invoke(b.Subject);});
-            Cell("取消",22,355,178,55,Cancel);Cell("应用",215,355,178,55,Commit,true);
+            string status=reset?"恢复默认":b.Trial==null?"使用中":"试穿中";
+            view.Show(SceneSheet.Dressing(options[index].Title,error.Length==0?$"{status}  ·  {index+1} / {options.Length}":error,
+                !before.Inherited&&before.Selection!=null&&!reset,b.Trial!=null&&(reset||before.Inherited||options[index].Id!=before.Selection)));
         }
-        Draw(false);
+        void Act(string key)
+        {
+            if(!Live())return;
+            switch(key)
+            {
+                case "Open": Draw();return;
+                case "Manage":case "Cancel":case "Close":
+                    bool changed=b.Trial!=null;
+                    reset=false;index=current;b.Trial=null;view.Hide();
+                    if(changed)Apply(b);
+                    if(key=="Manage"&&Live())media.ManageSkin?.Invoke(b.Subject);
+                    return;
+                case "Apply":
+                    if(b.Trial==null)return;
+                    var answer=media.Wear(b.Scope,before,reset?null:options[index].Id);
+                    if(!answer.IsSuccess){Draw(answer.Error.Message);return;}
+                    if(Live()){DetachDrawer(b);Apply(b);AttachDrawer(b);}
+                    return;
+                case "Prev":case "Next":
+                    reset=false;index=(index+(key=="Next"?1:-1)+options.Length)%options.Length;break;
+                case "Reset":
+                    var inherited=media.InheritedOutfit(b.Scope,b.Subject);
+                    int next=Array.FindIndex(options,o=>o.Id==inherited);
+                    if(next<0){Draw("默认外观已变化，请重新选择角色");return;}
+                    reset=true;index=next;break;
+                default:return;
+            }
+            b.Trial=options[index];Apply(b);Draw();
+        }
+        view.Bind(name,!before.Inherited&&before.Selection!=null,Act);
     }
 }

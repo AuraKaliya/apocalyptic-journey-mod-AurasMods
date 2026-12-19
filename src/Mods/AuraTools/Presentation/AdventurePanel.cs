@@ -58,8 +58,8 @@ namespace AuraTools.Presentation
             var registered = views.RegisterView(definition, Render, Click);
             if (!registered.IsSuccess) return Result<Unit>.Failure(registered.Error);
             panel = registered.Value;
-            var launchers = new[] { (ViewSurface.BattleRewards,"奖励明细"), (ViewSurface.RewardChoice,"候选与刷新"),
-                (ViewSurface.Shop,"货单与待领商品"), (ViewSurface.Rest,"美餐与共享食物") };
+            var launchers = new[] { (ViewSurface.BattleRewards,"奖励待核对"), (ViewSurface.RewardChoice,"刷新候选"),
+                (ViewSurface.Shop,"待领取商品"), (ViewSurface.Rest,"共享食物") };
             foreach (var (mount, title) in launchers)
             {
                 var launcher = new ViewDefinition("Open" + mount, "1", ScopeKind.Adventure,
@@ -113,6 +113,7 @@ namespace AuraTools.Presentation
             {
                 var read=rewards.GetBattleRewardEntries(new RewardQuery(scope));
                 if(!read.IsSuccess||read.Value.Entries.Count==0)return Hidden();
+                if(mount==ViewSurface.BattleRewards&&!read.Value.Entries.Any(e=>e.State==RewardEntryState.NeedsReconciliation))return Hidden();
                 if(mount==ViewSurface.RewardChoice)
                 {
                     var current=read.Value.Entries.FirstOrDefault(e=>e.State==RewardEntryState.Choosing);
@@ -122,16 +123,16 @@ namespace AuraTools.Presentation
             }
             if(mount==ViewSurface.Shop)
             {
-                var open=shop.GetShops(scope);var due=shop.GetPendingChoices(scope);
-                if(open.IsSuccess&&open.Value.Count==0&&due.IsSuccess&&due.Value.Count==0)return Hidden();
-                if(due.IsSuccess&&due.Value.Count>0)title="待领取商品　"+due.Value.Count;
+                var due=shop.GetPendingChoices(scope);
+                if(!due.IsSuccess||due.Value.Count==0)return Hidden();
+                title="待领取商品　"+due.Value.Count;
             }
-            if(mount==ViewSurface.Rest&&!tools.On(scope,"Feast")&&sharedTicket==null)
+            if(mount==ViewSurface.Rest&&sharedTicket==null)
             {
                 if(shared==null)return Hidden();
                 var stock=shared.GetInventories(scope);var due=shared.GetMyClaims(scope);
-                if(stock.IsSuccess&&!stock.Value.Any(s=>s.Kind==SharedItemKind.NativeFood&&s.Items.Count>0)&&
-                    due.IsSuccess&&!due.Value.Any(c=>c.Stock==ISharedInventoryApi.NativeFood&&c.Items.Any(NeedsAttention)))return Hidden();
+                if(!(stock.IsSuccess&&stock.Value.Any(s=>s.Kind==SharedItemKind.NativeFood&&s.Items.Count>0))&&
+                    !(due.IsSuccess&&due.Value.Any(c=>c.Stock==ISharedInventoryApi.NativeFood&&c.Items.Any(NeedsAttention))))return Hidden();
             }
             return GuiControls.Action("Open",title);
         }
@@ -202,12 +203,10 @@ namespace AuraTools.Presentation
             switch (surface)
             {
                 case ViewSurface.Shop: RenderShop(rows,context.Scope);break;
-                case ViewSurface.BattleRewards:
-                case ViewSurface.RewardChoice: RenderRewards(rows, context.Scope); break;
-                default: RenderInventory(rows, context.Scope); break;
+                case ViewSurface.BattleRewards: RenderRewards(rows,context.Scope); break;
+                case ViewSurface.Rest: RenderShared(rows,context.Scope); break;
             }
-            var title=surface switch{ViewSurface.Shop=>"货单与待领商品",ViewSurface.Rest=>"美餐与共享食物",
-                ViewSurface.RewardChoice=>"选牌与刷新",_=>"战斗奖励"};
+            var title=surface switch{ViewSurface.Shop=>"待领取商品",ViewSurface.Rest=>"共享食物",_=>"奖励待核对"};
             if(rows.Count==0)rows.Add(Text("Empty","暂无待处理事项。"));
             var header=new List<ViewComponent>{GuiControls.Heading("Title",title)};
             if(readOnly!=null)header.Add(Text("ReadOnly","请先完成当前选择。"));
@@ -244,8 +243,7 @@ namespace AuraTools.Presentation
             if (!snapshot.IsSuccess) { rows.Add(Text("Unavailable", snapshot.Error.Message)); return; }
             foreach (var entry in snapshot.Value.Entries)
             {
-                if(entry.State is RewardEntryState.Withdrawn or RewardEntryState.Abandoned)continue;
-                if(surface==ViewSurface.RewardChoice&&entry.State!=RewardEntryState.Choosing)continue;
+                if(entry.State!=RewardEntryState.NeedsReconciliation)continue;
                 var item=entry.Item;
                 string name=item.Kind switch{
                     RewardEntryKind.Money=>"金币　"+(entry.DisplayedMoney??item.Amount),
@@ -254,44 +252,11 @@ namespace AuraTools.Presentation
                     _=>Name(ContentKind.Blessing,item.NativeId,scope,"祝福")
                 };
                 if(!string.IsNullOrWhiteSpace(item.Label)&&item.Label!=item.NativeId&&item.Kind!=RewardEntryKind.Money)name=item.Label!;
-                string state=entry.State switch{RewardEntryState.Choosing=>"选择中",RewardEntryState.Claimed=>"已领取",
-                    RewardEntryState.NeedsReconciliation=>"等待核对",RewardEntryState.Opened=>"已打开",_=>"待领取"};
-                rows.Add(GuiControls.TableRow("Reward"+rows.Count,Text("Name"+rows.Count,name),Text("State"+rows.Count,state)));
-                if(entry.State!=RewardEntryState.Choosing)continue;
-                if(entry.Candidates.Count>0)rows.Add(Text("Candidates"+rows.Count,"候选　"+string.Join("、",
-                    entry.Candidates.Select((id,i)=>Name(ContentKind.Card,id,scope,"卡牌 "+(i+1))))));
-                if (!entry.ToolOffer || entry.RefreshesLeft <= 0 || !tools.On(scope,"CardRefresh")) continue;
-                Command(rows, entry.RefreshesLeft==int.MaxValue?"刷新候选（不限次数）":"刷新候选（剩余 " + entry.RefreshesLeft + " 次）", () =>
-                {
-                    var result=RefreshCards(scope,snapshot.Value,entry);
-                    return result.IsSuccess?"候选已刷新。":result.Error.Message;
-                });
+                rows.Add(GuiControls.TableRow("Reward"+rows.Count,Text("Name"+rows.Count,name),Text("State"+rows.Count,"等待核对")));
             }
         }
         private void RenderShop(List<ViewComponent> rows, ScopeRef scope)
         {
-            if (surface == ViewSurface.Shop)
-            {
-                var openShops = shop.GetShops(scope);
-                if (!openShops.IsSuccess) { rows.Add(Text("Unavailable", openShops.Error.Message)); return; }
-                foreach (var window in openShops.Value)
-                {
-                    var shelf = shop.GetShopEntries(window);
-                    if (!shelf.IsSuccess) { rows.Add(Text("Shelf" + rows.Count, shelf.Error.Message)); continue; }
-                    rows.Add(GuiControls.Section("ShelfTitle"+rows.Count,"在售商品"));
-                    foreach(var entry in shelf.Value.Entries)rows.Add(GuiControls.TableRow("Item"+rows.Count,
-                        Text("Product"+rows.Count,entry.Title),Text("Price"+rows.Count,entry.Price+" 金币")));
-                    var quote = shop.GetRefreshQuote(window, scopes.LocalPlayer);
-                    if (!quote.IsSuccess) continue;
-                    string intent = Guid.NewGuid().ToString("N");
-                    Command(rows, "刷新货单（" + shelf.Value.RefreshCost + " 金币）", () =>
-                    {
-                        var result = shop.RefreshShop(quote.Value, intent);
-                        return !result.IsSuccess ? result.Error.Message : result.Value.Status == ShopTradeStatus.Refreshed ?
-                            "货单已刷新，钱包余额 " + result.Value.WalletAfter : result.Value.Reason;
-                    });
-                }
-            }
             var pending = shop.GetPendingChoices(scope);
             if (!pending.IsSuccess) { rows.Add(Text("PendingUnavailable",pending.Error.Message)); return; }
             if(pending.Value.Count!=0)rows.Add(GuiControls.Section("Pending","待领商品　"+pending.Value.Count));
@@ -302,26 +267,6 @@ namespace AuraTools.Presentation
                     if (!result.IsSuccess) return result.Error.Message;
                     Close(); return "";
                 });
-        }
-        private void RenderInventory(List<ViewComponent> rows, ScopeRef scope)
-        {
-            var read = inventory.GetInventory(scope, scopes.LocalPlayer);
-            if (!read.IsSuccess) { rows.Add(Text("Unavailable", read.Error.Message)); return; }
-            var snapshot = read.Value;
-            if (surface == ViewSurface.Rest)
-            {
-                var food = snapshot.Items.Where(i => i.Container == InventoryContainer.LocalFood).ToArray();
-                if (food.Length == 0) rows.Add(Text("Empty", "当前没有可食用的本机食物。"));
-                if(food.Length>0)rows.Add(GuiControls.Section("Mine","自己的食物　"+food.Length+" 份"));
-                foreach(var group in food.GroupBy(i=>i.Name))
-                    rows.Add(Text("Food"+rows.Count,group.Key+" ×"+group.Count()));
-                string intent = Guid.NewGuid().ToString("N");
-                var batch=food.Take(tools.MealLimit(scope)).Select(i=>i.InstanceId).ToArray();
-                if(batch.Length>0 && tools.On(scope,"Feast"))Command(rows,"一键美餐　食用 "+batch.Length+" 份",
-                    ()=>tools.On(scope,"Feast") && batch.Length<=tools.MealLimit(scope)?Describe(inventory.ConsumeFood(snapshot,batch,intent)):"美餐设置已变更，请重新查看。");
-                RenderShared(rows,scope);
-                return;
-            }
         }
         private void RenderShared(List<ViewComponent> rows,ScopeRef scope)
         {
@@ -413,14 +358,6 @@ namespace AuraTools.Presentation
             if(!observation.IsSuccess)return;
             if(ReferenceEquals(ticket,sharedTicket)&&opened.Equals(scope))sharedReceiptWatch=observation.Value;
             else observation.Value.Dispose();
-        }
-        private static string Describe(Result<InventoryReceipt> result)
-        {
-            if (!result.IsSuccess) return result.Error.Message;
-            var changes = result.Value.Changes;
-            string failures = string.Join("；", changes.Where(x => x.Status != InventoryChangeStatus.Applied).Select(x => x.Reason));
-            return "实际完成 " + changes.Count(x => x.Status == InventoryChangeStatus.Applied) + "/" + changes.Count +
-                (failures.Length == 0 ? "" : "　" + failures);
         }
     }
 }

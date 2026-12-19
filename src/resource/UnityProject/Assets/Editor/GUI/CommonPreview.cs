@@ -198,7 +198,7 @@ namespace Aura.Gui.Editor
                 bool proof=text.transform.parent.TryGetComponent<CardDisplay>(out _)&&
                     !text.GetComponentInParent<InventoryLayout>(true);
                 bool galleryTile=text.transform.parent.name.StartsWith("Studio.ArtPick/",StringComparison.Ordinal);
-                if(text.enableAutoSizing&&(proof||galleryTile||text.GetComponentInParent<InventoryLayout>(true)))
+                if(text.enableAutoSizing&&(proof||galleryTile||text.GetComponentInParent<InventoryLayout>(true)||text.GetComponentInParent<Aura.Core.Presentation.SceneSurface>(true)))
                 {
                     label.resizeTextForBestFit=true;
                     label.resizeTextMinSize=Mathf.RoundToInt(text.fontSizeMin);

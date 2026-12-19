@@ -12,6 +12,8 @@ namespace Aura.Core.Records;
 // Active per-battle DPT and side-effect-free lookup of the current record.
 internal sealed partial class AdventureRecordService
 {
+    // The authority may already be recording for other players. A new local capture never inherits those rounds.
+    private long temporaryAfter;
     private RecordInfo TemporaryInfo()
     {
         var book=temporaryBook;
@@ -37,8 +39,10 @@ internal sealed partial class AdventureRecordService
                 throw new InvalidOperationException("当前记录尚未就绪。");
             return active.Info(null);
         }
+        temporaryAfter=active?.Head??0;
         if(!Authority)
         {
+            temporaryAfter=long.MaxValue;
             previewReader=Guid.NewGuid().ToString("N");
             replicaArchive=null;
             temporaryId=TemporaryKey(owner,battle);
@@ -148,13 +152,13 @@ internal sealed partial class AdventureRecordService
             return TemporaryInfo();
         if(!captureEnabled&&scope.Kind==ScopeKind.Battle)
             throw new FileNotFoundException("未开启本场个人记录。");
-        if(active!=null&&core.HasLocalPlayer&&active.Header.Perspective==owner&&
+        if(captureEnabled&&active!=null&&core.HasLocalPlayer&&active.Header.Perspective==owner&&
             (scope.Kind==ScopeKind.Adventure&&adventure.HasValue&&adventure.Value.Equals(scope)||
              scope.Kind==ScopeKind.Battle&&battle.HasValue&&battle.Value.Equals(scope)))
         {
             if(IsTemporaryRecord(active))return TemporaryInfo();
             if(scope.Kind==ScopeKind.Battle&&battleId.Length==0)throw new FileNotFoundException("当前战斗尚未进入记录。");
-            return active.Info(null);
+            return active.PersonalRead().Info(null);
         }
         string? adventureId=null;
         if(Authority)
@@ -199,13 +203,17 @@ internal sealed partial class AdventureRecordService
             if(temporaryBook.Header.Perspective!=owner)throw new FileNotFoundException("临时记录属于其他玩家。");
             return(temporaryBook,TemporaryInfo());
         }
-        if(active!=null&&active.Header.Perspective==owner&&recordId==active.Header.Adventure&&
+        if(captureEnabled&&active!=null&&active.Header.Perspective==owner&&recordId==active.Header.Adventure&&
             (IsLiveRecord(active)||IsTemporaryRecord(active)))
         {
             if(IsTemporaryRecord(active))return(active,TemporaryInfo());
-            return(active,active.Info(null));
+            var personal=active.PersonalRead();
+            return(personal,personal.Info(null));
         }
-        return store.Resolve(owner,recordId);
+        var read=store.Resolve(owner,recordId);
+        if(read.Info.Sealed||!read.Book.HasRelayFacts)return read;
+        var archived=read.Book.PersonalRead();
+        return(archived,archived.Info(null));
     }
 }
 

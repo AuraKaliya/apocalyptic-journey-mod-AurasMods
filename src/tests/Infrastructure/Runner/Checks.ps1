@@ -19,6 +19,8 @@ $api=Select-TestCases $cases -Paths 'src/Core/Public/Combat/Careers/CareerRules.
 Assert-Runner ($api.Selected.Name -contains 'wuna' -and $api.Selected.Name -contains 'projection' -and $api.Selected.Name -notcontains 'shop') 'Career consumer selection'
 $media=Select-TestCases $cases -Paths 'src/Core/Presentation/Media/Resources/MediaFile.cs' -ByChange
 Assert-Runner ($media.Selected.Name -contains 'unity-resources' -and $media.Selected.Name -contains 'resource-lifetime') 'Resource lifetime must include the Editor probe in the plan'
+$battle=Select-TestCases $cases -Paths 'src/Core/Presentation/Media/NativeCardDeparture.cs' -ByChange
+Assert-Runner ($battle.Selected.Name -contains 'unity-resources' -and $battle.Selected.Name -contains 'views-and-input') 'Card exit needs both live Unity materials and offline scope checks'
 $media=Select-TestCases $cases -Names 'unity-resources'
 Assert-Runner ((Get-ProductionTargets @() $media.Selected) -contains 'src/Core/Aura.Core.csproj') 'The Editor probe must test the current Core build'
 $common=Select-TestCases $cases -Paths 'src/resource/UnityProject/Assets/Editor/GUI/PresetGuide.cs' -ByChange

@@ -60,6 +60,7 @@ namespace Aura.Core.Presentation
             internal ViewHost.Instance Instance;
             internal Transform? Map,Bar;
             internal string? Member;
+            internal SceneSurface? Scene;
             internal readonly ViewDefinition Definition;
             internal Dictionary<string,Widget> Widgets=new(StringComparer.Ordinal);
             internal readonly GameObject Root;
@@ -152,6 +153,7 @@ namespace Aura.Core.Presentation
                 lastChoices=choices.Revision;DrawChoice();
             }
             if(!modalArmed && !UIHeld())modalArmed=true;
+            SyncForcedVisibility();
             HandleBack();
             SettingsSearchShortcut();
             KeepFocus(modal!=null?modal:overlayFocus);
@@ -169,7 +171,7 @@ namespace Aura.Core.Presentation
             RefreshEntryIcons();
             try{nativeSlots.Sync(containers,FloatingIcon,iconGeneration,MapInputBlocked);}
             catch(Exception ex){Diag.For(log,"gui.native.unavailable")?.Write(("reason",ex.GetBaseException()));}
-            if(dirty||changed||iconsChanged||containers[ViewSurface.Map]!=null)SyncFloating();
+            if(dirty||changed||iconsChanged||views.Gui.HasFloatingHost(ViewSurface.Map)||battleToolbarMounted)SyncFloating();
             BindSettingsSurface(ViewSurface.FloatingDetail,floatingDetail);
             BindSettingsSurface(ViewSurface.SettingsPage,nativeSlots.SettingsPage);
             BindSettingsSurface(ViewSurface.SettingsDetail,nativeSlots.SettingsPage);
@@ -209,7 +211,9 @@ namespace Aura.Core.Presentation
             Set(ViewSurface.Codex,Needs(ViewSurface.Codex)?ui.GetUI<DictionaryUI>("DictionaryUI"):null);
             Set(ViewSurface.BattleRewards,Needs(ViewSurface.BattleRewards)?ui.GetUI<BattleRewardsUI>("BattleRewardsUI"):null);
             Set(ViewSurface.RewardChoice,Needs(ViewSurface.RewardChoice)?ui.GetUI<CardChoiceUI>("CardChoiceUI"):null);
-            Set(ViewSurface.Shop,Needs(ViewSurface.Shop)?ui.GetUI<ShopUI>("ShopUI"):null);
+            var shop=Needs(ViewSurface.Shop)?ui.GetUI<ShopUI>("ShopUI"):null;
+            if(Needs(ViewSurface.Shop)&&(shop==null||!shop.isActiveAndEnabled))shop=ui.GetUI<DestinyTreeUI>("DestinyTreeUI");
+            Set(ViewSurface.Shop,shop);
             Set(ViewSurface.Vault,Needs(ViewSurface.Vault)?ui.GetUI<SafeBoxUI>("SafeBoxUI"):null);
             Set(ViewSurface.Rest,rest);
             Set(ViewSurface.Map,Needs(ViewSurface.Map)||views.Gui.HasFloatingHost(ViewSurface.Map)?ui.GetUI<MapSelectUI>("MapSelectUI"):null);
@@ -221,6 +225,8 @@ namespace Aura.Core.Presentation
                 containers.TryGetValue(surface,out var old);
                 if(ReferenceEquals(target,old)&&containers.ContainsKey(surface))return;
                 containers[surface]=target;changed=true;
+                if(target!=null&&surface is ViewSurface.Rest or ViewSurface.Shop or ViewSurface.BattleRewards or ViewSurface.RewardChoice)
+                    views.RefreshSurface(surface);
             }
         }
 
@@ -289,6 +295,7 @@ namespace Aura.Core.Presentation
                         if(old!=null && (onMap&&(old.Map!=containers[ViewSurface.Map]||old.Bar!=containers[ViewSurface.MapTopBar]||old.Member!=RoleTable.Instance?.Id)||old.Container!=parent || old.Root==null ||
                             (resourcesChanged && (old.Illustrated||old.ResourceFiles.Any(file=>CurrentFile(old.Instance,file.Key)!=file.Value)))))
                         {Remove(old);mounted.Remove(key);old=null;}
+                        if(old!=null&&resourcesChanged&&surface==ViewSurface.Overlay)views.RefreshMarket(old.Instance);
                         var model=views.Mount(view,scope);
                         if(!model.IsSuccess||model.Value.Root.Kind==ComponentKind.Hidden)
                         {if(surface==ViewSurface.SettingsDetail)closedInline=true;continue;}
@@ -301,7 +308,8 @@ namespace Aura.Core.Presentation
                                 old.Widgets.TryGetValue(model.Value.Root.Key,out var main)&&marketViews.TryGetValue(main,out var market))
                                 market.Bind(page);
                         }
-                        if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
+                        if(surface==ViewSurface.FloatingDetail)parent.GetComponentInParent<FloatingToolbar>()?.SetSheet(model.Value.Root.Scene);
+                    if(old!=null && ReferenceEquals(old.Instance,model.Value))continue;
                         if(old!=null)
                         {
                             try{if(TryPatch(old,model.Value))continue;}
@@ -324,6 +332,19 @@ namespace Aura.Core.Presentation
                         if(surface==ViewSurface.MapTopBar)NativeMapTopBar.Reserve(item,parent);
                         mounted[key]=new Mounted(model.Value,item,parent);
                         if(onMap){mounted[key].Map=containers[ViewSurface.Map];mounted[key].Bar=containers[ViewSurface.MapTopBar];mounted[key].Member=RoleTable.Instance?.Id;}
+                        if(model.Value.Root.Scene is {} sheet&&surface==ViewSurface.FloatingDetail)
+                        {
+                            var frame=mounted[key];
+                            var font=parent.GetComponentInParent<Canvas>()?.GetComponentInChildren<TMP_Text>(true)?.font;
+                            frame.Scene=SceneSurface.Create(item.transform,font,keyName=>
+                            {
+                                if(frame.Root!=null&&frame.Root.activeInHierarchy&&modal==null&&(!overlayOwnsInput||MarketReader(frame.Container))&&
+                                    views.IsCurrent(frame.Instance)&&views.Gui.CanSubmitDetail())
+                                    Result(views.Input(frame.Instance,keyName));
+                            });
+                            frame.Scene.Bind(sheet);
+                            continue;
+                        }
                         var skin=view.Definition.Theme;
                         var content=Draw(model.Value.Root,item.transform,skin,model.Value,_=>false);
                         Stretch(content);
@@ -368,7 +389,8 @@ namespace Aura.Core.Presentation
                 navigationExtent=extent;
                 navigationRoot=top;
                 Canvas.ForceUpdateCanvases();
-                var options=top.GetComponentsInChildren<Selectable>().Where(s=>s.isActiveAndEnabled && s.IsInteractable()).ToArray();
+                var options=top.GetComponentsInChildren<Selectable>().Where(s=>s.isActiveAndEnabled&&s.IsInteractable()&&
+                    s is not MarketButton {InViewport:false}).ToArray();
                 // A long picker is a single ordered list. Its links need no pairwise transform search.
                 if(verticalChoice&&top==modal)
                 {
@@ -376,29 +398,36 @@ namespace Aura.Core.Presentation
                         options[i].navigation=new Navigation{mode=Navigation.Mode.Explicit,
                             selectOnUp=options[Math.Max(i-1,0)],selectOnDown=options[Math.Min(i+1,options.Length-1)]};
                 }
-                else foreach(var option in options)
+                else
                 {
                     Vector2 Center(Selectable s)
                     {
                         var rect=(RectTransform)s.transform;
                         return top.transform.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
                     }
-                    Vector2 origin=Center(option);
-                    Selectable Next(Vector2 direction)
+                    var centers=options.ToDictionary(control=>control,Center);
+                    bool shopping=ActiveMarket!=null&&top==overlayFocus;
+                    foreach(var option in options)
                     {
-                        var next=option;float best=0;
-                        foreach(var candidate in options)
+                        if(shopping&&option.GetComponentInParent<FloatingToolbar>()!=null&&
+                           option.navigation.mode==Navigation.Mode.Explicit)continue;
+                        Vector2 origin=centers[option];
+                        Selectable Next(Vector2 direction)
                         {
-                            var delta=Center(candidate)-origin;
-                            float projection=Vector2.Dot(direction,delta);
-                            if(projection<=0.01f)continue;
-                            float score=projection/delta.sqrMagnitude;
-                            if(score>best){next=candidate;best=score;}
+                            var next=option;float best=0;
+                            foreach(var candidate in options)
+                            {
+                                var delta=centers[candidate]-origin;
+                                float projection=Vector2.Dot(direction,delta);
+                                if(projection<=0.01f)continue;
+                                float score=projection/delta.sqrMagnitude;
+                                if(score>best){next=candidate;best=score;}
+                            }
+                            return next;
                         }
-                        return next;
+                        option.navigation=new Navigation{mode=Navigation.Mode.Explicit,selectOnUp=Next(Vector2.up),
+                            selectOnDown=Next(Vector2.down),selectOnLeft=Next(Vector2.left),selectOnRight=Next(Vector2.right)};
                     }
-                    option.navigation=new Navigation{mode=Navigation.Mode.Explicit,selectOnUp=Next(Vector2.up),
-                        selectOnDown=Next(Vector2.down),selectOnLeft=Next(Vector2.left),selectOnRight=Next(Vector2.right)};
                 }
             }
             var current=EventSystem.current.currentSelectedGameObject;
@@ -416,9 +445,9 @@ namespace Aura.Core.Presentation
         }
         private void UpdateGameplayInput(bool captures)
         {
-            bool expanded=views.Gui.Expanded!=null;
+            bool expanded=views.Gui.Expanded!=null&&!battleSuspended&&!PinnedSummary;
             bool battleFocus=battleToolbarMounted&&SelectedObject?.GetComponentInParent<FloatingToolbar>() is {} toolbar&&toolbar.Host==ViewSurface.BattleHud;
-            if(!captures&&!expanded&&!battleFocus&&muted.Count==0)return;
+            if(!captures&&!expanded&&!battleFocus&&!Media.CareerWardrobe.IsOpen&&muted.Count==0)return;
             var player=KeyManager.playerAction;
             if(player==null)return;
             var main=player.Main;
@@ -444,7 +473,7 @@ namespace Aura.Core.Presentation
             Set(main.EndSelect,captures||Overlaps(main.EndSelect));
             Set(main.RestartFight,captures||Overlaps(main.RestartFight));
             Set(main.Submit,captures||Overlaps(main.Submit));
-            Set(main.Cancel,captures||expanded||Overlaps(main.Cancel));
+            Set(main.Cancel,captures||expanded||Media.CareerWardrobe.IsOpen||Overlaps(main.Cancel));
         }
         private static bool SharesControl(InputAction gameplay,InputAction? ui)
         {
@@ -515,6 +544,22 @@ namespace Aura.Core.Presentation
             modal=Node("Aura.Core.Choice."+entry.State.Request.InstanceId,Overlay());Stretch(modal);
             var shade=modal.AddComponent<Image>();shade.color=new Color(0,0,0,0.52f);shade.raycastTarget=true;
             if(entry.Cards!=null){cardRevision=entry.Cards.Revision;DrawCardPicker(entry,entry.Cards);return;}
+            HashSet<string>? unavailable=null;
+            if(Shop.ShopBlessings.TryGet(entry.Definition,out var bundles))
+            {
+                try{NativeBlessingPicker.Show(modal.transform,bundles,key=>Submit("Option/"+key),
+                    error=>Diag.For(log,"view.native-failed")?.Write(("reason",error.GetBaseException())));
+                    return;
+                }
+                catch(Exception ex)
+                {
+                    Diag.For(log,"view.native-failed")?.Write(("reason",ex.GetBaseException()));
+                    // Keep the paid request if the native prefab or its artwork is missing.
+                    foreach(Transform part in modal.transform){part.gameObject.SetActive(false);Destroy(part.gameObject);}
+                    unavailable=new HashSet<string>(bundles.Where(bundle=>!NativeBlessingPicker.Available(bundle,
+                        e=>Diag.For(log,"view.native-failed")?.Write(("reason",e.GetBaseException())))).Select(b=>b.Id));
+                }
+            }
             if(entry.Definition.DialogMessage!=null){DrawDialog(entry.Definition,Submit);return;}
             verticalChoice=true;
             var choice=common.Create(CommonBindings.ChoiceDialog.Asset,modal.transform,t=>new CommonBindings.ChoiceDialog(t));
@@ -534,9 +579,11 @@ namespace Aura.Core.Presentation
                 choice.Root.sizeDelta=new Vector2(available.x>0?Mathf.Min(826,available.x*.89f):826,
                     available.y>0?Mathf.Min(620,available.y*.86f):620);
             }
+            if(unavailable?.Count>0)children.Add(new ViewComponent("Unavailable",ComponentKind.Text,"部分祝福缺少内容。可选择其余项，或恢复对应模组后从待领取继续。"));
             foreach(var option in entry.Definition.Options)
             {
-                var control=GuiControls.Choice("Option/"+option.Id,option.Label,option.Current);
+                bool missing=unavailable?.Contains(option.Id)==true;
+                var control=GuiControls.Choice("Option/"+option.Id,option.Label+(missing?"（暂不可用）":""),option.Current,!missing);
                 children.Add(option.Artwork==null?control:control.WithArtwork(option.Artwork));
             }
             if(entry.Definition.AllowInspection)

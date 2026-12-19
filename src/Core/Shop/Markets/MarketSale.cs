@@ -105,11 +105,17 @@ internal sealed class MarketSale
         if(physical.Length==0)return "无法核实物品身份，已保留原物。";
         if(role.enchasedDict==null)return "无法核实附魔记录，已保留原物。";
         bool enchanted=role.enchasedDict.TryGetValue(physical,out var attachment);
-        var dlc=GameConfigManager.Instance?.Dlc;
+        var game=GameConfigManager.Instance;
+        var dlc=game?.Dlc;
         if((RoleTable.Instance==null||role.Id==RoleTable.Instance.Id)&&
             (dlc==null||dlc.IsBlockedItem(item)||enchanted&&dlc.IsBlockedItem(attachment)))
             return "物品或附魔暂不可用，已保留原物。";
-        return SourceIssue(item.data,enchanted,attachment?.Vars==null?null:attachment.data);
+        var issue=SourceIssue(item.data,enchanted,attachment?.Vars==null?null:attachment.data);
+        if(issue==null&&role.Id==RoleTable.Instance?.Id&&
+            (game.AllowedRow(item.Type,MarketCatalog.Read(item.data,"Id"))==null||
+             enchanted&&game.AllowedRow(DataType.EnchTag,MarketCatalog.Read(attachment!.data,"Id"))==null))
+            return "物品或附魔已下架，已保留原物。";
+        return issue;
     }
     private static string Attachment(RoleTable r,string physical)=>r.enchasedDict.TryGetValue(physical,out var a)?
         Contents(a?.Vars??throw new InvalidDataException("等待原附魔资料。")):"";
@@ -127,7 +133,7 @@ internal sealed class MarketSale
             .Select(x=>Hash(n,ItemContents(Variables(x)))):throw new InvalidDataException("原库存没有本人栏目。")).ToArray();
         var attach=r["enchasedDict"]?[Physical];return Hash(entries,attach==null?"":Contents(attach));
     }
-    internal static MarketSale Quote(RoleTable role,DataConfig item,string where,string action,MarketBuyback policy)
+    internal static MarketSale Quote(RoleTable role,DataConfig item,string where,string action,MarketBuyback policy,bool indexedPreview=false)
     {
         if(SourceIssue(role,item) is string issue)throw new InvalidDataException(issue);
         string def=MarketCatalog.Read(item.data,"Id");
@@ -143,7 +149,11 @@ internal sealed class MarketSale
             QuotedMultiplier=role.MoneyMultiplier};
         order.QuotedGain=WalletNative.MoneyAfter(role.Money,order.BaseGold,role.MoneyMultiplier)-(int)role.Money;
         if(order.QuotedGain<0)throw new InvalidDataException("当前书面收购价会造成金币损失。");
-        order.Before(role);return order;
+        // The local display indexed the four collections once. The host always locates and
+        // proves the physical copy again, including the persisted shape, before any mutation.
+        if(indexedPreview)order.CheckLimits(role,item);
+        else order.Before(role);
+        return order;
     }
     internal string QuoteSignature()=>Hash(Action,Player,Physical,Definition,Location,ItemProof,ItemDataProof,EnchantProof,EnchantDataProof,BaseGold,QuotedMultiplier,QuotedGain);
     internal DataConfig Before(RoleTable role)
@@ -156,6 +166,11 @@ internal sealed class MarketSale
             MarketCatalog.Read(found[0].Item.data,"Id")!=Definition||!IsOriginal(found[0].Item)||!HasOriginalAttachment(role))
             throw new InvalidDataException("原物、所在栏位或其附魔已经改变。");
         var item=found[0].Item;
+        CheckLimits(role,item);
+        return item;
+    }
+    private void CheckLimits(RoleTable role,DataConfig item)
+    {
         if(Type==DataType.Card)
         {
             var tags=item.Vars.TryGetValue("Tag",out var v)?v:MarketCatalog.Read(item.data,"Tag");
@@ -167,7 +182,6 @@ internal sealed class MarketSale
                 throw new InvalidDataException("当前模式下不能出售诅咒牌。");
             if(Location=="cardList"&&role.cardList.Count<=role.CardBottomCount)throw new InvalidDataException("主牌组已达原生下限。");
         }
-        return item;
     }
     internal bool After(RoleTable role)
     {

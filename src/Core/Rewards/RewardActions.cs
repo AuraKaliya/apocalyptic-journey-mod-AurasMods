@@ -90,7 +90,7 @@ namespace Aura.Core.Rewards
                     CompleteGrant(reward,evidence);
                     if (!opening) { row.State = blessing ? RewardEntryState.Opened : RewardEntryState.Claimed; reward.Changed(row); }
                 }
-                catch { row.State = RewardEntryState.NeedsReconciliation; reward.Changed(row); throw; }
+                catch { row.State = RewardEntryState.NeedsReconciliation; reward.Changed(row); ChoiceChanged?.Invoke(); throw; }
                 finally { reward.InFlight = null; }
             },() => { if (row.State == RewardEntryState.Claimed) PublishClaim(reward,row,claim.NativeId ?? row.Item.NativeId); });
         }

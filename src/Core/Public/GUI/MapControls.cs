@@ -33,6 +33,13 @@ public sealed class GuiMapEntry : GuiEntry
 /// Close ends the view session. Other providers may target a different registered map launcher.</summary>
 public sealed class GuiMapTool : GuiEntry
 {
+    /// <summary>Allows a record reader to remain accessible on ordinary adventure browsing pages.</summary>
+    public bool Browsing {get;private set;}
+    public GuiMapTool WithBrowsing()
+    {
+        if(DetailView==null)throw new System.InvalidOperationException("Browsing requires a detail view.");
+        var copy=(GuiMapTool)MemberwiseClone();copy.Browsing=true;return copy;
+    }
     public const string DefaultToolbar="Core/MapToolbox";
     public GuiMapTool(string id,string title,int order,string icon,Func<GuiContext,GuiEntryState>? state=null,string toolbar=DefaultToolbar)
         :base(id,title,GuiArea.Toolbox,ScopeKind.Adventure,order)

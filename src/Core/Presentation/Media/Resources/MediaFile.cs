@@ -38,12 +38,15 @@ internal sealed class MediaFile : IDisposable
         return decoded.Picture()!=null;
     }
 
+    private static bool CanCopyOnDevice=>SystemInfo.graphicsDeviceType!=UnityEngine.Rendering.GraphicsDeviceType.Null&&
+        (SystemInfo.copyTextureSupport&UnityEngine.Rendering.CopyTextureSupport.Basic)!=0;
+
     private static Texture2D DecodeTexture(byte[] data,bool readable)
     {
         var image=new Texture2D(2,2,TextureFormat.RGBA32,false);
         try
         {
-            if(!image.LoadImage(data,!readable)||image.width<1||image.height<1)
+            if(!image.LoadImage(data,!readable&&CanCopyOnDevice)||image.width<1||image.height<1)
                 throw new InvalidDataException("Image could not be decoded.");
             image.filterMode=FilterMode.Bilinear;
             image.wrapMode=TextureWrapMode.Clamp;
@@ -76,7 +79,7 @@ internal sealed class MediaFile : IDisposable
         if(!uri.IsFile)throw new InvalidDataException("A verified local media file was expected.");
         var item=new MediaFile(audio,readable);
         var loading=audio?UnityWebRequestMultimedia.GetAudioClip(uri.AbsoluteUri,NativeMediaSource.TypeFor(path)):
-            UnityWebRequestTexture.GetTexture(uri.AbsoluteUri,!readable);
+            UnityWebRequestTexture.GetTexture(uri.AbsoluteUri,!readable&&CanCopyOnDevice);
         try { loading.SendWebRequest();item.request=loading;return item; }
         catch {loading.Dispose();throw;}
     }
@@ -133,10 +136,28 @@ internal sealed class MediaFile : IDisposable
         if(wrap==primary.Value)return texture;
         if(alternate==null)
         {
-            alternate=Object.Instantiate(texture);
+            alternate=texture.isReadable?Object.Instantiate(texture):CopySampler(texture);
             alternate.wrapMode=wrap;
         }
         return alternate;
+    }
+
+    // Instantiate cannot copy a GPU-only texture in the editor. Use the exact
+    // format and mip layout, and never upload the blank CPU buffer after the copy.
+    private static Texture2D CopySampler(Texture2D source)
+    {
+        if(!CanCopyOnDevice)throw new InvalidDataException("A second sampler needs a readable source or texture copy support.");
+        var copy=new Texture2D(source.width,source.height,source.format,source.mipmapCount,!source.isDataSRGB);
+        try
+        {
+            copy.filterMode=source.filterMode;
+            copy.anisoLevel=source.anisoLevel;
+            copy.mipMapBias=source.mipMapBias;
+            copy.Apply(false,true);
+            Graphics.CopyTexture(source,copy);
+            return copy;
+        }
+        catch{DestroyOwned(copy);throw;}
     }
 
     internal Sprite Picture(float pixelsPerUnit=100,string? frame=null)

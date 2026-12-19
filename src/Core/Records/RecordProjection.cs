@@ -222,6 +222,7 @@ namespace Aura.Core.Records
                     {
                         var opened=store.OpenMemory(proposal);opened.PersistWrites=false;temporaryBook=opened;
                     }
+                    if(temporaryAfter==long.MaxValue)temporaryAfter=h.Head;
                     replicaArchive=temporaryBook;active=temporaryBook;
                 }
                 else replicaArchive=store.Open(proposal,true);

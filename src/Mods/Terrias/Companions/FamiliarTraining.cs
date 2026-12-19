@@ -159,7 +159,7 @@ internal static class FamiliarTraining
             return GuiControls.Workspace("Run",header,GuiControls.List("Info",rows),GuiControls.Action("Close","关闭"));
         },(ctx,_)=>((IGuiFloatingApi)gui).CloseDetail(tool!,ctx.Scope));
         if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);
-        var entry=gui.Register(new GuiMapTool("RunFamiliar","本局使魔",30,"Terrias/Map.familiar","RunFamiliar",
+        var entry=gui.Register(new GuiMapTool("RunFamiliar","本局使魔",30,"Cat","RunFamiliar",
             ()=>{visible=null;views.Value.Refresh(panel.Value);}),c=>{
                 var current=api.Value.GetRunSnapshot(c.Scope,plan);
                 if(!current.IsSuccess){snapshot=null;return Result<Unit>.Failure(current.Error);}

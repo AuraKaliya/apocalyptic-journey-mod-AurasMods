@@ -38,7 +38,18 @@ namespace Aura.Core.Presentation.Media
             [JsonIgnore] internal bool OrderedFallbacks;
             [JsonIgnore] internal bool PaperOnly;
             [JsonIgnore] internal Workshop.PersonalPictureStore.Entry? Picture;
-            internal string Identity=>Key(Resource,Version,Digest,Kind);
+            private (string,string,string,string) inputs;
+            private string? identity;
+            internal string Identity
+            {
+                get
+                {
+                    var current=(Resource,Version,Digest,Kind);
+                    if(identity!=null&&inputs==current)return identity;
+                    inputs=current;
+                    return identity=Key(Resource,Version,Digest,Kind);
+                }
+            }
         }
         private sealed class Playback
         {
@@ -85,7 +96,7 @@ namespace Aura.Core.Presentation.Media
         private long pictureRevision=-1;
         private void RefreshPictures()
         {
-            optionsCache.Clear();ForgetSelections();ResyncRoleSkin();signals?.RefreshBindings();
+            optionsCache.Clear();ForgetSelections();ResyncRoleSkin();signals?.RefreshBindings(MediaRefresh.Cards|MediaRefresh.Roles);
         }
         private long optionsRevision=-1,nextPlayback;
         private readonly IDisposable projection;
@@ -431,7 +442,7 @@ namespace Aura.Core.Presentation.Media
             return options;
         }
         private static bool IsCardLayer(PresentationSlot slot)=>slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial or PresentationSlot.CardArtwork;
-        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false,CardTryOn? trial=null)
+        private Result<PresentationChoices> Choices(ScopeRef scope,PresentationSlot slot,string subject,string? native,bool runtimeOnly=false,CardTryOn? trial=null,bool skipLocal=false)
         {
             if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory||!fields.ContainsKey((slot,"*"))||!Subject(subject)||native!=null&&!NativeAddress(native))return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"无效的信号、对象或宿主素材。");
             string globalField=fields[(slot,"*")],field=fields[(slot,subject=="*"?"*":"")];
@@ -453,7 +464,7 @@ namespace Aura.Core.Presentation.Media
             else
             {
                 var rows=SubjectSelections(pref.Value.PlayerJson);if(!rows.IsSuccess)return Result<PresentationChoices>.Failure(rows.Error);
-                selected=Pick(subject,(string?)rows.Value[subject]);
+                selected=skipLocal?null:Pick(subject,(string?)rows.Value[subject]);
                 if(selected==null&&reverse)
                 {
                     selected=Pick(faceCard,(string?)rows.Value[faceCard]);

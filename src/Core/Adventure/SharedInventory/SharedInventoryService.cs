@@ -43,6 +43,7 @@ namespace Aura.Core.Adventure.SharedInventory
         }
         private bool closed,pumping,projectionDirty,notificationsPending;
         private long nextSample;
+        internal Action? StockChanged;
         private readonly List<(SessionAccess Owner,ScopeRef Scope,Action Notify,Action Release)> listeners=new List<(SessionAccess,ScopeRef,Action,Action)>();
         private readonly Dictionary<string,string> acknowledgments=new Dictionary<string,string>(StringComparer.Ordinal);
         private readonly Dictionary<ScopeRef,Dictionary<string,string>> wireCache=new Dictionary<ScopeRef,Dictionary<string,string>>();
@@ -146,7 +147,7 @@ namespace Aura.Core.Adventure.SharedInventory
                 if(Host&&projectionDirty){projectionDirty=false;network.ProjectionsChanged();}
                 if(notificationsPending)
                 {
-                    notificationsPending=false;
+                    notificationsPending=false;StockChanged?.Invoke();
                     foreach(var item in listeners.Where(s=>s.Scope.Equals(adventure.Value)).ToArray())
                         try{using var guard=ExecutionGuard.Restrict(item.Owner);item.Notify();}
                         catch(Exception ex){Diag.For(log, "shared-inventory.observer-failed")?.Write(("reason", ex.GetBaseException()));}

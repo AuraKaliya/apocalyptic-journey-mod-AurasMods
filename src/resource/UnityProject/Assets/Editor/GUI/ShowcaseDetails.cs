@@ -38,6 +38,7 @@ namespace Aura.Gui.Editor
             }
             void OpenEntry(string id)
             {
+                if(SceneSettingsEntry(id))return;
                 string file=id switch
                 {
                     StartRoute=>StartOverview,

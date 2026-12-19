@@ -1,0 +1,89 @@
+{
+  "revision": 1,
+  "status": "review",
+  "id": "Crown",
+  "name": "炽冕崩落",
+  "slot": "CardScene",
+  "provider": "Terrias",
+  "subject": "Terrias_terrias_blazing_crown_collapse",
+  "definition": "Scene.BlazingCrown",
+  "input": {
+    "pack": "日耀：烬冠天幕",
+    "card": "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+    "movie": "src/resource/Terrias/Resources/Media/Scenes/BlazingCrown.webm",
+    "description": "重击敌方全体，未显化时承受最高伤害的反噬。结束显化，耗尽聚焰并对自己施加聚焰层数一半向下取整的灼烧。",
+    "receipt": "PlayId+EffectCompleted",
+    "motifs": [
+      "日蚀",
+      "断拱",
+      "赤石与金冠",
+      "坠落碎晶"
+    ],
+    "actionReference": "原两秒视频的落点和碎晶，用慢摄爆裂的先后关系设计外圈抛射轨迹。"
+  },
+  "references": [
+    [
+      "https://www.youtube.com/watch?v=xbuvcQrAOSk",
+      "以高速摄影中的破裂传播为动作研究方向。冠齿错时脱离，碎片继承转动与重力，细屑持续更久。"
+    ]
+  ],
+  "art": {
+    "plate": "Eclipse.png",
+    "prompt": "Prompt.txt",
+    "animation": "Regalia.blend"
+  },
+  "strategies": {
+    "paint": "newSetting",
+    "focus": "manual",
+    "layers": "separatePasses",
+    "sky": "eclipse",
+    "action": "shatter",
+    "vfx": "negative"
+  },
+  "branch": {
+    "key": "hadCrown",
+    "yes": "outward",
+    "no": "recoil",
+    "missing": "neutral"
+  },
+  "focus": [
+    [
+      0.5,
+      0.45
+    ],
+    [
+      0.5,
+      0.66
+    ]
+  ],
+  "timeline": [
+    [
+      0,
+      "圣光托起冠冕"
+    ],
+    [
+      0.4,
+      "光束压入红宝石"
+    ],
+    [
+      0.55,
+      "亮面局部反色，环带断裂"
+    ],
+    [
+      0.98,
+      "碎晶扩散，未显化时红光逆流"
+    ],
+    [
+      1.62,
+      "余烬落下"
+    ]
+  ],
+  "duration": 2,
+  "poster": 11,
+  "delivery": [
+    "layers",
+    "film",
+    "still",
+    "skip"
+  ]
+}

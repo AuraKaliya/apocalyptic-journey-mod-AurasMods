@@ -174,11 +174,13 @@ namespace Aura.Core.Hosting.Modules
             if (!adventure.HasValue) return;
             if (battle.HasValue && ReferenceEquals(manager, actual) && level == actual.level) return;
             CloseBattle();
+            using var opening=Diag.Time(world.Log,"battle.open");
             manager = actual;
             if(atNativeEntry)WatchFirstHand();
             level = actual.level;
             var tags = world.BattleTags(adventure.Value, level);
-            battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, atNativeEntry?"Fight_Start.Init":"Hosting.AttachBattle", tags);
+            using(Diag.Time(world.Log,"battle.open.listeners"))
+                battle = world.Scopes.Open(ScopeKind.Battle, adventure.Value, OwnerRef.System, level, atNativeEntry?"Fight_Start.Init":"Hosting.AttachBattle", tags);
             Diag.For(world.Log, "scope.battle-level")?.Write(("scope", battle.Value.InstanceId), ("adventure", adventure.Value.InstanceId), ("level", level));
         }
 

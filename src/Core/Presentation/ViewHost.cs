@@ -85,6 +85,10 @@ namespace Aura.Core.Presentation
             Gui.Changed+=GuiChanged;
             Gui.TemplateChanged+=TemplateChanged;
         }
+        internal void RefreshMarket(Instance source)
+        {
+            if(IsCurrent(source)&&MarketPage.TryGet(source.Root,out _))Refresh(source.View,true);
+        }
         internal void RefreshSurface(ViewSurface surface)
         {
             foreach(var view in catalog.Values.Where(v=>v.Definition.Mount.Surface==surface).ToArray())

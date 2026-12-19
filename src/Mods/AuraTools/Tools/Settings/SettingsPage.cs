@@ -36,7 +36,6 @@ internal sealed partial class SettingsPanel
         detailPages.Add("page:logs",("文件日志",false,LogRows,OpenLogForm));
     }
     private IGuiSettingsDirectory directory=null!;
-    private ViewRegistration? inspectorPanel;
     private IDisposable? menuWatch;
     private bool homeVisible;
     private string category="",searchText="",focusItem="",detailId="";
@@ -66,8 +65,7 @@ internal sealed partial class SettingsPanel
     {
         if(fieldChoice.HasValue)
         {
-            var request=fieldChoice.Value;fieldChoice=null;
-            if(inspected.Equals(request))CloseInspection();
+            fieldChoice=null;
             choiceLifetime?.Dispose();choiceLifetime=null;
         }
         LeavePresets();
@@ -261,7 +259,7 @@ internal sealed partial class SettingsPanel
     }
     private Result<Unit> Navigate(ViewContext ctx,ViewAction action)
     {
-        if(!open||!homeVisible||readOnly!=null||choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请先完成当前输入。");
+        if(!open||!homeVisible||choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请先完成当前输入。");
         if(!Nullable.Equals(displayedPlayer,scopes.HasLocalPlayer?scopes.LocalPlayer:(OwnerRef?)null))
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"当前玩家已切换，请重新确认。");
         string key=action.Key;

@@ -27,6 +27,7 @@ internal static class RecordPolicyChecks
         Directory.CreateDirectory(root);
         CheckSettings(Path.Combine(root,"settings"));
         CheckReadOnly(Path.Combine(root,"readonly"));
+        CheckSceneTotals(Path.Combine(root,"live"));
         CheckCaptureSwitch(Path.Combine(root,"toggle"));
         CheckFixtures(Path.Combine(root,"fixtures"));
     }
@@ -50,6 +51,55 @@ internal static class RecordPolicyChecks
             var retired=settings.GetEffectiveSetting("Core/Records.PersonalJournal",scope);
             Require(!Ok(settings.ListSettings(scope)).Any(row=>row.Key.Contains("PersonalJournal",StringComparison.Ordinal))&&
                 (!retired.IsSuccess||!retired.Value.DeclarationAvailable),"the independent PersonalJournal switch is removed");
+        }
+        finally{world.Close();}
+    }
+
+    private static void CheckSceneTotals(string folder)
+    {
+        var world=new RoundServices("scene-totals",1,folder,_=>{});
+        try
+        {
+            var session=world.Bind("AuraTools","LiveReader");
+            var reader=Ok(session.GetService<IRecordApi>());
+            var live=(IRecordActivityApi)reader;
+            var adventure=world.Scopes.Open(ScopeKind.Adventure,world.Scopes.Root,OwnerRef.System,"run");
+            var fight=world.Scopes.Open(ScopeKind.Battle,adventure,OwnerRef.System,Battle);
+            var owner=world.Scopes.LocalPlayer;
+            var book=new RecordStore(folder,_=>{}).OpenMemory(new ArchiveHeader{Adventure="run",Perspective=owner.Id,Name="Run",UpdatedUtc=RecordJson.Stamp()});
+            var service=world.Records;
+            Set(service,"active",book);Set(service,"battle",fight);Set(service,"adventure",adventure);Set(service,"battleId",Battle);
+            Set(service,"captureEnabled",false);
+            var open=Fact(1,"run",Battle,RecordEventKind.BattleOpened,"open","1");open.Gap=RecordGapKind.RoundStart;Put(book,open);
+            void Hit(int seq,string round)
+            {
+                var hit=PlayerHit(seq,"run",Battle,round);hit.OperationId="hit"+seq;hit.HealthLost=80;hit.ShieldAbsorbed=8;
+                Put(book,hit);
+            }
+            Round(book,"run",2,"2",2);Hit(3,"2");
+            Set(service,"temporaryBook",book);Set(service,"temporaryShared",true);Set(service,"temporaryCapture",true);
+            Set(service,"temporaryId","temp");Set(service,"temporaryScope",fight);Set(service,"temporaryAfter",book.Head);
+            int paints=0;
+            using var subscription=Ok(live.ObserveActivity(fight,owner,false,()=>paints++));
+            var scope=new ContributionRange(Battle);
+            Require(Ok(live.ReadScore("temp",scope)).Team.StartedRounds==0,"relay backfilled earlier rounds");
+            Round(book,"run",4,"3",3);Hit(5,"3");Invoke(service,"PollActivity");
+            Round(book,"run",6,"4",4);Hit(7,"4");Invoke(service,"PollActivity");
+            var sum=Ok(live.ReadScore("temp",scope));
+            Require(paints==2&&sum.Team.OutputDpt==88&&sum.Team.HighestHit==88&&sum.Rows.Any(r=>r.HighestHit==88)&&sum.Team.StartedRounds==2&&sum.Team.HealthLost+sum.Team.ShieldAbsorbed==176&&
+                Ok(reader.QueryContributions("temp",scope,ContributionGroup.Round)).Rows.Count==2,"temporary DPT denominator, grouping or immediate round refresh");
+            var before=book.ScoreRevision;
+            Put(book,Fact(8,"run",Battle,RecordEventKind.MediaCue,"music","cue"));
+            Require(before==book.ScoreRevision&&Ok(live.ReadScore("temp",scope)).Team.OutputDpt==88,"audio triggered a stats rebuild");
+            var gap=Fact(9,"run",Battle,RecordEventKind.CoverageGap,"gap","disk");gap.Gap=RecordGapKind.Storage;Put(book,gap);
+            Require(Ok(live.ReadScore("temp",scope)).Team.OutputDpt==null,"active gap was suppressed by the compact query");
+            Set(service,"temporaryAfter",book.Head);
+            Require(Ok(live.ReadScore("temp",scope)).Team.StartedRounds==0,"restart retained the previous temporary interval");
+            Round(book,"run",10,"5",5);Hit(11,"5");
+            Require(Ok(live.ReadScore("temp",scope)).Team.HealthLost==80,"new temporary interval failed to reset");
+            Ok(reader.EndTemporaryDpt(fight,owner));
+            Require(!reader.ReadCurrentRecord(adventure,owner).IsSuccess,"map exposed relay memory as a personal record");
+            world.Scopes.Close(fight);world.Scopes.Close(adventure);
         }
         finally{world.Close();}
     }
@@ -109,6 +159,9 @@ internal static class RecordPolicyChecks
             Invoke(service,"ApplyCaptureSwitch",false);
             memory.Put(new ArchivedFact{Fact=new RecordFact{Kind=RecordEventKind.BattleResult,AdventureId=header.Adventure,
                 Sequence=memory.Head+1,OperationId="relay-only",StepId="result",RecordedUtc=RecordJson.Stamp()}});
+            var personal=memory.PersonalRead();
+            Require(!personal.Facts.Values.Any(f=>f.Fact.OperationId=="relay-only")&&memory.Facts.Values.Any(f=>f.Fact.OperationId=="relay-only"),
+                "personal history must omit relay facts without changing the host stream");
             Invoke(service,"CloseAdventure",adventure);
             memory.Fence();
             var closed=new RecordStore(folder,_=>{}).Resolve(Player,header.Adventure).Book;

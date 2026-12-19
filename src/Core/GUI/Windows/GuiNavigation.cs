@@ -38,6 +38,9 @@ internal sealed class GuiNavigation
         var map=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec("MapToolbox","工具箱","toolbox",
             host:ViewSurface.Map,lifetime:ScopeKind.Adventure),_=>Result<Unit>.Success(Unit.Value));
         if(!map.IsSuccess)throw new InvalidOperationException(map.Error.Message);
+        var fight=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec("BattleToolbox","工具箱","toolbox",
+            host:ViewSurface.BattleHud,lifetime:ScopeKind.Battle),_=>Result<Unit>.Success(Unit.Value));
+        if(!fight.IsSuccess)throw new InvalidOperationException(fight.Error.Message);
         catalog.Changed+=Changed;
         scopes.Changed+=ScopeChanged;
         host.OnClose(()=>{catalog.Changed-=Changed;scopes.Changed-=ScopeChanged;});

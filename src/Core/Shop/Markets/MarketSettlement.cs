@@ -31,7 +31,7 @@ internal sealed partial class PersonalMarketService
         public string Room="",Save="";
         public long Generation;
         public MarketOrder Order=null!;
-        public bool OwnsAsset;
+        public bool OwnsAsset,HolderReady;
     }
     private IDisposable settlementView=null!;
     private INetworkActionApi tradeActions=null!;
@@ -39,6 +39,7 @@ internal sealed partial class PersonalMarketService
     private NetworkTicket? tradeTicket;
     private string pendingKey="",attempt="";
     private DateTime pollOrders;
+    private readonly MarketArrival arrival=new MarketArrival();
     private readonly Dictionary<string,TradeMessage> displayed=new Dictionary<string,TradeMessage>(StringComparer.Ordinal);
     private void AttachTrades(OperationCoordinator operations)
     {
@@ -58,6 +59,7 @@ internal sealed partial class PersonalMarketService
     private void ClearPayment(ScopeRef scope)
     {
         if(scope.Kind!=ScopeKind.Adventure)return;
+        arrival.Reset();
         receivedPayment=null;tradeTicket=null;confirmedOrders.Clear();displayed.Clear();pendingKey=attempt="";pollOrders=DateTime.MinValue;
     }
     private readonly Dictionary<string,string> confirmedOrders=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -89,7 +91,8 @@ internal sealed partial class PersonalMarketService
         if(order.State=="Delivered")VerifyDelivered(save,order);
         var room=network.CurrentMembership;var role=WalletNative.HostRole(member);
         return new PaymentView{Order=order,Save=saveIdentity(),Room=room.RoomId,Generation=room.Generation,
-            OwnsAsset=order.HasAsset && role!=null && order.Holds(role,ownershipOnly:true)};
+            HolderReady=role!=null,
+            OwnsAsset=order.HasAsset&&(order.State=="Delivered"||role!=null&&order.Holds(role,ownershipOnly:true))};
     }
     private PaymentView? CurrentPayment(string player)
     {
@@ -196,10 +199,20 @@ internal sealed partial class PersonalMarketService
             else
             {
                 if(old==null || input.Id!=old.Id || input.Profile!=old.Profile || input.Intent!=old.Intent)throw new InvalidDataException("回执对应另一笔交易。");
-                if(input.Action=="insufficient")
+                if(input.Action is "insufficient" or "withdrawn" or "no-space")
                 {
                     if(old.State!="AwaitingTruth" && old.State!="Cancelled")throw new InvalidDataException("本单已确认扣款。");
-                    if(write && old.State!="Cancelled"){old.State="Cancelled";old.Reason="个人真理不足，原货架保留。";PersistOrder(save,old);}
+                    if(write && old.State!="Cancelled")
+                    {
+                        old.State="Cancelled";
+                        old.Reason=input.Action switch
+                        {
+                            "withdrawn"=>"商品已下架或变更，未扣真理。",
+                            "no-space"=>"无法收下这件商品，未扣真理。",
+                            _=>"个人真理不足，原货架保留。"
+                        };
+                        PersistOrder(save,old);
+                    }
                 }
                 else if(input.Action=="paid")
                 {
@@ -213,7 +226,24 @@ internal sealed partial class PersonalMarketService
                 else if(input.Action=="received")
                 {
                     if(old.State!="Delivered" && old.State!="Observed")throw new InvalidDataException("等待原商店实物及货架保存。");
-                    if(write && old.State!="Observed"){old.State="Observed";PersistOrder(save,old);}
+                    if(old.State=="Delivered")
+                    {
+                        if(!old.Acquired(role)||old.DeliverySlot(role)!=input.Expected||
+                            !role.SpecialVarMap.TryGetValue(old.Field,out var receipt)||receipt!=old.Id)
+                            throw new InvalidDataException("正在同步本人收货位置。");
+                        if(write)
+                        {
+                            if(old.Kind=="relic")
+                            {
+                                // Keep the order pending until the final equipment slot is on disk.
+                                // Failed writes and failed readbacks can repeat this step safely.
+                                var previous=save.roleTable[member];
+                                PersistOrder(save,old,()=>GameSaveManager.UpdateRoles(role),()=>save.roleTable[member]=previous);
+                            }
+                            old.Observe(()=>VerifyDelivered(save,old,input.Expected,true));
+                            PersistOrder(save,old);
+                        }
+                    }
                 }
                 else throw new InvalidDataException("未知商店回执。");
             }
@@ -253,6 +283,7 @@ internal sealed partial class PersonalMarketService
         if(shelf.Revision!=order.ShelfRevision || order.State!="Paid" && order.State!="Delivering" && order.State!="NeedsReview" || order.Id!=order.Terms())
             throw new InvalidDataException("原货架修订或交易状态无法核对。");
         var original=WalletNative.ReadAdventure(save).Data["roleTable"]?[role.Id]??throw new InvalidDataException("缺少本人原存档。");
+        bool retried=order.RetriedEquipment(role,marketSource);
         if(order.State=="Paid")
         {
             if(order.HasAsset)
@@ -268,11 +299,15 @@ internal sealed partial class PersonalMarketService
         if(reconcileOnly && (!order.HasAsset || !order.InReserve(role) || !order.OnDisk(original)))return;
         if(order.HasAsset)
         {
-            if(order.OnDisk(original) && !order.InReserve(role))throw new InvalidDataException("原档已有该实物，等待原角色恢复。");
+            if(order.OnDisk(original,recoveringEquipment:retried) && !retried && !order.InReserve(role))throw new InvalidDataException("原档已有该实物，等待原角色恢复。");
             try
             {
-                if(!reconcileOnly && !order.Holds(role))order.Grant(role,false,marketSource);
-                if(!order.InReserve(role))throw new UncertainMarketDelivery();
+                if(!reconcileOnly && !order.Holds(role))
+                {
+                    if(order.Kind=="relic"&&ReferenceEquals(role,RoleTable.Instance))role.Listen();
+                    order.Grant(role,false,marketSource);
+                }
+                if(!retried&&!order.InReserve(role))throw new UncertainMarketDelivery();
             }
             catch(UncertainMarketDelivery error)
             {
@@ -284,6 +319,7 @@ internal sealed partial class PersonalMarketService
         string oldShelf=save.GameVars[key];var oldRole=save.roleTable[role.Id];
         if(role.SpecialVarMap.TryGetValue(order.Field,out var stamp) && stamp!=order.Id)
             throw new InvalidDataException("另一项原角色收据使用了该商品身份。");
+        order.ReservedForOwner=order.Kind=="relic"&&!ReferenceEquals(role,RoleTable.Instance)&&!order.Acquired(role);
         order.State="Delivered";
         PersistOrder(save,order,()=>{
             role.SpecialVarMap[order.Field]=order.Id;
@@ -293,16 +329,17 @@ internal sealed partial class PersonalMarketService
             if(stamp==null)role.SpecialVarMap.Remove(order.Field);else role.SpecialVarMap[order.Field]=stamp;
             save.roleTable[role.Id]=oldRole;save.GameVars[key]=oldShelf;
         });
-        VerifyDelivered(save,order);
+        VerifyDelivered(save,order,retried?"relicList":order.HasAsset?order.Reserve:null);
         network.ProjectionsChanged();Changed();
     }
-    private static void VerifyDelivered(SaveInfo save,MarketOrder order)
+    private static void VerifyDelivered(SaveInfo save,MarketOrder order,string? slot=null,bool requireAcquisition=false)
     {
         var disk=WalletNative.ReadAdventure(save).Data;
         var role=disk["roleTable"]?[order.Player]??throw new InvalidDataException("原存档缺少收货的玩家。");
         if((string?)disk["GameVars"]?["Aura.Market.Order/1/"+order.Id]!=JsonConvert.SerializeObject(order) ||
             (string?)disk["GameVars"]?[order.Result.Storage]!=JsonConvert.SerializeObject(order.Result) ||
-            (string?)role["SpecialVarMap"]?[order.Field]!=order.Id || order.HasAsset && !order.OnDisk(role))
+            (string?)role["SpecialVarMap"]?[order.Field]!=order.Id || order.HasAsset && !order.OnDisk(role,slot)||
+            requireAcquisition&&!order.AcquiredOnDisk(role))
             throw new InvalidDataException("原存档中的订单、货架、角色收据和实物尚未全部一致。");
     }
     private void TickOrders()
@@ -330,26 +367,61 @@ internal sealed partial class PersonalMarketService
             var o=view.Order;
             if(o.State=="AwaitingTruth")
             {
+                var refusal=new MarketDecline(saleRoot,o);
+                string declined="insufficient";
                 bool CanStart()
                 {
+                    // ProfileTruthDebit calls this only after proving that neither the profile
+                    // nor its saved copy has a debit. Sealed orders keep their original receipt.
+                    var prior=refusal.Read();
+                    if(prior!=""){declined=prior;return false;}
                     if(!o.HasAsset)return true;
-                    if(MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource)!=o.Source)
-                        throw new InvalidDataException("原商品版本待核对，未扣款。");
-                    o.CheckSpace(role);return true;
+                    var game=GameConfigManager.Instance;
+                    if(game==null||game.isLoading||game.GetTable(o.Type)==null)
+                        throw new InvalidDataException("商品正在载入，尚未扣款。");
+                    if(game.AllowedRow(o.Type,o.Definition)==null||
+                        MarketOrder.DefinitionSource(o.Type,o.Definition,marketSource)!=o.Source)
+                    {declined="withdrawn";return false;}
+                    try{o.CheckSpace(role);}
+                    catch(InvalidDataException){declined="no-space";return false;}
+                    return true;
                 }
                 string stamp=o.Debit(profile,CanStart);
-                SendTrade(new TradeMessage{Action=stamp.Length==0?"insufficient":"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
+                SendTrade(new TradeMessage{Action=stamp.Length==0?refusal.Keep(declined):"paid",Id=o.Id,Profile=o.Profile,Stamp=stamp,Intent=o.Intent});
             }
             else if(o.State=="Delivered" || o.State=="Observed")
             {
-                if(!role.SpecialVarMap.TryGetValue(o.Field,out var mark))
+                bool stamped=role.SpecialVarMap.TryGetValue(o.Field,out var mark);
+                if(stamped&&mark!=o.Id)throw new InvalidDataException("本人实物或收货凭据不一致。");
+                bool pending=o.State=="Delivered";
+                if(!pending&&stamped){arrival.Reset();return;}
+                if(!view.HolderReady)return;
+                bool added=false;
+                if(o.HasAsset&&view.OwnsAsset&&!o.Holds(role,ownershipOnly:true))
                 {
-                    if(o.HasAsset && view.OwnsAsset)o.Grant(role,true,marketSource);
-                    role.SpecialVarMap[o.Field]=o.Id;
-                    if(NetworkClient.active && !NetworkServer.active)PlayerManager.Instance.CmdSyncRoleTable(role);
+                    if(o.Kind=="relic")role.Listen();
+                    added=o.Grant(role,true,marketSource)!=null;
+                    inventoryChanged=true;
                 }
-                else if(mark!=o.Id)throw new InvalidDataException("本人实物或收货凭据不一致。");
-                if(o.State=="Delivered")SendTrade(new TradeMessage{Action="received",Id=o.Id,Profile=o.Profile,Intent=o.Intent});
+                if(pending&&o.Kind=="relic"&&!o.Acquired(role))
+                    added|=o.CompleteReservation(role,marketSource);
+                // A newly delivered relic can be moved by RoleTable.Listen one frame later.
+                // A restored RoleTable starts its own wait even for the same purchase.
+                if(o.Kind=="relic"&&(pending||added||arrival.Same(o.Id))&&
+                   !arrival.Ready(o.Id,role,UnityEngine.Time.frameCount,added))return;
+                string slot=pending?o.DeliverySlot(role):"";
+                if(!stamped)role.SpecialVarMap[o.Field]=o.Id;
+                if(!pending)
+                {
+                    if(NetworkClient.active&&!NetworkServer.active)PlayerManager.Instance.CmdSyncRoleTable(role);
+                    arrival.Reset();
+                }
+                else
+                {
+                    if(NetworkClient.active&&!NetworkServer.active)PlayerManager.Instance.CmdSyncRoleTable(role);
+                    var result=SendTrade(new TradeMessage{Action="received",Id=o.Id,Profile=o.Profile,Intent=o.Intent,Expected=slot});
+                    if(!result.IsSuccess)IssueTrade(actor,result.Error.Message);
+                }
             }
         }
         catch(Exception error){IssueTrade(host.LocalPlayer.Id,error.GetBaseException().Message);}
@@ -389,7 +461,15 @@ internal sealed partial class PersonalMarketService
         if(pay!=null&&(pay.Order.State!="Observed"&&pay.Order.State!="Cancelled"||
             pay.Order.Node==offer.Visit&&pay.Order.Intent==receiptIntent&&page.Status.Length==0))
         {
-            page.Status=pay.Order.State switch
+            if(pay.Order.State=="Observed"&&pay.Order.HasAsset)
+            {
+                page.Received="held/"+pay.Order.Instance;
+                var delivered=page.Backpack.Find(x=>x.Identity==page.Received);
+                page.Status=delivered==null?"已购买，正在核对收货位置":
+                    delivered.Name+(delivered.Section==MarketPage.Equipment?" 已装备":" 已放入"+delivered.Location);
+                if(delivered==null)page.Received="";
+            }
+            else page.Status=pay.Order.State switch
             {
                 "AwaitingTruth"=>"正在支付真理…","Paid" or "Delivering" or "Delivered"=>"正在更新货架…",
                 "Observed"=>pay.Order.Kind=="refresh"?"货架已刷新":"购买成功",
@@ -400,7 +480,8 @@ internal sealed partial class PersonalMarketService
         stockPage=Math.Clamp(stockPage,0,page.StockTotal-1);page.StockNumber=stockPage+1;
         if(stockPage>0)page.PrevStock=page.Command("PrevStock","上一页");
         if(page.StockNumber<page.StockTotal)page.NextStock=page.Command("NextStock","下一页");
-        ViewComponent Add(string kind,int slot,string def,string name,bool enabled,string accessibleName)
+        page.RelicUsed=shelf.RelicUsed;
+        MarketPage.CommandSpec Add(string kind,int slot,string def,string name,bool enabled,string accessibleName)
         {
             string key="Buy"+AtomicFileStore.Key(visit.Lease+"/"+shelf.Revision+"/"+kind+"/"+slot+"/"+def);
             enabled&=!page.Busy&&page.Confirm==null;
@@ -415,12 +496,15 @@ internal sealed partial class PersonalMarketService
             {
                 bool card=type==DataType.Card;
                 var lot=Lot(type,id);
+                lot.Identity="offer/"+shelf.Revision+"/"+type+"/"+i;
                 bool present=id.Length>0&&RowExists(type,id);
                 string state=!present?"已下架":bought?(card?"已购":"本局已购"):
                     !card&&MarketShelf.HasRelic(RoleTable.Instance,id)?"已拥有":
-                    card&&RoleTable.Instance.UnCardList.Count>=RoleTable.Instance.MaxAlCardCount?"仓库已满":"";
+                    card&&RoleTable.Instance.UnCardList.Count>=RoleTable.Instance.MaxAlCardCount?"备用牌已满":"";
+                lot.Issue=state;
                 lot.HasPrice=state.Length==0;
                 lot.Short=lot.HasPrice&&page.Payment.Amount<price;
+                if(lot.Short)lot.Issue="真理不足";
                 lot.Price=Add(card?"card":"relic",i,id,state.Length>0?state:price.ToString(),
                     lot.HasPrice&&!lot.Short,lot.Name+"　"+(lot.HasPrice?price+" "+page.Payment.Name:state));
                 lot.Location=(card?"卡牌":"遗物")+" · "+(state.Length>0?state:price+" "+page.Payment.Name)+(lot.Short?"（余额不足）":"");
@@ -438,6 +522,7 @@ internal sealed partial class PersonalMarketService
             Visible(visit) is not Offer offer || message.Offer!=offer.Visit ||
             message.Revision!=offer.Shelf.Revision)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该货架报价已过期。");
         detail="";receiptIntent=message.Intent;
-        var result=SendTrade(message);if(!result.IsSuccess)IssueTrade(visit.Player,result.Error.Message);return result;
+        var result=SendTrade(message);
+        return TrackReceipt(visit,result,tradeTicket);
     }
 }

@@ -1,0 +1,707 @@
+{
+  "family": "SceneTools",
+  "owner": "AuraTools",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "units": "左上原点。anchor 为入口中心与热区边长，area 为小窗左上角和宽高。坐标仅描述样张。",
+  "font": "Noto Sans SC / Microsoft YaHei",
+  "resources": [
+    {
+      "source": "../../../../Core/GUI/Floating/toolbox.png",
+      "sha256": "17dc171885a4a17843fa01a44dd272bc5412709fd14ff58378e183aecb69fd53"
+    },
+    {
+      "source": "../../../../Terrias/Resources/Characters/Wuna/Avatar.png",
+      "sha256": "10a76faf7f5bd841cb8b68a87a8a0b891c8ac08bd5a73ce778a2263dd35a180b"
+    },
+    {
+      "source": "../../../../Core/GUI/Floating/claim.png",
+      "sha256": "c79506a4880b9298b4598e303848405b98f091a7336ebf13ef7d4891769e6888"
+    }
+  ],
+  "artwork": [
+    {
+      "id": "LobbyStatus",
+      "title": "大厅状态",
+      "section": "备战",
+      "source": "LobbyStatus.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        770,
+        22,
+        568,
+        352
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "People",
+      "focus": "同一套成员行只显示房间与准备情况。",
+      "sha256": "8866327248a509e0de82b9ea2ac23493c3c25405c1fcb3483c4e5086b0f63ad4"
+    },
+    {
+      "id": "DptHistory",
+      "title": "最近五局 · DPT",
+      "section": "备战",
+      "source": "DptHistory.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        744,
+        22,
+        594,
+        460
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "结果、队伍 DPT 与 MVP 仅在完整有效的历史数据中展示。",
+      "sha256": "ff7851556cdc67b322f3ec4a43cf45821fcc43208e58fae5c4f027b36a6dcd84"
+    },
+    {
+      "id": "PastScore",
+      "title": "历史统计详情",
+      "section": "备战",
+      "source": "PastScore.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        828,
+        22,
+        510,
+        431
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "从最近五局进入单局统计，返回时保留列表位置。",
+      "sha256": "89398faf2e1b1d5621824204ac219b0f6f64eced12908cf652191de439d03c32"
+    },
+    {
+      "id": "TripHistory",
+      "title": "最近五局 · 历程",
+      "section": "备战",
+      "source": "TripHistory.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        744,
+        22,
+        594,
+        460
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Book",
+      "focus": "按日期浏览已保存的冒险，显示角色、模式、时长和结果。",
+      "sha256": "d497b97c1bff4c4bd895126caacb5dda081ac60034111dcb774dc108fa66161b"
+    },
+    {
+      "id": "PastTrip",
+      "title": "历史历程详情",
+      "section": "备战",
+      "source": "PastTrip.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1819,
+        272,
+        70
+      ],
+      "area": [
+        842,
+        22,
+        496,
+        476
+      ],
+      "rail": [
+        "Check",
+        "People",
+        "Dpt",
+        "Book"
+      ],
+      "active": "Book",
+      "focus": "单局事件列表原位展开，完整管理仍在设置中。",
+      "sha256": "8ff6f594a44869ace10da2d2a515317296379b68a1be4a2714c7e5296102d666"
+    },
+    {
+      "id": "Journey",
+      "title": "本局冒险历程",
+      "section": "冒险",
+      "source": "Journey.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        914,
+        134,
+        496,
+        476
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Book",
+      "focus": "按新到旧排列商店、战斗、奖励与休整，查看单项无需离开地图。",
+      "sha256": "c603e835fa462d64fd36e23a3cf3c834a5b8c48c1c476396b75196ede2aa80df"
+    },
+    {
+      "id": "Purchase",
+      "title": "次元商店 · 历程详情",
+      "section": "冒险",
+      "source": "Purchase.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        944,
+        134,
+        466,
+        360
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Book",
+      "focus": "展示已发生的交易和资产变化，不在记录中发起交易。",
+      "sha256": "a53388c1eaa8dc3caeef7854f7fadd38b32a9a860fc8122abe1106147a9e00a3"
+    },
+    {
+      "id": "RunDpt",
+      "title": "本局累计",
+      "section": "冒险",
+      "source": "RunDpt.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        900,
+        134,
+        510,
+        478
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Dpt",
+      "focus": "累计总伤害除以已开始的团队回合数。零输出回合计入分母。",
+      "sha256": "6bae2499f1914c509aa452a08ae30f5a69235a89544069f05a0a26e56e971308"
+    },
+    {
+      "id": "Latest",
+      "title": "最近战斗",
+      "section": "冒险",
+      "source": "Latest.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        900,
+        134,
+        510,
+        478
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Dpt",
+      "focus": "留在同一小窗内切换范围。",
+      "sha256": "9e64f4fc36c9951c69267ac410bfbf2a52e8135c23c95b083e10cba4f1db1c60"
+    },
+    {
+      "id": "NoHistory",
+      "title": "本局未记录",
+      "section": "冒险",
+      "source": "NoHistory.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        942,
+        184,
+        468,
+        296
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Book",
+      "focus": "缺少本局历程时说明原因，查看历史需要玩家主动选择。",
+      "sha256": "6e811743b2b0aaa99ed64bb9f83897f0195ff247aae76267d9eee3159e1cea2a"
+    },
+    {
+      "id": "NoScores",
+      "title": "本局未统计",
+      "section": "冒险",
+      "source": "NoScores.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1866,
+        524,
+        70
+      ],
+      "area": [
+        942,
+        184,
+        468,
+        296
+      ],
+      "rail": [
+        "Dpt",
+        "Book",
+        "Cat"
+      ],
+      "active": "Dpt",
+      "focus": "本局缺数据时保留原位说明，不用其他场次填充。",
+      "sha256": "dc43a8276cdfea90e9d1851171adb18b46673c9661ab5093e7749f728f0bc3aa"
+    },
+    {
+      "id": "SoloDpt",
+      "title": "战斗 · 单人",
+      "section": "战斗",
+      "source": "SoloDpt.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        1364,
+        100,
+        536,
+        210
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "先看本场总量与本人成绩，保留敌方意图和血条。",
+      "sha256": "1ec91955b7595732a8781a36555e5bfcdcb580af94aa8526eae4549188b81bc0"
+    },
+    {
+      "id": "SoloPin",
+      "title": "固定统计 · 单人",
+      "section": "战斗",
+      "source": "SoloPin.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        1516,
+        105,
+        384,
+        117
+      ],
+      "rail": [],
+      "active": "Dpt",
+      "focus": "只保留本场当前回合、总伤害与队伍 DPT。",
+      "sha256": "675870e42ca3cb76bae0d416f620ab6e343701c1fdb635d5b9d168571fd55946"
+    },
+    {
+      "id": "FightDpt",
+      "title": "战斗 · 本场统计",
+      "section": "战斗",
+      "source": "FightDpt.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        723,
+        16,
+        510,
+        410
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "多人排版样例，向内避开敌方意图、角色和手牌。",
+      "sha256": "35510b68ccf9a7382dad2c2420291dc5ca7d1e7bdf48aff598236b092c34cc51"
+    },
+    {
+      "id": "Pinned",
+      "title": "固定本场统计 · 双人",
+      "section": "战斗",
+      "source": "Pinned.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        1516,
+        105,
+        384,
+        150
+      ],
+      "rail": [],
+      "active": "Dpt",
+      "focus": "保留回合、总伤害、队伍 DPT 和两位成员的简要数字。",
+      "sha256": "97a2de81ff57245d200d6cdc157dbe228800c6eda7820c8e9c519ed6fea12853"
+    },
+    {
+      "id": "FightRun",
+      "title": "战斗 · 本局累计",
+      "section": "战斗",
+      "source": "FightRun.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        723,
+        16,
+        510,
+        416
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "本场与本局统计范围分别展示。",
+      "sha256": "dc0d81f1d4e7093265f9ccfb6a48712e39777322baced7d1ace6b6024cb9e985"
+    },
+    {
+      "id": "Round",
+      "title": "战斗 · 分回合",
+      "section": "战斗",
+      "source": "Round.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        723,
+        16,
+        510,
+        416
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "按已开始的回合切换，第三回合的贡献只计算这一轮。",
+      "sha256": "098748739da6360051d9c9c93a6747d14782c48d8b7364da28ecaee47e5deac8"
+    },
+    {
+      "id": "Member",
+      "title": "战斗 · 成员贡献",
+      "section": "战斗",
+      "source": "Member.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        735,
+        16,
+        492,
+        415
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "生命与破盾相加。伙伴已在合计中，列出一条已记录的出手。",
+      "sha256": "70bc66e93b2500e249a71a05b2460430a2038b77d3ea6fd56e106a4112693a94"
+    },
+    {
+      "id": "FightJourney",
+      "title": "战斗 · 冒险历程",
+      "section": "战斗",
+      "source": "FightJourney.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        734,
+        18,
+        496,
+        407
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Book",
+      "focus": "战斗中的入口列出已发生事件，最新一项仍在进行。",
+      "sha256": "bc1a1810fe2a0583f74e16504d879a688bcf69f3a6ab77ea34eae010387faa57"
+    },
+    {
+      "id": "FightEvent",
+      "title": "正在进行的战斗",
+      "section": "战斗",
+      "source": "FightEvent.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        751,
+        23,
+        466,
+        383
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Book",
+      "focus": "在本局历程查看已知的敌人和回合，允许跳到本场 DPT。",
+      "sha256": "8d1e3389775fdc28b701e196a79d6e89e08c2d0c71e6cabe8a12bc80488fee6a"
+    },
+    {
+      "id": "TempOff",
+      "title": "临时统计 · 开始前",
+      "section": "战斗",
+      "source": "TempOff.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        752,
+        80,
+        468,
+        296
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "默认关闭，面板打开时没有自动开始采集。",
+      "sha256": "636832a847ac038292998b7f224bb6087fc1299391d9c7c331b46af8c3bdfb62"
+    },
+    {
+      "id": "TempOn",
+      "title": "临时统计 · 记录中",
+      "section": "战斗",
+      "source": "TempOn.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        723,
+        28,
+        510,
+        381
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "示例从第 3 回合起采样，当前第 4 回合。关闭面板继续统计，另设停止操作。",
+      "sha256": "0719bb354fd5b6121cb856e00db71982c2c3d74e240a77b8f3e0e70e7224316c"
+    },
+    {
+      "id": "Action",
+      "title": "战斗定位 · 特效期间",
+      "section": "战斗",
+      "source": "Action.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        1516,
+        103,
+        384,
+        117
+      ],
+      "rail": [],
+      "active": "Dpt",
+      "focus": "使用你提供的图 7 观察固定窗避让出牌表现，特效内容保持原样。",
+      "sha256": "23f93d7197f233f17df787c8b25a34201823aad155e6e567aaeb7512067dfbe4"
+    },
+    {
+      "id": "SmallBattle",
+      "title": "1280 × 720 · 本场统计",
+      "section": "尺寸与对照",
+      "source": "SmallBattle.svg",
+      "size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        1867,
+        746,
+        70
+      ],
+      "area": [
+        723,
+        16,
+        510,
+        410
+      ],
+      "rail": [
+        "Dpt",
+        "Book"
+      ],
+      "active": "Dpt",
+      "focus": "缩至小窗口检查数字、图标、结束回合和技能区。",
+      "sha256": "9efac02afb96fb3d834ae45de42c9c0a26e1e5ecdd8a53003a57ccf1c25da333"
+    }
+  ]
+}

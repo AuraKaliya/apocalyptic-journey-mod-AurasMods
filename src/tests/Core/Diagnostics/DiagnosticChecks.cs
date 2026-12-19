@@ -91,6 +91,7 @@ internal static class DiagnosticChecks
             Check(!logger.IsEnabled(spec.Id)&&!logger.Emit(spec.Id,ctx,("count",12),("play","x")).IsSuccess,"closed scope expires trace and rejects stale producer");
             Check(!api.Query(battle,new DiagnosticFilter()).IsSuccess,"scope checks apply to diagnostic reads");
             Take(settings.StartTrace(runtime,TraceWindow.Manual,new DiagnosticFilter{Minimum=LogLevel.Trace}));
+            Diag.For(world.Log,"presentation.transition")?.Write(("action","field.ready"),("binding","private-lease"),("frame",83));
             Diag.For(world.Log,"combat.segment")?.Write(("operation","one"),("step","hit"),("actor","76561198000012345"),("hp",4));
             Diag.For(world.Log,"operation.finished")?.Write(("operation","one"),("status",OperationStatus.Committed));
             var segment=Take(api.Query(runtime,new DiagnosticFilter{Event="combat.segment"})).Entries.Single();
@@ -107,10 +108,15 @@ internal static class DiagnosticChecks
             Diag.For(world.Log,"gui.library.icon-unavailable")?.Write(("id","icon-B"),("reason",new IOException(@"C:\Users\private-name\bad.png")));
             Check(game.Count(l=>l.Contains("gui.library.icon-unavailable"))==2,"repeat key preserves distinct resource failures");
             Diag.For(world.Log,"module.stop-failed")?.Write(("reason",new InvalidOperationException("{\"token\":\"never-log-this\"}")));
+            using(Diag.Time(world.Log,"media.inactive")){}
             Set("Metrics","true");
             var perf=Take(terrias.GetService<IPerformanceApi>());
             Check(perf.Enabled,"independent metrics setting");
             Take(perf.Measure(runtime,"character.resolve",3,1.25,128));
+            var measured=world.Scopes.Open(ScopeKind.Battle,adventure,OwnerRef.System,"timing");
+            for(int i=0;i<3;i++)using(Diag.Time(world.Log,"media.tick")){}
+            world.Diagnostics.Measure("field.publish",1,0);
+            world.Scopes.Close(measured);
             Set("Mode","\"诊断\"");
             Set("Systems","\"洛奈尔\"");
             Check(logger.IsEnabled(spec.Id),"character filter resolves Chinese alias");
@@ -127,6 +133,13 @@ internal static class DiagnosticChecks
             RuntimeDiagnostics.Token("disabled-file")})
             Check(!full.Contains(raw),"sensitive or disabled data absent");
         var rows=files.Where(p=>p.EndsWith(".jsonl")).SelectMany(File.ReadLines).Select(JObject.Parse).ToList();
+        var metrics=rows.Where(r=>(string?)r["event"]=="diagnostics.metric").Select(r=>r["data"]!).ToArray();
+        Check(rows.Any(r=>(string?)r["event"]=="presentation.transition"&&(int?)r["data"]?["frame"]==83&&
+            (string?)r["data"]?["binding"]==RuntimeDiagnostics.Token("private-lease"))&&!full.Contains("private-lease"),
+            "Presentation frame trace omits raw binding names");
+        Check(!metrics.Any(r=>(string?)r["metric"]=="media.inactive")&&
+              metrics.Any(r=>(string?)r["metric"]=="media.tick"&&(long?)r["count"]>=3&&(double?)r["ms"]>=0)&&
+              metrics.Any(r=>(string?)r["metric"]=="field.publish"&&(long?)r["count"]==1),"opt-in presentation timings");
         Check(rows.Any(r=>(string?)r["event"]=="module.stop-failed" && (string?)r["data"]?["exceptionType"]=="System.InvalidOperationException"
              && r["data"]?["stack"]==null),"public journal excludes exception text and stacks");
         Check(rows.Any(r=>(string?)r["event"]=="score.progress" && (int?)r["data"]?["count"]==3),"typed trace data written");

@@ -16,10 +16,16 @@ namespace Aura.Core.Records
         private sealed class Total
         {
             private long health,shield;
+            private long? highestHit;
             private readonly List<long> rows=new List<long>();
-            internal void Add(RecordFact f){health=checked(health+f.HealthLost);shield=checked(shield+f.ShieldAbsorbed);rows.Add(f.Sequence);}
+            internal void Add(RecordFact f)
+            {
+                health=checked(health+f.HealthLost);shield=checked(shield+f.ShieldAbsorbed);
+                highestHit=Math.Max(highestHit??0,(long)f.HealthLost+f.ShieldAbsorbed);
+                rows.Add(f.Sequence);
+            }
             internal ContributionRow Snapshot(string id,int rounds,bool complete)=>
-                new ContributionRow(id,health,shield,rounds,complete,Array.AsReadOnly(rows.ToArray()));
+                new ContributionRow(id,health,shield,rounds,complete,Array.AsReadOnly(rows.ToArray()),highestHit);
         }
         internal static RecordCoverage Coverage(RecordBook book,long head)
         {
@@ -91,23 +97,30 @@ namespace Aura.Core.Records
             return new RecordCoverage(Array.AsReadOnly(checkpoints.Select(c=>c.Sequence).ToArray()),Array.AsReadOnly(gaps.OrderBy(x=>x.FromSequence).ToArray()));
         }
 
-        internal static ContributionSummary Query(RecordBook book,long head,ContributionRange range,ContributionGroup group)
+        internal static ContributionSummary Query(RecordBook book,long head,ContributionRange range,ContributionGroup group,bool compact=false)
         {
             if(range==null||range.FromSequence<1||range.ThroughSequence<range.FromSequence||!Enum.IsDefined(typeof(ContributionGroup),group)||
                 range.Team is not (CombatTeam.Players or CombatTeam.Enemies))
                 throw new ArgumentException("Invalid contribution range or grouping.");
             var counter=book.Contributions.Get(book,head,range,group);
-            return counter.Snapshot(Coverage(book,head),head);
+            var coverage=compact&&book.Head==head&&book.Facts.Count==head&&book.Corrupt.Count==0
+                ?book.Contributions.StatisticsCoverage:Coverage(book,head);
+            return counter.Snapshot(coverage,head);
         }
 
         // Only requested groupings are kept hot. A late page or attribution correction invalidates the
         // cached sums. The next read folds the original facts once, including all known corrections.
         internal sealed class Index
         {
-            private readonly Dictionary<(string? Battle,CombatTeam Team,ContributionGroup Group),Rollup> hot=new();
+            private readonly Dictionary<(string? Battle,CombatTeam Team,ContributionGroup Group,long First,string? Round),Rollup> hot=new();
+            private readonly List<RecordGap> statisticalGaps=new();
+            internal RecordCoverage StatisticsCoverage=>new RecordCoverage(Array.Empty<long>(),statisticalGaps);
             private long through;
             internal void Added(RecordFact fact)
             {
+                if(fact.Gap is RecordGapKind.RoundStart or RecordGapKind.Storage||
+                    fact.Kind==RecordEventKind.AdventureResumed&&fact.Gap==RecordGapKind.State)
+                    statisticalGaps.Add(RecordBook.Gap(fact.Sequence,fact.Sequence,fact.Gap.Value,fact.Detail,true));
                 if(fact.Sequence<=through||fact.Kind==RecordEventKind.AttributionResolved)
                     hot.Clear();
                 else foreach(var item in hot.Values)item.Append(fact);
@@ -115,8 +128,8 @@ namespace Aura.Core.Records
             }
             internal Rollup Get(RecordBook book,long head,ContributionRange range,ContributionGroup group)
             {
-                var key=(range.BattleId,range.Team,group);
-                bool live=head==book.Head&&range.FromSequence==1&&range.ThroughSequence==long.MaxValue&&range.RoundId==null;
+                var key=(range.BattleId,range.Team,group,range.FromSequence,range.RoundId);
+                bool live=head==book.Head&&range.ThroughSequence==long.MaxValue;
                 if(live&&hot.TryGetValue(key,out var cached))return cached;
                 var value=new Rollup(range,group);
                 var rows=book.Facts.Values.Select(e=>e.Fact).Where(f=>f.Sequence<=head&&

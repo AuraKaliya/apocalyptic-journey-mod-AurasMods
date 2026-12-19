@@ -55,11 +55,26 @@ namespace Aura.Core.Networking.Commands
             else operations.RecoverAuthorized(authority);
         }
         internal INetworkActionApi Bind(SessionAccess access)=>new Api(this,access);
-        internal event Action? Ticked;
+        private readonly object tickGate=new();
+        private Action? ticked;
+        private volatile Delegate[]? tickSnapshot;
+        internal event Action? Ticked
+        {
+            add {lock(tickGate){if(closed)return;ticked+=value;tickSnapshot=null;}}
+            remove {lock(tickGate){ticked-=value;tickSnapshot=null;}}
+        }
+        private Delegate[] TickListeners()
+        {
+            lock(tickGate)return tickSnapshot??=ticked?.GetInvocationList()??Array.Empty<Delegate>();
+        }
         internal void FrameTick()
         {
-            if(closed||Ticked==null)return;
-            foreach(Action listener in Ticked.GetInvocationList())
+            if(closed)return;
+            var listeners=tickSnapshot??TickListeners();
+            if(listeners.Length==0)return;
+            using var timing=Diag.Time(log,"frame.listeners");
+            // Reentrant changes invalidate the next snapshot. The current frame keeps its original order.
+            foreach(Action listener in listeners)
                 try{listener();}catch(Exception ex){Diag.For(log, "network.tick-failed")?.Write(("reason", ex.GetBaseException()));}
         }
         internal void AttachMirror(){if(!closed&&driver==null)driver=MirrorCommandDriver.Attach(this);}
@@ -67,7 +82,8 @@ namespace Aura.Core.Networking.Commands
         {
             if(closed)return;closed=true;
             driver?.Detach();driver=null;scopes.Released-=ScopeClosed;SetClient(null);SetServer(false);
-            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;RecordWindowReceived=null;WorkshopReceived=null;ReceiptChanged=null;Ticked=null;projections.Clear();
+            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;RecordWindowReceived=null;WorkshopReceived=null;ReceiptChanged=null;projections.Clear();
+            lock(tickGate){ticked=null;tickSnapshot=null;}
         }
 
         internal readonly struct Sender

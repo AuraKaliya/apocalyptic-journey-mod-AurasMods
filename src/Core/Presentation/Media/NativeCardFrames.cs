@@ -3,6 +3,7 @@ using System.Linq;
 using Aura.Core.Api.Presentation;
 using UnityEngine;
 using UnityEngine.UI;
+using Witch.UI;
 using Witch.UI.Window;
 
 namespace Aura.Core.Presentation.Media;
@@ -96,7 +97,7 @@ internal sealed partial class NativeMediaSignals
         {
             if(item==null||!item.isActiveAndEnabled||!item.gameObject.scene.IsValid()||!item.gameObject.scene.isLoaded||
                 !TryDisplayedCard(item,out var data,out var target)||!target.gameObject.activeInHierarchy||!data.data.TryGetValue("Id",out var id))return;
-            if(target.GetComponentInParent<CardProofView>())return;
+            if(Departing(target)||target.GetComponentInParent<CardProofView>())return;
             var icon=target.Find("Front/icon");
             string artwork=data.FaceKey("Icon")=="BackIcon"?VisualScope.BackArt(id):id;
             if(icon&&(!bound.TryGetValue((icon.GetInstanceID(),PresentationSlot.CardArtwork),out var prior)||
@@ -113,10 +114,36 @@ internal sealed partial class NativeMediaSignals
                 BeforeVisual(frame,slot);Bind(frame,null,data,id,slot);
             }
         }
-        if(pass==0)foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+        if(pass==0)
+        {
+            foreach(var item in UnityEngine.Object.FindObjectsByType<Item>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+            var list=UIManager.Instance?.GetUI<DictionaryUI>("DictionaryUI")?.CardList;
+            if(list!=null)foreach(var item in list.GetComponentsInChildren<DictItem>(false))Offer(item);
+        }
         if(pass==1)foreach(var item in UnityEngine.Object.FindObjectsByType<CardItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
         if(pass==2)foreach(var item in UnityEngine.Object.FindObjectsByType<CardChoiceItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
         if(pass==3)foreach(var item in UnityEngine.Object.FindObjectsByType<Witch.SlotMachSlotItem>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))Offer(item);
+    }
+    private string CardInput(Binding b,MediaService.Asset[] candidates)
+    {
+        if(candidates.Length==0)return string.Empty;
+        // Re-resolve eligibility first. Only equal effective content can retain the current lease.
+        string Signature(MediaService.Asset asset)
+        {
+            var value=media.ScenerySignature(asset);
+            if(b.Slot==PresentationSlot.CardFrame)
+            {
+                var paper=media.CardPaper(b.Scope,b.Subject,asset);
+                return value+"|"+(asset.PaperOnly?"paper":"frame")+"|"+
+                    (!paper.IsSuccess?"unavailable":paper.Value==null?"native":media.ScenerySignature(paper.Value));
+            }
+            if(b.Slot!=PresentationSlot.CardMaterial)return value;
+            var args=media.MaterialValueMap(b.Scope,b.Subject,asset.Id);
+            if(!args.IsSuccess)return value+"|unavailable";
+            return value+"|"+string.Join(",",args.Value.OrderBy(p=>p.Key,StringComparer.Ordinal)
+                .Select(p=>p.Key+"="+p.Value.ToString("R",System.Globalization.CultureInfo.InvariantCulture)));
+        }
+        return candidates.Length==1?Signature(candidates[0]):string.Join("\n",candidates.Select(Signature));
     }
     private void PrepareCardAppearance(Binding binding,MediaService.Asset chosen,string lease,Func<bool> originalSelection,Action<bool> finished)
     {
@@ -129,7 +156,7 @@ internal sealed partial class NativeMediaSignals
         if(layer==null||!background.IsSuccess){finished(false);return;}
         var backing=background.Value;var paperLayer=backing!=null?CardLayer.Read(paper,mesh):null;
         if(backing!=null&&paperLayer==null){finished(false);return;}
-        bool Current()=>binding.Lease==lease&&binding.Node!=null&&binding.Node.gameObject.activeInHierarchy&&binding.Node.parent==front&&
+        bool Current()=>binding.Exit==null&&binding.Lease==lease&&binding.Node!=null&&binding.Node.gameObject.activeInHierarchy&&binding.Node.parent==front&&
             owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(binding.Scope);
         Sprite? paperSprite=null;Sprite? frameSprite=null;
         int remaining=backing==null||chosen.PaperOnly?1:2;bool failed=false;
@@ -140,7 +167,12 @@ internal sealed partial class NativeMediaSignals
             if(--remaining!=0)return;
             if(!originalSelection())return;
             if(!layer.Original||paperLayer!=null&&!paperLayer.Original){media.Actual(binding.Scope,binding.Slot,binding.Subject,"原牌面已由其他来源更新。");return;}
-            if(!chosen.PaperOnly)layer.Write(frameSprite!);if(paperLayer!=null)paperLayer.Write(paperSprite!);
+            if(!chosen.PaperOnly)
+            {
+                layer.Write(frameSprite!);
+                if(layer.Mesh!=null)binding.WrittenTexture=frameSprite!.texture;
+            }
+            if(paperLayer!=null)paperLayer.Write(paperSprite!);
             binding.Restore=()=>{if(!chosen.PaperOnly)layer.Restore(frameSprite!);if(paperLayer!=null)paperLayer.Restore(paperSprite!);};
             finished(true);
         }

@@ -78,6 +78,8 @@ namespace Aura.Core.Shop
     {
         public string Id { get; set; }="";
         public string Title { get; set; }="";
+        // Preserve the native split between illustrated blessings and paired descriptions.
+        public int? IllustratedCount { get; set; }
         public ShopAsset[] Assets { get; set; }=Array.Empty<ShopAsset>();
         internal ShopOption Option()=>new ShopOption(Id,Title,Assets.Select(a=>a.Definition));
     }

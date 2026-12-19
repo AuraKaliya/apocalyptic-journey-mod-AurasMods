@@ -421,6 +421,9 @@ namespace Aura.Gui.Editor
                 Click("ReplaceFavorite");Require(nodes.ContainsKey("NativeList"),"favorite list");Back();
                 Require(category=="media"&&Visible()==8,"visual detail return");
                 Click("Category/records");
+                OpenEntry("Open/tool:AuraTools/DamageHistory");
+                Require(sceneInSettings&&content.Find("SceneExample/Scene"),"settings history preview");
+                Paint("SettingsShowcase-SceneRecords");Back();
                 Click(sample["Actions/records/data"].Children[1].Key);
                 Click("Open/page:records");
                 Require(!nodes["DisabledTool"].gameObject.activeSelf,"record status");

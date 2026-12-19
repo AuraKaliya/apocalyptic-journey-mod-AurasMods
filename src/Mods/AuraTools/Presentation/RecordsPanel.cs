@@ -65,8 +65,6 @@ namespace AuraTools.Presentation
         private string? armedDelete;
         private bool confirmWithFavorites,armedRetention;
         private string reader="History";
-        private bool tempStarted;
-        private ScopeRef? tempScope;
         private long factCursor;
         private readonly Stack<long> factHistory=new Stack<long>();
 
@@ -101,6 +99,7 @@ namespace AuraTools.Presentation
             }
             var lobby=RegisterLobby(gui);if(!lobby.IsSuccess)return lobby;
             var map=RegisterMapRecords(gui);if(!map.IsSuccess)return map;
+            var combat=RegisterBattleRecords(gui);if(!combat.IsSuccess)return combat;
             return lifetime.Observe(()=>{Clear();views.Refresh(panel!);});
         }
         private Result<Unit> Open(ScopeRef scope)
@@ -119,9 +118,7 @@ namespace AuraTools.Presentation
                 if(current.IsSuccess)ApplyRecord(current.Value,preferCurrent:scope.Kind==ScopeKind.Battle);
                 else if(scope.Kind==ScopeKind.Battle)
                 {
-                    var temporary=records.BeginTemporaryDpt(scope,scopes.LocalPlayer);
-                    if(temporary.IsSuccess){tempStarted=true;tempScope=scope;ApplyRecord(temporary.Value,preferCurrent:true);}
-                    else message="本场尚未生成可读记录，临时统计也不可用："+temporary.Error.Message+" 可查看已有历史记录。";
+                    message="本场未开启记录。可主动开启临时统计，关闭窗口后继续统计至战斗结束。";
                 }
                 else message="本局尚未生成可读记录："+current.Error.Message+" 可查看已有历史记录。";
             }
@@ -154,7 +151,7 @@ namespace AuraTools.Presentation
         }
         private void ResetSelected()
         {
-            EndTemporary();
+
             selected=null;row=null;detail=null;battle=null;battleNumber=0;currentBattleId="";page=0;choosingBattle=false;tab=RecordTab.Statistics;showTechnicalDetail=false;
             factCursor=0;factHistory.Clear();
         }
@@ -171,18 +168,26 @@ namespace AuraTools.Presentation
             tab=value;page=0;detail=null;row=null;showTechnicalDetail=false;
             if(value==RecordTab.Timeline){factCursor=0;factHistory.Clear();}
         }
-        private void EndTemporary()
+        private void Temporary(ScopeRef scope,bool start)
         {
-            if(!tempStarted)return;
-            tempStarted=false;
-            var scope=tempScope;tempScope=null;
-            if(!scope.HasValue||!scopes.HasLocalPlayer)return;
-            try{records.EndTemporaryDpt(scope.Value,scopes.LocalPlayer);}catch{}
+            if(!scopes.HasLocalPlayer||scope.Kind!=ScopeKind.Battle)return;
+            if(start)
+            {
+                var result=records.BeginTemporaryDpt(scope,scopes.LocalPlayer);
+                if(!result.IsSuccess){message=result.Error.Message;return;}
+                ApplyRecord(result.Value,true);message="";
+            }
+            else
+            {
+                var stopped=records.EndTemporaryDpt(scope,scopes.LocalPlayer);
+                if(!stopped.IsSuccess){message=stopped.Error.Message;return;}
+                ResetSelected();message="临时统计已停止。";
+            }
         }
         private void ClearRecordCaches(){summaries.Clear();damageByRun.Clear();}
         private void Clear()
         {
-            EndTemporary();
+
             lifetime.Close();
             playback.Dispose();
             playback.ResetHistory();
@@ -207,7 +212,7 @@ namespace AuraTools.Presentation
                 if(opened.HasValue&&opened.Value.Kind==ScopeKind.Battle)
                 {
                     var persisted=records.ReadCurrentRecord(opened.Value,scopes.LocalPlayer);
-                    if(persisted.IsSuccess&&!persisted.Value.Temporary){EndTemporary();ApplyRecord(persisted.Value,preferCurrent:true);message="";}
+                    if(persisted.IsSuccess&&!persisted.Value.Temporary){ApplyRecord(persisted.Value,preferCurrent:true);message="";}
                 }
                 return;
             }
@@ -291,6 +296,11 @@ namespace AuraTools.Presentation
                     GuiControls.Heading("RecordsTitle",reader=="ReplayLibrary"?"战斗回放":reader=="History"?"冒险历程":"DPT 统计"),
                     ActionButton("Close","关闭",Clear));
                 var bodyItems=new List<ViewComponent>();
+                if(opened.Value.Kind==ScopeKind.Battle&&reader=="BattleStatistics")
+                {
+                    var activeScope=opened.Value;
+                    bodyItems.Add(ActionButton("StartTemp","开启本场统计",()=>Temporary(activeScope,true),GuiActionRole.Primary));
+                }
                 RenderRecordList(bodyItems,footerItems);
                 if(message.Length!=0)footerItems.Add(Text(message));
                 footerItems.Add(ActionButton("Refresh","刷新",RefreshList));
@@ -327,7 +337,15 @@ namespace AuraTools.Presentation
             if(navButtons.Count>0)headerLines.Add(GuiControls.Row("RecordHeaderNav",navButtons.ToArray()));
             var recordHeader=new ViewComponent("RecordHeader",ComponentKind.Column,children:headerLines);
             var rows=new List<ViewComponent>();
-            if(record.Temporary)rows.Add(GuiControls.Label("TempNotice",TempNotice));
+            if(record.Temporary)
+            {
+                rows.Add(GuiControls.Label("TempNotice",TempNotice));
+                if(opened.Value.Kind==ScopeKind.Battle)
+                {
+                    var activeScope=opened.Value;
+                    rows.Add(ActionButton("StopTemp","停止临时统计",()=>Temporary(activeScope,false)));
+                }
+            }
             if(detail.HasValue)RenderStepDetail(rows,footerItems);
             else if(choosingBattle)RenderBattlePicker(rows,footerItems);
             else if(tab==RecordTab.Journal)RenderJournalBody(context,rows,footerItems);
@@ -805,7 +823,7 @@ namespace AuraTools.Presentation
         }
         public void Dispose()
         {
-            lifetime.Dispose();Clear();
+            activity?.Dispose();lifetime.Dispose();Clear();
             foreach(var handle in handles.AsEnumerable().Reverse())views.Unregister(handle);
             handles.Clear();
         }

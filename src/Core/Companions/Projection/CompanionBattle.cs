@@ -229,6 +229,7 @@ namespace Aura.Core.Companions
         {if(c.Kind==ScopeChangeKind.Opened&&c.Scope.Kind==ScopeKind.Battle)CaptureEntry(c);}
         private void CaptureEntry(ScopeChange change)
         {
+            using var timing=Diag.Time(log,"battle.open.companions");
             var battle=change.Scope;
             if(entryUnavailable.ContainsKey(battle))return;
             CoreError Missing(string reason)=>new CoreError(CoreErrorCode.SourceUnavailable,reason);

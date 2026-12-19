@@ -46,8 +46,8 @@ namespace Aura.Core.Presentation
                 new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),ctx=>!inline&&mode=="RoomComparison"?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click).Value;
             var gui=((IGuiSource)views).Gui;floating=(IGuiFloatingApi)gui;
             var original=panel;
-            var check=gui.Register(new GuiEntry("RoomSync","版本与资源检查",30,"settings","RoomSync",Close).WithWideDetail(),ctx=>{
-                panel=original;inline=false;mode="RoomComparison";
+            var check=gui.Register(new GuiEntry("RoomSync","MOD 一致性检查",1,"Check","RoomSync",Close).WithWideDetail(),ctx=>{
+                panel=original;inline=false;mode="RoomComparison";management=false;
                 if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请选择本机玩家后再核对。");
                 if(!jobRoom.Equals(ctx.Scope)||!SamePlayer)
                 {
@@ -66,6 +66,12 @@ namespace Aura.Core.Presentation
                 jobPlayer=null;jobRoom=null;job=packageJob=null;
                 if(shown.HasValue&&(inline||!floating.CloseDetail(mode=="LobbyStatus"?statusRoute!:tool,shown.Value).IsSuccess))Close();
                 return;
+            }
+            if(shown.HasValue&&!inline&&mode=="LobbyStatus"&&System.Diagnostics.Stopwatch.GetTimestamp()>=nextPoll)
+            {
+                nextPoll=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/3;
+                var state=ActiveSeats();
+                if(!roster.SequenceEqual(state)){roster=state;views.Refresh(panel);}
             }
             if(!shown.HasValue || (!pollResources && !pollPackages) || System.Diagnostics.Stopwatch.GetTimestamp()<nextPoll)return;
             nextPoll=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/2;
@@ -100,6 +106,7 @@ namespace Aura.Core.Presentation
         }
         private Result<Unit> Compare(ScopeRef lobby,string? notice=null)
         {
+            summaryPage=0;summaryDetail=false;
             var plan=service.CompareSessionConfiguration(lobby);
             preview=plan.IsSuccess?plan.Value:null;
             packages=preview==null?null:new RoomPackageDetails(preview);
@@ -125,6 +132,7 @@ namespace Aura.Core.Presentation
         private ViewComponent Render(ViewContext ctx)
         {
             if(!shown.Equals(ctx.Scope)||!SamePlayer)return new ViewComponent("Room",ComponentKind.Hidden);
+            if(!inline&&!management)return RenderSummary();
             if(mode!="RoomComparison")return RenderTools();
             PackageSyncJob? currentPackageJob=null;
             string? packageJobError=null;
@@ -293,6 +301,7 @@ namespace Aura.Core.Presentation
             if(resources && currentResourceJob!=null && currentResourceJob.State==SyncJobState.Interrupted)
                 actions.Add(GuiControls.Action("RetryResources","继续接收剩余资源"));
             actions.Add(GuiControls.Action("Recheck","重新核对"));
+            if(!inline&&!confirm)actions.Add(GuiControls.Action("Back","返回概览"));
             actions.Add(GuiControls.Action("Close","关闭"));
             footer.Add(GuiControls.Row("Buttons",actions.ToArray()));
             if(status.Length!=0)body.Insert(0,GuiControls.Label("Status",status));
@@ -330,6 +339,19 @@ namespace Aura.Core.Presentation
                 if(!inline)return floating.CloseDetail(mode=="LobbyStatus"?statusRoute!:tool,ctx.Scope);
                 ((IGuiSettingsDirectory)((IGuiSource)views).Gui).ReturnFromTool();
                 return Result<Unit>.Success(Unit.Value);
+            }
+            if(!inline&&!(resources&&confirm&&action.Key=="Back"))
+            {
+                switch(action.Key)
+                {
+                    case "Manage":management=true;return Compare(ctx.Scope);
+                    case "Differences":summaryPage=0;summaryDetail=true;return views.Refresh(panel);
+                    case "Previous":summaryPage=Math.Max(0,summaryPage-1);return views.Refresh(panel);
+                    case "Next":summaryPage++;return views.Refresh(panel);
+                    case "BackSummary":case "Back":
+                        if(management){management=false;confirm=false;selected.Clear();}else summaryDetail=false;
+                        summaryPage=0;return views.Refresh(panel);
+                }
             }
             if(mode!="RoomComparison")return ToolInput(ctx.Scope,action.Key);
             if(action.Key=="Packages"||action.Key=="Resources"){resources=action.Key=="Resources";confirm=false;if(preview!=null)status="";return views.Refresh(panel);}

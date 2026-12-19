@@ -102,7 +102,7 @@ namespace Aura.Economy.Tests
             Draws++;
             if(EmptyPool)return new[]{new ShopBundle{Id="Empty",Title="Empty"}};
             ShopAsset Asset(string n)=>new ShopAsset{Definition="Bless"+n,Instance="issued/"+Draws+"/"+n};
-            return new[]{new ShopBundle{Id="left",Title="Left",Assets=new[]{Asset("A"),Asset("B")}},
+            return new[]{new ShopBundle{Id="left",Title="Left",IllustratedCount=1,Assets=new[]{Asset("A"),Asset("B")}},
                 new ShopBundle{Id="right",Title="Right",Assets=new[]{Asset("C")}}};
         }
         public void RepaintRandom(){Repaints++;var row=Stock.Single(l=>l.Kind==ShopItemKind.RandomBlessing);SetPrice(row,70+Buyer.Purchases*40);}

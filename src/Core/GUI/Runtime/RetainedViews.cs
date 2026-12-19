@@ -85,6 +85,12 @@ internal sealed partial class UnityViewHost
 
     private bool TryPatch(Mounted tree,ViewHost.Instance next)
     {
+        if(tree.Scene!=null&&next.Root.Scene is {} sheet&&tree.Instance.Owner==next.Owner&&tree.Definition==next.View.Definition)
+        {
+            tree.Instance=next;
+            tree.Scene.Bind(sheet);
+            return true;
+        }
         if(TryPatchMarket(tree,next))return true;
         if(tree.Root==null||tree.Instance.Owner!=next.Owner||tree.Definition!=next.View.Definition||
             !tree.Widgets.TryGetValue(next.Root.Key,out var root)||root.Object==null||
@@ -306,7 +312,16 @@ internal sealed partial class UnityViewHost
     private int backFrame=-1;
     private void HandleBack()
     {
-        if(!HasWindow&&views.Gui.Expanded==null||backFrame==Time.frameCount||!modalArmed||SelectedObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
+        if(!HasWindow&&views.Gui.Expanded==null&&!Media.CareerWardrobe.IsOpen||backFrame==Time.frameCount||!modalArmed||SelectedObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
+        if(modal==null&&ActiveMarket is {} market&&market.Ready)
+        {
+            var pad=UnityEngine.InputSystem.Gamepad.current;
+            if(pad?.wasUpdatedThisFrame==true)market.SetController(true);
+            else if(UnityEngine.InputSystem.Mouse.current?.wasUpdatedThisFrame==true)market.SetController(false);
+            if(SelectedObject?.GetComponent<MarketButton>() is {Ready:true,Alternate:{} alternate}&&
+               (UnityEngine.InputSystem.Keyboard.current?.spaceKey.wasPressedThisFrame==true||pad?.buttonWest.wasPressedThisFrame==true))
+            {backFrame=Time.frameCount;alternate();return;}
+        }
         if(modal==null&&SelectedObject?.GetComponent<InventoryInspect>() is {} inspect&&
            (UnityEngine.InputSystem.Keyboard.current?.spaceKey.wasPressedThisFrame==true||
             UnityEngine.InputSystem.Gamepad.current?.buttonWest.wasPressedThisFrame==true))
@@ -320,6 +335,7 @@ internal sealed partial class UnityViewHost
                 choices.Input(choice,null);
             return;
         }
+        if(!overlayOwnsInput&&Media.CareerWardrobe.TryCancel())return;
         if(!overlayOwnsInput&&library.IsOpen){library.Back();return;}
         if(!overlayOwnsInput&&NativeBack() is {} nativeBack)
         {
@@ -337,7 +353,12 @@ internal sealed partial class UnityViewHost
             else Result(views.Input(view,nativeBack.Key));
             return;
         }
-        if(!overlayOwnsInput&&views.Gui.Expanded!=null){FloatingBack();return;}
+        if(ActiveMarket is {} store)
+        {
+            if(store.CanBrowse&&views.Gui.Expanded!=null){FloatingBack();return;}
+            if(store.Back())return;
+        }
+        if(!overlayOwnsInput&&views.Gui.Expanded!=null&&!battleSuspended&&!PinnedSummary){FloatingBack();return;}
         var top=mounted.Values.FirstOrDefault(m=>m.Root==overlayFocus);
         if(top==null||!views.IsCurrent(top.Instance))return;
         foreach(var widget in top.Widgets.Values)

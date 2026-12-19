@@ -30,7 +30,7 @@ internal sealed partial class RecordsPanel
     // Same evidence order as the original DamageLine: largest recorded HealthLost+ShieldAbsorbed hit,
     // team DPT from Core OutputDpt and MVP from the score capability with DamageHistoryScore.Missing
     // as the unavailable reason. A failed evidence read shows placeholders, never a fake zero.
-    private (string Members,string Best,string Dpt,string Mvp,string Error) DamageFields(string recordId)
+    private (string Members,string Best,string Dpt,string Mvp,string Error) DamageFields(string recordId,bool includeMvp=true)
     {
         var result=DamageFieldsFor(recordId);
         if(!result.IsSuccess)return ("未核实","—","—","未核实",result.Error.Message);
@@ -47,6 +47,7 @@ internal sealed partial class RecordsPanel
             var owner=players.Rows.FirstOrDefault(row=>row.Sequences.Contains(hit.Sequence));
             if(owner!=null)strongest+="\n"+MemberName(owner.Id);
         }
+        if(!includeMvp)return (members,strongest,Rate(players.Team.OutputDpt),"","");
         var ranking=score(players);
         string mvp;
         if(!ranking.IsSuccess)mvp=ranking.Error.Message;
@@ -89,6 +90,7 @@ internal sealed partial class RecordsPanel
         var titleBar=new List<ViewComponent>{GuiControls.Heading("Title",journeyView?"冒险历程":"DPT 记录")};
         if(live)titleBar.Add(LobbyButton("Refresh","刷新",()=>RefreshLobbyView(ctx.Scope,live)));
         titleBar.Add(LobbyButton("Close","关闭",()=>floating.CloseDetail(live?(journeyView?mapJourney:mapDpt):(journeyView?journeyTool:dptTool),ctx.Scope)));
+        if(extended)titleBar.Insert(1,LobbyButton("Summary","返回摘要",()=>{extended=false;member=lobbyBattle="";}));
         var head=new List<ViewComponent>{GuiControls.Row("TitleBar",titleBar.ToArray())};
         if(journeyView&&lobbyBattle==""&&run!=null)
         {

@@ -1,0 +1,81 @@
+{
+  "owner": "Core",
+  "family": "Market",
+  "hostBuild": "27493125",
+  "stage": "3A",
+  "purpose": "DesignReference",
+  "coordinates": "left-top",
+  "images": [
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
+    },
+    {
+      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/MoreDimension/bai_bian.png",
+      "sha256": "0979160e405f1ad58f9118e064216c285a0e193e8d22c26ac1a0a64fee5eab2a"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+      "sha256": "c20e6c41e26b6081bf7e965211b0b57401c3762b65f0724612dcb62cc70989a0"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_origin_core.png",
+      "sha256": "893146177ed94ec1b94cb6af6dcd56a4bcae15fef51b38e779db968a4523b565"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_return.png",
+      "sha256": "1ef4742eb6a938e62684d370604692dd603d01304dbaf9a83974898f06b4c5fb"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/blazing_crown_heart.png",
+      "sha256": "d35691b9298eee48e62e9894513b524a2c006128e582f0c611bfe8af4a97dfdf"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/coronation_throne.png",
+      "sha256": "061f7b599413887db76899ceab77d2ba84d387b704b5a6d1ce67872f906f7485"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/morning_shard.png",
+      "sha256": "042f8841a3ae3fc6e5a3d19c45c00e954c9ec24a98e7be9bb31d96fbe75a0e9b"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png",
+      "sha256": "f5e727b39fda10dd436e94a4674988fad62ec115b1e6df5469a0d40018439e27"
+    },
+    {
+      "file": "../../../../Terrias/ModResource/Images/Relic/Terrias/sun_bottle.png",
+      "sha256": "ae6a2e0024844a1b0425cc13f7280dd9aecb535619a926c6bd7b583008b313c9"
+    }
+  ],
+  "sheets": [
+    {
+      "file": "Components.svg",
+      "width": 1920,
+      "height": 1080,
+      "sha256": "6bb7467560d54629d3d82a0fb2c8cf3304e6806ceb6a310e069f13035e3e0489",
+      "panels": [
+        {
+          "id": "Components",
+          "title": "物品与交易 · 组件图鉴",
+          "box": [
+            0,
+            0,
+            1920,
+            1080
+          ],
+          "layers": [
+            "Components-Components"
+          ]
+        }
+      ]
+    }
+  ]
+}

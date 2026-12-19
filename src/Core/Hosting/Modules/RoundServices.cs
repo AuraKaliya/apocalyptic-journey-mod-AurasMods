@@ -199,7 +199,13 @@ namespace Aura.Core.Hosting.Modules
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log){ChoiceRestriction=Modes.RoleSettlementRestriction};
             Records.BindJourneySettlements(Shops,Rewards);
             Views = new ViewHost(Scopes,log);
-            Rewards.ChoiceChanged=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.RewardChoice);
+            Rewards.ChoiceChanged=()=>
+            {
+                Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.RewardChoice);
+                Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.BattleRewards);
+            };
+            Shops.Journal.Changed=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.Shop);
+            SharedInventory.StockChanged=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.Rest);
             Views.Navigation = new Aura.Core.GUI.GuiNavigation(Views,Scopes,host,Choices.Bind(host));
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
@@ -315,6 +321,7 @@ namespace Aura.Core.Hosting.Modules
             Collections.Close();
             Map.Close();
             Modes.Close();
+            SharedInventory.StockChanged=null;Shops.Journal.Changed=null;
             SharedInventory.Close();
             CardWallets.Close();
             CheckedPrizes.Dispose();
