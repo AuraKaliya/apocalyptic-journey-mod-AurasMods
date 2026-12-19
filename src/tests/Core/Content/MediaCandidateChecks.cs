@@ -61,10 +61,10 @@ internal static class MediaCandidateChecks
             var choice=new PresentationDefinition("Choice","画面",slot,"hero","Art/Named");
             Ok(media.RegisterPresentation(choice));
             var original=Ok(media.GetPresentationChoices(scope,slot,"hero"));
-            Check(original.Options.Select(o=>o.Id).OrderBy(id=>id,StringComparer.Ordinal).SequenceEqual(new[]{"Art/Choice","resource:Art/Art"})&&
-                Ok(media.GetPresentationChoices(scope,slot,"guest")).Options.Single().Id=="resource:Art/Other"&&
-                !Ok(media.GetPresentationChoices(scope,slot,"*")).Options.Any()&&
-                !Ok(media.GetPresentationChoices(scope,PresentationSlot.RoleSkin,"hero")).Options.Any(),
+            Check(original.Options.Select(o=>o.Id).OrderBy(id=>id,StringComparer.Ordinal).SequenceEqual(new[]{"Art/Choice",VisualScope.Original,VisualScope.Recommended,"resource:Art/Art"})&&
+                Ok(media.GetPresentationChoices(scope,slot,"guest")).Options.Select(o=>o.Id).OrderBy(id=>id,StringComparer.Ordinal).SequenceEqual(new[]{VisualScope.Original,VisualScope.Recommended,"resource:Art/Other"})&&
+                Ok(media.GetPresentationChoices(scope,slot,"*")).Options.Select(o=>o.Id).SequenceEqual(new[]{VisualScope.Original,VisualScope.Recommended})&&
+                Ok(media.GetPresentationChoices(scope,PresentationSlot.RoleSkin,"hero")).Options.Single().Id==VisualScope.Original,
                 "A hidden, duplicate or unrelated image escaped into the presentation picker.");
             bool Allowed(string subject,string id)
             {
@@ -114,6 +114,10 @@ internal static class MediaCandidateChecks
                 Check(receipt.Status==OperationStatus.Committed,"Media choice was not committed. "+receipt.Reason);
             }
             Check(!world.MediaSignals.HasPresentation(slot,"guest",scope),"Publishing an option alone activated a native trigger.");
+            Select(VisualScope.BackArt("hero"),"resource:Art/Art");
+            Check(world.MediaSignals.PersonalAssets(scope,slot,VisualScope.BackArt("hero")).Single().Resource=="Art/Art"&&
+                !world.MediaSignals.PersonalAssets(scope,slot,"hero").Any(),"A reverse face changed the front, or ignored its scope.");
+            Select(VisualScope.BackArt("hero"),null);
             Select("guest","resource:Art/Other");
             Check(world.MediaSignals.HasPresentation(slot,"guest",scope)&&world.MediaSignals.Preferred(scope,slot,"guest")?.Resource=="Art/Other",
                 "An explicitly selected raw image never reached its native presentation.");

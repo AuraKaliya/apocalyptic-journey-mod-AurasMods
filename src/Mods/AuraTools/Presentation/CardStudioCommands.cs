@@ -13,7 +13,11 @@ internal sealed partial class WorkshopPanel
 {
     private Result<Unit> Navigate(Page next)
     {
-        if(next!=Page.Library)CloseExchange();
+        if(next!=Page.Graph&&page==Page.Graph)EndChain();
+        DetachConfirmation();
+        comparingCopy=false;
+        if(next!=Page.Library&&kind!=WorkKind.Card)CloseExchange();
+        if(next is Page.Library or Page.Releases or Page.Welcome)InvalidateCollection();
         if(page==Page.Art&&next!=Page.Art)ResetArtworkSelection();
         if(next is Page.Card or Page.Art or Page.Graph)editorTab=next;
         page=next;status="";
@@ -25,12 +29,12 @@ internal sealed partial class WorkshopPanel
         bool drop=pendingSwitch=="DropDocument", delete=pendingSwitch=="DeleteWork";
         var options=new List<ViewComponent>
         {
-            GuiControls.Heading("Changed",delete?"删除「"+TitleOf(draft!.Content)+"」？":TitleOf(draft!.Content)+" 有未保存的修改"),
+            GuiControls.Heading("Changed",delete?"删除「"+WorkName(draft!.Content)+"」？":WorkName(draft!.Content)+" 有未保存的修改"),
             Button("Stay","取消")
         };
         if(delete)
         {
-            options.Add(Label("DeleteScope","从作品库移除当前设计稿。已制作的卡牌和已发布的版本会保留。"));
+            options.Add(Label("DeleteScope","删除后保留仓库实牌和历史原件。此作品无法再以原身份更新，可从历史版本创建新作品。"));
             options.Add(GuiControls.Danger("ConfirmDelete","确认删除"));
             return GuiControls.SplitColumns("RemoveDocument",GuiControls.List("DeleteActions",options),Proof("LastLook"));
         }
@@ -41,7 +45,12 @@ internal sealed partial class WorkshopPanel
 
     private Result<Unit> OpenDocument(string key)
     {
-        if(draft!=null&&key=="Open/"+draft.LocalId)return Navigate(editorTab);
+        string request=key;
+        bool locate=key.StartsWith("Repair/",StringComparison.Ordinal);
+        if(locate)key="Open/"+key.Substring(7);
+        Result<Unit> FinishOpen(Result<Unit> opened) =>
+            locate&&opened.IsSuccess&&popup.Length==0&&draft!=null&&key=="Open/"+draft.LocalId?Review():opened;
+        if(draft!=null&&key=="Open/"+draft.LocalId)return FinishOpen(Navigate(editorTab));
         if(dirty)
         {
             if(key.StartsWith("Open/",StringComparison.Ordinal))
@@ -50,7 +59,7 @@ internal sealed partial class WorkshopPanel
                 if(!candidate.IsSuccess)return Fault(candidate.Error);
                 if(!CanEdit(candidate.Value))return Message(UnavailableDesign);
             }
-            pendingSwitch=key;
+            pendingSwitch=request;
             return Refresh();
         }
         if(key=="DropDocument")return Navigate(Page.Welcome);
@@ -59,16 +68,13 @@ internal sealed partial class WorkshopPanel
             var saved=CheckpointWork();
             if(!saved.IsSuccess)return Fault(saved.Error);
         }
-        if(key=="Import")
-        {
-            page=Page.Library;
-            return ExchangeAction("ChooseWorkFile","")??Refresh();
-        }
+        if(key is "CopySaved" or "AcceptFile" or "CopyEdition" or "RestoreEdition" or "DuplicateSelected" or "EditSelected")
+            return BeginCollectionEdit(key);
         if(key=="StudioNew"||key=="Blank")return NewBlueprint(0);
         if(key.StartsWith("Template/",StringComparison.Ordinal)&&int.TryParse(key.Substring(9),out int index))
             return NewBlueprint(index);
         var next=workshop.OpenDraft(WorkKind.Card,key.Substring(5));
-        return next.IsSuccess?ActivateDraft(next.Value):Fault(next.Error);
+        return next.IsSuccess?FinishOpen(ActivateDraft(next.Value)):Fault(next.Error);
     }
 
     private Result<Unit> CompleteSwitch(bool save)
@@ -77,7 +83,13 @@ internal sealed partial class WorkshopPanel
         if(save)
         {
             var result=historyApi.SaveEditor(editing,CaptureWorkView());
-            if(!result.IsSuccess)return Fault(result.Error);
+            InvalidateCollection();
+            if(!result.IsSuccess)
+            {
+                if(result.Error.Code is not (CoreErrorCode.Conflict or CoreErrorCode.StaleRevision))return Fault(result.Error);
+                pendingSwitch="";popup="Conflict";
+                return Message("已保留编辑内容。处理完保存冲突后可重新切换作品。");
+            }
             editing=result.Value;draft=editing.Draft;
         }
         else
@@ -93,7 +105,17 @@ internal sealed partial class WorkshopPanel
 
     private Result<Unit>? StudioCommand(ViewContext context,string key,string value)
     {
-        if(page==Page.Art&&reference!=null)return CropCommand(key,value);
+        if(page==Page.Graph&&draft?.Content.Blueprint is {} graph)
+        {
+            if(key.StartsWith("N/",StringComparison.Ordinal))return Navigate(key.Substring(2),value,graph);
+            if(key.StartsWith("I/",StringComparison.Ordinal))return IssueAction(key,graph);
+            if(key=="ValidateGraph")return Review();
+            if(inspector==GraphPane.States&&key.StartsWith("S/",StringComparison.Ordinal))return StatusAction(key.Substring(2),graph);
+            if(inspector==GraphPane.States&&statusConfirm&&key=="Close"){statusConfirm=false;return Refresh();}
+        }
+        if(page==Page.Graph&&InTrial&&key=="Close"&&trialPage.Length>0)return TrialAction("T/Back",value);
+        if(page==Page.Graph&&InTrial&&key.StartsWith("T/",StringComparison.Ordinal))return TrialAction(key,value);
+        if(page==Page.Art&&ArtInterruption(key,value) is {} artAction)return artAction;
         if(pendingSwitch.Length>0)
         {
             if(key=="ConfirmDelete"&&pendingSwitch=="DeleteWork"&&editing!=null&&workshop is IWorkLibrary library)
@@ -106,16 +128,28 @@ internal sealed partial class WorkshopPanel
             if(key=="SaveThenOpen"||key=="DropThenOpen")return CompleteSwitch(key=="SaveThenOpen");
             pendingSwitch="";return Message("");
         }
+        if(CollectionAction(key,value) is {} collectionAction)return collectionAction;
+        if(key=="Close"&&page==Page.Graph&&deletingFragment.Length!=0)
+        {
+            deletingFragment="";
+            return Message("");
+        }
         if(key=="Close"&&page==Page.Graph&&fromNode.Length!=0)
         {
             fromNode=chosenOutput="";
             return Message("");
         }
+        if(key=="Close"&&page==Page.Graph&&!inspectorHidden&&inspector!=GraphPane.Parameters)
+        {
+            Inspect(GraphPane.Parameters);
+            return Message("");
+        }
+        if(page==Page.Preview&&draft!=null)return ProofCommand(key);
         if(key=="Close")
             return page is Page.Welcome or Page.Graph or Page.Card or Page.Art?CloseWorkspace(false):
                 Navigate(draft==null?Page.Welcome:editorTab);
         if(key is "StudioNew" or "Blank" or "DropDocument" or "Import" ||
-            key.StartsWith("Template/",StringComparison.Ordinal)||key.StartsWith("Open/",StringComparison.Ordinal))
+            key.StartsWith("Template/",StringComparison.Ordinal)||key.StartsWith("Open/",StringComparison.Ordinal)||key.StartsWith("Repair/",StringComparison.Ordinal))
             return OpenDocument(key);
         if(key=="ReturnLibrary"||key=="Browse")return Navigate(Page.Library);
         if(key=="LibrarySearch"){libraryPage=0;librarySearch=value;return Refresh();}
@@ -129,23 +163,14 @@ internal sealed partial class WorkshopPanel
         }
         if(Enum.TryParse<Page>(key,out var tab))return Navigate(tab);
         if(draft==null)return null;
+        if(page==Page.Card&&CopyCommand(key) is {} propertyResult)return propertyResult;
         if(key=="DeleteWork"&&!dirty){pendingSwitch=key;return Refresh();}
         if(key=="DuplicateWork"&&editing!=null&&workshop is IWorkLibrary libraryApi)
         {
             var result=libraryApi.DuplicateEditor(editing);
             return result.IsSuccess?RestoreWorkEditor(result.Value):Fault(result.Error);
         }
-        if(key=="Craft"&&workshop is IWorkshopCraftApi crafter)
-        {
-            var issues=workshop.ValidateDraft(draft);
-            if(!issues.IsSuccess)return Fault(issues.Error);
-            if(issues.Value.Count!=0)return Review();
-            craftAttempt??=Guid.NewGuid().ToString("N");
-            var result=crafter.CraftCard(draft,craftAttempt);
-            if(!result.IsSuccess)return Fault(result.Error);
-            craftAttempt=null;
-            return Message("已将「"+TitleOf(draft.Content)+"」制作到仓库");
-        }
+        if(key=="Craft"&&page is Page.Card or Page.Graph or Page.Art)return RequestCraft();
         if(key=="Validate")return Review();
         if(key=="Practice")
         {
@@ -177,9 +202,10 @@ internal sealed partial class WorkshopPanel
     {
         var check=workshop.ValidateDraft(draft!);
         if(!check.IsSuccess)return Fault(check.Error);
-        if(check.Value.Count==0)return Message("作品检查通过，可以制作到仓库。");
-        page=editorTab=Page.Graph;
-        ShowBlueprintIssues(check.Value);
-        return Message(IssueCaption(check.Value[0]));
+        if(check.Value.Count>0)return RouteIssues(check.Value);
+        graphIssues=check.Value;
+        if(NeedsReview(CardText()))return ReviewCopy();
+        if(page==Page.Graph)ShowBlueprintIssues(check.Value);
+        return Message("作品检查通过，可以制作到仓库。");
     }
 }

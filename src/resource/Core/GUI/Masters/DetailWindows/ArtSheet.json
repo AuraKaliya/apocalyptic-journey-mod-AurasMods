@@ -767,6 +767,34 @@
       "sha256": "29e4f7f9760488995b165f1a31f292bec84e5497113950a6f67fb47e3db88bc8"
     },
     {
+      "id": "MoonlitSky",
+      "owner": "Core",
+      "file": "Decorations/MoonlitSky.png",
+      "design": [1160, 314],
+      "pixelsPerDesignUnit": 1,
+      "mode": "Simple",
+      "border": null,
+      "use": "月夜背景与两侧卡背，面向玩家的中间卡牌单独绑定",
+      "source": "AuraTools/GUI/Masters/CardStudio/Collection/Home.svg · Moonlight (0,1,2,4) · Terrias/Resources/Media/Scenery/moon_domain.png",
+      "width": 1160, "height": 314,
+      "visible": [0, 0, 1160, 314],
+      "sha256": "ee6a4fbdc165c814647bf6162b00d13c20e7ea0dc03a2293f526151720af17f0"
+    },
+    {
+      "id": "VioletBack",
+      "owner": "Core",
+      "file": "Decorations/VioletBack.png",
+      "design": [160, 236],
+      "pixelsPerDesignUnit": 2,
+      "mode": "Simple",
+      "border": null,
+      "use": "文件不可读时的卡背",
+      "source": "AuraTools/GUI/Masters/CardStudio/Collection/Home.svg · Moonlight (1) · 旋转前",
+      "width": 320, "height": 472,
+      "visible": [2, 2, 316, 468],
+      "sha256": "689798de201e14ed5b89fa1a1da3f721870c1bbfaa36b35cb1e7696e64c99cf0"
+    },
+    {
       "id": "AstralDial",
       "owner": "Core",
       "file": "Decorations/AstralDial.png",

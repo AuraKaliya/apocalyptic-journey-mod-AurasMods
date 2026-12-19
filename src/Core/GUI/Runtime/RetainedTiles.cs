@@ -14,6 +14,18 @@ internal sealed partial class UnityViewHost
     // carries the current graph, and parking it drops that graph.
     private void BindButton(BoundButton button,Widget widget,ControlFeedback? feedback)
     {
+        if(widget.Data.ReorderGroup!=null)
+        {
+            var owner=button.transform.parent.GetComponent<CollectionSurface>();
+            var target=owner?owner.gameObject:button.gameObject;
+            var handle=target.GetComponent<ReorderHandle>()??target.AddComponent<ReorderHandle>();
+            handle.Entry=widget;
+            handle.Drop=origin=>
+            {
+                if(Live(widget)&&Live(origin)&&ReferenceEquals(widget.Binding,origin.Binding))
+                    Result(views.Input(widget.Binding,widget.Data.Key,origin.Data.Key));
+            };
+        }
         button.Generation=()=>widget.Retired?long.MinValue:widget.Binding.Context.Generation;
         button.onClick.AddListener(()=>
         {
@@ -22,6 +34,31 @@ internal sealed partial class UnityViewHost
             feedback?.Complete(result.IsSuccess);
             Result(result);
         });
+    }
+
+    private sealed class ReorderHandle:MonoBehaviour,IBeginDragHandler,IDragHandler,IEndDragHandler,IDropHandler
+    {
+        internal Widget Entry=null!;
+        internal Action<Widget>? Drop;
+        private long? dragging;
+        private Vector3 original;
+        private bool Active=>!Entry.Retired&&Entry.Data.Enabled&&!Entry.Data.Waiting;
+        public void OnBeginDrag(PointerEventData e)
+        {
+            if(!Active||e.button!=PointerEventData.InputButton.Left)return;
+            e.eligibleForClick=false;dragging=Entry.Binding.Context.Generation;
+            original=transform.localScale;transform.localScale=original*.93f;
+        }
+        public void OnDrag(PointerEventData e){}
+        public void OnDrop(PointerEventData e)
+        {
+            var origin=e.pointerDrag?e.pointerDrag.GetComponent<ReorderHandle>():null;
+            if(origin&&origin!=this&&Active&&origin.Active&&origin.dragging==Entry.Binding.Context.Generation)
+                Drop?.Invoke(origin.Entry);
+        }
+        public void OnEndDrag(PointerEventData e)=>ResetDrag();
+        private void OnDisable()=>ResetDrag();
+        private void ResetDrag(){if(dragging.HasValue)transform.localScale=original;dragging=null;}
     }
 
     private void BindInventory(Widget widget,InventoryCell cell)

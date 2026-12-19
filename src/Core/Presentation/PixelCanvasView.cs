@@ -25,13 +25,16 @@ namespace Aura.Core.Presentation
         }
     }
 
-    internal sealed class PixelCanvasView : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
+    [ExecuteAlways]
+    internal sealed partial class PixelCanvasView : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         private Texture2D texture = null!;
         private Color32 color;
         private Action<string>? changed;
         private readonly PixelStroke stroke = new();
         private Action<int,int> paintPixel=null!;
+        // The currently painted texture can include a stroke that did not survive a failed checkpoint.
+        private byte[]? visibleInk;
         private PixelCanvasViewport? cameraState;
         private RectTransform image = null!;
         private PixelGrid grid = null!;
@@ -41,19 +44,72 @@ namespace Aura.Core.Presentation
         private int pointer = int.MinValue;
         private bool panning;
         private Vector2 panStart, cameraStart, fit;
-        internal void Bind(PixelCanvas canvas, bool editable, Action<string> changed)
+        private Func<bool>? inFront;
+        private PixelOverlay? overlay;
+        private bool Active=>isActiveAndEnabled&&changed!=null&&(inFront==null||inFront());
+
+        internal bool CanRebind(PixelCanvas next,bool editable)=>
+            (changed!=null)==editable&&source.Width==next.Width&&source.Height==next.Height&&
+            ReferenceEquals(source.Viewport,next.Viewport)&&(source.Crop==null)==(next.Crop==null)&&
+            (source.Gesture==PixelCanvasGesture.Palette)==(next.Gesture==PixelCanvasGesture.Palette);
+
+        internal void Rebind(PixelCanvas canvas)
+        {
+            Cancel();
+            if(texture!=null&&!(visibleInk??source.Rgba).SequenceEqual(canvas.Rgba))
+            {
+                var pixels=canvas.Rgba.ToArray();
+                PixelTexture.Upload(texture,pixels);
+                if(visibleInk!=null)visibleInk=pixels;
+            }
+            source=canvas;
+            color=Ink(canvas.BrushRgba);
+            if(overlay!=null)overlay.Set(canvas);
+            if(grid){grid.Selection=canvas.Selection;grid.SetVerticesDirty();}
+            if(cameraState!=null)Fit();
+        }
+
+        private static Color32 Ink(uint v)=>new((byte)(v>>24),(byte)(v>>16),(byte)(v>>8),(byte)v);
+
+        internal void Bind(PixelCanvas canvas, bool editable, Action<string> changed,Func<bool>? inFront=null)
         {
             this.changed = editable ? changed : null;
+            this.inFront=inFront;
             source = canvas;
-            color = new Color32((byte)(canvas.BrushRgba >> 24), (byte)(canvas.BrushRgba >> 16),
-                (byte)(canvas.BrushRgba >> 8), (byte)canvas.BrushRgba);
-            texture = PixelTexture.Create(canvas.Width, canvas.Height, canvas.Rgba.ToArray());
-            paintPixel=(x,y)=>texture.SetPixel(x,texture.height-1-y,color);
+            color=Ink(canvas.BrushRgba);
+            if(canvas.Gesture==PixelCanvasGesture.Palette)
+            {
+                image=(RectTransform)transform;
+                if(!TryGetComponent<CanvasRenderer>(out _))gameObject.AddComponent<CanvasRenderer>();
+                overlay=gameObject.AddComponent<PixelOverlay>();
+                overlay.raycastTarget=editable;
+                overlay.Set(canvas);
+                return;
+            }
+            var initial=canvas.Rgba.ToArray();
+            texture = PixelTexture.Create(canvas.Width, canvas.Height, initial);
+            if(editable&&canvas.Viewport!=null)visibleInk=initial;
+            paintPixel=(x,y)=>
+            {
+                texture.SetPixel(x,texture.height-1-y,color);
+                if(visibleInk==null)return;
+                int i=(y*texture.width+x)*4;
+                visibleInk[i]=color.r;visibleInk[i+1]=color.g;
+                visibleInk[i+2]=color.b;visibleInk[i+3]=color.a;
+            };
             cameraState=canvas.Viewport;
             if(cameraState==null)
             {
                 image=(RectTransform)transform;
                 var raw=gameObject.AddComponent<RawImage>();raw.texture=texture;raw.raycastTarget=editable;
+                if(canvas.Crop!=null)
+                {
+                    texture.filterMode=FilterMode.Bilinear;texture.wrapMode=TextureWrapMode.Clamp;
+                    overlay=Child("CropMask",image).gameObject.AddComponent<PixelOverlay>();
+                    overlay.raycastTarget=false;
+                    overlay.Set(canvas);
+                    gameObject.AddComponent<PixelCropWheel>().Wheel=CropWheel;
+                }
                 return;
             }
             // The board handles scrolling only when opted in. Swatches and ordinary pixel views
@@ -73,7 +129,8 @@ namespace Aura.Core.Presentation
             var pixels=Child("Artwork",image).gameObject.AddComponent<RawImage>();
             pixels.raycastTarget=false;pixels.texture=texture;
             grid=Child("PixelGrid",image).gameObject.AddComponent<PixelGrid>();
-            grid.raycastTarget=false;grid.Columns=canvas.Width;grid.Rows=canvas.Height;
+            grid.raycastTarget=false;grid.Columns=canvas.Width;grid.Rows=canvas.Height;grid.Selection=canvas.Selection;
+            CreateReadout();
             Fit();
         }
         private static RectTransform Child(string name,Transform parent)
@@ -95,8 +152,12 @@ namespace Aura.Core.Presentation
             var size=((RectTransform)transform).rect.size;
             var pixels=new Vector2(texture.width,texture.height);
             // Keep an edge visible at the fitted zoom, even under a non-square layout.
-            fit=pixels*Math.Min(Math.Max(1,size.x-24)/pixels.x,Math.Max(1,size.y-24)/pixels.y);
-            image.sizeDelta=fit*(float)cameraState.Zoom;
+            float device=grid.canvas!=null?Math.Max(.01f,grid.canvas.scaleFactor):1;
+            float unit=Math.Max(1,Mathf.Floor(device*Math.Min(Math.Max(1,size.x-24)/pixels.x,Math.Max(1,size.y-24)/pixels.y)));
+            float displayUnit=Math.Max(1,Mathf.Round(unit*(float)cameraState.Zoom));
+            zoomPercent=(int)(displayUnit*100);SetReadout();
+            fit=pixels*(unit/device);
+            image.sizeDelta=pixels*(displayUnit/device);
             image.anchoredPosition=new Vector2((float)cameraState.PanX*fit.x,(float)cameraState.PanY*fit.y);
             backdrop.uvRect=new Rect(Vector2.zero,image.sizeDelta/16);
             grid.Visible=cameraState.ShowGrid;
@@ -112,31 +173,44 @@ namespace Aura.Core.Presentation
         }
         private void OnWheel(PointerEventData e)
         {
-            if(cameraState==null||changed==null||pointer!=int.MinValue||!isActiveAndEnabled ||
+            if(cameraState==null||!Active||pointer!=int.MinValue ||
                 Math.Abs(e.scrollDelta.y)<.001f||!Local(e,out var at))return;
-            cameraState.ZoomAt(Mathf.Clamp(e.scrollDelta.y,-3,3),at.x/fit.x,at.y/fit.y);
+            var before=image.sizeDelta;var position=image.anchoredPosition;
+            cameraState.ZoomBy(e.scrollDelta.y>0?1:-1);
+            Fit();
+            float ratio=image.sizeDelta.x/before.x;
+            var anchor=at-(at-position)*ratio;
+            cameraState.Restore(cameraState.Zoom,anchor.x/fit.x,anchor.y/fit.y);
             Fit();e.Use();
         }
         public void OnPointerDown(PointerEventData e)
         {
-            if(changed==null||pointer!=int.MinValue||!isActiveAndEnabled)return;
+            if(!Active||pointer!=int.MinValue)return;
+            if(source.Crop!=null)
+            {
+                if(e.button!=PointerEventData.InputButton.Left||!Local(e,out panStart))return;
+                pointer=e.pointerId;
+                e.Use();return;
+            }
             if(cameraState!=null)
             {
                 if(!Local(e,out panStart))return;
                 panning=e.button==PointerEventData.InputButton.Middle ||
-                    e.button==PointerEventData.InputButton.Left && Keyboard.current?.spaceKey.isPressed==true;
+                    e.button==PointerEventData.InputButton.Left && (source.Gesture==PixelCanvasGesture.Pan||Space);
                 if(panning)
                 {
                     cameraStart=image.anchoredPosition;pointer=e.pointerId;e.Use();return;
                 }
-                if(e.button!=PointerEventData.InputButton.Left)return;
             }
+            if(e.button!=PointerEventData.InputButton.Left)return;
             Paint(e);
             if(stroke.Started)pointer=e.pointerId;
         }
         public void OnDrag(PointerEventData e)
         {
-            if(e.pointerId!=pointer||!isActiveAndEnabled)return;
+            if(e.pointerId!=pointer)return;
+            if(!Active){Cancel();return;}
+            if(source.Crop!=null){CropDrag(e,false);return;}
             if(!panning){Paint(e);return;}
             if(cameraState==null||!Local(e,out var at))return;
             var offset=cameraStart+(at-panStart);
@@ -146,7 +220,9 @@ namespace Aura.Core.Presentation
         }
         public void OnPointerUp(PointerEventData e)
         {
-            if(e.pointerId!=pointer||!isActiveAndEnabled)return;
+            if(e.pointerId!=pointer)return;
+            if(!Active){Cancel();return;}
+            if(source.Crop!=null){CropDrag(e,true);return;}
             if(panning){OnDrag(e);ResetPointer();return;}
             Paint(e);
             string? result=stroke.Complete(source);
@@ -171,8 +247,13 @@ namespace Aura.Core.Presentation
         }
         private void Cancel()
         {
+            if(pointer!=int.MinValue&&overlay!=null&&source.Crop!=null)overlay.Set(source);
             if(stroke.Started&&source.Gesture==PixelCanvasGesture.Brush&&texture!=null)
-                PixelTexture.Upload(texture,source.Rgba.ToArray());
+            {
+                var pixels=source.Rgba.ToArray();
+                PixelTexture.Upload(texture,pixels);
+                if(visibleInk!=null)visibleInk=pixels;
+            }
             ResetPointer();
         }
         private void OnDisable()=>Cancel();
@@ -190,8 +271,8 @@ namespace Aura.Core.Presentation
         private void OnDestroy()
         {
             changed=null;
-            if(texture!=null)Destroy(texture);
-            if(tiles!=null)Destroy(tiles);
+            if(texture!=null){if(Application.isPlaying)Destroy(texture);else DestroyImmediate(texture);}
+            if(tiles!=null){if(Application.isPlaying)Destroy(tiles);else DestroyImmediate(tiles);}
         }
     }
 
@@ -208,6 +289,7 @@ namespace Aura.Core.Presentation
     {
         internal int Columns,Rows;
         internal bool Visible;
+        internal System.Collections.Generic.IReadOnlyList<int>? Selection;
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();
@@ -238,6 +320,14 @@ namespace Aura.Core.Presentation
             Quad(r.xMin-edge,r.yMax,r.width+2*edge,edge,border);
             Quad(r.xMin-edge,r.yMin,edge,r.height,border);
             Quad(r.xMax,r.yMin,edge,r.height,border);
+            if(Selection is {Count:4} box)
+            {
+                var ink=new Color32(255,222,112,245);
+                float x=r.xMin+r.width*box[0]/Columns,y=r.yMax-r.height*(box[3]+1)/Rows;
+                float w=r.width*(box[2]-box[0]+1)/Columns,h=r.height*(box[3]-box[1]+1)/Rows;
+                Quad(x,y-edge,w,2*edge,ink);Quad(x,y+h-edge,w,2*edge,ink);
+                Quad(x-edge,y,2*edge,h,ink);Quad(x+w-edge,y,2*edge,h,ink);
+            }
         }
     }
 }

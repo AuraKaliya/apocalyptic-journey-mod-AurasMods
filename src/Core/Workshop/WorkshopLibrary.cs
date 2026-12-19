@@ -28,7 +28,8 @@ namespace Aura.Core.Workshop
             using var index = opened.Value;
             var list = Entries(index, "drafts").Properties().Select(p => p.Value)
                 .Where(row => (string?)row["provider"] == access.Provider.Value && (string?)row["kind"] == kind.ToString())
-                .Select(row=>new DraftSummary(WorkFormat.RequiredText(row,"local"),(string?)row["name"]??""))
+                .Select(row=>new DraftSummary(WorkFormat.RequiredText(row,"local"),(string?)row["name"]??"",
+                    (string?)row["title"]??"",(bool?)row["favorite"]==true,(long?)row["created"]??0,(long?)row["saved"]??0,(long?)row["revision"]??0))
                 .OrderBy(x=>x.Name,StringComparer.Ordinal).ThenBy(x=>x.LocalId,StringComparer.Ordinal).ToArray();
             return Result<IReadOnlyList<DraftSummary>>.Success(list);
         }
@@ -58,7 +59,7 @@ namespace Aura.Core.Workshop
                 return Result<WorkDraft>.Failure(CoreErrorCode.SourceUnavailable,"此作品已从作品库移除。");
             if ((string?)document.Data["id"] != id.ToString() || (string?)document.Data["kind"] != kind.ToString() || (string?)document.Data["local"] != localId)
                 return Result<WorkDraft>.Failure(CoreErrorCode.Conflict, "草稿文件与请求身份不同。");
-            var content = WorkFormat.ReadContent(document.Data["content"]!, kind);
+            var content = WorkFormat.ReadContent(document.Data["content"] as JObject ?? throw new InvalidDataException("设计稿缺少作品内容。"), kind);
             return Result<WorkDraft>.Success(new WorkDraft(kind, localId, id, document.Revision, content, document.Data["import"] is JObject));
         }
 
@@ -73,12 +74,12 @@ namespace Aura.Core.Workshop
             if (!opened.IsSuccess) return Result<WorkDraft>.Failure(opened.Error);
             using var document = opened.Value;
             if (!document.Revision.Equals(draft.Revision)) return Result<WorkDraft>.Failure(Stale(document.Revision));
-            bool titleChanged=false;
+
             if (draft.Revision.Value > 0)
             {
                 var prior = ReadDraft(document, draft.Resource, draft.Kind, draft.LocalId);
                 if (!prior.IsSuccess) return prior;
-                titleChanged=prior.Value.Content.Name!=parsed.Name;
+
                 if (editor != null && !new WorkEditorLedger(draft.Kind,editor.Data).MatchesSaved(prior.Value))
                     return Result<WorkDraft>.Failure(new CoreError(CoreErrorCode.Conflict,"正式草稿已换为另一份保存内容，已保留原工作区与当前正式稿。","editor.baseline",document.Revision.Value,null));
                 if (JToken.DeepEquals(document.Data["content"], content))
@@ -99,18 +100,23 @@ namespace Aura.Core.Workshop
                 new WorkEditorLedger(draft.Kind,editor.Data).Compact();
             }
             MarkEditorSaved(checked(draft.Revision.Value + 1));
+            import ??= editor?.Data["incoming"] as JObject;
             if (import != null) document.Data["import"] = import;
             Result<Unit> stored;
-            if (draft.Revision.Value > 0 && !titleChanged) stored = editor == null ? files.Commit("SaveDraft", document) : files.Commit("SaveEditor", document, editor);
-            else
             {
                 var indexOpen = files.Open(WorkshopFiles.Index, "library", true, WorkshopFiles.EmptyIndex());
                 if (!indexOpen.IsSuccess) return Result<WorkDraft>.Failure(indexOpen.Error);
                 using var index = indexOpen.Value;
-                Entries(index, "drafts")[draft.Resource.ToString()] = new JObject
-                { ["provider"] = access.Provider.Value, ["kind"] = draft.Kind.ToString(), ["local"] = draft.LocalId, ["name"] = parsed.Name };
-                stored = editor == null ? files.Commit(titleChanged?"SaveDraft":"CreateDraft", document, index) :
-                    files.Commit(titleChanged?"SaveEditor":"CreateEditorDraft", document, index, editor);
+                var rows=Entries(index,"drafts");
+                var key=draft.Resource.ToString();
+                var old=rows[key];
+                var now=DateTime.UtcNow.Ticks;
+                rows[key] = new JObject
+                { ["provider"] = access.Provider.Value, ["kind"] = draft.Kind.ToString(), ["local"] = draft.LocalId, ["name"] = parsed.Name,
+                  ["title"]=parsed.WorkTitle, ["revision"]=draft.Revision.Value+1, ["saved"]=now, ["created"]=(long?)old?["created"]??now,
+                  ["favorite"]=(bool?)old?["favorite"]==true, ["import"]=document.Data["import"]?.DeepClone() };
+                stored = editor == null ? files.Commit(draft.Revision.Value>0?"SaveDraft":"CreateDraft", document, index) :
+                    files.Commit(draft.Revision.Value>0?"SaveEditor":"CreateEditorDraft", document, index, editor);
             }
             return stored.IsSuccess ? Result<WorkDraft>.Success(new WorkDraft(draft.Kind, draft.LocalId, draft.Resource,
                 new Revision(checked(draft.Revision.Value + 1)), parsed, document.Data["import"] is JObject)) : Result<WorkDraft>.Failure(stored.Error);
@@ -123,7 +129,7 @@ namespace Aura.Core.Workshop
         private static PublishedResource IndexedRelease(JToken row) => row is JObject && row["release"] is JObject release ?
             ResourceCatalog.Decode(release.ToString(Formatting.None)) : throw new InvalidDataException("作者索引缺少发布清单。");
 
-        private Result<WorkRelease> Publish(SessionAccess access, WorkDraft draft, Version version)
+        private Result<WorkRelease> Publish(SessionAccess access, WorkDraft draft, Version version,CardPublication? policy=null)
         {
             var guard = CheckDraft(access, draft);
             if (!guard.IsSuccess) return Result<WorkRelease>.Failure(guard.Error);
@@ -133,7 +139,7 @@ namespace Aura.Core.Workshop
             if (!begin.IsSuccess) return Result<WorkRelease>.Failure(begin.Error);
             var tx = begin.Value.Transaction!;
             Result<PublishedResourceRef> staged;
-            try { staged = StagePublish(access, storage, tx, draft, version); }
+            try { staged = StagePublish(access, storage, tx, draft, version,policy); }
             catch { files.CancelPublication(tx); throw; }
             if (!staged.IsSuccess) { files.CancelPublication(tx); return Result<WorkRelease>.Failure(staged.Error); }
             var committed = files.CommitPublication(tx);
@@ -149,7 +155,7 @@ namespace Aura.Core.Workshop
             return published.IsSuccess ? Result<WorkRelease>.Success(published.Value.Release) : Result<WorkRelease>.Failure(published.Error);
         }
 
-        private Result<PublishedResourceRef> StagePublish(SessionAccess editor, SessionAccess caller, IStagingContext write, WorkDraft draft, Version version)
+        private Result<PublishedResourceRef> StagePublish(SessionAccess editor, SessionAccess caller, IStagingContext write, WorkDraft draft, Version version,CardPublication? policy=null)
         {
             var guard = CheckDraft(editor, draft);
             if (!guard.IsSuccess) return Result<PublishedResourceRef>.Failure(guard.Error);
@@ -158,7 +164,7 @@ namespace Aura.Core.Workshop
                 return Result<PublishedResourceRef>.Failure(CoreErrorCode.InvalidInput, "先保存草稿，再指定完整的新版本。");
             PublishedResource? retained = null;
             long originalRoom = catalog.ResourceStore.RoomEpoch;
-            return files.StagePublication(caller, write, (token, held) => PreparePublication(token, held, draft, version, provider, item => retained = item), () =>
+            return files.StagePublication(caller, write, (token, held) => PreparePublication(token, held, draft, version, provider, item => retained = item, policy??new CardPublication()), () =>
             {
                 if (retained == null) return Result<Unit>.Success(Unit.Value);
                 if (catalog.ResourceStore.RoomEpoch != originalRoom) return Result<Unit>.Failure(CoreErrorCode.ScopeClosed, "暂存作品后，资源核对所属房间已更换。");
@@ -178,7 +184,7 @@ namespace Aura.Core.Workshop
         }
 
         private Result<PublishedResourceRef> PreparePublication(IStagingContext write, List<WorkshopFiles.Document> held,
-            WorkDraft requested, Version version, Version provider, Action<PublishedResource> pin)
+            WorkDraft requested, Version version, Version provider, Action<PublishedResource> pin,CardPublication policy)
         {
             var opened = files.Open(WorkshopFiles.Draft, requested.Resource.LocalId, true, staging: write);
             if (!opened.IsSuccess) return Result<PublishedResourceRef>.Failure(opened.Error);
@@ -196,9 +202,15 @@ namespace Aura.Core.Workshop
             string key = requested.Resource + "@" + version;
             var releases = Entries(index, "releases");
             var prior = releases[key] as JObject;
-            if (prior != null && (long?)prior["draftRevision"] == document.Revision.Value)
+            var settings=WorkPublication.WritePolicy(policy);
+            if (prior != null && (long?)prior["draftRevision"] == document.Revision.Value &&
+                JToken.DeepEquals(WorkPublication.WritePolicy(WorkPublication.ReadPolicy(prior)),settings))
                 return Result<PublishedResourceRef>.Success(IndexedRelease(prior).Identity);
-            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency, StatusSource, StatusName);
+            if(read.Value.Kind==WorkKind.Card&&new Api(this,storage).ReadText(read.Value).NeedsReview(read.Value.Content))
+                return Result<PublishedResourceRef>.Failure(CoreErrorCode.Conflict,"请先核对手写说明与蓝图效果。");
+            var sharing=Sharing(read.Value,false);
+            if(!sharing.IsSuccess)return Result<PublishedResourceRef>.Failure(sharing.Error);
+            var prepared = WorkPublication.Prepare(read.Value, version, provider, Lookup, catalog.ResourceStore.Dependency, StatusSource, StatusName,policy);
             if (!prepared.IsSuccess) return Result<PublishedResourceRef>.Failure(prepared.Error);
             var item = prepared.Value.Item;
             if (prior != null)
@@ -221,7 +233,9 @@ namespace Aura.Core.Workshop
             var original = originalOpen.Value; held.Add(original);
             if (original.Revision.Value != 0) return Result<PublishedResourceRef>.Failure(CoreErrorCode.NeedsReconciliation, "原件已存在，作者索引缺失 " + key);
             original.Data["payload"] = Convert.ToBase64String(prepared.Value.Bytes);
-            releases[key] = new JObject { ["document"] = originalId, ["draftRevision"] = document.Revision.Value, ["release"] = ResourceCatalog.Encode(item) };
+            foreach(var row in releases.Properties().Where(p=>p.Name.StartsWith(requested.Resource+"@",StringComparison.Ordinal)))
+                row.Value["stopped"]=false;
+            releases[key] = new JObject { ["local"]=requested.LocalId, ["name"]=string.IsNullOrWhiteSpace(read.Value.Content.WorkTitle)?read.Value.Content.Name:read.Value.Content.WorkTitle, ["policy"]=settings, ["utc"]=DateTime.UtcNow.Ticks, ["document"] = originalId, ["draftRevision"] = document.Revision.Value, ["release"] = ResourceCatalog.Encode(item) };
             var bytes = files.Stage(write, original);
             if (!bytes.IsSuccess) return Result<PublishedResourceRef>.Failure(bytes.Error);
             var source = files.Stage(write, index);

@@ -18,6 +18,7 @@ internal sealed class PixelStroke
         if(!(u>=0&&u<=1&&v>=0&&v<=1)){Leave(canvas.Gesture);return false;}
         int x=Math.Min((int)(u*canvas.Width),canvas.Width-1),y=Math.Min((int)(v*canvas.Height),canvas.Height-1);
         int index=y*canvas.Width+x;
+        if(canvas.Gesture==PixelCanvasGesture.Palette&&index>=canvas.SwatchCount)return false;
         if(start<0)start=index;
         if(canvas.Gesture!=PixelCanvasGesture.Brush){previous=index;return false;}
         int fromX=previous<0?x:previous%canvas.Width,fromY=previous<0?y:previous/canvas.Width;
@@ -36,7 +37,8 @@ internal sealed class PixelStroke
         if(!Started)return null;
         var value=canvas.Gesture switch
         {
-            PixelCanvasGesture.Point=>start.ToString(),
+            PixelCanvasGesture.Point or PixelCanvasGesture.Palette=>start.ToString(),
+            PixelCanvasGesture.Rectangle=>start+","+previous,
             PixelCanvasGesture.Move=>(previous%canvas.Width-start%canvas.Width)+","+(previous/canvas.Width-start/canvas.Width),
             _=>string.Join(",",points.OrderBy(i=>i))
         };

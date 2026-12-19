@@ -28,6 +28,7 @@ namespace Aura.Core.Content.Resources
         private Dictionary<PublishedResourceRef,PublishedResource>? roomReleases;
         private Dictionary<ResourceId,PublishedResource>? roomCurrent;
         internal Revision Revision { get; private set; }
+        internal bool HasWorkRoom => roomCurrent!=null;
         internal long RoomEpoch { get; private set; }
 
         internal ResourceCatalog(string dataRoot, IReadOnlyDictionary<string,ContentPackage> packages, Func<Revision> next, Action<string> log, Action changed)
@@ -83,6 +84,25 @@ namespace Aura.Core.Content.Resources
         // Filter active roots before file checks. A dependency, stored hash or display name is not a candidate.
         internal IEnumerable<PublishedResource> Candidates(ResourceTarget target)=>
             ActiveRoots().Where(r=>r.Descriptor.Supports(target));
+        // A remote manifest may withdraw an illustration, but cannot grant local creation
+        // permission on behalf of the original provider or substitute a different release.
+        internal PublishedResource? RecreationSource(PublishedResourceRef reference)
+        {
+            if(!active.TryGetValue(reference.Id,out var local)||!local.Identity.Equals(reference)||
+                local.Descriptor.Kind!=ResourceKind.Image||
+                !local.Descriptor.Usages.Any(u=>u.Use==ResourceUse.CardRecreation&&u.Visibility==ResourceVisibility.Creator))
+                return null;
+            var current=Active(reference.Id);
+            if(!current.IsSuccess||!current.Value.Identity.Equals(reference)||
+                current.Value.Descriptor.PackagePath!=local.Descriptor.PackagePath||
+                !current.Value.Descriptor.Usages.SequenceEqual(local.Descriptor.Usages))return null;
+            return local;
+        }
+        internal IEnumerable<PublishedResource> RecreationRoots()
+        {
+            foreach(var root in ActiveRoots())
+                if(RecreationSource(root.Identity) is {} item)yield return item;
+        }
         // Only explicit, selectable targets appear in the ordinary subject index. A wildcard is not a new subject.
         internal IEnumerable<(string Subject,PublishedResource Resource)> Subjects(ResourceUse use)
         {

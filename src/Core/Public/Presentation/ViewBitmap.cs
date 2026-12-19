@@ -20,3 +20,20 @@ public sealed class ViewBitmap
         Rgba = Array.AsReadOnly(Bytes);
     }
 }
+
+public sealed class ViewSequence
+{
+    public IReadOnlyList<ViewBitmap> Frames {get;}
+    public IReadOnlyList<int> Durations {get;}
+    public bool Loop {get;}
+    public bool Hover {get;}
+    public int LimitMs {get;}
+    public ViewSequence(ViewBitmap[] frames,int[] durations,bool loop,bool hover=false,int limitMs=0)
+    {
+        if(frames.Length is 0 or >24||frames.Length!=durations.Length||Array.Exists(durations,t=>t<40||t>5000)||
+            Array.Exists(frames,f=>f==null||f.Width!=frames[0].Width||f.Height!=frames[0].Height||f.Width>64||f.Height>64))
+            throw new ArgumentException("Invalid preview frames.");
+        Frames=Array.AsReadOnly((ViewBitmap[])frames.Clone());Durations=Array.AsReadOnly((int[])durations.Clone());
+        Loop=loop;Hover=hover;LimitMs=Math.Max(0,limitMs);
+    }
+}

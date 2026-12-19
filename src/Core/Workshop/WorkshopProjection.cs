@@ -20,6 +20,7 @@ namespace Aura.Core.Workshop
         private readonly HashSet<PublishedResourceRef> projected = new HashSet<PublishedResourceRef>();
         private readonly Dictionary<PublishedResourceRef, WorkshopImageRedirect> imageRedirects = new();
         private bool loadedArchive, projecting, projectAgain;
+        private long observedWorkRoom;
         private string? currentAuthor;
 
         private Result<WorkPublication> Read(PublishedResourceRef reference)
@@ -49,7 +50,10 @@ namespace Aura.Core.Workshop
                             throw new InvalidDataException("作者索引与作品身份不符。");
                         if (catalog.ProductVersion(item.Identity.Id.Provider.Value) == null) continue;
                         var restored = RestoreOriginal(item, WorkFormat.RequiredText(row.Value, "document"));
-                        if (restored.IsSuccess) owned.Add(item);
+                        if (restored.IsSuccess)
+                        {
+                            if((bool?)row.Value["stopped"]!=true)owned.Add(item);
+                        }
                         else
                         {
                             localFailures[item.Identity] = restored.Error;
@@ -76,7 +80,7 @@ namespace Aura.Core.Workshop
                 authorChanged?.Invoke();
                 currentAuthor = author;
                 catalog.ResourceStore.SetLocalWorks(Array.Empty<PublishedResource>());
-                presenter?.RoomChanged();
+                resetEmojiRoom?.Invoke();
             }
             if (storage.HasLocalPlayer)
             {
@@ -156,7 +160,7 @@ namespace Aura.Core.Workshop
                         var current = catalog.ResourceStore.Active(id);
                         if (!current.IsSuccess)
                         {
-                            if (had && !catalog.ResourceStore.Dependency(prior).IsSuccess && catalog.SetWorkAdmission(prior, false).IsSuccess)
+                            if (had && (!catalog.ResourceStore.Dependency(prior).IsSuccess||catalog.ResourceStore.HasWorkRoom&&!catalog.ResourceStore.IsVerifiedRoomRoot(prior)) && catalog.SetWorkAdmission(prior, false).IsSuccess)
                                 available.Remove(prior);
                             localFailures[reference] = current.Error;
                             continue;
@@ -165,12 +169,15 @@ namespace Aura.Core.Workshop
                         var parsed = Read(reference);
                         var ready = parsed.IsSuccess ? Project(parsed.Value, false) : Result<Unit>.Failure(parsed.Error);
                         if (ready.IsSuccess && had) ready = catalog.SetWorkAdmission(prior, false);
-                        if (ready.IsSuccess) ready = catalog.SetWorkAdmission(reference, true);
+                        if (ready.IsSuccess) ready = catalog.SetWorkAdmission(reference, parsed.Value.Release.Policy.InPool);
                         if (!ready.IsSuccess)
                         {
                             if (had)
                             {
-                                var restored = catalog.SetWorkAdmission(prior, true);
+                                var previousVersion=Read(prior);
+                                bool eligible=previousVersion.IsSuccess&&(!catalog.ResourceStore.HasWorkRoom||catalog.ResourceStore.IsVerifiedRoomRoot(prior));
+                                var restored = catalog.SetWorkAdmission(prior, eligible&&previousVersion.Value.Release.Policy.InPool);
+                                if(restored.IsSuccess&&!eligible)available.Remove(prior);
                                 if (!restored.IsSuccess) Diag.For(log, "work.admission-unresolved")?.Write(("release", prior), ("reason", restored.Error.Message));
                             }
                             localFailures[reference] = ready.Error;
@@ -182,11 +189,12 @@ namespace Aura.Core.Workshop
                         if (parsed.Value.Program.Blueprint != null) IndexSharedCraft(parsed.Value);
                         localFailures.Remove(reference);
                     }
-                    if (previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
+                    if (observedWorkRoom!=catalog.ResourceStore.RoomEpoch||previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
                     {
+                        observedWorkRoom=catalog.ResourceStore.RoomEpoch;
                         foreach (var pair in sharedCraftSources.ToArray())
                             if (!available.ContainsKey(pair.Value.Item.Identity)) sharedCraftSources.Remove(pair.Key);
-                        presenter?.InvalidateTiles();
+                        invalidateEmojiTiles?.Invoke();
                         availabilityChanged?.Invoke();
                     }
                 } while (projectAgain);
@@ -198,7 +206,11 @@ namespace Aura.Core.Workshop
         {
             var value = publication.Release;
             if (catalog.NativeGame && value.Kind == WorkKind.Card && value.Content.Art == null)
+            {
+                if(!catalog.AllowsProofImage(value.Content.GameIcon))
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"找不到可用的卡面，请重新选择。");
                 return ReadGameIcon(value.Content.GameIcon, _ => Unit.Value);
+            }
             return Result<Unit>.Success(Unit.Value);
         }
 

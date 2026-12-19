@@ -54,9 +54,9 @@ internal sealed partial class MediaService
             content.ResourceStore.PresentationFile(data.Value);
     }
     internal CardMaterialStyle? MaterialStyle(Asset asset)=>definitions.TryGetValue(asset.Id,out var declaration)?declaration.Spec.CardMaterial:null;
-    internal Result<IReadOnlyDictionary<string,float>> MaterialValueMap(ScopeRef scope,string subject,string id)
+    internal Result<IReadOnlyDictionary<string,float>> MaterialValueMap(ScopeRef scope,string subject,string id,CardTryOn? trial=null)
     {
-        var values=MaterialValues(owner,scope,subject,id);
+        var values=MaterialValues(owner,scope,subject,id,trial);
         return values.IsSuccess?Result<IReadOnlyDictionary<string,float>>.Success(values.Value.Values):Result<IReadOnlyDictionary<string,float>>.Failure(values.Error);
     }
     private static Result<JObject> MaterialSettings(string? original)
@@ -77,7 +77,7 @@ internal sealed partial class MediaService
         var number=(float?)root[id]?[subject]?[parameter.Property];
         return number.HasValue&&number.Value>=parameter.Minimum&&number.Value<=parameter.Maximum?number:null;
     }
-    internal Result<CardMaterialValues> MaterialValues(SessionAccess actor,ScopeRef scope,string subject,string id)
+    internal Result<CardMaterialValues> MaterialValues(SessionAccess actor,ScopeRef scope,string subject,string id,CardTryOn? trial=null)
     {
         var guard=actor.CheckRead(scope);if(!guard.IsSuccess)return Result<CardMaterialValues>.Failure(guard.Error);
         if(!actor.HasLocalPlayer||!Name(subject)||!Name(id)||!definitions.TryGetValue(id,out var declaration)||declaration.Spec.CardMaterial is not CardMaterialStyle m||
@@ -85,12 +85,60 @@ internal sealed partial class MediaService
         var state=preferences.GetEffectiveSetting(cardMaterialField,scope);if(!state.IsSuccess)return Result<CardMaterialValues>.Failure(state.Error);
         var rows=MaterialSettings(state.Value.PlayerJson);if(!rows.IsSuccess)return Result<CardMaterialValues>.Failure(rows.Error);
         var current=m.Numbers.ToDictionary(n=>n.Key,n=>n.Value,StringComparer.Ordinal);
-        foreach(var p in m.Parameters)current[p.Property]=Override(rows.Value,subject,id,p)??Override(rows.Value,"*",id,p)??current[p.Property];
+        foreach(var p in m.Parameters)
+        {
+            float? Read(string key)
+            {
+                if(trial!=null&&key==trial.Target)
+                {
+                    if(trial.TunedEffect==id&&trial.Values.TryGetValue(p.Property,out var n)&&Finite(n)&&n>=p.Minimum&&n<=p.Maximum)
+                        return n;
+                    if(trial.ResetParameters)return null;
+                }
+                return Override(rows.Value,key,id,p);
+            }
+            var specific=Read(subject);
+            foreach(string rule in content.CardRuleKeys(subject))specific??=Read(rule);
+            current[p.Property]=specific??Read("*")??current[p.Property];
+        }
         return Result<CardMaterialValues>.Success(new CardMaterialValues(scope,actor.LocalPlayer.Id,subject,id,AtomicFileStore.Key(declaration.Signature),
             state.Value.Revision,m.Parameters,current));
     }
     private sealed partial class Api
     {
+        public Result<CardParameterOverrides> ReadCardParameters(ScopeRef scope)
+        {
+            var guard=actor.CheckRead(scope);
+            if(!guard.IsSuccess)return Result<CardParameterOverrides>.Failure(guard.Error);
+            if(!actor.HasLocalPlayer)return Fail<CardParameterOverrides>(CoreErrorCode.NotAuthorized,"未连接本机个人档。");
+            var state=world.preferences.GetEffectiveSetting(world.cardMaterialField,scope);
+            if(!state.IsSuccess)return Result<CardParameterOverrides>.Failure(state.Error);
+            var rows=MaterialSettings(state.Value.PlayerJson);
+            if(!rows.IsSuccess)return Result<CardParameterOverrides>.Failure(rows.Error);
+            var subjects=from effect in rows.Value.Properties()
+                         from target in ((JObject)effect.Value).Properties()
+                         from key in ((JObject)target.Value).Properties()
+                         select (target.Name,effect.Name,key.Name);
+            return Result<CardParameterOverrides>.Success(new CardParameterOverrides(scope,actor.LocalPlayer.Id,state.Value.Revision,subjects));
+        }
+        public Result<StepId> ClearCardParameters(IStagingContext transaction,CardParameterOverrides original,string subject)
+        {
+            if(transaction==null||original==null||!actor.HasLocalPlayer||original.Player!=actor.LocalPlayer.Id||
+                !transaction.Scope.Equals(original.Scope)||!original.Subjects.Contains(subject))
+                return Fail<StepId>(CoreErrorCode.NotAuthorized,"当前档案、预览对象或作用域已改变。");
+            var guard=world.operations.ValidateStaging(actor,transaction);if(!guard.IsSuccess)return Result<StepId>.Failure(guard.Error);
+            var settings=world.settings.Bind(actor);var current=settings.GetEffectiveSetting(world.cardMaterialField,original.Scope,transaction);
+            if(!current.IsSuccess)return Result<StepId>.Failure(current.Error);
+            // Multiple subjects can share this field. Merge staged data, but validate the baseline in Set/ClearPlayerOverride.
+            var rows=MaterialSettings(current.Value.PlayerJson);if(!rows.IsSuccess)return Result<StepId>.Failure(rows.Error);
+            foreach(var member in rows.Value.Properties().ToArray())
+            {
+                var children=(JObject)member.Value;children.Remove(subject);
+                if(children.Count==0)member.Remove();
+            }
+            return rows.Value.Count==0?settings.ClearPlayerOverride(transaction,world.cardMaterialField,original.Revision):
+                settings.SetPlayerOverride(transaction,world.cardMaterialField,original.Revision,JsonConvert.SerializeObject(rows.Value.ToString(Formatting.None)));
+        }
         public Result<CardMaterialValues> GetCardMaterialValues(ScopeRef scope,string subject,string presentation)=>world.MaterialValues(actor,scope,subject,presentation);
         public Result<StepId> StageCardMaterialValue(IStagingContext transaction,CardMaterialValues original,string property,float? value)
         {

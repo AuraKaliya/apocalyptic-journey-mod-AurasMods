@@ -102,15 +102,15 @@ namespace Aura.Core.Simulation
             return (threshold,Math.Min(threshold,4));
         }
         internal readonly int MaxEnergy;
-        internal readonly bool BaseWorkPrices;
+        internal readonly bool BaseWorkPrices, LateThrow, HasTransforms;
         internal readonly bool? TrueIgnoresShield;
         internal readonly float PlayerHealthGain, PlayerHeal;
         internal readonly string[] Enemies, Friends;
         internal BlueprintBattleFacts(int maxEnergy, bool? trueIgnoresShield, float playerHealthGain, float playerHeal,
-            IEnumerable<string> enemies, IEnumerable<string> friends,bool baseWorkPrices=false)
+            IEnumerable<string> enemies, IEnumerable<string> friends,bool baseWorkPrices=false, bool lateThrow=true,bool hasTransforms=false)
         {
             MaxEnergy=maxEnergy; TrueIgnoresShield=trueIgnoresShield; PlayerHealthGain=playerHealthGain; PlayerHeal=playerHeal;
-            Enemies=enemies.ToArray(); Friends=friends.ToArray();BaseWorkPrices=baseWorkPrices;
+            Enemies=enemies.ToArray(); Friends=friends.ToArray();BaseWorkPrices=baseWorkPrices;LateThrow=lateThrow;HasTransforms=hasTransforms;
         }
     }
     internal sealed class BattleRules
@@ -162,10 +162,10 @@ namespace Aura.Core.Simulation
             return Resolve(rules.Cards[card.InstanceId], card.DefinitionId, action.TargetInstance, random, card);
         }
 
-        internal Result<SimulationStep> Trigger(string definition, CardRule rule, IReadOnlyList<string> random, string? target = null) =>
-            Resolve(rule, definition, target, random, null);
+        internal Result<SimulationStep> Trigger(string definition, CardRule rule, IReadOnlyList<string> random, string? target = null,bool describe=true) =>
+            Resolve(rule, definition, target, random, null,describe);
 
-        private Result<SimulationStep> Resolve(CardRule rule, string definition, string? targetInstance, IReadOnlyList<string> random, VisibleHandCard? played)
+        private Result<SimulationStep> Resolve(CardRule rule, string definition, string? targetInstance, IReadOnlyList<string> random, VisibleHandCard? played,bool describe=true)
         {
             if (random==null || random.Any(string.IsNullOrEmpty))
                 return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput,"Known random results must identify actual targets.");
@@ -239,7 +239,7 @@ namespace Aura.Core.Simulation
             var next=new BattleSnapshot(State.Battle,State.Player,State.Revision,State.ActorUnitId,State.CanPlay,State.Power-(played?.ChargedPower??0),
                 State.DrawCount,State.DiscardCount+(played!=null&&!rule.Retain&&!rule.RemovedOnUse?1:0),State.Hand.Where(h=>played==null||rule.Retain||h.InstanceId!=played.InstanceId),
                 State.Units.Select(u=>units[u.InstanceId]),rules.WithUnits(factors));
-            var changes=Compare(State,next);
+            var changes=describe?Compare(State,next):Array.Empty<SimulationDelta>();
             State=next;index++;
             return Result<SimulationStep>.Success(new SimulationStep(index,next,changes,used,null));
         }
@@ -312,13 +312,25 @@ namespace Aura.Core.Simulation
             foreach(var id in a.Keys.Union(b.Keys,StringComparer.Ordinal))
             {
                 a.TryGetValue(id,out var old);b.TryGetValue(id,out var next);
+                if(ReferenceEquals(old,next))continue;
                 Add(id,"Present",old==null?0:1,next==null?0:1);
                 if(old==null||next==null)continue;
                 Describe(id,"Name",old.Name,next.Name); Describe(id,"Side",old.Side.ToString(),next.Side.ToString());
                 Add(id,"Health",old.Health,next.Health);Add(id,"MaxHealth",old.MaxHealth,next.MaxHealth);Add(id,"Shield",old.Shield,next.Shield);
                 Add(id,"Active",old.Active?1:0,next.Active?1:0);
-                foreach (string buff in old.Buffs.Select(v=>v.Id).Union(next.Buffs.Select(v=>v.Id), StringComparer.Ordinal))
-                    Add(id, "Buff/"+buff, old.Buffs.FirstOrDefault(v=>v.Id==buff)?.Stacks??0, next.Buffs.FirstOrDefault(v=>v.Id==buff)?.Stacks??0);
+                if(ReferenceEquals(old.Buffs,next.Buffs)||old.Buffs.SequenceEqual(next.Buffs))continue;
+                // VisibleUnit guarantees ordinal ordering. Compare the first stack per identity in a single pass.
+                int i=0,j=0;
+                while(i<old.Buffs.Count||j<next.Buffs.Count)
+                {
+                    bool left=j==next.Buffs.Count||i<old.Buffs.Count&&StringComparer.Ordinal.Compare(old.Buffs[i].Id,next.Buffs[j].Id)<=0;
+                    string buff=left?old.Buffs[i].Id:next.Buffs[j].Id;
+                    int x=i<old.Buffs.Count&&old.Buffs[i].Id==buff?old.Buffs[i].Stacks:0;
+                    int y=j<next.Buffs.Count&&next.Buffs[j].Id==buff?next.Buffs[j].Stacks:0;
+                    if(x!=y)Add(id,"Buff/"+buff,x,y);
+                    while(i<old.Buffs.Count&&old.Buffs[i].Id==buff)i++;
+                    while(j<next.Buffs.Count&&next.Buffs[j].Id==buff)j++;
+                }
             }
             return differences.AsReadOnly();
         }

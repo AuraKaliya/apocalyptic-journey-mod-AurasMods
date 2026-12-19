@@ -18,7 +18,7 @@ internal static class WorkshopArtworkChecks
         IWorkshopArtworkApi art;
         const string icon = "Icon/Card/Example";
         const string other = "Icon/Card/Other";
-        string id;
+        WorkshopArtworkItem item;
         static ContentDefinition Definition(string path) => new("Gallery", ContentKind.Card,
             new Dictionary<string, string> {
                 ["Name"] = "卡图", ["Type"] = "技能牌", ["Description"] = "预览",
@@ -28,36 +28,42 @@ internal static class WorkshopArtworkChecks
         {
             art = (IWorkshopArtworkApi)editor.Api;
             var registration = Take(editor.Content.RegisterContent(Definition(icon)));
-            var item = Take(editor.Content.GetCardTable(new ContentQuery(editor.Runtime))).Rows.Single();
-            id = item.NativeId!;
-            Check(WorkshopGameArtwork.IsCandidate(item) &&
-                art.RecreateCardArt(id, icon, 64, 64).Error.Code == CoreErrorCode.SourceUnavailable,
+            item=Take(art.ListCardArt("zh-CN")).Single();
+            WorkshopArtworkItem Pretend(string nativeId,string address)=>new(nativeId,address,
+                item.Name,item.Origin,item.Provider,item.Aliases,item.Version);
+            Check(item.Icon==icon&&item.Aliases.Single()=="卡图"&&
+                art.PreviewCardArt(item,64).Error.Code == CoreErrorCode.SourceUnavailable,
                 "目录卡图身份有效，离线环境不伪造宿主图像");
-            Check(art.RecreateCardArt(id, icon, 129, 64).Error.Code == CoreErrorCode.InvalidInput &&
-                art.RecreateCardArt(id, "Raw:private.png", 64, 64).Error.Code == CoreErrorCode.InvalidInput &&
-                art.RecreateCardArt(id, "Icon/../Card/Example", 64, 64).Error.Code == CoreErrorCode.InvalidInput &&
-                art.RecreateCardArt(id, "Icon/Card/Example.png", 64, 64).Error.Code == CoreErrorCode.InvalidInput &&
-                art.RecreateCardArt(id, "AuraWorkshop/hidden.png", 64, 64).Error.Code == CoreErrorCode.InvalidInput,
+            Check(art.PreviewCardArt(item,129).Error.Code==CoreErrorCode.InvalidInput&&
+                new[]{"Raw:private.png","Icon/Avatar/Example","Icon/../Card/Example","Icon/Card/Example.png","AuraWorkshop/hidden.png"}
+                    .All(address=>art.PreviewCardArt(Pretend(item.NativeId,address),64).Error.Code==CoreErrorCode.StaleRevision),
                 "拒绝无效尺寸、本地文件、目录外和工坊私图");
+            var sample=new PixelArt{Width=64,Height=64,Frames={new PixelFrame{Rgba=new byte[64*64*4]}}};
+            var fake=new WorkshopArtworkPreview(item,64,64,sample);
+            sample.Frames[0].Rgba[0]=1;fake.Sample.Frames[0].Rgba[0]=2;
+            Check(fake.Sample.Frames[0].Rgba[0]==0&&art.AcceptCardArt(fake).Error.Code==CoreErrorCode.StaleRevision,
+                "预览持有独立像素且不能伪造预览回执");
+            ArtworkEligibilityChecks.Run(Take(editor.Content.GetCardTable(new ContentQuery(editor.Runtime))).Rows.Single());
             bool denied = false;
             var thread = new Thread(() =>
             {
-                var result = art.RecreateCardArt(id, icon, 64, 64);
+                var result = art.PreviewCardArt(item,64);
                 denied = !result.IsSuccess && result.Error.Code == CoreErrorCode.NotAuthorized;
             });
             thread.Start();
             thread.Join();
             Check(denied, "后台线程不能访问宿主卡面");
             var revised = Take(editor.Content.UpdateContent(registration, registration.Revision, Definition(other)));
-            Check(art.RecreateCardArt(id, icon, 64, 64).Error.Code == CoreErrorCode.StaleRevision &&
-                art.RecreateCardArt(id + "*", other, 64, 64).Error.Code == CoreErrorCode.StaleRevision &&
-                art.RecreateCardArt(id, other, 64, 64).Error.Code == CoreErrorCode.SourceUnavailable,
+            var current=Take(art.ListCardArt("zh-CN")).Single();
+            Check(art.PreviewCardArt(item,64).Error.Code == CoreErrorCode.StaleRevision &&
+                art.PreviewCardArt(Pretend(item.NativeId+"*",other),64).Error.Code==CoreErrorCode.StaleRevision &&
+                art.PreviewCardArt(current,64).Error.Code == CoreErrorCode.SourceUnavailable,
                 "再创作按原生卡牌和当前有效图像地址同时复核，拒绝曾经可用的旧图或别名");
             Take(editor.Content.Unregister(revised, revised.Revision));
-            Check(art.RecreateCardArt(id, other, 128, 128).Error.Code == CoreErrorCode.StaleRevision &&
+            Check(art.PreviewCardArt(current,128).Error.Code == CoreErrorCode.StaleRevision &&
                 Take(editor.Api.ListDrafts(WorkKind.Card)).Count == 0, "已撤回的卡图不再允许转换，读取不写草稿");
         }
-        Check(art.RecreateCardArt(id, icon, 64, 64).Error.Code == CoreErrorCode.ScopeClosed,
+        Check(art.PreviewCardArt(item,64).Error.Code == CoreErrorCode.ScopeClosed,
             "关闭会话后无法通过旧接口读取游戏素材");
     }
 

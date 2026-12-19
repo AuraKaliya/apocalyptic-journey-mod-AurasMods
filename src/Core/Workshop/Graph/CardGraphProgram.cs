@@ -69,12 +69,16 @@ internal sealed class CardCompileIssue
     public string PortId { get; set; } = "";
     public string EdgeId { get; set; } = "";
     public bool BlocksConnection { get; set; }
+    public CardRuleTrigger? TargetConflictAt { get; set; }
     public string Message { get; set; } = "";
     public override string ToString() => Message;
 }
 
 internal sealed class CustomCardCompilation
 {
+    internal HashSet<string> ExecutedNodes { get; } = new(StringComparer.Ordinal);
+    internal int ExecutableCount,Depth,LargestRepeat;
+    internal bool ConnectionCheckReady { get; set; }
     public List<CardCompileIssue> Issues { get; } = new();
     public List<CardCompileIssue> Warnings { get; } = new();
     public List<CustomCardRule> Program { get; internal set; } = new();

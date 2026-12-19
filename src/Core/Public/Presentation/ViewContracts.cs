@@ -142,6 +142,13 @@ namespace Aura.Core.Api.Presentation
             copy.StyledAction=true;copy.ActionRole=role;copy.Selected=selected;copy.Waiting=waiting;copy.ControlSize=size;
             return copy;
         }
+        public string? ReorderGroup {get;private set;}
+        public ViewComponent WithReorder(string group)
+        {
+            if(Kind!=ComponentKind.Button||Placement!=null||PickupDeadline.HasValue||string.IsNullOrWhiteSpace(group))
+                throw new ArgumentException("An ordinary button and its list identifier are required.");
+            var copy=(ViewComponent)MemberwiseClone();copy.ReorderGroup=group;return copy;
+        }
         public SelectionArtwork? Artwork {get;private set;}
         public ViewComponent WithArtwork(SelectionArtwork artwork)
         {
@@ -184,7 +191,12 @@ namespace Aura.Core.Api.Presentation
         public string Resource { get; }
         public IReadOnlyList<ViewComponent> Children { get; }
         public PixelCanvas? Pixels { get; }
+        public ViewSequence? Sequence {get;}
+        public ViewComponent(string key,ViewSequence sequence,string title):this(key,sequence.Frames[0],title){Sequence=sequence;}
         public ViewBitmap? Bitmap { get; }
+        public VisualPose? Pose {get;}
+        public ViewComponent(string key,VisualPose pose,string caption)
+            :this(key,ComponentKind.Image,caption,resource:pose.Option,accessibleName:caption){Pose=pose;}
         public CardProof? Card { get; }
         public ViewComponent(string key,CardProof card)
             : this(key,ComponentKind.CardPreview,card.Name,enabled:false) => Card = card;
@@ -204,7 +216,26 @@ namespace Aura.Core.Api.Presentation
             : this(key, ComponentKind.Bitmap, enabled: false, accessibleName: accessibleName) => Bitmap = bitmap;
     }
 
-    public enum PixelCanvasGesture { Brush, Point, Move }
+    public enum PixelCanvasGesture { Brush, Point, Move, Pan, Palette, Rectangle }
+
+    /// <summary>Visible square in a source scaled to cover a square destination. Coordinates use a top-left origin.</summary>
+    public sealed class PixelCrop
+    {
+        public double Left { get; }
+        public double Top { get; }
+        public double Width { get; }
+        public double Height { get; }
+        public int Size { get; }
+        public PixelCrop(int width,int height,int size,int zoomPercent,int offsetX,int offsetY)
+        {
+            if(width<=0 || height<=0 || size<=0 || zoomPercent<100)throw new ArgumentOutOfRangeException();
+            Size=size;
+            double scale=(double)size/Math.Min(width,height)*zoomPercent/100;
+            Width=Math.Min(1,size/(width*scale));Height=Math.Min(1,size/(height*scale));
+            Left=Math.Clamp((1-Width)/2-offsetX/(width*scale),0,1-Width);
+            Top=Math.Clamp((1-Height)/2-offsetY/(height*scale),0,1-Height);
+        }
+    }
 
     /// <summary>
     /// A visual camera owned by one editor. Reuse it across redraws, never across authors.
@@ -247,14 +278,36 @@ namespace Aura.Core.Api.Presentation
         public PixelCanvasGesture Gesture { get; }
         /// <summary>Opt in to the checkerboard, grid and navigable drawing surface.</summary>
         public PixelCanvasViewport? Viewport { get; }
+        public PixelCrop? Crop { get; }
+        public IReadOnlyList<int>? Selection {get;private set;}
+        public PixelCanvas WithSelection(int left,int top,int right,int bottom)
+        {
+            if(left<0||top<0||right>=Width||bottom>=Height||left>right||top>bottom)
+                throw new ArgumentException("The selection must fit the canvas.");
+            var copy=(PixelCanvas)MemberwiseClone();
+            copy.Selection=Array.AsReadOnly(new[]{left,top,right,bottom});return copy;
+        }
+        public int SwatchCount { get; private set; }
+        public static PixelCanvas Swatches(int columns,int rows,IReadOnlyList<uint> colors,uint selected)
+        {
+            if(columns is <1 or >32||rows is <1 or >32||colors.Count>columns*rows)throw new ArgumentOutOfRangeException();
+            var rgba=new byte[columns*rows*4];
+            for(int i=0;i<colors.Count;i++)
+                for(int n=0;n<4;n++)rgba[4*i+n]=(byte)(colors[i]>>(24-8*n));
+            return new PixelCanvas(columns,rows,rgba,selected,PixelCanvasGesture.Palette){SwatchCount=colors.Count};
+        }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba)
             : this(width, height, rgba, brushRgba, PixelCanvasGesture.Brush) { }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture)
             : this(width, height, rgba, brushRgba, gesture, null) { }
         public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture, PixelCanvasViewport? viewport)
+            : this(width,height,rgba,brushRgba,gesture,viewport,null) { }
+        public PixelCanvas(int width, int height, byte[] rgba, uint brushRgba, PixelCanvasGesture gesture, PixelCanvasViewport? viewport, PixelCrop? crop)
         {
             Gesture = gesture;
             Viewport = viewport;
+            Crop=crop;
+            SwatchCount=width*height;
             if (width < 1 || width > 256 || height < 1 || height > 256 || rgba == null || rgba.Length != width * height * 4)
                 throw new ArgumentException("A 1–256 pixel RGBA canvas is required.");
             Width = width; Height = height; Rgba = Array.AsReadOnly((byte[])rgba.Clone()); BrushRgba = brushRgba;

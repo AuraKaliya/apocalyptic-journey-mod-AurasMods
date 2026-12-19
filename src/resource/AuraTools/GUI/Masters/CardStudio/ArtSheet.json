@@ -1,0 +1,628 @@
+{
+  "owner": "AuraTools",
+  "theme": "Common",
+  "family": "CardStudio",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "scope": "卡牌工坊的编辑、搜索、分组、检查、试算与多入口构图。分层静态排样与原尺寸预览。",
+  "origin": "节点、图形、端口与连线为项目内矢量绘制。星空与窗框沿用自定义开局母版，共用控件引用 Core 资源原件。",
+  "license": "沿用仓库素材的授权范围。仅供美术评审，不包含游戏解包图像、字体文件或运行时资产。",
+  "windowSource": {
+    "source": "../CustomStart/Overview.svg",
+    "sha256": "9b0263f9547203071ac2cdf907bb6a9d527244547f05397741733e0e34e31998",
+    "groups": [
+      "Night",
+      "OuterFrame"
+    ]
+  },
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "美术排样代用字体",
+    "nodeTitle": 19,
+    "parameter": 16,
+    "panelTitle": 20,
+    "document": 30
+  },
+  "parts": [],
+  "reviewOrder": [
+    {
+      "section": "01  基础编辑工作区",
+      "views": [
+        {
+          "title": "星盾反击 · 节点库、画布与参数",
+          "png": "Workspace.png"
+        }
+      ]
+    },
+    {
+      "section": "02  节点组件与端口",
+      "views": [
+        {
+          "title": "节点规格与连接状态",
+          "png": "../../../../Core/GUI/Masters/Blueprint/Nodes.png"
+        }
+      ]
+    },
+    {
+      "section": "03  条件分支与复杂连线",
+      "views": [
+        {
+          "title": "余晖 · 成立、不成立与完成后",
+          "png": "Branches.png"
+        },
+        {
+          "title": "星盾反击 · 替换数值来源",
+          "png": "Reconnect.png"
+        }
+      ]
+    },
+    {
+      "section": "04  节点搜索与右键菜单",
+      "views": [
+        {
+          "title": "在执行线上插入节点",
+          "png": "Menu.png"
+        },
+        {
+          "title": "从伤害值反向查找来源",
+          "png": "PortSearch.png"
+        },
+        {
+          "title": "删除与删除并衔接",
+          "png": "Deletion.png"
+        }
+      ]
+    },
+    {
+      "section": "05  分组与个人片段",
+      "views": [
+        {
+          "title": "流星连击 · 折叠与外露参数",
+          "png": "Fragments.png"
+        },
+        {
+          "title": "流星连击 · 展开组合",
+          "png": "Expanded.png"
+        }
+      ]
+    },
+    {
+      "section": "06  检查与试算",
+      "views": [
+        {
+          "title": "余晖 · 定位缺少的条件",
+          "png": "Issues.png"
+        },
+        {
+          "title": "余晖 · 路径与数值变化",
+          "png": "Trial.png"
+        }
+      ]
+    },
+    {
+      "section": "07  多入口复杂蓝图",
+      "views": [
+        {
+          "title": "星流回响 · 抽到、使用与丢弃",
+          "png": "Overview.png"
+        },
+        {
+          "title": "三档缩放与显示密度",
+          "png": "../../../../Core/GUI/Masters/Blueprint/Zoom.png"
+        }
+      ]
+    }
+  ],
+  "frame": {
+    "palette": 280,
+    "inspector": 320,
+    "gap": 8,
+    "canvas": [
+      326,
+      154,
+      1228,
+      840
+    ],
+    "canvasWithInspector": [
+      38,
+      154,
+      1516,
+      840
+    ],
+    "canvasOnly": [
+      38,
+      154,
+      1844,
+      840
+    ]
+  },
+  "examples": [
+    "星盾反击与逆势还击用来对比数值来源、插入和删除。",
+    "余晖的试算输入为使用者生命 49/100、能量 3、护盾 0，目标生命 20、护盾 2，伤害倍率为 1。",
+    "流星连击和星流回响分别用于分组及三入口排样。全部为母版示例。"
+  ],
+  "views": [
+    {
+      "name": "Workspace",
+      "title": "星盾反击 · 节点库、画布与参数",
+      "page": 1,
+      "source": "Workspace.svg",
+      "sourceSha256": "4f687f71a24a2fc867bba4eccca826308109d90fef7655bebc18573022247ab0",
+      "preview": "Workspace.png",
+      "previewSha256": "d76ec3bee4684a801271a5542d7e3ebc21807d2c6c83067b1f7810c89d04b6f1",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Branches",
+      "title": "余晖 · 成立、不成立与完成后",
+      "page": 3,
+      "source": "Branches.svg",
+      "sourceSha256": "38360abb608ce3cc6a896338c0b99f055d411728b289e48daf93e43bb9ed6459",
+      "preview": "Branches.png",
+      "previewSha256": "3f42cce34ef858d7f128b7a833a62eb43b63e942761d6b8dd6690819726b1ab9",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Reconnect",
+      "title": "星盾反击 · 替换数值来源",
+      "page": 4,
+      "source": "Reconnect.svg",
+      "sourceSha256": "6ad26b14d44f20e675198d0a8dd09774c78e4268741f7da8880d99891cf4c288",
+      "preview": "Reconnect.png",
+      "previewSha256": "c9dc622912414d1b1ad3807aadcbcf8a4b9f60ac55f1f72254e52dc500ad50ba",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Menu",
+      "title": "在执行线上插入节点",
+      "page": 5,
+      "source": "Menu.svg",
+      "sourceSha256": "dcb04cd3ac19f503cd78bb2c30c94db6882b281f19c72ba5ba7c7fb954e18921",
+      "preview": "Menu.png",
+      "previewSha256": "dff589f77d68c398faea7d8159d80d5e3fe0e3c7e02007a6d9879212957a103d",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Clear",
+        "Close",
+        "CloseFrame",
+        "InputLight",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "PortSearch",
+      "title": "从伤害值反向查找来源",
+      "page": 6,
+      "source": "PortSearch.svg",
+      "sourceSha256": "bb00aee0303c5cb0159738dcc906c9898c9a2836630fd2a53d69858a816b54f0",
+      "preview": "PortSearch.png",
+      "previewSha256": "314effe83524ebd670a9001e07998b335c2d73fab5d1240524d23e5a2cff48f7",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Clear",
+        "Close",
+        "CloseFrame",
+        "InputLight",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Deletion",
+      "title": "删除与删除并衔接",
+      "page": 7,
+      "source": "Deletion.svg",
+      "sourceSha256": "a2379e2a4bb7e0865e4edc7b6f520d6713f2c4171b6326fd374b1650b752f5f0",
+      "preview": "Deletion.png",
+      "previewSha256": "8f9ea3d1469a9a1b85351804c3ca7e4f5712dbbe5d18e04b746c6b35cab61267",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Fragments",
+      "title": "流星连击 · 折叠与外露参数",
+      "page": 8,
+      "source": "Fragments.svg",
+      "sourceSha256": "85baa7f7d0d10579b7271bdb611c08d35ac6854391ce2c18566bc7a6bf3422fe",
+      "preview": "Fragments.png",
+      "previewSha256": "a4fd1a9eef48e57309db789d1908d5ed00cb8e3cd3b805085d1a727cc43d061c",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "CheckMark",
+        "CheckSocket",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Expanded",
+      "title": "流星连击 · 展开组合",
+      "page": 9,
+      "source": "Expanded.svg",
+      "sourceSha256": "1e5e62137352e3ca6a30a7993a79bbbc402c7203c827eaa94c97a5ff8c502d1f",
+      "preview": "Expanded.png",
+      "previewSha256": "5c47262403aeeb2af7b600ad30800b9eb95d28e0b62e302ea71205924ec4b3cf",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "CheckMark",
+        "CheckSocket",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SearchLens",
+        "SearchWell",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Issues",
+      "title": "余晖 · 定位缺少的条件",
+      "page": 10,
+      "source": "Issues.svg",
+      "sourceSha256": "235b3ec22bba969909a82f7966c6fac1b2cafe2bd7e5cae3f05b468424cdc547",
+      "preview": "Issues.png",
+      "previewSha256": "4e55ff638b2c8db4e979492c5751486807cefee9d5752e0bbebc509603cafe87",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Trial",
+      "title": "余晖 · 路径与数值变化",
+      "page": 11,
+      "source": "Trial.svg",
+      "sourceSha256": "b9f5eb332956ca544ffda12baf4b7ac0e590376eea8072cdf25b26d9e2531388",
+      "preview": "Trial.png",
+      "previewSha256": "d0adaa3cbc7be55d11cbcf08679a882988eff24cd4906f752c1b95faeb1f2daf",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SectionLine",
+        "SectionLozenge",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Overview",
+      "title": "星流回响 · 抽到、使用与丢弃",
+      "page": 12,
+      "source": "Overview.svg",
+      "sourceSha256": "39cf0ce3bdbda5df81865908b88f0fd4df5f397cf2bdfb8d50e6cd77bc391e6d",
+      "preview": "Overview.png",
+      "previewSha256": "53baeaebe5463275ac1af4f29f776251022d921e8c4b573e29961bb12c715669",
+      "assets": [
+        "ButtonFace",
+        "ButtonRim",
+        "Close",
+        "CloseFrame",
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "PrimaryFace",
+        "PrimaryFloret",
+        "PrimaryRim",
+        "SegmentSelected",
+        "SegmentWell",
+        "SelectedLozenge",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "ButtonFace",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "ButtonRim",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "PrimaryFace",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "PrimaryRim",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "PrimaryFloret",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "CloseFrame",
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "Close",
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "Clear",
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Clear.png",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SectionLozenge",
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "TitleFillet",
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SearchWell",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "InputLight",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/InputLight.png",
+      "sha256": "3cc704d39d385ed5bb8e45b951f4ae6695b2fd90442f9accbb7caf2dfc878a7e",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SearchLens",
+      "source": "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "CheckSocket",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "CheckMark",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SegmentWell",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SegmentSelected",
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SelectedLozenge",
+      "source": "../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "Plus",
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "Minus",
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "TitleCrest",
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e",
+      "reference": "../../../../Core/GUI/Masters/Common/ArtSheet.json"
+    },
+    {
+      "id": "SubtleSheet",
+      "source": "../../../../Core/GUI/Sources/DetailWindows/Surfaces/SubtleSheet.png",
+      "sha256": "6a359c1df86fcf9fd42a16d46a04ec6e2774b62dba0290048fb81d488c8cb502",
+      "reference": "../../../../Core/GUI/Masters/DetailWindows/ArtSheet.json"
+    },
+    {
+      "id": "KeyCap",
+      "source": "../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c",
+      "reference": "../../../../Core/GUI/Masters/DetailWindows/ArtSheet.json"
+    },
+    {
+      "id": "SectionLine",
+      "source": "../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8",
+      "reference": "../../../../Core/GUI/Masters/DetailWindows/ArtSheet.json"
+    }
+  ]
+}

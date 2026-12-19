@@ -17,6 +17,14 @@ public static partial class GuiControls
             resource:"gui.studio"+(left==null?"":"L")+(right==null?"":"R"));
     }
 
+    /// <summary>Row or column for a bounded collection. Positive spans reserve units, negative spans share the remainder by weight.</summary>
+    public static ViewComponent CollectionRegion(string key,bool horizontal,string style,int[] spans,params ViewComponent[] cells)
+    {
+        if(spans.Length!=cells.Length||Array.Exists(spans,s=>s==0))throw new ArgumentException("One nonzero span per cell required.");
+        return new ViewComponent(key,horizontal?ComponentKind.Row:ComponentKind.Column,children:cells,
+            resource:"gui.collection/"+style+"/"+string.Join(",",spans));
+    }
+
     /// <summary>Commands are measured from their captions. A text cell occupies the remaining width.</summary>
     public static ViewComponent Toolbar(string key,params ViewComponent[] controls)=>
         new(key,ComponentKind.Row,children:controls,resource:"gui.toolbar");

@@ -32,6 +32,20 @@ namespace Aura.Core.Content.Catalog
 
         private readonly Dictionary<string,ContentPackage> packages = new Dictionary<string,ContentPackage>(StringComparer.Ordinal);
         private readonly Dictionary<(ContentKind,string),NativeDefinition> originals = new Dictionary<(ContentKind,string),NativeDefinition>();
+        private ILookup<string,NativeDefinition> cardImages=IndexCardImages(Array.Empty<NativeDefinition>());
+
+        // Only an original, entitled game row can contribute a native illustration.
+        // A package can reuse one but cannot designate an unrelated address as game art.
+        internal static ILookup<string,NativeDefinition> IndexCardImages(IEnumerable<NativeDefinition> source) =>
+            source.Where(n=>n.Kind==ContentKind.Card&&n.Source==ContentSource.Game&&
+                n.Fields.TryGetValue("Icon",out var icon)&&icon.StartsWith("Icon/Card/",StringComparison.Ordinal))
+                .ToLookup(n=>n.Fields["Icon"],StringComparer.Ordinal);
+
+        internal bool AllowsCardImage(string icon,DlcContent? entitlement) =>
+            entitlement!=null&&cardImages[icon].Any(n=>HostContentAccess.Allows(entitlement,n.Id,n.Fields));
+
+        internal bool AllowsProofImage(string icon)=>icon=="Icon/Card/卡面占位"||
+            (AllowsCardImage(icon,GameConfigManager.Instance?.Dlc)&&Presentation.Media.NativeMediaSource.Canonical(icon));
         private readonly Dictionary<(ContentKind,string),Row> rows = new Dictionary<(ContentKind,string),Row>();
         private readonly Dictionary<DefinitionId,(ContentKind,string)> identities = new Dictionary<DefinitionId,(ContentKind,string)>();
         private readonly CatalogDeclarations<ContentDefinition> definitions;
@@ -129,6 +143,7 @@ namespace Aura.Core.Content.Catalog
                 originals[key] = original;
                 var row = Original(original); rows[key] = row; identities[row.Id] = key;
             }
+            cardImages=IndexCardImages(originals.Values);
             Changed();
         }
         internal IContentApi Bind(SessionAccess access) => new Session(this,access);
@@ -146,7 +161,7 @@ namespace Aura.Core.Content.Catalog
             }
             return affected;
         }
-        internal IReadOnlyList<ViewInspection> InspectNative(ScopeRef scope)=>native is GameContentBoundary game?game.Inspect(scope.Kind,revision.Value):Array.Empty<ViewInspection>();
+        internal IReadOnlyList<ViewInspection> InspectNative(ScopeRef scope)=>native is IGameContentBoundary game?game.Inspect(scope.Kind,revision.Value):Array.Empty<ViewInspection>();
         internal Revision ResourceRevision => resources.Revision;
         internal PublishedResource? GetPublishedResource(SessionAccess reader,string stableKey,ScopeRef scope)
         {
@@ -156,7 +171,7 @@ namespace Aura.Core.Content.Catalog
         }
         internal ResourceKind? GetNativeResourceKind(SessionAccess reader,string stableKey,ScopeRef scope)
         {
-            if(!(native is GameContentBoundary) || !reader.CheckRead(scope).IsSuccess || !GameMedia.TryResolveAddress(stableKey,out var kind,out var path))return null;
+            if(!(native is IGameContentBoundary) || !reader.CheckRead(scope).IsSuccess || !GameMedia.TryResolveAddress(stableKey,out var kind,out var path))return null;
             return (kind==ResourceKind.Image ? (UnityEngine.Object?)Presentation.Media.NativeMediaSource.Sprite(path) :
                 Presentation.Media.NativeMediaSource.Clip(path))!=null ? kind : (ResourceKind?)null;
         }
@@ -349,7 +364,7 @@ namespace Aura.Core.Content.Catalog
             if (missing == null && row.NativeId != null && native != null && !native.Cached(row.Id.Kind,row.NativeId))
                 missing = "Native instance cache is not ready: " + row.NativeId;
             var admission = row.NativeId==null||native==null?((bool?)null,(bool?)null):
-                native is GameContentBoundary game?game.Admission(row.Id.Kind,row.NativeId,row.Effective,eligible):
+                native is IGameContentBoundary game?game.Admission(row.Id.Kind,row.NativeId,row.Effective,eligible):
                 native.Admission(row.Id.Kind,row.NativeId,row.Effective);
             return new ContentSnapshot(row.Id,row.NativeId,row.Source,row.PackageVersion,revision,
                 string.IsNullOrWhiteSpace(locale) ? native?.Locale ?? "zh-CN" : locale!,row.Baseline,row.Effective,row.Owners,
@@ -370,7 +385,7 @@ namespace Aura.Core.Content.Catalog
             if (q.Type != null) selected = selected.Where(x=>x.Effective.TryGetValue("Type",out var type) && type == q.Type);
             if (q.Rarity != null) selected = selected.Where(x=>x.Effective.TryGetValue("Rarity",out var rarity) && rarity == q.Rarity);
             var ordered=selected.OrderBy(x=>x.Id.ToString(),StringComparer.Ordinal).ToArray();
-            var eligible=ordered.Length>1&&(cards||q.Kind==null||q.Kind==ContentKind.Card)&&native is GameContentBoundary game
+            var eligible=ordered.Length>1&&(cards||q.Kind==null||q.Kind==ContentKind.Card)&&native is IGameContentBoundary game
                 ?game.EligibleCards(ordered.Where(x=>x.Id.Kind==ContentKind.Card&&x.NativeId!=null).Select(x=>x.NativeId!)):null;
             var result=ordered.Select(x=>Snapshot(x,q.Locale,eligible));
             return new ContentList(revision,q.Visible.HasValue ? result.Where(x=>x.IsVisible == q.Visible) : result);

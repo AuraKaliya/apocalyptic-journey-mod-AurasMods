@@ -22,12 +22,73 @@ internal static class BlueprintFormat
     private static string Text(JToken obj, string field, string fallback = "") =>
         obj[field] == null ? fallback : WorkFormat.RequiredText(obj, field);
 
+    internal static void CheckWaypoints(IReadOnlyList<WorkWaypoint> points)
+    {
+        if (points == null || points.Count > IWorkshopBlueprintEditingApi.MaxWaypoints)
+            throw new InvalidDataException("每条连线最多允许 32 个转接点。");
+        if (points.Any(p => p == null || !double.IsFinite(p.X) || !double.IsFinite(p.Y) ||
+            Math.Abs(p.X) > 1_000_000 || Math.Abs(p.Y) > 1_000_000))
+            throw new InvalidDataException("连线转接点超出画布范围。");
+    }
+
+    private static void CheckExposed(WorkBlueprint graph)
+    {
+        Dictionary<string, WorkBlueprintNode>? nodes = null;
+        foreach (var group in graph.Groups)
+        {
+            if (group.Exposed == null || group.Exposed.Count > IWorkshopBlueprintEditingApi.MaxExposedParameters)
+                throw new InvalidDataException("每组最多允许显示 32 个内部参数。");
+            if (group.Exposed.Count == 0) continue;
+            nodes ??= graph.Nodes.ToDictionary(n => n.Id, StringComparer.Ordinal);
+            var seen = new HashSet<(string, string)>();
+            foreach (var parameter in group.Exposed)
+            {
+                if (parameter == null || !BlueprintPalette.Identifier(parameter.NodeId) ||
+                    !nodes.TryGetValue(parameter.NodeId, out var node) || node.Group != group.Id ||
+                    !seen.Add((parameter.NodeId, parameter.PortId)) || !Exposable(node, parameter.PortId))
+                    throw new InvalidDataException("分组参数重复、不是组内节点的可用输入或字段。");
+            }
+        }
+    }
+
+    private static bool Exposable(WorkBlueprintNode node, string field)
+    {
+        var type = BlueprintPalette.Definition(node);
+        return type != null && field switch
+        {
+            "status" => type.RequiresStatus,
+            "variable" => node.TypeId.StartsWith("node.Capture", StringComparison.Ordinal) ||
+                node.TypeId.StartsWith("node.Pick", StringComparison.Ordinal),
+            "a" when node.TypeId == "value.Number" => true,
+            _ => type.Ports.Any(p => !p.Output && p.Kind != WorkPortKind.Execution && p.Id == field)
+        };
+    }
+
+    // Keep the original representation byte-for-byte for drafts without the optional layout.
+    private static JObject Edge(WorkEdge e)
+    {
+        CheckWaypoints(e.Waypoints);
+        var result = new JObject { ["from"] = e.From, ["output"] = e.Output, ["to"] = e.To, ["input"] = e.Input };
+        if (e.Waypoints.Count != 0)
+            result["waypoints"] = new JArray(e.Waypoints.Select(p => new JObject { ["x"] = p.X, ["y"] = p.Y }));
+        return result;
+    }
+
+    private static JObject Group(WorkBlueprintGroup g)
+    {
+        var result = new JObject { ["id"] = g.Id, ["name"] = g.Name, ["collapsed"] = g.Collapsed };
+        if (g.Exposed.Count != 0)
+            result["exposed"] = new JArray(g.Exposed.Select(p => new JObject { ["node"] = p.NodeId, ["port"] = p.PortId }));
+        return result;
+    }
+
     internal static JObject Write(WorkBlueprint graph, bool canonical)
     {
         if (graph.Nodes == null || graph.Nodes.Any(n => n == null || n.Numbers == null || n.Numbers.Values.Any(v => v == null)) ||
             graph.Edges == null || graph.Edges.Any(e => e == null) || graph.Groups == null || graph.Groups.Any(g => g == null) ||
             graph.Nodes.Count > 1024 || graph.Edges.Count > 4096 || graph.Groups.Count > 128)
             throw new InvalidDataException("蓝图节点、连线或分组清单超出范围。");
+        CheckExposed(graph);
         IEnumerable<WorkBlueprintNode> nodes = graph.Nodes;
         IEnumerable<WorkEdge> edges = graph.Edges;
         IEnumerable<WorkBlueprintGroup> groups = graph.Groups;
@@ -46,8 +107,8 @@ internal static class BlueprintFormat
                 ["x"] = n.X, ["y"] = n.Y, ["width"] = n.NoteWidth, ["height"] = n.NoteHeight, ["group"] = n.Group,
                 ["numbers"] = new JObject(n.Numbers.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new JProperty(p.Key,
                     new JObject { ["value"] = p.Value.Value, ["filled"] = p.Value.Filled, ["ratio"] = p.Value.Ratio, ["percent"] = p.Value.Percent }))) })),
-            ["edges"] = new JArray(edges.Select(e => new JObject { ["from"] = e.From, ["output"] = e.Output, ["to"] = e.To, ["input"] = e.Input })),
-            ["groups"] = new JArray(groups.Select(g => new JObject { ["id"] = g.Id, ["name"] = g.Name, ["collapsed"] = g.Collapsed }))
+            ["edges"] = new JArray(edges.Select(Edge)),
+            ["groups"] = new JArray(groups.Select(Group))
         };
     }
 
@@ -97,6 +158,19 @@ internal static class BlueprintFormat
             if (!BlueprintPalette.Identifier(edge.From) || !BlueprintPalette.Identifier(edge.To) ||
                 string.IsNullOrWhiteSpace(edge.Input) || string.IsNullOrWhiteSpace(edge.Output))
                 throw new InvalidDataException("蓝图连线缺少有效的节点或端口。");
+            if (e["waypoints"] != null)
+            {
+                var points = WorkFormat.Array(e, "waypoints");
+                if (points.Count > IWorkshopBlueprintEditingApi.MaxWaypoints)
+                    throw new InvalidDataException("每条连线最多允许 32 个转接点。");
+                foreach (var p in points)
+                {
+                    if (p is not JObject || p["x"] == null || p["y"] == null)
+                        throw new InvalidDataException("连线转接点缺少坐标。");
+                    edge.Waypoints.Add(new WorkWaypoint { X = Number(p, "x", 0), Y = Number(p, "y", 0) });
+                }
+                CheckWaypoints(edge.Waypoints);
+            }
             graph.Edges.Add(edge);
         }
         var groupIds = new HashSet<string>(StringComparer.Ordinal);
@@ -107,8 +181,21 @@ internal static class BlueprintFormat
                 Collapsed = Flag(g, "collapsed") };
             if (!BlueprintPalette.Identifier(group.Id) || !groupIds.Add(group.Id))
                 throw new InvalidDataException("蓝图分组标识无效或重复。");
+            if (g["exposed"] != null)
+            {
+                var parameters = WorkFormat.Array(g, "exposed");
+                if (parameters.Count > IWorkshopBlueprintEditingApi.MaxExposedParameters)
+                    throw new InvalidDataException("每组最多允许显示 32 个内部参数。");
+                foreach (var p in parameters)
+                {
+                    if (p is not JObject) throw new InvalidDataException("分组参数损坏。");
+                    group.Exposed.Add(new WorkGroupParameter
+                    { NodeId = WorkFormat.RequiredText(p, "node"), PortId = WorkFormat.RequiredText(p, "port") });
+                }
+            }
             graph.Groups.Add(group);
         }
+        CheckExposed(graph);
         return graph;
     }
 }

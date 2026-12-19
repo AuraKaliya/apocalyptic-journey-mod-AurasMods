@@ -15,7 +15,7 @@ namespace Aura.Gui.Editor
     {
         sealed partial class Showcase : IDisposable
         {
-            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗"};
+            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗","蓝图编辑器","卡牌创作","作品库","交换与发布","试算与检查","表现资源"};
             static readonly string[] Native={"音画","游戏","反馈","键位","妙妙工具"};
             const string Art="Resources/icon/ui_icons/native/";
             const string PanelArt=Art+"设置菜单栏ui/大设置/";
@@ -33,9 +33,9 @@ namespace Aura.Gui.Editor
             string query="";
             string detail="";
             bool closed;
-            public int PageIndex=>gallery?page:Array.FindIndex(directory.categories,c=>c.id==category);
-            public string[] Tabs=>gallery?Chapters:directory.categories.Select(c=>c.title).ToArray();
-            public string PageName=>gallery?Chapters[page]:tab!=4?Native[tab]:category+" "+detail;
+            public int PageIndex=>game?examplePage:gallery?page:Array.FindIndex(directory.categories,c=>c.id==category);
+            public string[] Tabs=>game?GameTabs:gallery?Chapters:directory.categories.Select(c=>c.title).ToArray();
+            public string PageName=>game?GameTabs[examplePage]:gallery?Chapters[page]:tab!=4?Native[tab]:category+" "+detail;
 
             public Showcase(ShowcaseStage owner)
             {
@@ -66,6 +66,7 @@ namespace Aura.Gui.Editor
             public void Dispose()
             {
                 EndPage();
+                ReleaseStudio();
                 if(root)Object.DestroyImmediate(root.gameObject);
                 Release(pageAssets);
                 Release(lifetime);
@@ -77,6 +78,7 @@ namespace Aura.Gui.Editor
             }
             void EndPage()
             {
+                diagramView=null;pendingStudio=false;
                 cancelPending=null;confirmation=null;
                 if(content)
                 {
@@ -102,7 +104,8 @@ namespace Aura.Gui.Editor
             }
             public void Show(bool components)
             {
-                gallery=components;
+                ExitStudio();
+                game=false;gallery=components;
                 ResetDirectory();
                 tab=4;detail="";closed=false;
                 Draw();
@@ -110,6 +113,8 @@ namespace Aura.Gui.Editor
             public void Switch()=>Show(!gallery);
             public void Choose(int index)
             {
+                ExitStudio();
+                if(game){ShowGame(index);return;}
                 if(gallery){page=index;sampleIndex=0;ResetDirectory();}
                 else {category=directory.categories[index].id;query="";tab=4;}
                 detail="";closed=false;
@@ -117,6 +122,7 @@ namespace Aura.Gui.Editor
             }
             public void Back()
             {
+                if(game){if(drawerOpen){drawerOpen=false;gameApplied=worn;Draw();}else Show(false);return;}
                 if(cancelPending!=null){cancelPending();return;}
                 if(detail.Length!=0){ReturnDetail();return;}
                 if(closed){Show(false);return;}
@@ -129,7 +135,8 @@ namespace Aura.Gui.Editor
             public void Draw()
             {
                 Begin();
-                if(closed)
+                if(game)DrawGame();
+                else if(closed)
                 {
                     var resume=Action(content,"Reopen","返回设置",()=>Show(false));
                     resume.sizeDelta=new Vector2(260,72);

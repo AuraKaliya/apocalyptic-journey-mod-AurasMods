@@ -38,11 +38,16 @@ internal sealed partial class UnityViewHost
             if(!Current())return true;
             try
             {
-                var sprite=images.Get(artwork.Kind+"/"+artwork.Definition,_=>AcquireArtwork(owner,scope,artwork));
+                var sprite=images.Get((artwork.UseTableIcon?"table/":"")+artwork.Kind+"/"+artwork.Definition+"/"+artwork.CreatorResource,_=>AcquireArtwork(owner,scope,artwork));
                 if(sprite==null||!Current())return true;
                 if(widget?.Data.Placement!=null)
                 {
                     InventoryLayout.Illustrate((RectTransform)obj.transform,sprite);
+                    return true;
+                }
+                if(artwork.UseTableIcon)
+                {
+                    StudioFinishing.Illustrate((RectTransform)obj.transform,sprite);
                     return true;
                 }
                 var part=Node("Illustration",obj.transform);
@@ -69,6 +74,7 @@ internal sealed partial class UnityViewHost
     private ResourceLease<Sprite>? AcquireArtwork(SessionAccess owner,ScopeRef scope,SelectionArtwork artwork)
     {
         if(!owner.CheckRead(scope).IsSuccess)return null;
+        if(artwork.CreatorResource is {} creative)return appearances.Resources.RecreationSprite(creative,artwork.Definition);
         if(artwork.Kind is ContentKind.Career or ContentKind.Partner)
         {
             var use=artwork.Kind==ContentKind.Career?ResourceUse.Avatar:ResourceUse.FamiliarAvatar;
@@ -81,7 +87,8 @@ internal sealed partial class UnityViewHost
         var row=GameConfigManager.Instance?.AllowedRow(type,artwork.Definition);
         if(row==null)return null;
         var icon=row.TryGetValue("Icon",out var path)?path:"";
-        if(type==DataType.Card)return CardArt(scope,artwork.Definition,icon);
+        if(type==DataType.Card&&!artwork.UseTableIcon)return CardArt(scope,artwork.Definition,icon);
+        if(artwork.UseTableIcon&&!appearances.Resources.AllowsProofImage(icon))return null;
         return string.IsNullOrWhiteSpace(icon)?null:appearances.Resources.TableSprite(icon);
     }
     private ResourceLease<Sprite>? CardArt(ScopeRef scope,string id,string icon)

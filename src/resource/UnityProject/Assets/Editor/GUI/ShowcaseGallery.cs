@@ -61,11 +61,15 @@ namespace Aura.Gui.Editor
             {
                 var trim=Box(content,"GalleryNavigation",0,475,1736,64);
                 TextAt(Box(trim,"Heading",-726,0,284,64),"组件图鉴",34,TextAnchor.MiddleLeft).fontStyle=FontStyle.Bold;
+                float left=-620;
                 for(int i=0;i<Chapters.Length;i++)
                 {
                     int n=i;
                     var r=Action(trim,"Page"+i,Chapters[i],()=>Choose(n),n==page);
-                    r.sizeDelta=new Vector2(182,52);r.anchoredPosition=new Vector2(-410+198*i,0);
+                    float width=Chapters[i].Length*19+20;
+                    r.sizeDelta=new Vector2(width,52);r.anchoredPosition=new Vector2(left+width/2,0);
+                    foreach(var label in r.GetComponentsInChildren<Text>())label.fontSize=19;
+                    left+=width+5;
                 }
                 var jump=Action(trim,"Settings","查看设置  ›",()=>Show(false));
                 jump.anchoredPosition=new Vector2(756,0);jump.sizeDelta=new Vector2(224,52);
@@ -111,32 +115,50 @@ namespace Aura.Gui.Editor
                 {
                     var choices=page==3?
                         new[]{("数据记录","Settings-records"),("文件日志","Settings-logs"),("引擎日志","Settings-engine"),("创作素材","MaterialOverview")}:
-                        WindowSamples;
+                        page==5?StudioExamples:page==10?MediaExamples:page>=6?CreationExamples(page):WindowSamples;
                     string name=choices[sampleIndex].Item2;
+                    int rowIndex=0;
+                    if(page==10)
+                    {
+                        var groups=new[]{("卡牌视觉","Visual"),("角色皮肤","Role"),("像素表情工坊","Emoji")};
+                        for(int g=0;g<groups.Length;g++)
+                        {
+                            var group=groups[g];
+                            int first=Array.FindIndex(choices,x=>x.Item2.StartsWith(group.Item2,StringComparison.Ordinal));
+                            var category=Action(content,"MediaGroup-"+g,group.Item1,()=>{sampleIndex=first;Draw();},
+                                name.StartsWith(group.Item2,StringComparison.Ordinal));
+                            category.sizeDelta=new Vector2(258,54);category.anchoredPosition=new Vector2(-734,373-g*60);
+                        }
+                    }
                     for(int i=0;i<choices.Length;i++)
                     {
+                        if(page==10&&choices[i].Item2[0]!=name[0])continue;
                         int index=i;
                         var link=Action(content,"Sample-"+i,choices[i].Item1,()=>{sampleIndex=index;Draw();},i==sampleIndex);
-                        link.sizeDelta=new Vector2(258,62);link.anchoredPosition=new Vector2(-734,350-i*82);
+                        link.sizeDelta=new Vector2(258,page==10?48:page>=6?42:62);
+                        link.anchoredPosition=new Vector2(-734,page==10?176-rowIndex++*54:page>=6?378-i*49:350-i*82);
                     }
                     var board=Box(content,"WindowSample",160,0,1430,804);
                     var wall=Pic(board,"Plate",null,new Color32(14,12,38,255));
                     Anchor(wall,0,0,1,1);
-                    if(OpeningSample(name)||Exists(name))
+                    if(OpeningSample(name)||Finishing(name)||Exists(name))
                     {
                         var reference=Box(board,"DesignCanvas",0,0,1920,1080);
                         reference.localScale=Vector3.one*(804f/1080);
                         DrawWindow(name,reference);
                         var group=board.gameObject.AddComponent<CanvasGroup>();
                         group.interactable=false;group.blocksRaycasts=false;
-                        var open=Action(content,"Open","打开大窗   ›",()=>Launch(name));
-                        open.sizeDelta=new Vector2(258,62);open.anchoredPosition=new Vector2(-734,300-choices.Length*82);
+                        var open=Action(content,"Open",page==5?"编辑此蓝图   ›":page==10?"打开样例   ›":page>=6?"打开工坊   ›":"打开大窗   ›",()=>Launch(name));
+                        open.sizeDelta=new Vector2(258,62);open.anchoredPosition=new Vector2(-734,page>=6?-372:300-choices.Length*82);
                         var hit=Box(content,"Inspect",160,0,1430,804);
                         hit.gameObject.AddComponent<Image>().color=Color.clear;
                         Bind(hit,()=>Launch(name));
                     }
                     else TextAt(board,"尚未生成样张",24);
-                    note="点击样张打开详情。灰色操作仅供查看，修改只保留在本次模拟中。";
+                    note=page==10?"卡牌视觉、角色皮肤与像素表情。F9 可对照游戏原有布局。":page==9?"示例战斗与状态仅供预览。可以逐步执行、调整场景或定位节点，返回后清空示例。":page>=7?"打开工坊可操作独立副本。仅使用示例文件和本地发布记录，退出样例后清空。":
+                        page>=6?"打开工坊可修改样例。导入使用示例图片，预览不会写入游戏仓库。":
+                        page==5?"点击蓝图进入工坊。可连线、修改参数和试算。退出示例时清除本次编辑。":
+                        "点击样张打开详情。灰色操作仅供查看，修改只保留在本次模拟中。";
                 }
                 TextAt(Box(content,"Notes",0,-485,1740,42),note,21).color=new Color32(213,203,224,255);
             }

@@ -17,7 +17,7 @@ internal sealed partial class NativeMediaSignals
         internal Material? Owned,Original;
         internal int TargetId;
         internal MeshRenderer? Mesh;
-        internal Image? Graphic;
+        internal Image? Graphic,Overlay;
         internal Texture? LastTexture;
         internal Vector2 BaseScale,BaseOffset;
     }
@@ -32,19 +32,20 @@ internal sealed partial class NativeMediaSignals
     {
         var target=(UnityEngine.Object?)mesh??graphic;
         if(target==null||current==null||!current.activeMaterials.TryGetValue(target.GetInstanceID(),out var use)||use.Owned==null)return;
-        if(mesh!=null&&mesh.sharedMaterial!=use.Owned||graphic!=null&&graphic.material!=use.Owned)return;
+        if(mesh!=null&&mesh.sharedMaterial!=use.Owned||graphic!=null&&(use.Overlay?use.Overlay:graphic).material!=use.Owned)return;
+        if(use.Overlay&&graphic!=null)use.Overlay!.sprite=graphic.overrideSprite;
         var next=mesh!=null?use.Original?.mainTexture:graphic?.overrideSprite?.texture;
         if(next!=null&&use.Owned.mainTexture==use.LastTexture){use.Owned.mainTexture=next;use.LastTexture=next;}
     }
     private bool MakeCardMaterial(Aura.Core.Api.Hosting.ScopeRef scope,string subject,MediaService.Asset option,CardMaterialStyle style,
-        bool mesh,Texture underlying,Texture effect,out MaterialUse use,out string reason)
+        bool mesh,Texture underlying,Texture effect,out MaterialUse use,out string reason,CardTryOn? trial=null)
     {
         use=new MaterialUse();reason="";
         try
         {
             var file=media.CardMaterialFile(scope,option,style);
             if(!file.IsSuccess){reason=file.Error.Message;return false;}
-            var values=media.MaterialValueMap(scope,subject,option.Id);
+            var values=media.MaterialValueMap(scope,subject,option.Id,trial);
             if(!values.IsSuccess){reason=values.Error.Message;return false;}
             var entry=effectBundles.Open(file.Value,style.Bundle.Sha256);
             use.ReturnBundle=entry.Release;
@@ -66,11 +67,30 @@ internal sealed partial class NativeMediaSignals
                 throw new InvalidDataException("实际材质缺少声明的贴图、颜色或数值属性。");
             var copy=use.Owned=new Material(source){name="Aura.CardMaterial."+option.Id};
             foreach(var pair in values.Value)copy.SetFloat(pair.Key,pair.Value);
+            if(trial!=null)
+            {
+                if(trial.Paused)
+                    foreach(string property in values.Value.Keys.Where(k=>k.EndsWith("Speed",StringComparison.Ordinal)))
+                        copy.SetFloat(property,0);
+            }
             foreach(var pair in style.Colors){ColorUtility.TryParseHtmlString(pair.Value,out var c);copy.SetColor(pair.Key,c);}
             copy.SetTexture(style.TextureProperty,effect);copy.mainTexture=underlying;use.LastTexture=underlying;
             return true;
         }
         catch(Exception e){reason=e.GetBaseException().Message;ReleaseCardMaterial(use);return false;}
+    }
+    private static void BindCardSurface(MaterialUse use,Image picture,CardMaterialStyle style)
+    {
+        use.Graphic=picture;use.Original=picture.material;
+        if(style.Layer!=CardMaterialLayer.Frame){picture.material=use.Owned;return;}
+        // A transparent, unsupported or clipped foil pass must leave the host frame readable.
+        var layer=new GameObject("Aura.FrameEffect",typeof(RectTransform),typeof(LayoutElement),typeof(Image));
+        layer.GetComponent<LayoutElement>().ignoreLayout=true;
+        var rect=(RectTransform)layer.transform;rect.SetParent(picture.transform,false);rect.SetAsFirstSibling();
+        rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
+        var overlay=use.Overlay=layer.GetComponent<Image>();overlay.raycastTarget=false;
+        overlay.type=picture.type;overlay.preserveAspect=picture.preserveAspect;overlay.color=picture.color;
+        overlay.sprite=picture.overrideSprite;overlay.material=use.Owned;
     }
     private void ReleaseCardMaterial(MaterialUse use)
     {
@@ -90,6 +110,7 @@ internal sealed partial class NativeMediaSignals
                 use.Mesh.sharedMaterial=use.Original;
             }
         }
+        if(use.Overlay!=null){use.Overlay.enabled=false;UnityEngine.Object.Destroy(use.Overlay.gameObject);}
         if(use.Graphic!=null)
         {
             if(use.Graphic.material==use.Owned)use.Graphic.material=use.Original==use.Graphic.defaultMaterial?null:use.Original;
@@ -99,14 +120,14 @@ internal sealed partial class NativeMediaSignals
         var release=use.ReturnBundle;use.ReturnBundle=null;
         release?.Invoke();
     }
-    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
+    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect,CardTryOn? trial=null)
     {
         var plan=media.MaterialStyle(asset);
         if(plan==null||!scopes.IsLive(scope)||!owner.HasLocalPlayer||!picture||!picture.sprite||!effect)return null;
-        if(!MakeCardMaterial(scope,subject,asset,plan,false,picture.sprite.texture,effect.texture,out var use,out var reason))
+        if(!MakeCardMaterial(scope,subject,asset,plan,false,picture.sprite.texture,effect.texture,out var use,out var reason,trial))
         {Diag.For(log,"presentation.card-material-preview-unavailable")?.Write(("reason",reason));return null;}
         previewMaterials.Add(use);
-        use.Graphic=picture;use.Original=picture.material;picture.material=use.Owned;
+        BindCardSurface(use,picture,plan);
         return ()=>ReleaseCardMaterial(use);
     }
     private Action? PreviewCardMaterial(ScopeRef scope,string subject,MediaService.Asset asset,Image picture,Sprite effect)
@@ -122,7 +143,7 @@ internal sealed partial class NativeMediaSignals
         if(!MakeCardMaterial(scope,subject,asset,style,false,image.texture,effect.texture,out var use,out var reason))
         {if(owned!=null)UnityEngine.Object.Destroy(owned);Diag.For(log, "presentation.card-material-preview-unavailable")?.Write(("reason", reason));return null;}
         previewMaterials.Add(use);
-        use.Graphic=picture;use.Original=picture.material;picture.sprite=image;picture.material=use.Owned;
+        picture.sprite=image;BindCardSurface(use,picture,style);
         return ()=>{ReleaseCardMaterial(use);if(owned!=null)UnityEngine.Object.Destroy(owned);};
     }
     private void PrepareCardMaterial(Binding b,MediaService.Asset asset,string lease,Func<bool> currentSelection,Action<bool> finished)
@@ -150,7 +171,7 @@ internal sealed partial class NativeMediaSignals
                 use.Owned.mainTextureOffset=use.BaseOffset=original.mainTextureOffset;
                 renderer!.sharedMaterial=use.Owned;
             }
-            else image!.material=use.Owned;
+            else BindCardSurface(use,image!,plan);
             use.TargetId=mesh?renderer!.GetInstanceID():image!.GetInstanceID();
             activeMaterials[use.TargetId]=use;
             b.Restore=()=>ReleaseCardMaterial(use);

@@ -69,6 +69,11 @@ internal sealed partial class ContentCatalog
     // folder entries for recorded frame sequences, so require a complete match before accepting any file.
     internal PublishedSpriteSource? OriginalSprite(string address,long sizeLimit=32*1024*1024)
     {
+        var chosen=TableImage(address);
+        return chosen==null?null:CaptureSprite(chosen,sizeLimit);
+    }
+    internal PublishedSprite? TableImage(string address)
+    {
         if(string.IsNullOrWhiteSpace(address)||!address.StartsWith("Mods/",StringComparison.Ordinal))return null;
         PublishedSprite? chosen=null;
         int best=int.MaxValue;
@@ -85,7 +90,7 @@ internal sealed partial class ContentCatalog
             ambiguous=rank==best;
             chosen=entry;best=rank;
         }
-        return chosen==null||ambiguous?null:CaptureSprite(chosen,sizeLimit);
+        return ambiguous?null:chosen;
     }
     internal IEnumerable<PublishedSpriteSource> OriginalFrames(string folder)
     {

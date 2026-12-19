@@ -28,6 +28,22 @@ internal static class BlueprintPalette
         { Id = p.Id, Label = p.Name, Kind = (WorkPortKind)p.Type, Output = p.Output, Required = p.Required }).ToArray())
     }).ToArray());
 
+    private static readonly IReadOnlyDictionary<string, WorkNodeDefinition> Definitions =
+        Catalog.ToDictionary(d => d.TypeId, StringComparer.Ordinal);
+
+    internal static WorkNodeDefinition? Definition(WorkBlueprintNode node) =>
+        node.TypeId != null && Definitions.TryGetValue(node.TypeId, out var type) && type.Version == node.Version ? type : null;
+
+    internal static bool Supports(WorkBlueprintNode node)
+    {
+        var type = Definition(node);
+        return type != null && node.Label.Length <= 500 && node.VariableName.Length <= 32 && node.StatusId.Length <= 200 &&
+            !node.StatusId.Any(char.IsControl) && (type.DefaultActors.Count != 0 ? type.DefaultActors.Contains(node.Actor) :
+                Templates[node.TypeId].Subject.ToString() == node.Actor ||
+                Templates[node.TypeId].Kind==CardNodeKind.PickFromSet && node.Actor==nameof(CardObjectKind.Friends)) &&
+            node.Numbers.Values.All(v => double.IsFinite(v.Value) && Math.Abs(v.Value) <= 1_000_000 && (!v.Percent || v.Ratio));
+    }
+
     internal static WorkBlueprintNode Create(string typeId, string id)
     {
         if (typeId == null || !Templates.TryGetValue(typeId, out var node)) throw new InvalidDataException("未登记节点类型 " + typeId);
@@ -52,7 +68,8 @@ internal static class BlueprintPalette
     internal static bool Identifier(string? id) => id != null && id.Length is >= 1 and <= 100 &&
         id.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_');
 
-    internal static CustomCardCompilation Compile(WorkBlueprint input, Func<string, string?> readStatus, bool inferEmptyInputs = false)
+    internal static CustomCardCompilation Compile(WorkBlueprint input, Func<string, string?> readStatus,
+        bool inferEmptyInputs = false, bool checkConnections = false)
     {
         var issues = new CustomCardCompilation();
         if (input.Nodes == null || input.Edges == null || input.Groups == null ||
@@ -68,7 +85,7 @@ internal static class BlueprintPalette
             if (t.Kind == CardNodeKind.Object && actor != t.Subject || t.Kind == CardNodeKind.Value && t.ValueKind == CardValueKind.Read && !Enum.IsDefined(typeof(CardDataField),t.Field))
             { issues.Issues.Add(new CardCompileIssue { NodeId = n.Id, Message = "固定对象与节点类型不一致。" }); continue; }
             var group = n.Group ?? "";
-            if (group.Length > 0 && !input.Groups.Any(g => g != null && g.Id == group))
+            if (!checkConnections && group.Length > 0 && !input.Groups.Any(g => g != null && g.Id == group))
                 issues.Issues.Add(new CardCompileIssue { NodeId = n.Id, Message = "找不到节点指定的分组。" });
             graph.Nodes.Add(new CardGraphNode
             {
@@ -108,6 +125,6 @@ internal static class BlueprintPalette
                     operand.Percent = number.Value.Format == CardNumberFormat.Percent;
                 }
         }
-        return CustomCardCompiler.Compile(new CustomCardDocument { Graph = graph, Targeted = input.Targeted }, readStatus);
+        return CustomCardCompiler.Compile(new CustomCardDocument { Graph = graph, Targeted = input.Targeted }, readStatus, checkConnections);
     }
 }

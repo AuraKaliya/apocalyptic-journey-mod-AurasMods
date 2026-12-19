@@ -16,13 +16,16 @@ namespace Aura.Core.Workshop;
 
 internal sealed partial class WorkshopService
 {
-    private BlueprintRuntime? runningBlueprints;
+    // The offline editor owns no battle runtime and can close without loading the game assembly.
+    private IDisposable? runningBlueprints;
+    private Func<string,string?>? openingBuffVersion;
     private readonly Dictionary<string,WorkPublication> publishedBlueprints=new(StringComparer.Ordinal);
     internal void AttachBlueprints(ScopeCatalog scopes,CombatCardService cards,CareerRuleService careers,NetworkActionService network,ChoiceRouter choices,Aura.Core.Companions.CompanionProjectionService companions)
     {
         if(catalog.NativeGame&&runningBlueprints==null)
         {
             runningBlueprints=new BlueprintRuntime(scopes,cards,careers,network,choices.Bind(storage),publishedBlueprints,DeliverySource,companions,log);
+            AttachStatusSource(id=>careers.OpeningBuffVersion(id));
             companions.NeedsWorkshopBodies=()=>publishedBlueprints.Count>0;
             AttachWarehouse(new NativeWorkshopWarehouse());
         }

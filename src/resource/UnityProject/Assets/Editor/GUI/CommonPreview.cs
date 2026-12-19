@@ -126,7 +126,7 @@ namespace Aura.Gui.Editor
             foreach (var image in root.GetComponentsInChildren<Image>(true))
             {
                 if(image.GetComponentInParent<CommonSkin>(true)!=null)continue;
-                if(image.transform.Find("ToolGlyph")||image.transform.Find("CommandTrim")||image.transform.Find("NodeType")||image.transform.Find("Disclosure"))continue;
+                if(image.transform.Find("ToolGlyph")||Aura.Core.Presentation.StudioLayout.UsesOwnFace(image.transform)||image.transform.Find("NodeType")||image.transform.Find("Disclosure"))continue;
                 bool buttonRoot = image.transform.Find("Busy");
                 if(buttonRoot&&Aura.Core.Presentation.DetailLayout.IsTileAction(image.transform))continue;
                 bool wide = image.rectTransform.rect.width >= 312 || image.rectTransform.rect.height > 80;
@@ -195,16 +195,26 @@ namespace Aura.Gui.Editor
                 label.font = font;
                 label.text = text.text;
                 label.fontSize = text.name == "Message" ? 28 : text.transform.parent.name is "Cancel" or "Confirm" ? 26 : Mathf.RoundToInt(text.fontSize);
-                if(text.enableAutoSizing&&text.GetComponentInParent<InventoryLayout>(true))
+                bool proof=text.transform.parent.TryGetComponent<CardDisplay>(out _)&&
+                    !text.GetComponentInParent<InventoryLayout>(true);
+                bool galleryTile=text.transform.parent.name.StartsWith("Studio.ArtPick/",StringComparison.Ordinal);
+                if(text.enableAutoSizing&&(proof||galleryTile||text.GetComponentInParent<InventoryLayout>(true)))
                 {
                     label.resizeTextForBestFit=true;
                     label.resizeTextMinSize=Mathf.RoundToInt(text.fontSizeMin);
+                    if(proof&&text.name=="Description")
+                    {
+                        label.resizeTextMinSize=Mathf.FloorToInt(text.fontSizeMax*.61f);
+                        label.lineSpacing=.91f;
+                        label.text=System.Text.RegularExpressions.Regex.Replace(label.text,@"(?<=[一-龥]) (?=\d)|(?<=\d) (?=[一-龥])","");
+                    }
                     label.resizeTextMaxSize=Mathf.RoundToInt(text.fontSizeMax);
                     label.fontSize=label.resizeTextMaxSize;
                 }
                 label.fontStyle = text.fontStyle.HasFlag(FontStyles.Bold) ? FontStyle.Bold : FontStyle.Normal;
                 label.alignByGeometry = true;
                 label.alignment = text.alignment == TextAlignmentOptions.MidlineLeft ? TextAnchor.MiddleLeft :
+                    text.alignment == TextAlignmentOptions.TopLeft ? TextAnchor.UpperLeft :
                     text.alignment == TextAlignmentOptions.MidlineRight ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
                 if(text.transform.parent.TryGetComponent<ScrollRect>(out var scroll)&&scroll.content==text.rectTransform&&
                     scroll.transform.parent.TryGetComponent<InventoryPosition>(out var tile)&&tile.Data.Style=="ScrollText")
@@ -216,6 +226,13 @@ namespace Aura.Gui.Editor
                 label.color = text.transform.parent.name == "Disabled" ? Color.gray : text.color;
                 label.raycastTarget = false;
                 label.supportRichText = false;
+                if(text.TryGetComponent<StudioDifference>(out var difference)&&difference.Begin<difference.End&&
+                    !label.text.Contains('<')&&!label.text.Contains('>'))
+                {
+                    label.supportRichText=true;
+                    label.text=label.text.Insert(difference.End,"</color>").Insert(difference.Begin,
+                        "<color=#"+ColorUtility.ToHtmlStringRGB(difference.Ink)+">");
+                }
                 if(text.name=="Description"&&text.transform.parent.TryGetComponent<CardDisplay>(out var card))
                     ColorPreviewTerms(label,card.GetComponent<InventoryPosition>().Data.Emphasis);
             }

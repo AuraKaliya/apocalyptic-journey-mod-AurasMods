@@ -347,7 +347,7 @@ internal static class PresetPanelChecks
         }
         world.MediaSignals.Actual(world.Scopes.Root,PresentationSlot.RoleSkin,"*","resource:PresetArt/First · 1.0.0");
         world.MediaSignals.Actual(world.Scopes.Root,PresentationSlot.Voice,"*","resource:PresetArt/Unknown · 4.0.0");
-        foreach(var (key,title) in new[]{(subjects,"角色皮肤"),(parameters,"卡牌动态材质"),("Core/Media.Voice","角色语音"),("Core/Media.GuiEntryIcon","工具栏图标")})
+        foreach(var (key,title) in new[]{(subjects,"角色皮肤"),(parameters,"卡牌视觉"),("Core/Media.Voice","角色语音"),("Core/Media.GuiEntryIcon","工具栏图标")})
         {
             string category=key=="Core/Media.GuiEntryIcon"?"extensions":"media";
             Press("Category/"+category);
@@ -361,6 +361,7 @@ internal static class PresetPanelChecks
                     tool.Components["Subject"].Text=="通用外观　原版"&&tool.Components["Subject"].Kind==ComponentKind.Button&&
                     tool.Components["RoleImage/hero"].Resource=="PresetArt/Second",
                     "The role gallery must use the current role skin instead of an unrelated portrait.");
+            else if(key==parameters)Require(tool.Root.Key=="CardVisual"&&tool.Components["SubSlot.CardMaterial"].Selected&&tool.Components.ContainsKey("CardDirectory")&&tool.Components.ContainsKey("VisualControls"),"The parameter shortcut did not open the visual editor on its material layer.");
             else Require(tool.Root.DetailLayout==GuiDetailLayout.Resources&&tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
                 tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&tool.Components["Effective"].Text.Length>0&&
                 tool.Components["Objects"].Kind==ComponentKind.Scroll&&tool.Components["Candidates"].Kind==ComponentKind.Scroll&&

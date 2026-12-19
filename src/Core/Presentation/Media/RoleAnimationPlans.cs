@@ -19,7 +19,7 @@ internal sealed partial class MediaService
                 t.Frames.All(f=>f.Version!=null&&Address(f.Id.ToString())&&f.Sha256?.Length==64&&f.Sha256.All(Uri.IsHexDigit)))&&
             tracks.Select(t=>t.State).Distinct(StringComparer.Ordinal).Count()==tracks.Count&&tracks.Any(t=>t.State=="Idle")&&tracks.Sum(t=>t.Frames.Count)<=512;
     }
-    internal bool HasRoleAnimations(Asset option)=>definitions.TryGetValue(option.Id,out var d)&&d.Spec.RoleAnimations.Count!=0;
+    internal bool HasRoleAnimations(Asset option)=>option.Picture?.Actions.Count>0||definitions.TryGetValue(option.Id,out var d)&&d.Spec.RoleAnimations.Count!=0;
     internal sealed class RoleSet
     {
         internal Asset Portrait=null!;
@@ -29,6 +29,15 @@ internal sealed partial class MediaService
     }
     internal Result<RoleSet> RoleFrames(ScopeRef scope,Asset primary)
     {
+        if(primary.Picture is {} entry&&entry.Actions.Count>0&&content.Pictures is {} library&&owner.HasLocalPlayer&&
+            library.List(owner.LocalPlayer.Id).Contains(entry)&&library.Available(owner.LocalPlayer.Id,entry))
+        {
+            var set=new RoleSet{Portrait=primary,Tracks=entry.Tracks()};
+            foreach(var frame in set.Tracks.SelectMany(t=>t.Frames).Distinct())
+                set.Frames[frame]=new Asset{Id=primary.Id,Resource=frame.Id.ToString(),Version=primary.Version,Digest=frame.Sha256,
+                    Path=library.FileFor(owner.LocalPlayer.Id,frame.Sha256),Kind=nameof(ResourceKind.Image)};
+            return Result<RoleSet>.Success(set);
+        }
         if(!definitions.TryGetValue(primary.Id,out var decl)||decl.Spec.RoleAnimations.Count==0)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"缺少该角色的动作帧声明。");
         var root=content.GetPublishedResource(owner,primary.Resource,scope);
         if(root==null||root.Identity.Sha256!=primary.Digest||root.Identity.Version.ToString()!=primary.Version)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"角色皮肤预览原件已换版。");

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Operations;
@@ -24,7 +25,7 @@ internal sealed partial class WorkshopService
 
         public Result<WorkEditSession> OpenEditor(WorkDraft original) => Run(true, () => Start(original));
 
-        private Result<WorkEditSession> Start(WorkDraft request)
+        private Result<WorkEditSession> Start(WorkDraft request,JObject? incoming=null)
         {
             var guard = owner.CheckDraft(access,request); if (!guard.IsSuccess) return Result<WorkEditSession>.Failure(guard.Error);
             var actual = ActualDraft(request.Kind,request.LocalId); if (!actual.IsSuccess) return Result<WorkEditSession>.Failure(actual.Error);
@@ -55,6 +56,7 @@ internal sealed partial class WorkshopService
             if (doc.Revision.Value > 0 && (bool?)doc.Data["active"] != false)
                 return Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"原工作区的版本或状态损坏，已保留原件。");
             doc.Data.RemoveAll(); doc.Data.Merge(WorkEditorLedger.Empty(draft));
+            if(incoming!=null)doc.Data["incoming"]=incoming;
             ledger = new WorkEditorLedger(draft.Kind,doc.Data);
             // An unsaved work has no authoritative library entry yet. Freeze the supplied
             // title and blueprint only on the first open, after ownership and revision checks.
@@ -87,6 +89,40 @@ internal sealed partial class WorkshopService
             if ((bool?)doc.Data["active"] == false) return Result<WorkEditSession?>.Success(null);
             var ledger = new WorkEditorLedger(kind,doc.Data); ledger.Check(draft);
             return Result<WorkEditSession?>.Success(ledger.State(draft,doc.Revision));
+        });
+
+        public Result<WorkEditSession> ConvertEditorChains(WorkEditSession original,
+            IReadOnlyDictionary<string,(double X,double Y)> positions) => Run(true, () =>
+        {
+            if (original?.Draft.Kind != WorkKind.Card || positions == null)
+                return Result<WorkEditSession>.Failure(CoreErrorCode.InvalidInput,"请选择简单卡牌作品。");
+            return Change(original,original.View,ledger =>
+            {
+                // Normalization is not an author action. An undo that reached a simple chain
+                // must still be able to redo the edit that followed it.
+                var content = ledger.Get(ledger.Current);
+                if (content.Blueprint != null) return false;
+                var graph = owner.ConvertChains(content);
+                if (graph.Nodes.Count != positions.Count) throw new InvalidDataException("原卡牌流程已变更，请重新打开作品。");
+                foreach (var node in graph.Nodes)
+                {
+                    if (!positions.TryGetValue(node.Id,out var point) || !double.IsFinite(point.X) || !double.IsFinite(point.Y) ||
+                        Math.Abs(point.X)>1_000_000 || Math.Abs(point.Y)>1_000_000)
+                        throw new InvalidDataException("蓝图节点位置无效，请重新整理。");
+                    node.X=point.X; node.Y=point.Y;
+                }
+                if (ledger.SavedRevision==0 && graph.Nodes.Count==1 && graph.Nodes[0].TypeId=="entry.Use") graph.Targeted=true;
+                content.Blueprint=graph;
+                content.Nodes.Clear(); content.Edges.Clear();
+                // The same effects now have ports. Keep the existing authored text until an actual effect changes.
+                if (content.UseCustomDescription && content.ReviewedEffects.Length==0)
+                {
+                    var draft=original.Draft;
+                    content.ReviewedEffects=ReadText(new WorkDraft(draft.Kind,draft.LocalId,draft.Resource,draft.Revision,content)).Effects;
+                }
+                ledger.Current=ledger.Add(content);
+                return true;
+            });
         });
 
         public Result<WorkEditSession> RecordEdit(WorkEditSession original,WorkContent current,WorkEditorView view) =>

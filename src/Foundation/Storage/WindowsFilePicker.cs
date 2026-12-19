@@ -68,17 +68,28 @@ namespace Aura.Foundation.Storage
                     PostMessageW(dialog, 0x0010, IntPtr.Zero, IntPtr.Zero);
             }
         }
-        public string? Select(string title, string filter, string directory, IntPtr owner)
+        public string? Select(string title, string filter, string directory, IntPtr owner, bool multiple = false)
         {
             lock (gate) { if (cancelled) return null; thread = GetCurrentThreadId(); }
             HookProc hook = OnDialog;
             var options = new OpenFile { Title = title, StartingDirectory = directory, Owner = owner, Hook = Marshal.GetFunctionPointerForDelegate(hook) };
             try
             {
+                if(multiple)options.Flags |= 0x200; // OFN_ALLOWMULTISELECT
                 options.Filter = Marshal.StringToHGlobalUni(filter);
                 options.File = Marshal.AllocHGlobal(options.MaxFile * sizeof(char));
-                Marshal.WriteInt16(options.File, 0);
-                if (GetOpenFileNameW(options)) return Marshal.PtrToStringUni(options.File);
+                Marshal.Copy(new char[options.MaxFile],0,options.File,options.MaxFile);
+                if (GetOpenFileNameW(options))
+                {
+                    if(!multiple)return Marshal.PtrToStringUni(options.File);
+                    var selection=Marshal.PtrToStringUni(options.File,options.MaxFile)!;
+                    int end=selection.IndexOf("\0\0",StringComparison.Ordinal);
+                    if(end<1)throw new InvalidOperationException("未能读取完整的文件列表。");
+                    var parts=selection.Substring(0,end).Split('\0');
+                    if(parts.Length==1)return parts[0];
+                    for(int i=1;i<parts.Length;i++)parts[i]=System.IO.Path.Combine(parts[0],parts[i]);
+                    return string.Join("\0",parts,1,parts.Length-1);
+                }
                 int error = CommDlgExtendedError();
                 if (error != 0) throw new Win32Exception(error, "系统文件选择器返回 " + error);
                 return null;

@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Aura.Core.Api.Content;
+using Aura.Core.Api.GUI;
+using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Operations;
+using Aura.Core.Api.Presentation;
+using V=Aura.Core.Api.Presentation.ViewComponent;
+using S=Aura.Core.Api.Presentation.PresentationSlot;
+using G=Aura.Core.Api.GUI.GuiControls;
+
+namespace AuraTools.Presentation;
+
+internal sealed partial class MediaPanel
+{
+    private static readonly Dictionary<string,string> Moves=new()
+    {
+        ["Idle"]="待机",["Attack"]="攻击",["Hit"]="受击",["Skill"]="技能",["Special"]="特殊",
+        ["Special1"]="特殊一",["Special2"]="特殊二",["Defend"]="防御"
+    };
+    private static string RoleGroup(string id)=>id switch
+    {
+        "career_17"=>"career_1","career_11"=>"career_5","career_10"=>"career_7",
+        "career_12" or "career_13" or "career_18"=>"career_6",_=>id
+    };
+    private Dictionary<string,string> formTitles=new();
+    private bool showAllForms,tryOriginal,skinLoop=true,skinPlaying=true,statusPose;
+    private string skinView="立绘",move="Idle";
+    private PoseCursor poseCursor=new();
+    private float skinScale=1;
+    private PresentationChoices? skinBefore;
+    private bool SkinDirty=>skinBefore!=null&&(tryOriginal||pendingOption!=null);
+    private string RoleName(string id)=>formTitles.TryGetValue(id,out var known)?known:
+        Subjects(open!.Value,S.RoleSkin).FirstOrDefault(x=>x.Id==id).Name??"已保存的角色";
+    private void ResetSkinView()
+    {
+        tryOriginal=false;skinPlaying=skinLoop=true;statusPose=false;skinScale=1;skinBefore=null;
+        skinView="立绘";move="Idle";poseCursor=new();pendingOption=null;visualPrompt="";pendingExit=null;
+    }
+    private V? BasePortrait(string key,ScopeRef scope,string name)
+    {
+        if(media is not ICharacterAppearanceApi api)return null;
+        var art=api.ResolveAppearance(scope,new CharacterAppearance(subject,statusPose?ResourceUse.CharacterPortrait:ResourceUse.CareerPortrait,original:true));
+        return art.IsSuccess&&art.Value.Image is {Length:>0} image?Picture(key,image,name):null;
+    }
+    private void ApplySkin(bool leave)
+    {
+        if(!CanEdit||skinBefore==null)return;
+        string key=pendingExit??"Close";
+        var wanted=tryOriginal?null:pendingOption?.Id;
+        var state=media.GetPresentationChoices(open!.Value,S.RoleSkin,subject);
+        if(!state.IsSuccess||!tryOriginal&&!state.Value.Options.Any(o=>Same(o,pendingOption)))
+        {message="素材已更新，请重新选择。";return;}
+        Write(skinBefore,wanted);
+        var check=media.GetPresentationChoices(open.Value,S.RoleSkin,subject);
+        if(!check.IsSuccess||Own(check.Value)!=wanted)return;
+        ResetSkinView();message="已保存当前形态的外观。";
+        if(leave)ExitVisual(key);
+    }
+    private V SkinWindow(ScopeRef scope)
+    {
+        if(visualPrompt=="离开")return LeaveWindow(true);
+        if(visualPage=="个人素材")return MaterialWindow(true);
+        var reply=media.GetPresentationChoices(scope,S.RoleSkin,subject);
+        if(!reply.IsSuccess)return Decision("角色皮肤","当前角色资料不可用",reply.Error.Message,L("Hint","请返回角色列表。"),Button("Back","角色列表",()=>ExitVisual("Back")));
+        var state=reply.Value;
+        var name=RoleName(subject);
+        var current=state.Options.FirstOrDefault(o=>o.Id==state.Effective&&o.Available);
+        var pending=state.Options.FirstOrDefault(o=>Same(o,pendingOption));
+        bool changed=pendingOption!=null&&pending==null;
+        var outfit=tryOriginal?null:pendingOption==null?current:pending;
+        bool original=outfit==null||outfit.Id==VisualScope.Original;
+        var head=new List<V>{Button("Back","角色列表",()=>ExitVisual("Back")),L("MediaTitle","角色皮肤  ·  "+name)};
+        var forms=formTitles.Where(p=>RoleGroup(p.Key)==RoleGroup(subject)).ToArray();
+        if(forms.Length>1)foreach(var pair in forms)
+            head.Add(Pick("Form/"+pair.Key,pair.Value,pair.Key==subject,()=>Target(pair.Key),!SkinDirty));
+        head.Add(Button("Manage","个人素材",()=>visualPage="个人素材",!SkinDirty&&pictures!=null&&CanEdit));
+        head.Add(Button("Close","关闭",()=>ExitVisual("Close")));
+        var right=new List<V>{G.Section("Options","皮肤选择")};
+
+        void Add(V part,int size){right.Add(part);}
+        void Candidate(PresentationOption? item)
+        {
+            string id=item?.Id??"Original";
+            bool active=item==null?current==null||current.Id==VisualScope.Original:current?.Id==id;
+            bool trying=item==null?original&&SkinDirty:Same(item,pending);
+            var image=item==null?BasePortrait("SkinImage/Original",scope,name):OptionImage("SkinImage/"+id,scope,S.RoleSkin,subject,item);
+            string source=item==null?SkinSource(image?.Resource):SkinSource(item.Resource);
+            var pick=Pick(item==null?"OriginalSkin":"Pick/"+id,item==null?Original:Caption(item,false),trying,()=>{
+                tryOriginal=false;pendingOption=item??state.Options.FirstOrDefault(o=>o.Id==VisualScope.Original);
+                if(active){pendingOption=null;skinBefore=null;}else skinBefore=state;
+                poseCursor=new();move="Idle";message="";
+            },item?.Available!=false);
+            var tag=active?"使用中":trying?"试穿中":item?.Available==false?"不可用":"";
+            Add(H("Candidate/"+id,trying?"Picked":"Info",new[]{-3,-5,-3},image??L("MissingSkin/"+id,"暂无立绘"),
+                D("Option/"+id,"Tight",new[]{-1,33},pick,L("SkinSource/"+id,source)),
+                G.DetailNote("SkinStatus/"+id,active?"detail.current":trying?"detail.pending":"detail.status",tag)),128);
+        }
+        Candidate(null);
+        foreach(var item in state.Options.Where(o=>o.Id!=VisualScope.Original))Candidate(item);
+        var tracks=outfit?.Tracks??Array.Empty<RoleAnimationTrack>();
+        if(changed)Add(L("ChangedSource","素材已更换，请重新选择。"),50);
+        if(state.Reason.Length>0)Add(L("Reason",state.Reason+"   已回退"),52);
+        Add(G.Section("Supported","支持的表现"),46);
+        void Line(string key,string text,string result)=>Add(H("Feature/"+key,"Line",new[]{-2,-3},L("Label/"+key,text),L("Support/"+key,result)),46);
+        string poster=original?"沿用角色原件":"静态立绘";
+        var career=original?(media as ICharacterAppearanceApi)?.ResolveAppearance(scope,
+            new CharacterAppearance(subject,ResourceUse.CareerPortrait,AppearanceMotion.Live2D,original:true)):null;
+        Line("Career","备战立绘",career?.IsSuccess==true&&career.Value.Model.HasValue?"动态模型 · 备战可见":poster);
+        Line("Status","状态立绘",poster);
+        var idle=tracks.FirstOrDefault(t=>t.State=="Idle");
+        Line("Map","地图形象",idle==null?"沿用原版":"待机动画 · "+idle.Frames.Count+" 帧");
+        Line("Battle","战斗形象",tracks.Count==0?"沿用原版":tracks.Count+" 类动作 · "+tracks.Count(t=>t.Frames.Count==1)+" 类静态");
+        var sharing=media is IPresentationSyncApi sync?sync.CanShare(scope,S.RoleSkin,outfit?.Id):null;
+        Line("Sync","房间显示",sharing?.IsSuccess==true&&sharing.Value?"对方需有相同版本":"仅本机或沿用原版");
+        Add(L("KeepAvatar","头像和未覆盖的图像沿用角色原件。"),54);
+        var display=new List<V>();
+        var heights=new List<int>();
+        void Show(V child,int size){display.Add(child);heights.Add(size);}
+        Show(Row("Views",new[]{"立绘","动作","地图形象","战斗表现"}.Select(tab=>Pick("SkinTab/"+tab,tab,skinView==tab,()=>{
+            skinView=tab;poseCursor=new();skinPlaying=true;if(tab is "地图形象" or "战斗表现")move="Idle";
+        })).ToArray()),54);
+        if(skinView=="立绘")
+        {
+            var picture=changed?null:original?BasePortrait("PreviewImage",scope,name):OptionImage("PreviewImage",scope,S.RoleSkin,subject,outfit);
+            Show(picture??L("NoPose",changed?"请重新选择皮肤":MissingPortrait),-1);
+            Show(G.Toolbar("Poses",L("PoseTitle",(original?Original:Caption(outfit!,false))+"    ·    "+(statusPose?"状态立绘":"备战立绘")),
+                Pick("Career","备战",!statusPose,()=>statusPose=false),Pick("Status","状态",statusPose,()=>statusPose=true)),52);
+        }
+        else if(tracks.Count==0)Show(L("NoSequence","当前外观没有独立动作，游戏沿用角色原有动作。"),-1);
+        else
+        {
+            string Label(string id)=>Moves.TryGetValue(id,out var title)?title:"其他";
+            var track=tracks.FirstOrDefault(t=>t.State==move)??tracks[0];
+            int frames=track.Frames.Count;
+            if(skinView=="动作")Show(Row("Moves",tracks.Select(t=>Pick("Move/"+t.State,Label(t.State),track.State==t.State,()=>{
+                move=t.State;poseCursor=new();skinPlaying=true;
+            })).ToArray()),48);
+            V Pose(RoleAnimationTrack t,string key)=>new V(key,new VisualPose(S.RoleSkin,subject,outfit!,t.State,skinPlaying,skinLoop,skinScale,cursor:t==track?poseCursor:null),Label(t.State));
+            if(skinView=="战斗表现")
+            {
+                var poses=tracks.OrderBy(t=>t.State=="Idle"?0:t.State=="Hit"?1:t.State=="Skill"?2:3).Take(3);
+                Show(Row("BattlePoses",poses.Select(t=>D("Pose/"+t.State,"Tight",new[]{-1,44},Pose(t,"Battle/"+t.State),
+                    L("Name/"+t.State,Label(t.State)+" · "+t.Frames.Count+" 帧"))).ToArray()),-1);
+            }
+            else if(skinView=="地图形象")
+                Show(D("Footing","Tight",new[]{-2,-4,40,-1},L("MapTop",""),Pose(track,"Motion"),L("Center/Baseline","─────  ◇  ─────"),L("MapBottom","")),-1);
+            else Show(Pose(track,"Motion"),-1);
+            Show(L("State",skinView=="地图形象"?"待机站位参考    ·    实际落脚点由游戏场景决定":
+                Label(track.State)+"    ·    "+frames+" 帧    ·    "+(frames==1?"静态姿态":Math.Round(track.FrameSeconds*1000)+" 毫秒 / 帧")),43);
+            Show(G.Toolbar("Transport",Button("Play",skinPlaying?"暂停":"播放",()=>skinPlaying=!skinPlaying,frames>1),
+                Button("Replay","重播",()=>{poseCursor=new();skinPlaying=true;},frames>1),
+                Button("Step","下一帧",()=>{skinPlaying=false;poseCursor=new((poseCursor.Frame+1)%frames);},frames>1),
+                Pick("Loop","循环",skinLoop,()=>skinLoop=!skinLoop,frames>1),L("Scale",Math.Round(skinScale*100)+"%"),
+                Button("Smaller","−",()=>skinScale-=.25f,skinScale>.5f),Button("Larger","＋",()=>skinScale+=.25f,skinScale<2)),56);
+        }
+        var footer=G.Toolbar("SelectionActions",L("Notice",message.Length>0?message:"使用中    "+CurrentName(state)+(SkinDirty?"       试穿中    "+(original?Original:Caption(outfit!,false)):"")),
+            Button("Reset","恢复默认",()=>{ResetSkinView();tryOriginal=true;skinBefore=state;},CanEdit&&Own(state)!=null),
+            Button("CancelTry","取消试穿",()=>{ResetSkinView();message="";},SkinDirty),
+            Button("Save","应用",()=>ApplySkin(false),CanEdit&&SkinDirty&&!changed,true));
+        var inspector=D("SkinInspector","Sheet",new[]{-1},G.List("SkinChoices",right));
+        return G.Workspace("SkinStudio",G.Toolbar("DocumentBar",head.ToArray()),
+            H("Compare","Line",new[]{-62,-38},D("Stage","Stage",heights.ToArray(),display.ToArray()),inspector),footer);
+    }
+}

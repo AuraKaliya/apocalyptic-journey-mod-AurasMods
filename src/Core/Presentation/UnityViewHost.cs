@@ -754,12 +754,22 @@ namespace Aura.Core.Presentation
                 }
                 if(layout is DetailLayout frame)
                     DetailSurface.ReturnHint(frame,node.DetailBackText??new GuiText("返回","返回","Back","戻る").Resolve(views.Language));
+                if(node.Resource==GuiControls.WorkspaceLayout&&node.DetailLayout==null&&node==binding?.Root&&common.Theme is {} studioArt)
+                    StudioLayout.Skin((RectTransform)obj.transform,studioArt.Sprite);
                 return obj;
             }
             var size=parts?.Size??obj.AddComponent<LayoutElement>();size.minHeight=Math.Max(style?.ControlHeight??24,theme.FontSize+6);size.flexibleWidth=1;
-            if(node.Kind==ComponentKind.CardPreview&&node.Card is {} proof)
+            if(node.Pose is {} pose&&binding!=null)
             {
-                DrawProof(obj,proof,theme,size);
+                size.minHeight=82;size.preferredHeight=250;
+                var display=Node("Pose",obj.transform);Stretch(display);
+                obj.AddComponent<RectMask2D>();
+                try{display.AddComponent<Media.VisualPoseView>().Bind(appearances,binding.Context.Scope,pose);}
+                catch(Exception ex){Diag.For(log,"gui.pose")?.Write(("reason",ex.GetBaseException().Message));Text(obj,"当前动作暂不可用",theme,true);}
+            }
+            else if(node.Kind==ComponentKind.CardPreview&&node.Card is {} proof)
+            {
+                DrawProof(obj,proof,theme,size,binding!.Context.Scope);
             }
             else if(node.Kind==ComponentKind.NativePortrait)
             {
@@ -821,7 +831,8 @@ namespace Aura.Core.Presentation
             {
                 size.minHeight=140;size.preferredHeight=220;
                 var background=obj.AddComponent<Image>();
-                background.color=node.Pixels.Viewport!=null?new Color32(12,10,34,255):new Color(.28f,.28f,.29f);
+                background.color=node.Pixels.Gesture==PixelCanvasGesture.Palette?Color.clear:
+                    binding.Root.Key=="CardStudio"||node.Pixels.Viewport!=null?new Color32(12,10,34,255):new Color(.28f,.28f,.29f);
                 background.raycastTarget=false;
                 var surface=Node("Pixels",obj.transform);Stretch(surface);
                 if(node.Pixels.Viewport==null)
@@ -829,8 +840,12 @@ namespace Aura.Core.Presentation
                     var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
                     fit.aspectRatio=(float)node.Pixels.Width/node.Pixels.Height;
                 }
-                var drawing=widget!.Pixels=surface.AddComponent<PixelCanvasView>();
-                drawing.Bind(node.Pixels,node.Enabled,value=>Result(views.Input(binding,node.Key,value)));
+                var owner=widget!;
+                var drawing=owner.Pixels=surface.AddComponent<PixelCanvasView>();
+                bool InFront()=>surface&&surface.activeInHierarchy&&Live(owner)&&choices.Active==null&&modal==null;
+                drawing.Bind(node.Pixels,node.Enabled,value=>{
+                    if(InFront())Result(views.Input(owner.Binding,owner.Data.Key,value));
+                },InFront);
             }
             else if(node.Kind==ComponentKind.Bitmap && node.Bitmap is ViewBitmap bitmap)
             {
@@ -838,7 +853,10 @@ namespace Aura.Core.Presentation
                 var surface=Node("Image",obj.transform);Stretch(surface);
                 var fit=surface.AddComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
                 fit.aspectRatio=(float)bitmap.Width/bitmap.Height;
-                surface.AddComponent<ReadOnlyBitmapView>().Bind(bitmap);
+                if(node.Sequence is {} sequence)
+                    surface.AddComponent<FrameStrip>().Bind(bitmap.Width,bitmap.Height,sequence.Frames.Select(x=>x.Bytes).ToArray(),
+                        sequence.Durations.ToArray(),sequence.Loop,sequence.Hover,sequence.LimitMs);
+                else surface.AddComponent<ReadOnlyBitmapView>().Bind(bitmap);
             }
             else if(node.Kind is ComponentKind.Input or ComponentKind.Search or ComponentKind.ConfirmedInput && binding!=null)
             {

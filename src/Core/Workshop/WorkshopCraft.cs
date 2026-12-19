@@ -18,6 +18,26 @@ internal sealed partial class WorkshopService
     {
         public Result<string> CraftCard(WorkDraft draft, string operationId) =>
             Run(true, () => owner.Craft(access, draft, operationId));
+
+        public Result<string> CraftEditor(WorkEditSession state, string operationId, string effects, string description) => Run(true, () =>
+        {
+            var opened = AcquireEditor(state);
+            if (!opened.IsSuccess) return Result<string>.Failure(opened.Error);
+            using var file = opened.Value;
+            var ledger = new WorkEditorLedger(state.Draft.Kind, file.Data);
+            ledger.Check(state.Draft);
+            // Compare the accepted editor snapshot, not an editable object supplied by the caller.
+            if (state.Draft.Kind != WorkKind.Card ||
+                AtomicFileStore.Digest(WorkFormat.Encode(WorkFormat.WriteContent(state.Draft.Content))) != ledger.Current)
+                return Result<string>.Failure(CoreErrorCode.StaleRevision, "作品已修改，请重新确认。");
+            var accepted = ledger.State(state.Draft, file.Revision).Draft;
+            var text = ReadText(accepted);
+            var face = accepted.Content.UseCustomDescription ? accepted.Content.Description : text.Automatic;
+            if (text.Issues.Count != 0 || text.Effects.Length == 0 || text.Effects != effects ||
+                face != description || text.NeedsReview(accepted.Content))
+                return Result<string>.Failure(CoreErrorCode.StaleRevision, "卡牌效果已变化，请重新确认。");
+            return owner.ConfirmCraft(access, accepted, operationId);
+        });
     }
 
     private const string CraftPrefix = "AuraCore.Workshop.Crafted.";
@@ -26,6 +46,45 @@ internal sealed partial class WorkshopService
     private readonly Dictionary<string, PublishedResourceRef> crafted = new(StringComparer.Ordinal);
     private static readonly Version CraftFormat = new(1, 0, 0);
     private readonly Dictionary<string, WorkPublication> sharedCraftSources = new(StringComparer.Ordinal);
+
+    private static string CraftInput(WorkDraft draft)=>AtomicFileStore.Key(draft.Resource + "/" +
+        WorkFormat.WriteContent(draft.Content,true,true).ToString(Formatting.None));
+
+    // The game can persist the inventory and its receipt before it reports an error.
+    // Keep the operation independent of view changes and the editor's undo history.
+    private Result<string> ConfirmCraft(SessionAccess author,WorkDraft draft,string operation)
+    {
+        if(string.IsNullOrWhiteSpace(operation)||operation.Length>128||operation.Any(char.IsControl))
+            return Result<string>.Failure(CoreErrorCode.InvalidInput,"请重新确认制作。");
+        var player=author.LocalPlayer;
+        var generation=exchangeGeneration;
+        bool Current()=>author.HasLocalPlayer&&player.Equals(author.LocalPlayer)&&generation==exchangeGeneration;
+        string input=CraftInput(draft);
+        var pending=files.Open(WorkshopFiles.PendingCrafts,draft.Resource.LocalId,true,new JObject());
+        if(!pending.IsSuccess)return Result<string>.Failure(pending.Error);
+        using(var note=pending.Value)
+        {
+            if(note.Data[input]!=null)operation=WorkFormat.RequiredText(note.Data,input);
+            else
+            {
+                note.Data[input]=operation;
+                var registered=files.Commit("BeginCraft",note);
+                if(!registered.IsSuccess)return Result<string>.Failure(registered.Error);
+            }
+        }
+        if(!Current())return Result<string>.Failure(CoreErrorCode.StaleRevision,"请在原账号中确认制作。");
+        var result=Craft(author,draft,operation);
+        if(!result.IsSuccess&&result.Error.Code==CoreErrorCode.NeedsReconciliation)return result;
+        Result<string> Retry()=>Result<string>.Failure(CoreErrorCode.NeedsReconciliation,
+            "制作结果尚待核对。请用原账号重新确认同一作品。");
+        if(!Current())return Retry();
+        var opened=files.Open(WorkshopFiles.PendingCrafts,draft.Resource.LocalId,true);
+        if(!opened.IsSuccess)return Retry();
+        using var resolved=opened.Value;
+        if((string?)resolved.Data[input]!=operation)return Retry();
+        resolved.Data.Remove(input);
+        return files.Commit("ResolveCraft",resolved).IsSuccess?result:Retry();
+    }
 
     internal void AttachWarehouse(IWorkshopWarehouse stock)
     {
@@ -47,6 +106,8 @@ internal sealed partial class WorkshopService
     {
         var id = CraftedId(shared.Item.Identity.Id);
         var envelope = WorkFormat.Decode(shared.Bytes);
+        // Publication choices don't change the playable card or its frozen dependencies.
+        envelope.Remove("policy");envelope.Remove("title");
         envelope["id"] = id.LocalId;
         envelope["version"] = CraftFormat.ToString();
         string digest = AtomicFileStore.Digest(WorkFormat.Encode(envelope));
@@ -80,18 +141,18 @@ internal sealed partial class WorkshopService
         try
         {
             var variables = warehouse.Variables(player);
-            string input = AtomicFileStore.Key(draft.Resource + "/" +
-                WorkFormat.WriteContent(draft.Content, true, true).ToString(Formatting.None));
+            string input = CraftInput(draft);
             if (variables.TryGetValue(receipt, out var prior))
             {
                 if (!TryReceipt(prior, out string previous, out string digest))
                     return Result<string>.Failure(CoreErrorCode.NeedsReconciliation, "原制作记录损坏，请先核对仓库。");
                 if (previous != input) return Result<string>.Failure(CoreErrorCode.Conflict, "本次制作对应的卡牌已经改变。");
                 var restored = RestoreCraft(digest);
-                return restored.IsSuccess && !restored.Value.Id.Equals(CraftedId(draft.Resource))
-                    ? Result<string>.Failure(CoreErrorCode.Conflict, "原成品和当前作品不符。")
-                    : restored.IsSuccess ? Result<string>.Success(WorkFormat.NativeCardId(restored.Value)) :
-                        Result<string>.Failure(restored.Error);
+                // Receipt proves the inventory write even when its definition is temporarily absent.
+                if(!restored.IsSuccess||!restored.Value.Id.Equals(CraftedId(draft.Resource)))
+                    return Result<string>.Failure(CoreErrorCode.NeedsReconciliation,
+                        "仓库已有本次制作记录，暂时无法恢复原件。请检查来源后再核对。");
+                return Result<string>.Success(WorkFormat.NativeCardId(restored.Value));
             }
 
             // Freeze using the same compiler, status-source checks and art validation as publishing.

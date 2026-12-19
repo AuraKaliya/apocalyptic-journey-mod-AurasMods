@@ -81,12 +81,30 @@ internal sealed partial class NativeMediaSignals
         }
         return target!=null&&data?.Type==DataType.Card&&data.data!=null;
     }
+    private void BindCardPage(Transform list)
+    {
+        foreach(var card in list.GetComponentsInChildren<DictItem>(false))
+        {
+            if(!card||!card.isActiveAndEnabled||card.dataConfig?.Type!=DataType.Card)continue;
+            BeforeCard(card.transform);
+            BindCard(card.transform,card.dataConfig,false);
+        }
+    }
     private void DiscoverVisibleCards(int pass)
     {
         void Offer(MonoBehaviour item)
         {
             if(item==null||!item.isActiveAndEnabled||!item.gameObject.scene.IsValid()||!item.gameObject.scene.isLoaded||
                 !TryDisplayedCard(item,out var data,out var target)||!target.gameObject.activeInHierarchy||!data.data.TryGetValue("Id",out var id))return;
+            if(target.GetComponentInParent<CardProofView>())return;
+            var icon=target.Find("Front/icon");
+            string artwork=data.FaceKey("Icon")=="BackIcon"?VisualScope.BackArt(id):id;
+            if(icon&&(!bound.TryGetValue((icon.GetInstanceID(),PresentationSlot.CardArtwork),out var prior)||
+                !ReferenceEquals(prior.Definition,data)||prior.Subject!=artwork))
+            {
+                BeforeVisual(icon,PresentationSlot.CardArtwork);
+                Bind(icon,null,data,artwork,PresentationSlot.CardArtwork);
+            }
             var frame=target.Find("Front/FrontBack");
             if(frame==null)return;
             foreach(var slot in new[]{PresentationSlot.CardFrame,PresentationSlot.CardMaterial})
@@ -107,14 +125,14 @@ internal sealed partial class NativeMediaSignals
         var paper=front.Find("background");
         bool mesh=paper!=null&&paper.GetComponent<MeshRenderer>()!=null;
         var layer=CardLayer.Read(binding.Node,mesh);
-        var background=media.LayeredFrame(chosen)?media.FrameBackground(binding.Scope,chosen):null;
-        if(layer==null||background?.IsSuccess==false){finished(false);return;}
-        var backing=background?.Value;var paperLayer=backing!=null?CardLayer.Read(paper,mesh):null;
+        var background=media.CardPaper(binding.Scope,binding.Subject,chosen);
+        if(layer==null||!background.IsSuccess){finished(false);return;}
+        var backing=background.Value;var paperLayer=backing!=null?CardLayer.Read(paper,mesh):null;
         if(backing!=null&&paperLayer==null){finished(false);return;}
         bool Current()=>binding.Lease==lease&&binding.Node!=null&&binding.Node.gameObject.activeInHierarchy&&binding.Node.parent==front&&
             owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(binding.Scope);
         Sprite? paperSprite=null;Sprite? frameSprite=null;
-        int remaining=backing==null?1:2;bool failed=false;
+        int remaining=backing==null||chosen.PaperOnly?1:2;bool failed=false;
         void Ready(bool ok)
         {
             if(!Current()||failed)return;
@@ -122,11 +140,11 @@ internal sealed partial class NativeMediaSignals
             if(--remaining!=0)return;
             if(!originalSelection())return;
             if(!layer.Original||paperLayer!=null&&!paperLayer.Original){media.Actual(binding.Scope,binding.Slot,binding.Subject,"原牌面已由其他来源更新。");return;}
-            layer.Write(frameSprite!);if(paperLayer!=null)paperLayer.Write(paperSprite!);
-            binding.Restore=()=>{layer.Restore(frameSprite!);if(paperLayer!=null)paperLayer.Restore(paperSprite!);};
+            if(!chosen.PaperOnly)layer.Write(frameSprite!);if(paperLayer!=null)paperLayer.Write(paperSprite!);
+            binding.Restore=()=>{if(!chosen.PaperOnly)layer.Restore(frameSprite!);if(paperLayer!=null)paperLayer.Restore(paperSprite!);};
             finished(true);
         }
-        player.Probe(chosen,lease,ok=>{frameSprite=ok?player.SpriteFor(chosen):null;Ready(frameSprite!=null);});
+        if(!chosen.PaperOnly)player.Probe(chosen,lease,ok=>{frameSprite=ok?player.SpriteFor(chosen):null;Ready(frameSprite!=null);});
         if(!failed&&Current()&&backing!=null)player.Probe(backing,lease,ok=>{paperSprite=ok?player.SpriteFor(backing):null;Ready(paperSprite!=null);});
     }
 }

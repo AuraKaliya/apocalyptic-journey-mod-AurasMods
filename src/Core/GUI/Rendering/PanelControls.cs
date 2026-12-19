@@ -224,7 +224,9 @@ internal sealed partial class UnityViewHost
                 if(StudioLayout.IsCommand(button.transform.parent))
                 {
                     bool danger=node.ActionRole==GuiActionRole.Danger;
-                    StudioLayout.Command(fill,label,primary,danger);
+                    if(art!=null&&!StudioLayout.Light(button.transform.parent))
+                        art.Bind(fill,danger?ControlFace.Danger:primary?ControlFace.Primary:ControlFace.Ordinary,node.Selected);
+                    StudioLayout.Command(fill,label,node.Resource,danger);
                     if(danger)label.color=new Color(1,.73f,.64f);
                     break;
                 }

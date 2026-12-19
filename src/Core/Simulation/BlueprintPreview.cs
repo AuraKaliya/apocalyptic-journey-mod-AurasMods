@@ -10,7 +10,7 @@ using Aura.Core.Workshop.Graph;
 namespace Aura.Core.Simulation;
 
 /// <summary>Visits the same lowered program as the native card compiler while operating on immutable visible snapshots.</summary>
-internal sealed class BlueprintPreview
+internal sealed partial class BlueprintPreview
 {
     private sealed class Missing : Exception
     {
@@ -40,15 +40,17 @@ internal sealed class BlueprintPreview
     { this.draft = draft; this.compiled = compiled; this.random = random; initial = state = source; }
     private BattleRules Rules => (BattleRules)state.Boundary;
     internal static Result<SimulationStep> Run(WorkDraft draft, WorkCompilation compiled, BattleSnapshot source,
-        WorkTrigger trigger, string? target, IReadOnlyList<string> random)
+        WorkTrigger trigger, string? target, IReadOnlyList<string> random, Recording? recording=null)
     {
         if (random == null || random.Any(string.IsNullOrEmpty) || trigger != WorkTrigger.Use && target != null)
             return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "本入口的目标或随机输入无效。");
         if (trigger != WorkTrigger.Use && !compiled.Has(trigger))
             return Result<SimulationStep>.Failure(CoreErrorCode.SourceUnavailable, "作品没有此入口。");
-        var preview = new BlueprintPreview(draft, compiled, source, random);
+        var preview = new BlueprintPreview(draft, compiled, source, random){recording=recording};
         try
         {
+            if(!source.Units.Any(u=>u.InstanceId==source.ActorUnitId&&u.Active&&u.Health>0))
+                return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput,"当前使用者已不在场，无法触发卡牌。");
             if (trigger == WorkTrigger.Use)
             {
                 var rules = preview.Rules;
@@ -66,18 +68,44 @@ internal sealed class BlueprintPreview
                     preview.selected = eligible.FirstOrDefault(u => target == null || u.InstanceId == target)?.InstanceId;
                     if (preview.selected == null) return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput, "没有匹配的原生可选目标。");
                 }
-                const string id = "work-preview";
-                if (source.Hand.Any(h => h.InstanceId == id)) return Result<SimulationStep>.Failure(CoreErrorCode.Conflict, "草稿试算牌重复。");
-                var card = new VisibleHandCard(id, draft.Resource.ToString(), draft.Content.Name, threshold, debit, true, compiled.TargetFor(trigger));
-                preview.initial = preview.Copy(hand: source.Hand.Concat(new[]{card}));
-                preview.state = preview.Copy(power: checked(source.Power - debit));
-                for (int i = 0; i < rules.WorkUseCount.Value; i++) preview.Entry(CardRuleTrigger.Use);
-                if(!draft.Content.Burnout)
+                string id = recording?.Hand??("work-preview-"+(recording==null?source.DiscardCount:++recording.Source.Serial));
+                if (recording?.Hand==null&&source.Hand.Any(h => h.InstanceId == id)) return Result<SimulationStep>.Failure(CoreErrorCode.Conflict, "草稿试算牌重复。");
+                if(recording is {Hand:null}&&recording.Start.Practice)
+                    id+="-"+draft.LocalId+"-"+draft.Revision.Value+"-"+Aura.Foundation.Storage.AtomicFileStore.Digest(
+                        WorkFormat.Encode(WorkFormat.WriteContent(draft.Content)));
+                string definition=draft.Resource.ToString();
+                if(recording is {Hand:null}&&recording.Start.Practice&&!draft.Content.Burnout)
                 {
-                    preview.state = preview.Copy(discard: checked(preview.state.DiscardCount + 1));
-                    preview.selected = null;
-                    preview.Entry(CardRuleTrigger.Discard);
+                    definition="played/"+id;
+                    recording.Source.Cards.Add(definition,TrialSource.Freeze(draft));
                 }
+                var card = new VisibleHandCard(id, definition, draft.Content.Name, threshold, debit, true, compiled.TargetFor(trigger));
+                if(recording?.Hand==null)preview.initial=preview.Copy(hand:source.Hand.Concat(new[]{card}));
+                else card=source.Hand.Single(h=>h.InstanceId==id);
+                preview.state = preview.Copy(power:checked(source.Power-debit),hand:source.Hand.Where(h=>h.InstanceId!=id));
+                preview.Record(draft.Content.Blueprint!.Nodes.FirstOrDefault(n=>n.TypeId=="entry.Use")?.Id??"",
+                    preview.initial,"消耗 "+debit+" 点能量");
+                void Throw()
+                {
+                    if(draft.Content.Burnout)return;
+                    if(recording?.Start.Practice==true)recording.Discard.Add(card);
+                    preview.state = preview.Copy(discard:checked(preview.state.DiscardCount+1));
+                    var prior=preview.selected;preview.selected=null;
+                    preview.Entry(CardRuleTrigger.Discard);
+                    preview.selected=prior;
+                }
+                bool late=rules.Work?.LateThrow!=false;
+                if(!late)Throw();
+                else if(recording!=null&&!draft.Content.Burnout)
+                    recording.OnSelection=()=>
+                    {
+                        if(rules.WorkUseCount!=1||compiled.Blueprint!.Program.Any(r=>r.Trigger==CardRuleTrigger.Discard))
+                            throw new Missing(preview.node,"选牌期间存在额外使用或丢弃效果，需要原生续步。");
+                        late=false;Throw();
+                    };
+                for(int i=0;i<rules.WorkUseCount.Value;i++)preview.Entry(CardRuleTrigger.Use);
+                if(recording!=null)recording.OnSelection=null;
+                if(late)Throw();
             }
             else preview.Entry(trigger == WorkTrigger.Draw ? CardRuleTrigger.Draw : CardRuleTrigger.Discard);
             return preview.Finish(null);
@@ -87,14 +115,17 @@ internal sealed class BlueprintPreview
     }
     private Result<SimulationStep> Finish(SimulationGap? gap) => Result<SimulationStep>.Success(new SimulationStep(1, state,
         IsolatedBattle.Compare(initial, state), consumed, gap));
-    private BattleSnapshot Copy(int? power = null, int? discard = null, IEnumerable<VisibleHandCard>? hand = null, IEnumerable<VisibleUnit>? units = null) =>
-        new(state.Battle, state.Player, state.Revision, state.ActorUnitId, state.CanPlay, power ?? state.Power, state.DrawCount,
+    private BattleSnapshot Copy(int? power = null, int? discard = null, IEnumerable<VisibleHandCard>? hand = null, IEnumerable<VisibleUnit>? units = null,int? draw=null) =>
+        new(state.Battle, state.Player, state.Revision, state.ActorUnitId, state.CanPlay, power ?? state.Power, draw??state.DrawCount,
             discard ?? state.DiscardCount, hand ?? state.Hand, units ?? state.Units, state.Boundary);
 
     private void Entry(CardRuleTrigger trigger)
     {
         foreach (var rule in compiled.Blueprint!.Program.Where(r => r.Trigger == trigger))
-        { stop = false; budget = 0; Visit(rule.Blocks, new Frame()); }
+        {
+            if(trigger!=CardRuleTrigger.Use)Record(rule.Id,state,trigger==CardRuleTrigger.Draw?"已抽到本牌":"已丢弃本牌");
+            stop=false; budget=0; Visit(rule.Blocks,new Frame());
+        }
     }
     private void Count(string id)
     {
@@ -107,42 +138,63 @@ internal sealed class BlueprintPreview
         {
             if (stop) return;
             Count(block.Id);
+            var prior=state;
+            int outer=iteration;
             switch (block.Kind)
             {
                 case CardBlockKind.If:
-                    Visit(Value(block.Condition, frame) != 0 ? block.Then : block.Else, frame.Child()); break;
+                    bool yes=Value(block.Condition,frame)!=0;
+                    Record(block.Id,prior,yes?"成立":"不成立",yes?"then":"else");
+                    Visit(yes?block.Then:block.Else,frame.Child()); break;
                 case CardBlockKind.Repeat:
                     double repeat = Value(block.Value, frame);
                     if (repeat != Math.Floor(repeat) || repeat < 0 || repeat > 64) throw new Missing(block.Id, "重复次数需要 0–64 的整数。");
-                    for (int i = 0; i < repeat && !stop; i++) { Count(block.Id); Visit(block.Then, frame.Child()); }
+                    Record(block.Id,prior,"重复 "+repeat+" 次",repeat>0?"body":"next");
+                    for (int i = 0; i < repeat && !stop; i++) { iteration=i+1; Count(block.Id); Visit(block.Then, frame.Child()); }
+                    iteration=outer;
                     break;
                 case CardBlockKind.ForEach:
-                    foreach (var id in Objects(block.Object, frame).ToArray())
+                    var objects=Objects(block.Object,frame).ToArray();
+                    Record(block.Id,prior,"遍历 "+objects.Length+" 名角色",objects.Length>0?"body":"next");iteration=0;
+                    foreach (var id in objects)
                     {
                         if (stop) return;
-                        Count(block.Id); var child = frame.Child(); child.Current = id;
+                        iteration++; Count(block.Id); var child = frame.Child(); child.Current = id;
                         if (Alive(id) && Value(block.Condition, child) != 0) Visit(block.Then, child);
                     }
-                    break;
+                    iteration=outer;break;
                 case CardBlockKind.PickEnemy: case CardBlockKind.PickFriend: case CardBlockKind.PickFromSet:
                     var options = Objects(block.Object, frame).ToArray();
                     var chosen = frame.Child();
-                    if (options.Length == 0) Visit(block.Else, chosen);
+                    if (options.Length == 0) { Record(block.Id,prior,"无可选目标","else"); Visit(block.Else, chosen); }
                     else
                     {
-                        if (consumed.Count >= random.Count || !options.Contains(random[consumed.Count], StringComparer.Ordinal))
-                            throw new Missing(block.Id, "请依照本节点当时的候选次序提供一位原随机目标。");
-                        string pick = random[consumed.Count]; consumed.Add(pick); chosen.Actors[block.Id] = pick; Visit(block.Then, chosen);
+                        if(recording==null&&(consumed.Count>=random.Count||!options.Contains(random[consumed.Count],StringComparer.Ordinal)))
+                            throw new Missing(block.Id,"请依照本节点当时的候选次序提供一位原随机目标。");
+                        string pick=recording==null?random[consumed.Count]:Ask(block.Id,TrialChoiceKind.Random,options,1)[0];
+                        consumed.Add(pick);chosen.Actors[block.Id]=pick;
+                        Record(block.Id,prior,"从 "+options.Length+" 名角色中选中","then",pick);Visit(block.Then,chosen);
                     }
                     break;
-                case CardBlockKind.RememberNumber: frame.Numbers[block.Id] = Value(block.Value, frame); break;
-                case CardBlockKind.RememberObject: frame.Actors[block.Id] = Objects(block.Object, frame).FirstOrDefault(); break;
-                case CardBlockKind.Stop: stop = true; break;
+                case CardBlockKind.RememberNumber: frame.Numbers[block.Id] = Value(block.Value, frame); Record(block.Id,prior,"记住 "+frame.Numbers[block.Id]);break;
+                case CardBlockKind.RememberObject: frame.Actors[block.Id] = Objects(block.Object, frame).FirstOrDefault(); Record(block.Id,prior,"记住角色","next",frame.Actors[block.Id]??"");break;
+                case CardBlockKind.Stop: Record(block.Id,prior,"结束本次流程","");stop = true; break;
                 case CardBlockKind.Effect:
                     var targets = Objects(block.Object, frame).ToArray();
                     double number = CustomCardNames.HasAmount(block.Effect) ? Value(block.Value, frame) : 0;
                     if (number < 0) throw new Missing(block.Id, "效果的数量不能是负数。");
-                    if (targets.Length > 0) Effect(block, targets, checked((int)Math.Floor(number)));
+                    int amount=checked((int)Math.Floor(number));
+                    string detail=targets.Length==0?"无有效目标":amount+" 点";
+                    if(targets.Length>0)
+                    {
+                        if(recording!=null && block.Effect is CardEffectKind.Draw or CardEffectKind.Discard or CardEffectKind.Burn or CardEffectKind.SelectFromDeck or CardEffectKind.SelectFromDiscard)
+                        {
+                            if(amount>64)throw new Missing(block.Id,"单次操作最多 64 张。");
+                            detail=amount==0?"0 张":MoveCards(block,amount);
+                        }
+                        else Effect(block,targets,amount);
+                    }
+                    Record(block.Id,prior,detail,"next",targets.Length==1?targets[0]:"");
                     break;
                 default: throw new Missing(block.Id, "此流程节点的规则未知。");
             }
@@ -220,6 +272,7 @@ internal sealed class BlueprintPreview
             default: throw new Missing(value.NodeId, "此数据节点的规则未知。");
         }
         if (!double.IsFinite(n) || Math.Abs(n) > 1000000) throw new Missing(value.NodeId, "数值超过有限范围。");
+        if(recording!=null && value.NodeId.Length>0)recording.Values[value.NodeId]=n;
         return n;
     }
     private void Effect(CardRuleBlock block, IReadOnlyList<string> targets, int amount)
@@ -228,6 +281,7 @@ internal sealed class BlueprintPreview
         if (actor.Gap != null) throw new Missing(block.Id, actor.Gap);
         if (block.Effect is CardEffectKind.Damage or CardEffectKind.TrueDamage or CardEffectKind.Shield or CardEffectKind.Heal)
         {
+            if(Rules.Work?.HasTransforms==true)throw new Missing(block.Id,"本场战斗有额外效果规则，需要原生结算。");
             if (block.Effect == CardEffectKind.Damage && targets.Count > 1 && actor.AfterAttack.Length > 0)
                 throw new Missing(block.Id, "群体伤害后的原攻击完成监听须在全组结算后处理。");
             var kind = block.Effect switch { CardEffectKind.Damage => SimEffectKind.Damage,
@@ -235,9 +289,10 @@ internal sealed class BlueprintPreview
             var rule = new CardRule("", false, 1, new[]{new SimEffect(kind, amount, SimulationTarget.Selected)}, null);
             foreach (string target in targets)
             {
-                var step = new IsolatedBattle(state).Trigger(draft.Resource.ToString(), rule, Array.Empty<string>(), target);
+                var step = new IsolatedBattle(state).Trigger(draft.Resource.ToString(), rule, Array.Empty<string>(), target,describe:false);
                 if (!step.IsSuccess) throw new Missing(block.Id, step.Error.Message);
-                if (step.Value.FirstGap != null) throw new Missing(block.Id, step.Value.FirstGap.Reason);
+                if (step.Value.FirstGap is {} gap) throw new Missing(block.Id, gap.Operation=="Death"?"目标濒死，需要在战斗中判定死亡或复活。":
+                    gap.Reason.Any(ch=>ch>127)?gap.Reason:"此效果依赖原生战斗规则，无法继续试算。");
                 state = step.Value.Snapshot;
             }
         }

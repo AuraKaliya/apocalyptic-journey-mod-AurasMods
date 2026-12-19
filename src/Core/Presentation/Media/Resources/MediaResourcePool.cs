@@ -59,6 +59,8 @@ internal sealed class MediaResourcePool : IDisposable
         return Open(FileIdentity(path,audio),readable,()=>MediaFile.Begin(path,audio,readable,smallMap));
     }
 
+    internal bool AllowsProofImage(string icon)=>catalog.AllowsProofImage(icon);
+
     internal ResourceLease<Sprite> Sprite(string path)
     {
         if(GameMedia.TryResolveAddress(path,out _,out _))
@@ -72,6 +74,24 @@ internal sealed class MediaResourcePool : IDisposable
         var id="rgba/"+picture.Width+"x"+picture.Height+"/"+AtomicFileStore.Digest(picture.Bytes);
         return Open(id,false,()=>MediaFile.Own(PixelTexture.Create(picture.Width,picture.Height,picture.Bytes)))
             .Select(file=>file.Picture());
+    }
+
+    internal ResourceLease<Sprite>? RecreationSprite(PublishedResourceRef reference,string subject)
+    {
+        var item=catalog.ResourceStore.RecreationSource(reference);
+        if(item==null)return null;
+        bool standalone=subject==reference.Id.ToString();
+        if(!item.Descriptor.AllowsRecreation(standalone?"*":subject)||
+           standalone&&item.Descriptor.DisplayName==null)return null;
+        if(!standalone)
+        {
+            var row=GameConfigManager.Instance?.AllowedRow(DataType.Card,subject);
+            if(row==null||!row.TryGetValue("Icon",out var icon)||catalog.TableImage(icon) is not {} current||
+               current.Provider!=reference.Id.Provider.Value||current.File!=item.Descriptor.PackagePath||
+               current.Digest!=reference.Sha256)return null;
+        }
+        var path=catalog.ResourceStore.PresentationFile(item);
+        return path.IsSuccess?Sprite(path.Value):null;
     }
 
     internal ResourceLease<Sprite> TableSprite(string path)

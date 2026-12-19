@@ -15,9 +15,11 @@ namespace Aura.Core.Workshop
     {
         internal readonly List<WorkDiagnostic> Diagnostics = new List<WorkDiagnostic>();
         internal Graph.CustomCardCompilation? Blueprint;
+        internal string GeneratedText = "";
         internal bool BlueprintTargeted;
         private readonly Dictionary<WorkTrigger, List<WorkNode>> routes = new Dictionary<WorkTrigger, List<WorkNode>>();
-        internal void Reject(string path, string message) => Diagnostics.Add(new WorkDiagnostic(path, message));
+        internal void Reject(string path, string message, WorkTrigger? targetConflictAt = null) =>
+            Diagnostics.Add(new WorkDiagnostic(path, message, targetConflictAt));
 
         private static string ScriptField(WorkTrigger trigger) => trigger switch
         { WorkTrigger.Draw => "DrawScript", WorkTrigger.Discard => "DropScript", _ => "UseScript" };
@@ -33,7 +35,7 @@ namespace Aura.Core.Workshop
         }
 
         // Only literal commands produced by the typed graph cross into the native command interpreter.
-        internal string Script(WorkTrigger trigger) => Blueprint != null ? Blueprint.Scripts.GetValueOrDefault(ScriptField(trigger), "") :
+        internal string Script(WorkTrigger trigger) => Blueprint != null ? (Blueprint.Scripts.TryGetValue(ScriptField(trigger),out var script)?script:"") :
             string.Join(";", Route(trigger).Select(effect =>
         {
             string selector = effect.Target switch { SimulationTarget.Self => "Self", SimulationTarget.RandomEnemy => "AllRandomTarget1", _ => "Target" };
@@ -77,9 +79,9 @@ namespace Aura.Core.Workshop
                     result.Reject("content","卡牌备注与原生卡牌标签仅供卡牌作品使用。");
                 return result;
             }
-            if(content.Note==null||content.Note.Length>4096)result.Reject("note","作者备注须为最多 4096 个字符的文本。");
+            if(content.Note==null||content.Note.Length>4096)result.Reject("note","风味文字最多可填写 4096 个字符。");
             if (content.Description == null || content.Description.Length > 2048 ||
-                content.Blueprint == null && string.IsNullOrWhiteSpace(content.Description))
+                (content.Blueprint == null || content.UseCustomDescription) && string.IsNullOrWhiteSpace(content.Description))
                 result.Reject("description", "卡牌说明须包含 1–2048 个字符。");
             if (content.Cost < 0 || content.Cost > 99) result.Reject("cost", "费用须介于 0 到 99。");
             if (content.Rarity < 1 || content.Rarity > 3) result.Reject("rarity", "请选择一阶、二阶或三阶。");
@@ -102,14 +104,20 @@ namespace Aura.Core.Workshop
                 result.BlueprintTargeted = content.Blueprint.Targeted;
                 if (graph.Success)
                 {
-                    graph.Description = string.IsNullOrWhiteSpace(content.Description)
-                        ? new Graph.CustomCardDescription(statusName).DescribeRules(graph.Program)
-                        : content.Description!;
-                    if (graph.Description.Length > 2048 && string.IsNullOrWhiteSpace(content.Description))
+                    result.GeneratedText = new Graph.CustomCardDescription(statusName).DescribeRules(graph.Program);
+                    graph.Description = content.UseCustomDescription ? content.Description! : result.GeneratedText;
+                    if (graph.Description.Length > 2048 && !content.UseCustomDescription)
                         result.Reject("description", "生成的卡面说明过长，请在卡牌属性中填写简短说明。");
                 }
                 foreach (var issue in graph.Issues)
-                    result.Reject("blueprint." + issue.NodeId + (issue.PortId == "" ? "" : "." + issue.PortId), issue.Message);
+                    result.Reject("blueprint." + issue.NodeId + (issue.PortId == "" ? "" : "." + issue.PortId), issue.Message,
+                        issue.TargetConflictAt switch
+                        {
+                            Graph.CardRuleTrigger.Use => WorkTrigger.Use,
+                            Graph.CardRuleTrigger.Draw => WorkTrigger.Draw,
+                            Graph.CardRuleTrigger.Discard => WorkTrigger.Discard,
+                            _ => null
+                        });
                 return result;
             }
             if (content.Nodes == null || content.Edges == null || content.Nodes.Count > 128 || content.Edges.Count > 128 ||

@@ -28,7 +28,9 @@ internal sealed partial class WorkshopService
     }
     private sealed class Entry
     {
-        internal string Id="",Name="",Reason="";
+        internal string Id="",Name="",Reason="",OriginId="";
+        internal CardPermission Permission;
+        internal string Signature="";
         internal WorkKind Kind=WorkKind.Card;
         internal PublishedResourceRef? Reference;
         internal WorkContent? Body;
@@ -70,8 +72,14 @@ internal sealed partial class WorkshopService
             var entries=Parse(input,index);
             if(index>=entries.Count||entries[index].Reason.Length>0||entries[index].Body is not WorkContent body)
                 return Result<WorkDraft>.Failure(CoreErrorCode.InvalidInput,index<entries.Count?entries[index].Reason:"所选作品已经变化。");
-            var entry=entries[index];var id=WorkFormat.Id(access.Provider,access.LocalPlayer,entry.Kind,localId);
-            var proof=new JObject{["sha256"]=selected.Sha256,["index"]=index,["sourceId"]=entry.Id,
+            var entry=entries[index];
+            if(entry.Kind==WorkKind.Card)
+            {
+                var permission=ImportRights(entry);
+                if(!permission.IsSuccess)return Result<WorkDraft>.Failure(permission.Error);
+            }
+            var id=WorkFormat.Id(access.Provider,access.LocalPlayer,entry.Kind,localId);
+            var proof=new JObject{["sha256"]=selected.Sha256,["index"]=index,["sourceId"]=entry.Id,["origin"]=entry.OriginId,
                 ["sourceRelease"]=entry.Reference is PublishedResourceRef release?WorkFormat.Reference(release):null};
             var opened=owner.files.Open(WorkshopFiles.Draft,id.LocalId);
             if(opened.IsSuccess)
@@ -98,6 +106,18 @@ internal sealed partial class WorkshopService
         public Result<string> ExportImportedOriginal(WorkDraft draft)=>Run(true,()=>
         {
             var guard=owner.CheckDraft(access,draft);if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
+            if(draft.Revision.Value==0)
+            {
+                var editing=owner.files.Open(WorkshopFiles.Editor,draft.Resource.LocalId);
+                if(!editing.IsSuccess)return Result<string>.Failure(editing.Error);
+                using var editor=editing.Value;
+                if((bool?)editor.Data["active"]==true&&editor.Data["incoming"] is JObject incoming)
+                {
+                    new WorkEditorLedger(draft.Kind,editor.Data).Check(draft);
+                    return Original(WorkFormat.RequiredText(incoming,"sha256"));
+                }
+                return Result<string>.Failure(CoreErrorCode.SourceUnavailable,"此工作区没有导入原件。");
+            }
             var open=owner.files.Open(WorkshopFiles.Draft,draft.Resource.LocalId);
             if(!open.IsSuccess)return Result<string>.Failure(open.Error);
             using var doc=open.Value;var actual=ReadDraft(doc,draft.Resource,draft.Kind,draft.LocalId);
@@ -111,10 +131,16 @@ internal sealed partial class WorkshopService
             string path=WorkshopExchangeFiles.Store(owner.exportRoot,access.Provider.Value,access.LocalPlayer.Id,input,".original.json").Path;
             return Result<string>.Success(path);
         }
-        public Result<string> ExportDraft(WorkDraft draft)=>Run(true,()=>
+        public Result<string> ExportDraft(WorkDraft draft)=>WritePortable(draft,false);
+        public Result<string> ExportWithoutArt(WorkDraft draft)=>WritePortable(draft,true);
+        private Result<string> WritePortable(WorkDraft draft,bool withoutArt)=>Run(true,()=>
         {
             var guard=owner.CheckDraft(access,draft);if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
-            var body=WorkFormat.WriteContent(draft.Content);byte[] signed=WorkFormat.Encode(body);
+            var allowed=owner.Sharing(draft,withoutArt);if(!allowed.IsSuccess)return Result<string>.Failure(allowed.Error);
+            var body=WorkFormat.WriteContent(draft.Content,localEdit:false);
+            if(withoutArt&&draft.Kind==WorkKind.Card){body.Remove("art");body["gameIcon"]="Icon/Card/卡面占位";}
+            else if(body["art"] is JObject image&&draft.Kind==WorkKind.Card)image["source"]="shared";
+            byte[] signed=WorkFormat.Encode(body);
             WorkFormat.ReadContent(body,draft.Kind);
             var value=new JObject{["format"]="Aura.Workshop.File",["version"]=1,["edition"]="draft",["kind"]=draft.Kind.ToString(),
                 ["local"]=draft.LocalId,["revision"]=draft.Revision.Value,["source"]=draft.Resource.ToString(),["sha256"]=AtomicFileStore.Digest(signed),["content"]=body};
@@ -127,6 +153,8 @@ internal sealed partial class WorkshopService
             if(!resource.IsSuccess)return Result<string>.Failure(resource.Error);
             if(!WorkFormat.IsWork(resource.Value)||resource.Value.ByteLength>WorkFormat.MaxBytes)
                 return Result<string>.Failure(CoreErrorCode.InvalidInput,"所选资源不是受管发布作品。");
+            if(resource.Value.Descriptor.Kind==ResourceKind.AuthoredCard&&!Mine(release))
+                return Result<string>.Failure(CoreErrorCode.NotAuthorized,"只能导出本人的发布原件。");
             var bytes=owner.resources.ReadPublished(release,owner.storage.Runtime);if(!bytes.IsSuccess)return Result<string>.Failure(bytes.Error);
             if(AtomicFileStore.Digest(bytes.Value)!=release.Sha256)return Result<string>.Failure(CoreErrorCode.Conflict,"发布原件摘要不符。");
             return Portable(new JObject{["format"]="Aura.Workshop.File",["version"]=1,["edition"]="release",["release"]=WorkFormat.Reference(release),
@@ -152,7 +180,8 @@ internal sealed partial class WorkshopService
                 if(!CatalogRules.Identifier(local)||!ResourceId.TryParse(WorkFormat.RequiredText(outer,"source"),out _)||
                     outer["revision"]?.Type!=JTokenType.Integer||(long)outer["revision"]!<0||outer["content"] is not JObject body||
                     AtomicFileStore.Digest(WorkFormat.Encode(body))!=WorkFormat.RequiredText(outer,"sha256"))throw new InvalidDataException("草稿身份、修订或正文摘要不符。");
-                single.Id=local;single.Body=WorkFormat.ReadContent(body,single.Kind);
+                single.Id=local;single.OriginId=WorkFormat.RequiredText(outer,"source");
+                single.Body=WorkFormat.ReadContent(body,single.Kind);
             }
             else if((string?)outer["edition"]=="release")
             {
@@ -163,7 +192,10 @@ internal sealed partial class WorkshopService
                 if(schema!=WorkPublication.Schema||WorkFormat.RequiredText(doc,"provider")!=release.Id.Provider.Value||WorkFormat.RequiredText(doc,"id")!=release.Id.LocalId||
                     WorkFormat.ParseVersion(WorkFormat.RequiredText(doc,"version"))!=release.Version)throw new InvalidDataException("发布结构或原件身份不符。");
                 single.Body=WorkFormat.ReadContent(doc["content"]!,single.Kind);WorkPublication.ValidateShape(schema,single.Body,doc);
+                if(doc["title"]!=null)single.Body.WorkTitle=WorkFormat.RequiredText(doc,"title");
                 RestoreReleaseSources(single.Body,doc);
+                single.OriginId=release.Id.ToString();
+                var policy=WorkPublication.ReadPolicy(doc);single.Permission=policy.Permission;single.Signature=policy.Signature;
                 single.Reference=release;single.Id="import."+release.Sha256.Substring(0,24);
             }
             else throw new InvalidDataException("未知的作品导出类型。");

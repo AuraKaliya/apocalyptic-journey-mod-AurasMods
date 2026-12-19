@@ -6,10 +6,9 @@ namespace Aura.Core.Workshop.Graph;
 
 internal static class CardBlueprintCompiler
 {
-    private static string? PortError(CardBlueprint g,CardGraphEdge e)
+    private static string? PortError(IReadOnlyDictionary<string,CardGraphNode> nodes,CardGraphEdge e)
     {
-        var from=g.Nodes.FirstOrDefault(n=>n.Id==e.From);var to=g.Nodes.FirstOrDefault(n=>n.Id==e.To);
-        if(from==null||to==null)return "连接的节点已不存在。";
+        if(!nodes.TryGetValue(e.From,out var from)||!nodes.TryGetValue(e.To,out var to))return "连接的节点已不存在。";
         var a=CardNodeCatalog.Ports(from).FirstOrDefault(p=>p.Output&&p.Id==e.Output);
         var b=CardNodeCatalog.Ports(to).FirstOrDefault(p=>!p.Output&&p.Id==e.Input);
         if(a==null||b==null)return "连接端口已不存在。";
@@ -19,7 +18,7 @@ internal static class CardBlueprintCompiler
     }
     public static string TypeName(CardPortType type)=>type switch {CardPortType.Execution=>"执行",CardPortType.Number=>"数值",CardPortType.Boolean=>"条件",CardPortType.Actor=>"单个角色",_=>"角色集合"};
 
-    public static List<CustomCardRule> Lower(CustomCardDocument doc,CustomCardCompilation result)
+    public static List<CustomCardRule> Lower(CustomCardDocument doc,CustomCardCompilation result,bool checkConnections = false)
     {
         var g=doc.Graph;var rules=new List<CustomCardRule>();
         void Error(string id,string message,string port="",string edge="",bool connection=false)=>result.Issues.Add(new(){NodeId=id,Message=message,PortId=port,EdgeId=edge,BlocksConnection=connection});
@@ -43,17 +42,18 @@ internal static class CardBlueprintCompiler
             if(n.Subject==CardObjectKind.RandomEnemy||n.Subject==CardObjectKind.RandomFriend)Error(n.Id,"请使用独立随机选择节点；通用对象参数不能隐含抽样。");
         }
         if(result.Issues.Count>0)return rules;
-        foreach(var e in g.Edges){var error=PortError(g,e);if(error!=null)Error(e.To,error,e.Input,e.Id);}
+        foreach(var e in g.Edges){var error=PortError(nodes,e);if(error!=null)Error(e.To,error,e.Input,e.Id);}
         if(result.Issues.Count>0)return rules;
         foreach(var input in g.Edges.GroupBy(e=>e.To+"/"+e.Input))if(input.Count()>1)Error(input.First().To,"一个输入只能接入一个来源。",input.First().Input);
         foreach(var output in g.Edges.GroupBy(e=>e.From+"/"+e.Output))
             if(output.Count()>1&&CardNodeCatalog.Ports(nodes[output.First().From]).Any(p=>p.Output&&p.Id==output.First().Output&&p.Type==CardPortType.Execution))Error(output.First().From,"一个执行出口只能连接一个后续步骤。",output.First().Output);
+        var outgoing=g.Edges.ToLookup(e=>e.From,StringComparer.Ordinal);
         var colors=new Dictionary<string,int>();
         bool Visit(string id)
         {
             if(colors.TryGetValue(id,out var state))return state==1;
             colors[id]=1;
-            foreach(var e in g.Edges.Where(e=>e.From==id))if(Visit(e.To))return true;
+            foreach(var e in outgoing[id])if(Visit(e.To))return true;
             colors[id]=2;return false;
         }
         foreach(var n in g.Nodes)if(Visit(n.Id)){Error(n.Id,"连接形成循环，请使用有限重复节点。");break;}
@@ -62,7 +62,10 @@ internal static class CardBlueprintCompiler
         if(entries.Any(n=>n.Trigger<CardRuleTrigger.Draw||n.Trigger>CardRuleTrigger.Discard))Error("","卡牌只支持抽到、使用和丢弃三个入口。");
         if(result.Issues.Count>0)return rules;
         var inputs=g.Edges.ToDictionary(e=>e.To+"/"+e.Input);
-        result.Issues.AddRange(CardBlueprintNumbers.Validate(g));if(result.Issues.Count>0)return rules;
+        result.ConnectionCheckReady = checkConnections;
+        result.Issues.AddRange(CardBlueprintNumbers.Validate(g));
+        // A different unfinished number must not hide a new violation of an execution scope.
+        if(!checkConnections && result.Issues.Count>0)return rules;
         var numeric=new CardBlueprintNumbers.Analysis(g);
         var exec=g.Edges.Where(e=>CardNodeCatalog.Ports(nodes[e.From]).Any(p=>p.Output&&p.Id==e.Output&&p.Type==CardPortType.Execution)).ToDictionary(e=>e.From+"/"+e.Output);
         var used=new HashSet<string>();var owners=new Dictionary<string,string>();var visiting=new HashSet<string>();
@@ -148,9 +151,11 @@ internal static class CardBlueprintCompiler
         {
             entryId=entry.Id;Use(entry);var blocks=Sequence(Next(entry.Id,"next"),"",0);
             if(blocks.Count>0)rules.Add(new(){Id=entry.Id,Trigger=entry.Trigger,Blocks=blocks});
-            else result.Warnings.Add(new(){NodeId=entry.Id,Message="此入口尚未连接效果。"});
+            else if(entries.Length>1)result.Warnings.Add(new(){NodeId=entry.Id,Message="此入口尚未连接效果。"});
         }
-        if(rules.Count==0)Error("","请连接至少一条有实际行为的入口流程。");
+        result.ExecutedNodes.UnionWith(used);
+        foreach(var entry in entries.Where(n=>!rules.Any(rule=>rule.Id==n.Id)))result.ExecutedNodes.Remove(entry.Id);
+        if(rules.Count==0)Error(entries.Length==1?entries[0].Id:"","请连接至少一条有实际行为的入口流程。");
         foreach(var n in g.Nodes.Where(n=>!used.Contains(n.Id)&&n.Kind!=CardNodeKind.Note))result.Warnings.Add(new(){NodeId=n.Id,Message=string.Format(System.Globalization.CultureInfo.InvariantCulture, "未参与执行：{0}", CardNodeCatalog.Title(n))});
         return rules;
     }

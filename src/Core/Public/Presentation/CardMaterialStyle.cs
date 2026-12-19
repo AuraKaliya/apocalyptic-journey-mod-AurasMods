@@ -64,9 +64,32 @@ public sealed class CardMaterialValues
         Values=new ReadOnlyDictionary<string,float>(new Dictionary<string,float>(values,StringComparer.Ordinal));}
 }
 
+/// <summary>Local subjects with numeric overrides, including unavailable effect providers.</summary>
+public sealed class CardParameterOverrides
+{
+    public ScopeRef Scope {get;}
+    public string Player {get;}
+    public Revision Revision {get;}
+    public IReadOnlyCollection<string> Subjects {get;}
+    private readonly HashSet<(string Subject,string Material,string Property)> fields;
+    public bool Contains(string subject,string material,string property)=>fields.Contains((subject,material,property));
+    public bool AnyUnshadowed(string subject,IEnumerable<string> earlier)
+    {
+        var prior=earlier.ToArray();
+        return fields.Any(row=>row.Subject==subject&&!prior.Any(id=>Contains(id,row.Material,row.Property)));
+    }
+    internal CardParameterOverrides(ScopeRef scope,string player,Revision revision,IEnumerable<(string Subject,string Material,string Property)> source)
+    {
+        Scope=scope;Player=player;Revision=revision;fields=new(source);
+        Subjects=Array.AsReadOnly(fields.Select(row=>row.Subject).Distinct(StringComparer.Ordinal).ToArray());
+    }
+}
+
 /// <summary>Personal effect tuning for the selected subject. A null value removes that subject's override.</summary>
 public interface ICardMaterialApi
 {
+    Result<CardParameterOverrides> ReadCardParameters(ScopeRef scope);
+    Result<StepId> ClearCardParameters(IStagingContext transaction,CardParameterOverrides original,string subject);
     Result<CardMaterialValues> GetCardMaterialValues(ScopeRef scope,string subject,string presentation);
     Result<StepId> StageCardMaterialValue(IStagingContext transaction,CardMaterialValues original,string property,float? value);
 }

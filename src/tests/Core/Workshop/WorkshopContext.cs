@@ -35,13 +35,14 @@ internal sealed class WorkshopContext : IDisposable
     internal void SetRoom(IReadOnlyList<PublishedResource>? entries, IEnumerable<PublishedResourceRef>? roots = null) =>
         catalog.SetRoomResources(entries, roots);
 
-    internal WorkshopContext(string root, string author = "A", IWorkshopWarehouse? initialWarehouse = null, bool earlyProfile = false)
+    internal WorkshopContext(string root, string author = "A", IWorkshopWarehouse? initialWarehouse = null, bool earlyProfile = false,
+        string provider = "AuraTools")
     {
         var scopes = new ScopeCatalog("workshop", 1, Console.WriteLine)
         {
             LocalPlayer = new OwnerRef(OwnerKind.Player, author)
         };
-        access = new SessionAccess(scopes, "AuraTools", "Workshop", Console.WriteLine);
+        access = new SessionAccess(scopes, provider, "Workshop", Console.WriteLine);
         var coordinator = new OperationCoordinator(root, Console.WriteLine);
         Operations = coordinator.Bind(access);
         catalog = new ContentCatalog(root, Console.WriteLine);

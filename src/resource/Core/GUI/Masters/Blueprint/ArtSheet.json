@@ -1,0 +1,178 @@
+{
+  "owner": "Core",
+  "theme": "Common",
+  "family": "Blueprint",
+  "stage": "ArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "scope": "节点、端口、控件状态与显示密度。分层静态排样与原尺寸预览。",
+  "origin": "节点、图形、端口与连线为项目内矢量绘制。星空与窗框沿用自定义开局母版，共用控件引用 Core 资源原件。",
+  "license": "沿用仓库素材的授权范围。仅供美术评审，不包含游戏解包图像、字体文件或运行时资产。",
+  "windowSource": {
+    "source": "../../../../AuraTools/GUI/Masters/CustomStart/Overview.svg",
+    "sha256": "9b0263f9547203071ac2cdf907bb6a9d527244547f05397741733e0e34e31998",
+    "groups": [
+      "Night",
+      "OuterFrame"
+    ]
+  },
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "美术排样代用字体",
+    "nodeTitle": 19,
+    "parameter": 16,
+    "panelTitle": 20,
+    "document": 30
+  },
+  "parts": [],
+  "nodeBody": {
+    "title": 38,
+    "rowPitch": 36,
+    "firstPortY": 59,
+    "lastPortToBottom": 27,
+    "focusOutset": 5,
+    "inputHeight": 28,
+    "role": "本次排样采用的设计单位，允许按内容调整。"
+  },
+  "connections": {
+    "flowWidth": 3,
+    "valueWidth": 2,
+    "activeWidth": [
+      4,
+      3
+    ],
+    "ports": {
+      "execution": [
+        "三角",
+        "#ffdc8e"
+      ],
+      "number": [
+        "圆点",
+        "#72d8f7"
+      ],
+      "condition": [
+        "菱形",
+        "#ff93ba"
+      ],
+      "actor": [
+        "单环",
+        "#78e1b1"
+      ],
+      "actors": [
+        "双环",
+        "#79e5c7"
+      ]
+    }
+  },
+  "levels": [
+    {
+      "zoom": 100,
+      "content": "完整节点与操作"
+    },
+    {
+      "zoom": 55,
+      "content": "节点名称、摘要与连线"
+    },
+    {
+      "zoom": 30,
+      "content": "层次、类型色与主连线"
+    }
+  ],
+  "views": [
+    {
+      "name": "Nodes",
+      "title": "节点规格与连接状态",
+      "page": 2,
+      "source": "Nodes.svg",
+      "sourceSha256": "355ef709bf42ffac10cd9e1997412fd09ad428c92aa311c12b84ee9fbde1e798",
+      "preview": "Nodes.png",
+      "previewSha256": "3952fc12c097617ed01a4f10cf5447a84b99ca08e04fe5e3a8543b73a6c893f3",
+      "assets": [
+        "Clear",
+        "Minus",
+        "Plus",
+        "SectionLine",
+        "SectionLozenge",
+        "SubtleSheet",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    },
+    {
+      "name": "Zoom",
+      "title": "三档缩放与显示密度",
+      "page": 13,
+      "source": "Zoom.svg",
+      "sourceSha256": "aa5cfb22ddb023f5bda658388fc490ed81c2277b91f0e95acbb47e756098594b",
+      "preview": "Zoom.png",
+      "previewSha256": "8009e07befb1f4774f7cc706c94e63389d4d27f2b4c9c6880fd8ff9e12187620",
+      "assets": [
+        "KeyCap",
+        "Minus",
+        "Plus",
+        "SectionLine",
+        "SectionLozenge",
+        "TitleCrest",
+        "TitleFillet"
+      ]
+    }
+  ],
+  "references": [
+    {
+      "id": "Clear",
+      "source": "../../Sources/Common/Icons/Clear.png",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "SectionLozenge",
+      "source": "../../Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "TitleFillet",
+      "source": "../../Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "Plus",
+      "source": "../../Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "Minus",
+      "source": "../../Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "TitleCrest",
+      "source": "../../Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e",
+      "reference": "../Common/ArtSheet.json"
+    },
+    {
+      "id": "SubtleSheet",
+      "source": "../../Sources/DetailWindows/Surfaces/SubtleSheet.png",
+      "sha256": "6a359c1df86fcf9fd42a16d46a04ec6e2774b62dba0290048fb81d488c8cb502",
+      "reference": "../DetailWindows/ArtSheet.json"
+    },
+    {
+      "id": "KeyCap",
+      "source": "../../Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c",
+      "reference": "../DetailWindows/ArtSheet.json"
+    },
+    {
+      "id": "SectionLine",
+      "source": "../../Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8",
+      "reference": "../DetailWindows/ArtSheet.json"
+    }
+  ]
+}

@@ -264,6 +264,8 @@
         { "name": "ToolEntry", "path": "ToolEntry", "type": "Image" },
         { "name": "WindowField", "path": "WindowField", "type": "Image" },
         { "name": "WindowFrame", "path": "WindowFrame", "type": "Image" },
+        { "name": "MoonlitSky", "path": "MoonlitSky", "type": "Image" },
+        { "name": "VioletBack", "path": "VioletBack", "type": "Image" },
         { "name": "AstralDial", "path": "AstralDial", "type": "Image" },
         { "name": "StarTrail", "path": "StarTrail", "type": "Image" },
         { "name": "Sheet", "path": "Sheet", "type": "Image" },

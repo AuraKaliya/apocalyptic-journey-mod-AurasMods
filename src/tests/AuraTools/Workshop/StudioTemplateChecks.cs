@@ -27,9 +27,13 @@ internal static class StudioTemplateChecks
                 if(!ok)throw new InvalidOperationException(name+"  "+why);
             }
             Press("Library");
-            string action="Template/"+preset;
-            Check(Part(action).Text==name,"作品库的模板名称有误。");
-            Press(action);Press("DropThenOpen");
+            Press("Templates");
+            Press("Category/0");
+            string action="Example/"+preset;
+            if(!current().Components.ContainsKey(action))Press("ExamplesNext");
+            Press(action);
+            Check(Part("Center/Example").Text==name,"作品库的模板名称有误。");
+            Press("UseTemplate");Press("DropThenOpen");
             Check(Part("WorkTitle").Text.Contains(name) && Part("Save").Enabled,"打开模板应创建独立的未保存作品。");
             var graph=Part("Diagram").Diagram!;
             foreach(var a in graph.Nodes)
@@ -47,6 +51,11 @@ internal static class StudioTemplateChecks
             }
             bool Link(int a,int b,string output="next",string input="in")=>
                 graph.Links.Any(e=>e.From=="n"+a && e.To=="n"+b && e.Output==output && e.Input==input);
+            bool Actor(int i,string choice)
+            {
+                var field=graph.Nodes.Single(n=>n.Id=="n"+i).Fields.Single(f=>f.Id=="object");
+                return field.Kind=="choice"&&field.Options.Zip(field.Captions,(id,caption)=>id==choice&&caption==field.Value).Any(match=>match);
+            }
             Check(Node(0,preset switch {8=>"本牌丢弃时",10=>"本牌抽到时",_=>"本牌使用时"}) && Link(0,1),"触发时机或首个动作错误。");
             Check(preset switch
             {
@@ -56,10 +65,10 @@ internal static class StudioTemplateChecks
                     Node(3,"指定状态层数","选中目标") && Node(2,"大于","0")) &&
                     Link(3,2,"result","a") && Link(2,1,"result","condition") &&
                     Link(1,4,"then") && Node(4,"造成普通伤害","12") && Link(1,5,"else") && Node(5,"造成普通伤害","6"),
-                4=>Node(1,"逐个对象执行","所有敌方") && Link(1,2,"body") && Link(3,2,"result","condition") &&
-                    Node(3,"对象存在","遍历对象") && Link(2,4,"then") && Node(4,"造成普通伤害","4"),
+                4=>Node(1,"逐个对象执行","敌方全体") && Actor(1,"Enemies") && Link(1,2,"body") && Link(3,2,"result","condition") &&
+                    Node(3,"对象存在","当前对象") && Actor(3,"Current") && Link(2,4,"then") && Node(4,"造成普通伤害","4") && Actor(4,"Current"),
                 5=>Node(1,"重复若干次","3") && Link(1,2,"body") && Node(2,"造成普通伤害","2"),
-                6=>Node(1,"使用者抽牌","2") && Link(1,2) && Node(2,"给予护盾","连线值") &&
+                6=>Node(1,"使用者抽牌","2") && Link(1,2) && Node(2,"给予护盾","手牌数量") &&
                     Link(3,2,"result","value") && Node(3,"手牌数量"),
                 8=>Node(1,"给予护盾","3"),
                 9=>Node(1,"从抽牌堆选牌入手","1") && Link(1,2) && Node(2,"给予护盾","3"),
@@ -69,8 +78,8 @@ internal static class StudioTemplateChecks
                 12=>Node(2,"所有友方（含使用者）") && Link(2,1,"result","object") &&
                     Link(1,3,"then") && Link(1,3,"result","object") && Node(3,"给予护盾","6"),
                 _=>false
-            },"效果、数值或连线不符合模板。");
-            bool missing=preset==7 && graph.Nodes.Any(n=>n.Detail.Contains("待选状态"));
+            },"效果、数值或连线不符合模板。"+string.Join(" / ",graph.Nodes.Select(n=>n.Title+" "+n.Detail)));
+            bool missing=preset==7&&graph.Nodes.Any(n=>n.Issue&&n.Fields.Any(f=>f.Kind=="status"&&f.Value=="选择状态"));
             if(missing)
             {
                 Check(Part("StudioMessage").Text.Contains("状态") && Part("B/States").Enabled,"缺失状态时应定位并提示补选。");
@@ -90,6 +99,19 @@ internal static class StudioTemplateChecks
                 Check(canvas.Width==64 && canvas.Height==64 && canvas.Rgba.All(b=>b==0),"应直接进入 64×64 透明卡面。");
             }
             Press("Graph");
+            if(preset==8)
+            {
+                Press("B/Nodes");Press("B/Node/n1");Press("B/Actor/Target");
+                Press("Card");
+                Check(!current().Components.ContainsKey("RestoreTarget")&&Part("TargetConflict").Text.Contains("丢弃时")
+                    &&Part("NoAim").Selected&&!Part("Craft").Enabled,"丢弃时缺少选中目标不能通过修改出牌方式修复。");
+                Press("LocateIssue");
+                Check(Part("B/Actor/Target").Selected,"没有定位到丢弃时错误引用目标的节点。");
+                Press("B/Actor/Self");
+                Press("Card");
+                Check(Part("NoAim").Selected&&Part("Craft").Enabled,"修正节点后不应改变技能牌的使用方式。");
+                Press("Graph");
+            }
             if(preset==3)
             {
                 Press("B/Nodes");Press("B/Node/n2");

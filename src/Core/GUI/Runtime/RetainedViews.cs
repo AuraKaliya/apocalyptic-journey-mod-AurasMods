@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.GUI;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -62,10 +63,10 @@ internal sealed partial class UnityViewHost
         return next.Kind switch
         {
             ComponentKind.Row or ComponentKind.Column or ComponentKind.Text or ComponentKind.Search=>old.Resource==next.Resource,
-            ComponentKind.Button=>old.ControlSlot==next.ControlSlot&&old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&
-                old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
+            ComponentKind.Button=>old.ReorderGroup==next.ReorderGroup&&old.ControlSlot==next.ControlSlot&&old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&old.Artwork?.UseTableIcon==next.Artwork?.UseTableIcon&&
+                Equals(old.Artwork?.CreatorResource,next.Artwork?.CreatorResource)&&old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
             ComponentKind.Prefab=>old.Template?.Registration==next.Template?.Registration&&old.Values.SequenceEqual(next.Values)&&old.Text==next.Text,
-            ComponentKind.Image=>old.Resource==next.Resource&&old.Text==next.Text,
+            ComponentKind.Image=>old.Pose==next.Pose&&old.Resource==next.Resource&&old.Text==next.Text,
             ComponentKind.NativePortrait=>old.Text==next.Text && old.Appearance is {} a && next.Appearance is {} b &&
                 a.Subject==b.Subject && a.Use==b.Use && a.Form==b.Form && a.Animation==b.Animation && a.Framing==b.Framing,
             ComponentKind.Audio=>old.Resource==next.Resource&&old.Text==next.Text&&old.PreviewSession==next.PreviewSession&&
@@ -76,7 +77,7 @@ internal sealed partial class UnityViewHost
             ComponentKind.SplitColumns=>old.Resource==next.Resource&&old.Fraction==next.Fraction,
             ComponentKind.CardPreview=>Equals(old.Card,next.Card),
             ComponentKind.Bitmap=>ReferenceEquals(old.Bitmap,next.Bitmap),
-            ComponentKind.PixelCanvas=>false,
+            ComponentKind.PixelCanvas=>existing.Pixels!=null&&existing.Pixels.CanRebind(next.Pixels!,next.Enabled),
             ComponentKind.Diagram=>existing.Diagram!=null,
             _=>true
         };
@@ -118,6 +119,11 @@ internal sealed partial class UnityViewHost
             if(node.Kind==ComponentKind.Diagram)
             {
                 w.Diagram!.Rebind(node.Diagram!,node.Enabled);
+                changed++;
+            }
+            if(node.Kind==ComponentKind.PixelCanvas)
+            {
+                w.Pixels!.Rebind(node.Pixels!);
                 changed++;
             }
             var go=w.Object;
@@ -221,6 +227,8 @@ internal sealed partial class UnityViewHost
         try
         {
             Visit(next.Root,tree.Root.transform,0);
+            if(next.Root.Resource==GuiControls.WorkspaceLayout&&next.Root.DetailLayout==null&&common.Theme is {} studioArt)
+                StudioLayout.Skin((RectTransform)tree.Widgets[next.Root.Key].Object.transform,studioArt.Sprite);
             if(focused?.Data.Placement is {} priorCell&&tree.Widgets.TryGetValue(priorCell.Key,out var same)&&
                 same!=focused&&same.Data.Placement is {} rebound&&priorCell.ArtKind==rebound.ArtKind&&
                 priorCell.Art==rebound.Art&&priorCell.Identity==rebound.Identity&&

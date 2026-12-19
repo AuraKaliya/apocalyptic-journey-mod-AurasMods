@@ -1,0 +1,1388 @@
+{
+  "owner": "AuraTools",
+  "family": "CardStudio",
+  "stage": "CollectionArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "本机美术排样代字",
+    "document": 34,
+    "section": 23,
+    "body": 21,
+    "secondary": 18
+  },
+  "scope": "卡牌工坊第四阶段 A 静态美术评审。作品、作者、时间、依赖、权限与版本均为展示示例。",
+  "license": "沿用仓库已有母版与图像的使用范围。未附带游戏解包素材、字体文件或玩家数据。",
+  "references": [
+    {
+      "source": "../Finishing/Preview.svg",
+      "role": "夜空背景、外框、二阶金框和像素卡图",
+      "sha256": "740a94fd82a00065d8d9e1a786a11279a12024e4bb7c482723ddf6f0daea2a40"
+    },
+    {
+      "source": "../Finishing/Gallery.svg",
+      "role": "模板与素材展示控件",
+      "sha256": "2bb9854a1904dd3e59656d3347e17aa5978c8dd4baf0df6923ca742de7dc7387"
+    },
+    {
+      "source": "../Workspace.svg",
+      "role": "蓝图节点、工具栏符号和选中样式",
+      "sha256": "4f687f71a24a2fc867bba4eccca826308109d90fef7655bebc18573022247ab0"
+    },
+    {
+      "source": "../../../../../Core/GUI/Masters/CardDisplay/Frames.svg",
+      "role": "一阶与三阶牌框、等阶符号",
+      "sha256": "265a341c67f3c80b30641796863e9c0a598c69d857a6a245ff5570608ddbebfb"
+    }
+  ],
+  "samples": {
+    "work": "护盾后攻击",
+    "versions": [
+      {
+        "version": "1.0.0",
+        "caption": "获得 5 点护盾，造成 6 点普通伤害。"
+      },
+      {
+        "version": "1.0.1",
+        "caption": "伤害提高至 11 点，增加焚毁，卡图改用像素画。"
+      },
+      {
+        "version": "1.1.0",
+        "caption": "抽到时额外获得 2 点护盾。"
+      }
+    ],
+    "room": "1.0.1",
+    "local": "1.1.0"
+  },
+  "sheets": [
+    {
+      "id": "FirstVisit",
+      "title": "创作首页 · 首次进入",
+      "group": "创作首页",
+      "caption": "首次创作可以从空白蓝图、文件或模板开始。选中模板后可先看效果和蓝图。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "FirstVisit.svg",
+      "sha256": "420f88e8927c5a39110c8409770afa4adbf1e9de8443b8065d5e975dcb7f7c48",
+      "preview": "FirstVisit.png",
+      "previewSha256": "7c416d5c211cdbb9e62028cedce45fda84f77a3cd01d7d37c4bcf0a0421d0a50",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Moonlight",
+        "ImportEntry",
+        "TemplateShelf",
+        "TemplateCards",
+        "SelectedTemplate",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Home",
+      "title": "创作首页 · 返回创作",
+      "group": "创作首页",
+      "caption": "左侧保留上次未保存的编辑，右侧列出最近作品。选中模板只更新下方预览。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Home.svg",
+      "sha256": "8e3ee781f7c180692dccfb3d9cb56f5f96bd942a7c16dfbf476523e8ae5fb7fe",
+      "preview": "Home.png",
+      "previewSha256": "51df4cae408ff6f1874b1efa07b09c77644b2446565b21c02dfdcf515408d345",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Moonlight",
+        "RecentWorks",
+        "TemplateShelf",
+        "TemplateCards",
+        "SelectedTemplate",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Library",
+      "title": "作品库 · 我的作品",
+      "group": "作品库",
+      "caption": "每页展示五列两行。牌名在卡内，作品名在卡下。选中作品后先预览，再决定是否打开编辑。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Library.svg",
+      "sha256": "b27ff22e65ecdaa7ac193eabf641130b1a32a424dc1124753fcf6aab09ed23dc",
+      "preview": "Library.png",
+      "previewSha256": "c4641c1bd38d6a198532ef3c2c6ddea7ddebfd5efa72d91b46f1d4a611ec6417",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "LibraryCompact",
+      "title": "我的作品 · 小窗口",
+      "group": "作品库",
+      "caption": "1280 × 720 下改为四列两行，保留选中详情、检查结果、发布状态与常用操作。",
+      "dimensions": [
+        1280,
+        720
+      ],
+      "source": "LibraryCompact.svg",
+      "sha256": "74711a03251ea4db962ea7d40aae73e366613c69b6fbddc95c65c0a4ed5a44af",
+      "preview": "LibraryCompact.png",
+      "previewSha256": "0184745b8d3aa72f13e157d983eb2884273f62db162f362c0d196546dca0025d",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Filters",
+      "title": "作品库 · 筛选",
+      "group": "作品库",
+      "caption": "按费用、等阶、类型、检查及发布状态筛选。右下角给出符合条件的作品数。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Filters.svg",
+      "sha256": "a682edc0106962aae919838d0d9dbf87d7952c3cd26e365598b24580714a559f",
+      "preview": "Filters.png",
+      "previewSha256": "89718f80d6174878872b16be8daad99819c6324259c2219f0a603f40eb1cd2d2",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status",
+        "ModalFilters"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Information",
+      "title": "作品库 · 作品信息",
+      "group": "作品库",
+      "caption": "牌名和作品名分开显示。创建时间与来源只读，个人备注仅自己可见。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Information.svg",
+      "sha256": "6274174a01c738d0ae83568705c9bf46c939e48092433c755242e45404bfb245",
+      "preview": "Information.png",
+      "previewSha256": "c7d66710e5cd6000f545279b9438ad3a1e951b870ecf799a41050bb0497566e2",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status",
+        "ModalInformation"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Incomplete",
+      "title": "我的作品 · 效果待修复",
+      "group": "作品库",
+      "caption": "【余烬】缺少一处连线。仍可继续编辑或导出，修复后才能制作和发布。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Incomplete.svg",
+      "sha256": "ee944dbf487345d999e93952d18afee95f04dca9bb56e22574abce07dfdaefd6",
+      "preview": "Incomplete.png",
+      "previewSha256": "cc65648ea7fd746efdb85b050599703bfcb4cee8b0b357dcdc871533921bfbbb",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Conflict",
+      "title": "作品库 · 保存冲突",
+      "group": "作品库",
+      "caption": "对照当前编辑与作品库里的新版。默认焦点在返回继续编辑，也可另存副本，保留两份修改。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Conflict.svg",
+      "sha256": "0d5da81ecf3644821fc99b4135ec1694d88be652f5e555577fce336704f3bef4",
+      "preview": "Conflict.png",
+      "previewSha256": "9d4e0de12e198c32c318aac2630a032dd65baa4cd33fb4f6025a642a795a14b3",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkShelf",
+        "SavedDetails",
+        "Status",
+        "ModalConflict"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png"
+      ]
+    },
+    {
+      "id": "Templates",
+      "title": "作品库 · 内置模板",
+      "group": "作品库",
+      "caption": "先查阅完整效果或打开蓝图，使用模板后再开始独立编辑。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Templates.svg",
+      "sha256": "2354fb05beeabdc0a1483a7ffbee77e693d8fd5a38674d66fcdfdfd0d52f4285",
+      "preview": "Templates.png",
+      "previewSha256": "dda4f9151f1966a1f7d29e029467f4f0bc9073ca6196a1700abfa1f9ce92041f",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "TemplateShelf",
+        "TemplateDetails",
+        "TemplateActions",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Fragments",
+      "title": "作品库 · 我的片段",
+      "group": "作品库",
+      "caption": "复用已有蓝图节点，展示片段内部的执行顺序与数值来源。插入后产生独立节点。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Fragments.svg",
+      "sha256": "c77d3eaf7df46e364dbf818259419f4e713820d0af321d63eb04229be62262e0",
+      "preview": "Fragments.png",
+      "previewSha256": "17fdf9b160a691fc4fe754c017fa82586fb317d7d8ccdba924fac8462ddb4b4f",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "PersonalFragments",
+        "FragmentCanvas",
+        "FragmentText",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Export",
+      "title": "作品库 · 批量导出",
+      "group": "作品库",
+      "caption": "勾选与当前焦点分开。右侧列出三份已保存的设计稿，各自导出一个文件。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Export.svg",
+      "sha256": "02af7cb528716751c8083d50787691873983b95b9f8a5582f98c3f68505fd443",
+      "preview": "Export.png",
+      "previewSha256": "9093c8b8c887de4e0293fab43765e8ffd374ab9ca7e201b1ac720618931cdb8d",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MultiSelect",
+        "ExportQueue",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Available",
+      "title": "可用作品 · 仅供游戏使用",
+      "group": "作品库",
+      "caption": "房间提供的【夜曲】只允许游戏使用。右侧说明来源与限制，保留放大查看。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Available.svg",
+      "sha256": "9cbecd5920ce33d992867fa3df1ddba7a33d5f8070dd0941c4fce12f761be086",
+      "preview": "Available.png",
+      "previewSha256": "477dfa725bf2cf7e849808a23412c2ba0c96efa631ac522622c0b110c3d27d39",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "OtherAuthors",
+        "ActiveCard",
+        "AboutCard",
+        "Permission",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_score_echo.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Recreate",
+      "title": "可用作品 · 允许个人再创作",
+      "group": "作品库",
+      "caption": "同一张【夜曲】开放个人再创作时，右下方显示查看蓝图和创建个人副本。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Recreate.svg",
+      "sha256": "fb11789f19e16ed6f7c0b88bd92bdaaf95067dc60291c522b2ed17ec4cc6b0af",
+      "preview": "Recreate.png",
+      "previewSha256": "8d1b3aac1118cab1b7e66790db5433defda7a657ac4d7a95bbeadfc6bf3bdef1",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "OtherAuthors",
+        "ActiveCard",
+        "AboutCard",
+        "Permission",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_score_echo.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Import",
+      "title": "导入预览",
+      "group": "导入预览",
+      "caption": "文件可读且检查通过。导入后打开独立副本，主动保存后才进入【我的作品】。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Import.svg",
+      "sha256": "f0c1fbccef15c9c6ef71490ec15003bb475e72cbc31c942ce5ad708c4bf8835f",
+      "preview": "Import.png",
+      "previewSha256": "5a373cbf875e705dee06ed585c5391488528aacb96f9d79f906047ddeb53f15f",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "FileQueue",
+        "Illustration",
+        "FileDetails",
+        "ImportActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "ImportMissing",
+      "title": "导入预览 · 缺少状态",
+      "group": "导入预览",
+      "caption": "本机缺少【星蚀】。保留文件中的说明，可先打开副本，修复前不能制作或发布。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "ImportMissing.svg",
+      "sha256": "0b4dc9fdeaa1a5892211c43ae2542b23ddaed410117b4cb8d18ad030e7c1be52",
+      "preview": "ImportMissing.png",
+      "previewSha256": "c9934c0ad8b6017978e9caa0dcd9c1767b6028e0927dbbf89849d532dd86a316",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "FileQueue",
+        "Illustration",
+        "FileDetails",
+        "ImportActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Duplicate",
+      "title": "导入预览 · 重复文件",
+      "group": "导入预览",
+      "caption": "将收到的原件和已有副本并列。可以打开已有副本、再导入一份或取消。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Duplicate.svg",
+      "sha256": "b742e7b2a780efca038220a46eb675b9e8839d66d75bef62f6103defc69d7c47",
+      "preview": "Duplicate.png",
+      "previewSha256": "49e057accadf882192915dfea722d5cd4ae354c96ab96992a17ec7087a8be371",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "FileQueue",
+        "Illustration",
+        "FileDetails",
+        "ImportActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Unreadable",
+      "title": "导入预览 · 无法读取",
+      "group": "导入预览",
+      "caption": "文件不完整时以卡背代替预览。保留导出原文件和重新选择文件的入口，其他文件可继续导入。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Unreadable.svg",
+      "sha256": "e0930056f0069d81da896161c7286830821fc23831200fb76e22c77477a5a76c",
+      "preview": "Unreadable.png",
+      "previewSha256": "6fd9743a3e12e1a316365849d54413a65199952911ee72dedf3046bac378ee99",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "FileQueue",
+        "Illustration",
+        "FileDetails",
+        "ImportActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "FirstPublish",
+      "title": "发布作品 · 首次发布",
+      "group": "发布对照",
+      "caption": "首次发布只放一张牌，右侧填写版本和公开说明。示例从 1.0.0 开始。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "FirstPublish.svg",
+      "sha256": "b3dbb901769fc0bcc0196dbbb5679568faed7748a5149ae601db2684eb135225",
+      "preview": "FirstPublish.png",
+      "previewSha256": "38922456aa41cf32a4ae785f9d038d77013a44a33e68606cdd5c5b3fbba0e0a6",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "FirstEdition",
+        "Distribution",
+        "Preflight",
+        "PublishActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Publish",
+      "title": "发布前对照 · 仅共享作品",
+      "group": "发布对照",
+      "caption": "左侧用橙色标出上次发布内容，青色标出新版。右侧分别选择发布用途和其他玩家的权限。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Publish.svg",
+      "sha256": "39bd4346ce5a948515f4957f8c4b777d9411a37e0d06e9484012043cf2115fda",
+      "preview": "Publish.png",
+      "previewSha256": "cb13a3c0b3df065f0f615608f28f22556177193df63875045a1bb38ddc2bbe7b",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "RevisionComparison",
+        "Distribution",
+        "Preflight",
+        "PublishActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Pool",
+      "title": "发布前对照 · 加入游戏卡池",
+      "group": "发布对照",
+      "caption": "切换到加入游戏卡池后，出现奖励与商店提示。图中也选中了允许再创作与分享。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Pool.svg",
+      "sha256": "69144330f2f181b54954b2e38b78f86fc457b60e1d5f78d201a00cfe80dd5f34",
+      "preview": "Pool.png",
+      "previewSha256": "fdfa81b99b1812878947afe10a368115ca74e88f8e417395e17ccdc118cfea57",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "RevisionComparison",
+        "Distribution",
+        "Preflight",
+        "PublishActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Restricted",
+      "title": "发布前对照 · 卡面分享受限",
+      "group": "发布对照",
+      "caption": "示例卡面只允许个人使用。保留更换卡面入口，确认发布按钮置灰。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Restricted.svg",
+      "sha256": "8f026341ba52aa8b716f053e23096d5c630b0b836a00a6dfea94c1e7946ba7d2",
+      "preview": "Restricted.png",
+      "previewSha256": "005457e6ec96500e3fcfedcda8c8f98391f2ec7f75e9cb5da47c66bc19e30f5f",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "RevisionComparison",
+        "Distribution",
+        "Preflight",
+        "PublishActions"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Versions",
+      "title": "我的发布 · 版本管理",
+      "group": "版本管理",
+      "caption": "中栏并列标明本机最新发布的 1.1.0 与当前房间仍在使用的 1.0.1。右栏随所选版本展示原件。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Versions.svg",
+      "sha256": "ec267a36d51df1c13e2a1d3aef3459bcf92b2d2124a5ee7f82bbcbd88bec6817",
+      "preview": "Versions.png",
+      "previewSha256": "cfe89a6be411d35095071a1afbbde5698def1bfc43d1c1fdcfbeca0a15afd515",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MyPublications",
+        "VersionTimeline",
+        "VersionDetails",
+        "VersionActions",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Historic",
+      "title": "我的发布 · 恢复历史内容",
+      "group": "版本管理",
+      "caption": "选中 1.0.0，查看当时的牌面，可导出原件或恢复到编辑区。再次发布使用更高版本。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Historic.svg",
+      "sha256": "6506e45f47715cf6c0bad76fddfc39e4dad674a20d23cb06cdf8e5c350893aef",
+      "preview": "Historic.png",
+      "previewSha256": "6c8728fd2732a33f294e38cb46061d39cf1222794e0e1b10de6a58ba6fe66c63",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MyPublications",
+        "VersionTimeline",
+        "VersionDetails",
+        "VersionActions",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Stop",
+      "title": "停止发布 · 确认",
+      "group": "版本管理",
+      "caption": "默认焦点在取消。说明停止发布对后续同步的影响，列明保留的历史版本、仓库实牌和已取得的文件。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Stop.svg",
+      "sha256": "edf6f7a4c78b9b200482819a5a1ecc2dc3732e5f54a67107ca7f6c162c5474c1",
+      "preview": "Stop.png",
+      "previewSha256": "ae0490bc2df2d9ecf306a4f6a8fec8cdd778b175c240a1f176b97fd5f7b52ce0",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MyPublications",
+        "VersionTimeline",
+        "VersionDetails",
+        "VersionActions",
+        "Status",
+        "ConfirmStop"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Stopped",
+      "title": "我的发布 · 已停止",
+      "group": "版本管理",
+      "caption": "左栏标明已停止发布，历史版本和原件仍可查看，右下方提供重新发布。",
+      "dimensions": [
+        1920,
+        1080
+      ],
+      "source": "Stopped.svg",
+      "sha256": "854600f9215b0f3bb180f59c5b10d772b70bac6b6e89a963d8203adecd501fb8",
+      "preview": "Stopped.png",
+      "previewSha256": "be732868c6224fb91dfe5ed06e1b91075da8ec2f661d1a72830a26a7896e8ae0",
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MyPublications",
+        "VersionTimeline",
+        "VersionDetails",
+        "VersionActions",
+        "Status"
+      ],
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    }
+  ],
+  "images": [
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/DangerFace.png",
+      "sha256": "e46e7d0f18cdbe2c926404c5428c7974bd59970f2af2b5f1b8e0002cbfc21d56"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/DangerRim.png",
+      "sha256": "339c0aa18a26a173252e0239197ca5f98c754df70a27a40ec9097f15c66af036"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+      "sha256": "dbbdb2e4e88729d88c56921a2828f09dedce920257d211a01d9a8fc02b54e03d"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+      "sha256": "9ddd793c75f31e5d93ba2a437cc5f23e5ad057d3adbe00fc7f88c0a0653d2fce"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+      "sha256": "a067a700c668428a83f4c3506fec67f77f5dab75f2447b8c0f35ec061818ac7a"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_score_echo.png",
+      "sha256": "9a1901d0e88b89ac3f03cea61538a057717c83f86ed1f033bb60e947783f755b"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+      "sha256": "79c22b08ff8cfffbcd86af0f222c89efa055f30f8e5156844ca3195ede51b1fd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+      "sha256": "8404c6798630760d7f990bff5f9b194161116f8d8135d65af9bafb7df802137b"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+      "sha256": "0f07449d36c7847d737dc208bc08a1efd794ece8cd2e4213f5af8dbe9f61120b"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+      "sha256": "e9800e86bd79a1f29acadc3135826ac03ddbd9a605b02454f08c88e7a2bbf698"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+      "sha256": "2afe8c75ce33ba042ab22e4f01dafe5779dac6b3e12267b3371e1671f8561a51"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+      "sha256": "6df3d20c118f37908ac0f4b0a05af77aa3c962f1f9724abb0439ce740744b418"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+      "sha256": "d5af2df1a9d4d65e207e1e52a326189779d3681e7b526dcb16fa7ed4616b7605"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    },
+    {
+      "source": "../../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+      "sha256": "7693f38d516efa9cb3edab3574b3d8254902e1913d5fcb8e02491401b1f21586"
+    }
+  ]
+}

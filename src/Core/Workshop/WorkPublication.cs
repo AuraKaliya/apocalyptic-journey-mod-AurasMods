@@ -23,7 +23,7 @@ namespace Aura.Core.Workshop
 
         internal static Result<WorkPublication> Prepare(WorkDraft saved, Version version, Version providerVersion,
             Func<string, string, IReadOnlyList<WorkNode>?> lookup, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
-            Func<string, string?>? statusSource = null, Func<string, string?>? statusName = null)
+            Func<string, string?>? statusSource = null, Func<string, string?>? statusName = null, CardPublication? policy=null)
         {
             var schemes = new SortedDictionary<string, JToken>(StringComparer.Ordinal);
             IReadOnlyList<WorkNode>? Freeze(string scheme, string revision)
@@ -41,8 +41,22 @@ namespace Aura.Core.Workshop
                 ["kind"] = saved.Kind.ToString(), ["version"] = version.ToString(), ["content"] = WorkFormat.WriteContent(saved.Content, true, true),
                 ["schemes"] = new JObject(schemes.Select(p => new JProperty(p.Key, p.Value)))
             };
+            if (policy!=null && saved.Kind==WorkKind.Card)
+            {
+                envelope["policy"]=WritePolicy(policy);
+                envelope["title"]=saved.Content.WorkTitle;
+            }
             if (program.Blueprint != null)
             {
+                var live=program.Blueprint.ExecutedNodes;
+                var payload=envelope["content"]!["blueprint"]!;
+                foreach(var node in payload["nodes"]!.OfType<JObject>().ToArray())
+                    if(!live.Contains((string)node["id"]!))node.Remove();
+                foreach(var edge in payload["edges"]!.OfType<JObject>().ToArray())
+                {
+                    edge.Remove("waypoints");
+                    if(!live.Contains((string)edge["from"]!)||!live.Contains((string)edge["to"]!))edge.Remove();
+                }
                 envelope["content"]!["description"] = program.Blueprint.Description;
                 envelope["statusSources"] = new JObject(program.Blueprint.BuffReferences.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new JProperty(p.Key, p.Value)));
             }
@@ -53,7 +67,7 @@ namespace Aura.Core.Workshop
                 saved.Content.Dependencies.OrderBy(d => d.ToString(), StringComparer.Ordinal));
             var item = new PublishedResource(reference, descriptor, bytes.LongLength, providerVersion);
             return Result<WorkPublication>.Success(new WorkPublication(item, bytes,
-                new WorkRelease(reference, saved.Kind, WorkFormat.ReadContent(envelope["content"]!,saved.Kind), saved.Kind == WorkKind.Card ? WorkFormat.NativeCardId(reference) : null), program));
+                new WorkRelease(reference, saved.Kind, WorkFormat.ReadContent(envelope["content"]!,saved.Kind), saved.Kind == WorkKind.Card ? WorkFormat.NativeCardId(reference) : null,policy,program.GeneratedText), program));
         }
 
         internal static Result<WorkPublication> Read(PublishedResource item, byte[] bytes, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
@@ -72,6 +86,7 @@ namespace Aura.Core.Workshop
                 (kind == WorkKind.Card) != (item.Descriptor.Kind == ResourceKind.AuthoredCard))
                 throw new InvalidDataException("原件身份与资源清单不一致 " + item.Identity);
             var content = WorkFormat.ReadContent(data["content"]!, kind);
+            if(data["title"]!=null)content.WorkTitle=WorkFormat.RequiredText(data,"title");
             ValidateShape(schema,content,data);
             if (!content.Dependencies.SequenceEqual(item.Descriptor.Dependencies)) throw new InvalidDataException("作品依赖与同步清单不一致。");
             var frozen = data["schemes"] as JObject;
@@ -96,7 +111,28 @@ namespace Aura.Core.Workshop
             if (program.Blueprint != null && originalStatuses!.Count != program.Blueprint.BuffReferences.Count)
                 throw new InvalidDataException("蓝图状态清单和实际引用不一致。");
             return Result<WorkPublication>.Success(new WorkPublication(item, bytes,
-                new WorkRelease(item.Identity, kind, content, kind == WorkKind.Card ? WorkFormat.NativeCardId(item.Identity) : null), program));
+                new WorkRelease(item.Identity, kind, content, kind == WorkKind.Card ? WorkFormat.NativeCardId(item.Identity) : null,ReadPolicy(data),program.GeneratedText), program));
+        }
+
+        internal static JObject WritePolicy(CardPublication policy)
+        {
+            if(policy.Signature==null||policy.Signature.Length>32||policy.Signature.Any(char.IsControl)||policy.Signature.IndexOfAny(new[]{'<','>'})>=0)
+                throw new InvalidDataException("公开署名最多 32 字，不可包含控制字符和标记。");
+            if(!Enum.IsDefined(typeof(CardPermission),policy.Permission)||policy.Notes==null||policy.Notes.Length>512)
+                throw new InvalidDataException("发布权限无效或发布说明超过 512 字。");
+            var data=new JObject{["permission"]=policy.Permission.ToString(),["pool"]=policy.InPool,["notes"]=policy.Notes};
+            if(policy.Signature.Length>0)data["signature"]=policy.Signature;
+            return data;
+        }
+        internal static CardPublication ReadPolicy(JToken envelope)
+        {
+            if(envelope["policy"]==null)return new CardPublication();
+            if(envelope["policy"] is not JObject data||data["pool"]?.Type!=JTokenType.Boolean)
+                throw new InvalidDataException("发布设置损坏。");
+            var result=new CardPublication(WorkFormat.EnumValue<CardPermission>(data,"permission"),(bool)data["pool"]!,WorkFormat.RequiredText(data,"notes"),
+                data["signature"]==null?"":WorkFormat.RequiredText(data,"signature"));
+            WritePolicy(result);
+            return result;
         }
 
         internal static void ValidateShape(int schema,WorkContent content,JObject data)

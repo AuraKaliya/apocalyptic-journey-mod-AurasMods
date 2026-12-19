@@ -36,7 +36,9 @@ internal sealed partial class NativeMediaSignals
         h.BeforeVisual(target,PresentationSlot.RoleSkin);
     });
     private static void CareerPortrait(DataConfig __0,Transform __1,bool __3)=>Guard(h=>{
-        if(!__3&&__1!=null)h.ObserveCareerDetail(__1,__0);
+        if(__1==null)return;
+        if(!__3)h.ObserveCareerDetail(__1,__0);
+        else if(__1.Find("RoleBack") is {} random&&random.TryGetComponent<CareerDetailVisibility>(out var previous))previous.Career=null;
     });
     private static void BeforeStatusPortrait(StatusUI __instance)=>Guard(h=>h.BeforeVisual(__instance.transform.Find("Background"),PresentationSlot.RoleSkin));
     private static void StatusPortrait(StatusUI __instance,StatusUIData __0)=>Guard(h=>{
@@ -167,7 +169,7 @@ internal sealed partial class NativeMediaSignals
                 FightSkinCareer(fight,body) is not DataConfig career||!career.data.TryGetValue("Id",out string subject)||actor.AnimatedStateSprites==null)continue;
             bool isLocal=body.fatherObject is FightPlayer&&ReferenceEquals(FightPlayer.Instance?.Status,body)&&RoleTable.Instance?.Id==body.InstanceId;
             if(!isLocal)media.SetKnownMemberCareer(body.InstanceId,subject);
-            else{syncedSelf=true;media.SyncLocalRoleSkin(scope,subject);}
+            else syncedSelf=true;
             MediaService.Asset[] ResolveForUnit()=>isLocal||!media.IsConnectedRoom
                 ?media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices
                 :media.RemoteRoleSkin(scope,body.InstanceId,subject);
@@ -178,6 +180,7 @@ internal sealed partial class NativeMediaSignals
                 fightSkinChoices[(scope,cacheSubject)]=picked=(fightSkinResource+"/"+string.Join("\n",items.Select(media.ScenerySignature)),items);
             }
             var options=picked.Options;
+            if(isLocal)media.SyncLocalRoleSkin(scope,subject,options);
             if(options.Length==0||!media.HasRoleAnimations(options[0])){DropFightSkin(body);continue;}
             string key=picked.Key;
             if(fightSkins.TryGetValue(body,out var currentSkin)&&currentSkin.Key==key)continue;

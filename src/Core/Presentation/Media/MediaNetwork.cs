@@ -157,6 +157,8 @@ namespace Aura.Core.Presentation.Media
                     }
                 }
             }
+            if(request.Audience==PresentationAudience.Unified&&candidates.Any(c=>c.Picture!=null))
+                return Fail<PresentationReceipt>(CoreErrorCode.NotAuthorized,"个人素材只能在本机显示。");
             var job=new Playback(id,holder,request,candidates.Take(12).ToArray(),signature){Player=actor.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback,
                 Persistent=loopMusic&&request.Slot==PresentationSlot.BattleMusic&&request.Audience==PresentationAudience.Personal};
             if(job.Released)job.ReleasedUtc=DateTime.UtcNow;
@@ -438,7 +440,7 @@ namespace Aura.Core.Presentation.Media
                 RemoteFallbackObserved?.Invoke(playerId,"character-changed");
             }
         }
-        internal void SyncLocalRoleSkin(ScopeRef scope,string career)
+        internal void SyncLocalRoleSkin(ScopeRef scope,string career,Asset[]? resolved=null)
         {
             if(!owner.HasLocalPlayer||!scopes.IsLive(scope))return;
             var room=network.CurrentMembership;
@@ -449,8 +451,9 @@ namespace Aura.Core.Presentation.Media
                 lastBroadcastSkin=null;
                 return;
             }
-            var shareable=PersonalAssets(scope,PresentationSlot.RoleSkin,career)
-                .Where(a=>CanShareOption(scope,PresentationSlot.RoleSkin,a.Id)).Take(12).ToArray();
+            var candidates=resolved??PersonalAssets(scope,PresentationSlot.RoleSkin,career);
+            var shareable=candidates.Length==0||candidates[0].Picture!=null?Array.Empty<Asset>():
+                candidates.Where(a=>CanShareOption(scope,PresentationSlot.RoleSkin,a.Id)).Take(12).ToArray();
             if(shareable.Length==0)
             {
                 var prior=lastBroadcastSkin;

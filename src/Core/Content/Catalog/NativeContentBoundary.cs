@@ -17,6 +17,16 @@ namespace Aura.Core.Content.Catalog
         { Kind = kind; Id = id; Source = source; Provider = provider; Fields = ContentValues.Fields(fields); }
     }
 
+    // Offline authors can query and dispose a catalog without resolving the game's tables.
+    internal interface IGameContentBoundary : INativeContentBoundary
+    {
+        IReadOnlyList<Api.Hosting.ViewInspection> Inspect(Api.Hosting.ScopeKind scope,long revision);
+        HashSet<string> EligibleCards(IEnumerable<string> ids);
+        (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields,HashSet<string>? eligible);
+        void SetHistorical(string id,bool historical);
+        void RefreshWorkListing(string id,bool admitted);
+    }
+
     internal interface INativeContentBoundary
     {
         string Locale { get; }

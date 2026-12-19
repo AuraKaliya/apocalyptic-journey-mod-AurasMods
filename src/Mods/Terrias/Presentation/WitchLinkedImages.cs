@@ -6,10 +6,25 @@ namespace Terrias.Presentation;
 
 internal sealed partial class WitchArchive
 {
-    // Exact published files referenced by the four careers, their packs and statuses.
+    // Shared table illustrations for the archive and the card workshop.
     // A table path is only a lookup key. Never resolve an arbitrary filesystem path.
     private static readonly Dictionary<string,string> linkedImages=new(StringComparer.Ordinal)
     {
+        ["Mods/Terrias/ModResource/Images/Card/MoreDimension/fate_star"]="6982d49982826bf1d0bd0862b71c04741c4a3d3d27734f7296d987953757bbd4",
+        ["Mods/Terrias/ModResource/Images/Card/MoreDimension/xin_bian"]="a8aa84abf4a84ede9390c21e74509441b51e1092c6b8f715168dad797bfa302c",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/borrow"]="4a9ea9867cdbad92d434320f215fc223b92357149827894e86c3e4e775b5b687",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/change"]="40be54b993fbb037437f688bb4fcc56a746a7e9d164cddec2b5e18ef5353bea2",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/cleanse"]="c09f1bf131d9be2d4ec5010d6e74fa832c791d9fc09a31cb3802af733901096e",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/encore"]="42712e89e29ec273abcd761ec9214fcc1eedae4abdb93fe71e67fc4a55e8b976",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/faces"]="62b152ed907594a59944bfcb34d81f968f4660e4035fe59f05e51c0bfddf5581",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/gild"]="01483baab098ab55f1b03b5cb05d5aa7c5f41a07aa7cad54fce1722cdd7db356",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/initial"]="a93700d5740e221a024c7b50b6f9fec759972b8f7ffe3e3be5b2bc62032f0bf7",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/other"]="ef6b3c4a2a995c3708b1529ec61b81c0cfb7b99668f64971e0e02327d0474103",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/smile"]="33a422066fb94a5d5869116ccdd0011ed13f7c958ec642dbc44a4803bd341098",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/sorrow"]="09f311b432d76f3b4d9bbb2bdc758914a46befcd1799bf40795a011734a6c844",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/switch"]="3b8f28f33a40b7d3218ed3cef01b3ed7382aafc30686b3458770d716cb8567b5",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/trace"]="7f19fc9cc0b93072dc1dfba56f73f8e1864b69bcf4a818f06aae19a6decb865e",
+        ["Mods/Terrias/ModResource/Images/Card/ThousandSelves/unity"]="33a177d6eec8fbedb01e1095798f7960adede50abb1af5265c5cb810797fe371",
         ["Mods/Terrias/ModResource/Images/Buff/Area/MoonDomain"]="ad8b3192da717b15d1a8a2a8fa535ba1ca5d72c6e64b0d1bec94d2e1a8efaa37",
         ["Mods/Terrias/ModResource/Images/Buff/GenshinImpact/FrostmoonMarrow"]="29cf55f0cb199d0b980b20da988f98591499b97bcfc3e99382116801870fb465",
         ["Mods/Terrias/ModResource/Images/Buff/GenshinImpact/GravityRipple"]="b7dd135b5a20f3e9499b142822985f0f5fa278d1d1480aae7ffaa85cc297bcb3",
@@ -131,6 +146,10 @@ internal sealed partial class WitchArchive
             string local="Archive.Link."+pair.Value.Substring(0,20);
             var asset=new ResourceDescriptor(local,ResourceKind.Image,new Version(1,0,0),
                 pair.Key.Substring(prefix.Length)+".png",pair.Value,ResourceSyncPolicy.SyncFromHost);
+            // Only the curated card illustrations participate in the workshop. Portraits and dependencies stay private.
+            if(pair.Key.StartsWith(prefix+"ModResource/Images/Card/",StringComparison.Ordinal))
+                asset=asset.WithUsage(ResourceUse.CardRecreation,"*",ResourceVisibility.Creator)
+                    .WithUsage(ResourceUse.CardSharing,"*",ResourceVisibility.Creator);
             if(resources.RegisterResource(asset).IsSuccess)linkedAddresses[pair.Key]=session.Provider.Value+"/"+local;
         }
     }

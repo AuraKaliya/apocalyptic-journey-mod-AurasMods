@@ -16,7 +16,7 @@ namespace AuraTools.Presentation
             {
                 Frame = frame;
                 if (art == null) return;
-                Art = new PixelArt { Width = art.Width, Height = art.Height, PlayOnce = art.PlayOnce,
+                Art = new PixelArt { Width = art.Width, Height = art.Height, PlayOnce = art.PlayOnce, Source=art.Source,
                     Frames = art.Frames.Select(f => new PixelFrame { DurationMs = f.DurationMs, Rgba = (byte[])f.Rgba.Clone() }).ToList() };
                 Size = Art.Frames.Sum(f => f.Rgba.Length);
             }

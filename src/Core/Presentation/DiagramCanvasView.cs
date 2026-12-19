@@ -11,14 +11,15 @@ using UnityEngine.UI;
 namespace Aura.Core.Presentation;
 
 /// <summary>A clipped uGUI diagram. Dragging only updates the overlay until the original bound view accepts the gesture.</summary>
-internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHandler, IBeginDragHandler,
-    IDragHandler, IEndDragHandler, IScrollHandler
+internal sealed partial class DiagramCanvasView : Selectable, IInitializePotentialDragHandler, IBeginDragHandler,
+    IDragHandler, IEndDragHandler, IDropHandler, IScrollHandler, IPointerMoveHandler
 {
     private DiagramViewport frame=new(ViewDiagram.ViewWidth,ViewDiagram.ViewHeight);
     private float Width=>frame.Width;
     private float Height=>frame.Height;
-    private const int Batch=48;
-    private enum DragKind { None, Node, Port, Box, Pan, Overview }
+    private const int Batch=6, PortBatch=192, WireBatch=6;
+    private Socket? dragTarget;
+    private enum DragKind { None, Node, Port, Box, Pan, Overview, Field, Waypoint }
     private readonly struct Socket
     {
         internal readonly DiagramNode Node;
@@ -34,7 +35,6 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
     private RectTransform scene=null!,labelsRoot=null!;
     private TMP_FontAsset? font;
     private Color foreground;
-    private readonly List<TMP_Text> labels=new();
     private readonly List<DiagramInk> layers=new();
     private readonly Dictionary<(string Node,bool Out,string Id),Socket> sockets=new();
     private readonly Dictionary<DiagramNode,Rect> rectangles=new();
@@ -58,7 +58,6 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
     private float scale;
     private static readonly Color Selection=new(.98f,.84f,.49f);
     private static readonly Color Edge=new(.50f,.43f,.63f);
-    private static readonly Color Positive=new(.49f,.91f,.75f);
     private static readonly Color Negative=new(.97f,.46f,.50f);
 
     internal void Bind(string key,ViewDiagram diagram,bool usable,TMP_FontAsset? typeface,Color ink,Color highlight,
@@ -68,6 +67,7 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         font=typeface;foreground=ink;transition=Transition.None;
         scene=Child("DiagramSpace",transform);scene.anchorMin=scene.anchorMax=scene.pivot=new Vector2(0,1);
         Layer("Grid",DrawGrid,scene);
+        Layer("Frames",DrawFrames,scene);
         edgesRoot=Child("Connections",scene);Stretch(edgesRoot);
         nodesRoot=Child("Nodes",scene);Stretch(nodesRoot);
         portsRoot=Child("Ports",scene);Stretch(portsRoot);
@@ -84,11 +84,19 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         drag=DragKind.None;pointer=int.MinValue;startNode=null;startSocket=null;
         interactable=usable;model=diagram;
         originX=model.OriginX;originY=model.OriginY;scale=(float)model.Scale;
+        Dismiss(false);CancelDrop();
+        draggedWire=hotWire=null;draggedTemplate=null;dragTarget=null;
+        attached.Clear();
+        foreach(var edge in model.Links)
+        {
+            attached.Add((edge.From,true,edge.Output));
+            attached.Add((edge.To,false,edge.Input));
+        }
         ports.Clear();
         foreach(var node in model.Nodes)foreach(var port in node.Ports)ports.Add((node,port));
         while(edgesCapacity<model.Links.Count)
         {
-            int first=edgesCapacity;Layer("Edges",v=>DrawLinks(v,first),edgesRoot);edgesCapacity+=Batch;
+            int first=edgesCapacity;Layer("Edges",v=>DrawLinks(v,first),edgesRoot);edgesCapacity+=WireBatch;
         }
         while(nodesCapacity<model.Nodes.Count)
         {
@@ -96,7 +104,7 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         }
         while(portsCapacity<ports.Count)
         {
-            int first=portsCapacity;Layer("Pins",v=>DrawPorts(v,first),portsRoot);portsCapacity+=512;
+            int first=portsCapacity;Layer("Pins",v=>DrawPorts(v,first),portsRoot);portsCapacity+=PortBatch;
         }
         Redraw();
     }
@@ -132,37 +140,79 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
     internal void RestoreFocus()
     {if(Allowed()&&EventSystem.current!=null)EventSystem.current.SetSelectedGameObject(gameObject);}
     internal bool Focused=>EventSystem.current!=null&&ReferenceEquals(EventSystem.current.currentSelectedGameObject,gameObject);
-    protected override void OnDisable(){pointer=int.MinValue;drag=DragKind.None;base.OnDisable();}
+    protected override void OnDisable(){Dismiss(false);CancelDrop(); pointer=int.MinValue;drag=DragKind.None;base.OnDisable();}
+    // The editor preview does not load the game's input package. Delay access to
+    // package-specific types until we know this is the player.
+    private static bool KeyDown(KeyCode key,bool held=false) =>
+        Application.isEditor ? (held?Input.GetKey(key):Input.GetKeyDown(key)) : PlayerKey(key,held);
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static bool PlayerKey(KeyCode key,bool held)
+    {
+        var k=Keyboard.current;
+        if(k==null)return false;
+        var button=key switch
+        {
+            KeyCode.LeftControl=>k.ctrlKey, KeyCode.LeftShift=>k.shiftKey, KeyCode.LeftAlt=>k.altKey,
+            KeyCode.LeftCommand=>k.leftMetaKey, KeyCode.RightCommand=>k.rightMetaKey,
+            KeyCode.Space=>k.spaceKey, KeyCode.Return=>k.enterKey, KeyCode.KeypadEnter=>k.numpadEnterKey,
+            KeyCode.UpArrow=>k.upArrowKey,KeyCode.DownArrow=>k.downArrowKey,
+            KeyCode.Z=>k.zKey, KeyCode.Y=>k.yKey, KeyCode.C=>k.cKey, KeyCode.V=>k.vKey, KeyCode.S=>k.sKey,
+            KeyCode.F=>k.fKey, KeyCode.G=>k.gKey, KeyCode.D=>k.dKey,
+            KeyCode.Delete=>k.deleteKey, KeyCode.Backspace=>k.backspaceKey,
+            KeyCode.Tab=>k.tabKey, KeyCode.Escape=>k.escapeKey,_=>null
+        };
+        return button!=null && (held?button.isPressed:button.wasPressedThisFrame);
+    }
+
+    private static bool Shift=>KeyDown(KeyCode.LeftShift,true)||Application.isEditor&&Input.GetKey(KeyCode.RightShift);
+    private static bool Control=>KeyDown(KeyCode.LeftControl,true)||KeyDown(KeyCode.LeftCommand,true)||KeyDown(KeyCode.RightCommand,true)||
+        Application.isEditor&&Input.GetKey(KeyCode.RightControl);
+    private static bool Additive()=>Control||Shift;
+    private bool Emit(DiagramGesture gesture)=>Allowed()&&submit(gesture);
+    private void Copy(string id="")
+    {
+        var prefix=model.ClipboardPrefix;
+        var request=new DiagramGesture(DiagramGestureKind.Copy,id);
+        if(Emit(request)&&request.CopyText is string copy && copy.Length>0 && copy.Length<=ViewDiagram.MaxClipboardCharacters &&
+           prefix.Length!=0&&copy.StartsWith(prefix,StringComparison.Ordinal))GUIUtility.systemCopyBuffer=copy;
+    }
     private void Update()
     {
         if(!Allowed())
-        {if(drag!=DragKind.None)CancelDrag();return;}
-        if(!Focused)return;
-        var keyboard=Keyboard.current;if(keyboard==null)return;
-        if(keyboard.escapeKey.wasPressedThisFrame)return; // Only the owning window consumes Back.
-        if(drag!=DragKind.None)return;
-        bool ctrl=keyboard.ctrlKey.isPressed||keyboard.leftMetaKey.isPressed||keyboard.rightMetaKey.isPressed;
-        var at=World(lastPoint);
-        if(ctrl&&keyboard.cKey.wasPressedThisFrame)
         {
-            var request=new DiagramGesture(DiagramGestureKind.Copy);
-            if(Emit(request)&&request.CopyText is string copy&&copy.Length>0&&copy.Length<=ViewDiagram.MaxClipboardCharacters&&
-                model.ClipboardPrefix.Length!=0&&copy.StartsWith(model.ClipboardPrefix,StringComparison.Ordinal))
-                GUIUtility.systemCopyBuffer=copy;
+            if(drag!=DragKind.None)CancelDrag();
+            CancelDrop();
+            if(popup!=null)Dismiss(false);
+            return;
         }
-        else if(ctrl&&keyboard.vKey.wasPressedThisFrame)
+        if(popup!=null){MenuKeys();return;}
+        if(palettePointer!=null)
         {
-            var data=GUIUtility.systemCopyBuffer??"";
-            bool valid=model.ClipboardPrefix.Length!=0&&data.Length<=ViewDiagram.MaxClipboardCharacters&&data.StartsWith(model.ClipboardPrefix,StringComparison.Ordinal);
-            Emit(new DiagramGesture(DiagramGestureKind.Paste,x:at.x,y:at.y,text:valid?data:null));
+            if(KeyDown(KeyCode.Escape)){consumedBack=Time.frameCount;CancelDrop();}
+            return;
         }
-        else if(ctrl&&keyboard.zKey.wasPressedThisFrame)Emit(new DiagramGesture(keyboard.shiftKey.isPressed?DiagramGestureKind.Redo:DiagramGestureKind.Undo));
-        else if(ctrl&&keyboard.yKey.wasPressedThisFrame)Emit(new DiagramGesture(DiagramGestureKind.Redo));
-        else if(!ctrl&&(keyboard.deleteKey.wasPressedThisFrame||keyboard.backspaceKey.wasPressedThisFrame))Emit(new DiagramGesture(DiagramGestureKind.Delete));
-        else if(!ctrl&&keyboard.fKey.wasPressedThisFrame)Emit(new DiagramGesture(DiagramGestureKind.Fit));
+        if(!Focused||drag!=DragKind.None||KeyDown(KeyCode.Escape))return;
+        if(Control)
+        {
+            if(KeyDown(KeyCode.C))Copy();
+            else if(KeyDown(KeyCode.V))
+            {
+                var at=World(lastPoint);
+                var data=GUIUtility.systemCopyBuffer??"";
+                bool valid=model.ClipboardPrefix.Length!=0&&data.Length<=ViewDiagram.MaxClipboardCharacters&&data.StartsWith(model.ClipboardPrefix,StringComparison.Ordinal);
+                Emit(new DiagramGesture(DiagramGestureKind.Paste,x:at.x,y:at.y,text:valid?data:null));
+            }
+            else if(KeyDown(KeyCode.Z))Emit(new DiagramGesture(Shift?DiagramGestureKind.Redo:DiagramGestureKind.Undo));
+            else if(KeyDown(KeyCode.Y))Emit(new DiagramGesture(DiagramGestureKind.Redo));
+            else if(KeyDown(KeyCode.D))Emit(new DiagramGesture(DiagramGestureKind.Duplicate));
+            else if(KeyDown(KeyCode.G))Emit(new DiagramGesture(Shift?DiagramGestureKind.Ungroup:DiagramGestureKind.Group));
+            else if(KeyDown(KeyCode.S))Emit(new DiagramGesture(DiagramGestureKind.Save));
+        }
+        else if(KeyDown(KeyCode.Delete)||KeyDown(KeyCode.Backspace))Emit(new DiagramGesture(DiagramGestureKind.Delete));
+        else if(KeyDown(KeyCode.F))Emit(new DiagramGesture(Shift?DiagramGestureKind.Focus:DiagramGestureKind.Fit));
+        else if(KeyDown(KeyCode.Tab))Emit(new DiagramGesture(DiagramGestureKind.ToggleSides));
     }
-    private bool Emit(DiagramGesture gesture)=>Allowed()&&submit(gesture);
-    private static bool Additive()=>Keyboard.current is Keyboard k&&(k.ctrlKey.isPressed||k.shiftKey.isPressed);
     private bool Point(PointerEventData ev,out Vector2 at)
     {
         var rect=(RectTransform)transform;at=default;
@@ -176,10 +226,16 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
     public override void OnPointerDown(PointerEventData ev)
     {
         if(!Allowed()||pointer!=int.MinValue||!Point(ev,out var at)||!Inside(at))return;
+        if(popup!=null)
+        {
+            if(MenuPointer(ev,at)){ev.Use();return;}
+            Dismiss(true);
+            ev.Use();return;
+        }
         base.OnPointerDown(ev);RestoreFocus();
         if(!Focused)return;
         pointer=ev.pointerId;lastPoint=down=position=at;moved=false;additive=Additive();startNode=null;startSocket=null;
-        bool pan=ev.button==PointerEventData.InputButton.Middle||ev.button==PointerEventData.InputButton.Right||Keyboard.current?.altKey.isPressed==true||Keyboard.current?.spaceKey.isPressed==true;
+        bool pan=ev.button==PointerEventData.InputButton.Middle||ev.button==PointerEventData.InputButton.Right||KeyDown(KeyCode.LeftAlt,true)||KeyDown(KeyCode.Space,true);
         if(pan)drag=DragKind.Pan;
         else if(overviewScale>0 && overview.Contains(at))
         {
@@ -188,12 +244,33 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         }
         else
         {
-            startSocket=HitSocket(at);startNode=startSocket?.Node??HitNode(at);
+            startSocket=Full?HitSocket(at):null;startNode=startSocket?.Node??HitNode(at);
+            if(startSocket==null&&!additive&&startNode!=null&&Full)
+            {
+                foreach(var field in fields)
+                {
+                    if(field.Node!=startNode||!field.Rect.Contains(at))continue;
+                    if(field.Data.Kind is "invalid" or "linked")break;
+                    drag=DragKind.Field;ev.Use();return;
+                }
+            }
+            if(startNode==null)
+            {
+                var wire=HitWire(at,out int index,out bool onPoint);
+                if(onPoint){draggedWire=wire;draggedPoint=index;drag=DragKind.Waypoint;ev.Use();return;}
+            }
             drag=startSocket.HasValue?DragKind.Port:startNode!=null?DragKind.Node:DragKind.Box;
         }
         ev.Use();
     }
-    public void OnInitializePotentialDrag(PointerEventData data){if(data.pointerId==pointer)data.useDragThreshold=false;}
+    public void OnInitializePotentialDrag(PointerEventData data)
+    {
+        if(data.pointerId==pointer){data.useDragThreshold=false;return;}
+        if(palettePointer==null&&Allowed()&&popup==null&&drag==DragKind.None&&ReadTemplate(data) is {} type)
+        {
+            palettePointer=data;paletteSource=data.pointerDrag;originalTemplate=type;
+        }
+    }
     public void OnBeginDrag(PointerEventData data){if(data.pointerId==pointer)data.Use();}
     public void OnDrag(PointerEventData data)
     {
@@ -206,10 +283,11 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         {
             if(drag==DragKind.Port||drag==DragKind.Box)
             {
-                if(started && drag==DragKind.Port)
+                if(drag==DragKind.Port)
                 {
+                    dragTarget=HitSocket(position);
                     overviewLayer.SetVerticesDirty();
-                    foreach(var layer in layers)if(layer.transform.parent==portsRoot)layer.SetVerticesDirty();
+                    foreach(var layer in layers)if(layer.transform.parent==edgesRoot||started&&layer.transform.parent==portsRoot)layer.SetVerticesDirty();
                 }
                 gestureLayer.SetVerticesDirty();
             }
@@ -217,10 +295,21 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         }
         data.Use();
     }
-    public void OnEndDrag(PointerEventData data){Finish(data);}
-    public override void OnPointerUp(PointerEventData data){base.OnPointerUp(data);Finish(data);}
+    public void OnEndDrag(PointerEventData data)
+    {
+        if(palettePointer==data)CancelDrop();
+        Finish(data);
+    }
+    public override void OnPointerUp(PointerEventData data)
+    {
+        base.OnPointerUp(data);
+        if(!ReleaseMenu(data))Finish(data);
+    }
     internal bool CancelActiveGesture()
     {
+        if(Time.frameCount==consumedBack)return true;
+        if(palettePointer!=null){CancelDrop();return true;}
+        if(popup!=null){Dismiss(true);return true;}
         if(drag==DragKind.None||!Allowed())return false;
         CancelDrag();
         return true;
@@ -240,8 +329,22 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
             finish=World(lastPoint);
         }
         Socket? other=mode==DragKind.Port&&Inside(raw)?HitSocket(end):null;
+        var wasShift=Shift;var wire=draggedWire;var point=draggedPoint;
         CancelDrag();data.Use();
         if(!accepted)return;
+        if(mode==DragKind.Waypoint)
+        {
+            draggedWire=null;
+            if(moved&&Inside(raw)&&wire!=null)Emit(WireRequest(wire,DiagramGestureKind.MoveWaypoint,end,point));
+            return;
+        }
+        if(mode==DragKind.Field)
+        {
+            if(!moved)foreach(var field in fields)
+                if(field.Node==original&&field.Rect.Contains(end)){EditField(field.Node,field.Data,field.Rect,end);break;}
+            return;
+        }
+        if(mode==DragKind.Pan&&!moved&&data.button==PointerEventData.InputButton.Right&&Inside(raw)){ContextAt(end);return;}
         if(mode==DragKind.Overview)
         {
             Emit(new DiagramGesture(DiagramGestureKind.Pan,x:start.x,y:start.y,endX:finish.x,endY:finish.y));
@@ -249,7 +352,12 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         }
         if(mode==DragKind.Port)
         {
-            if(!port.HasValue||!other.HasValue)return;
+            if(!port.HasValue)return;
+            if(!other.HasValue)
+            {
+                if(moved&&Inside(raw)&&HitNode(end)==null)CreationMenu(end,port,null);
+                return;
+            }
             if(!moved&&ReferenceEquals(port.Value.Port,other.Value.Port))
             {
                 Emit(new DiagramGesture(port.Value.Port.Output?DiagramGestureKind.ChooseOutput:DiagramGestureKind.ChooseInput,
@@ -260,15 +368,40 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
             var output=port.Value.Port.Output?port.Value:other.Value;var input=port.Value.Port.Output?other.Value:port.Value;
             Emit(new DiagramGesture(DiagramGestureKind.Connect,output.Node.Id,output.Port.Id,input.Node.Id,input.Port.Id));return;
         }
+        if(!moved&&data.button==PointerEventData.InputButton.Left&&!additive)
+        {
+            if(original==null)
+            {
+                foreach(var section in model.Frames)
+                {
+                    var rect=FrameBounds(section);
+                    if(rect.Contains(end)&&end.y-rect.y<=56*scale&&(end.x>rect.xMax-130*scale||data.clickCount>=2))
+                    {Emit(new DiagramGesture(DiagramGestureKind.Fold,section.Id));return;}
+                }
+                var hit=HitWire(end,out int ix,out _);
+                if(hit!=null)
+                {
+                    if(data.clickCount>=2)Emit(WireRequest(hit,DiagramGestureKind.AddWaypoint,end,ix));
+                    else Highlight(hit);
+                    return;
+                }
+            }
+            else if(data.clickCount>=2||original.Folded&&end.y-rectangles[original].y<37*scale&&rectangles[original].xMax-end.x<35*scale)
+            {
+                Emit(new DiagramGesture(!Full?DiagramGestureKind.Focus:DiagramGestureKind.OpenNode,original.Id));return;
+            }
+        }
         var kind=mode switch{DragKind.Pan=>DiagramGestureKind.Pan,DragKind.Node when moved=>DiagramGestureKind.Move,
             DragKind.Box when moved=>DiagramGestureKind.Box,_=>DiagramGestureKind.Select};
         if(kind==DiagramGestureKind.Pan&&!moved)return;
+        if(kind==DiagramGestureKind.Select&&wasShift)kind=DiagramGestureKind.AddSelection;
         Emit(new DiagramGesture(kind,original?.Id??"",x:start.x,y:start.y,endX:finish.x,endY:finish.y,additive:additive));
     }
     public void OnScroll(PointerEventData data)
     {
         if(!Allowed()||drag!=DragKind.None||!Point(data,out var p)||!Inside(p)||Math.Abs(data.scrollDelta.y)<.001f)return;
-        var input=UnityViewHost.SelectedObject?.GetComponentInParent<TMP_InputField>();
+        if(popup!=null){ScrollMenu(data.scrollDelta.y);data.Use();return;}
+        var input=EventSystem.current?.currentSelectedGameObject?.GetComponentInParent<TMP_InputField>();
         if(input!=null&&input.isFocused)return;
         RestoreFocus();if(!Focused)return;
         lastPoint=p;var at=World(overviewScale>0&&overview.Contains(p)?OverviewPoint(p):p);
@@ -298,37 +431,16 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
             if(viewport.Overlaps(rect))visibleNodes.Add(node);
         }
         if(drag!=DragKind.Overview)LayoutOverview();
-        foreach(var node in model.Nodes)
+        fields.Clear();
+        if(scale>=.55f)foreach(var group in model.Frames)
         {
-            var rect=rectangles[node];
-            bool visible=viewport.Overlaps(rect);
-            float header=HeaderHeight(rect);
-            float actualScale=scale*frame.Scale;
-            float detail=string.IsNullOrEmpty(node.Detail)?0:Math.Min(21*scale,rect.height*.23f);
-            if(visible)
-            {
-                float margin=11*scale;
-                Label(node,node.Title,new Rect(rect.x+margin,rect.y,rect.width-2*margin,header),Math.Min(18*scale,header*.78f),true,false);
-                if(detail>0&&actualScale>=.52f)
-                    Label(node,node.Detail,new Rect(rect.x+margin,rect.y+header+2*scale,rect.width-2*margin,detail),
-                        Math.Min(14*scale,detail*.82f),false,false);
-            }
-            int outputCount=node.Ports.Count(p=>p.Output),inputs=0,outputs=0;
-            foreach(var port in node.Ports)
-            {
-                int index=port.Output?outputs++:inputs++;
-                float gap=(rect.height-header-detail)/Math.Max(1,port.Output?outputCount:node.Ports.Count-outputCount);
-                float y=rect.y+header+detail+(index+.5f)*gap;
-                sockets.Add((node.Id,port.Output,port.Id),new Socket(node,port,new Vector2(port.Output?rect.xMax:rect.x,y)));
-                if(visible&&actualScale>=.63f)
-                {
-                    float inset=10*scale;
-                    Label(node,port.Label,new Rect(port.Output?rect.center.x:rect.x+inset,y-gap/2,rect.width/2-inset,gap),
-                        Math.Min(14*scale,gap*.77f),false,port.Output);
-                }
-            }
+            var r=FrameBounds(group);
+            Label(null,group.Title,new Rect(r.x+45*scale,r.y,r.width-180*scale,51*scale),20*scale,true,false,Selection);
+            Label(null,"折叠组合",new Rect(r.xMax-126*scale,r.y,112*scale,51*scale),16*scale,false,true,Selection);
         }
-        for(int i=labelCount;i<labels.Count;i++)labels[i].gameObject.SetActive(false);
+        foreach(var node in model.Nodes)LayoutNode(node,rectangles[node],viewport.Overlaps(rectangles[node]));
+        LayoutLegend();
+        for(int i=labelCount;i<captions.Count;i++)captions[i].gameObject.SetActive(false);
         foreach(var layer in layers)layer.SetVerticesDirty();
     }
     private bool Covered(DiagramNode owner,Rect area)
@@ -340,24 +452,6 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
             if(rectangles[front].Overlaps(area))return true;
         }
         return false;
-    }
-    private void Label(DiagramNode owner,string value,Rect where,float size,bool bold,bool alignRight)
-    {
-        if(string.IsNullOrEmpty(value)||size<6||where.width<10||where.height<6||!viewport.Overlaps(where)||Covered(owner,where))return;
-        TMP_Text text;
-        if(labelCount==labels.Count)
-        {
-            var node=Child("DiagramLabel",labelsRoot);text=node.gameObject.AddComponent<TextMeshProUGUI>();labels.Add(text);
-            text.raycastTarget=false;text.richText=false;text.textWrappingMode=TextWrappingModes.NoWrap;text.overflowMode=TextOverflowModes.Ellipsis;
-            if(font!=null)text.font=font;
-        }
-        else text=labels[labelCount];
-        labelCount++;text.gameObject.SetActive(true);var rect=text.rectTransform;
-        rect.anchorMin=rect.anchorMax=rect.pivot=new Vector2(0,1);rect.anchoredPosition=new Vector2(where.x,-where.y);rect.sizeDelta=where.size;
-        text.text=value;text.fontSize=size;
-        text.color=bold?(owner.Selected?Selection:new Color(.96f,.90f,.78f)):foreground;
-        text.fontStyle=bold?FontStyles.Bold:FontStyles.Normal;
-        text.alignment=alignRight?TextAlignmentOptions.MidlineRight:TextAlignmentOptions.MidlineLeft;
     }
     private static void Quad(VertexHelper mesh,Vector2 a,Vector2 b,Vector2 c,Vector2 d,Color color)
     {
@@ -385,7 +479,7 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         float Offset(double n)=>(float)((n%step+step)%step);
         float x0=Offset(-originX*scale+frame.Left+shift.x),y0=Offset(-originY*scale+frame.Top+shift.y);
         float dot=Math.Clamp(1.5f/frame.Scale,1.2f,3f);
-        var c=new Color(.5f,.44f,.72f,.34f);
+        var c=new Color(.5f,.44f,.72f,.24f);
         for(float x=x0;x<Width;x+=(float)step)
             for(float y=y0;y<Height;y+=(float)step)
                 Fill(mesh,new Rect(x-dot/2,y-dot/2,dot,dot),c);
@@ -407,7 +501,7 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         overviewScale=0;
         if(!interactable||model.Nodes.Count==0||Width*frame.Scale<320||Height*frame.Scale<172)return;
         float unit=Math.Clamp(1/frame.Scale,.85f,1.45f);
-        var size=new Vector2(136,88)*unit;
+        var size=new Vector2(176,118)*unit;
         var low=Vector2.zero;
         var high=new Vector2(Width,Height);
         foreach(var r in rectangles.Values)
@@ -434,6 +528,35 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         overviewScale=Math.Min((size.x-12*unit)/overviewBounds.width,(size.y-12*unit)/overviewBounds.height);
         overviewOffset=overview.center-overviewBounds.center*overviewScale;
     }
+    private Rect legend;
+    private void LayoutLegend()
+    {
+        legend=default;
+        if(model.Legend.Count==0||model.Legend.Count>12||!Full||drag!=DragKind.None)return;
+        float w=18;
+        foreach(var port in model.Legend)w+=42+port.Label.Length*16;
+        var area=new Rect(10,Height-48,w,38);
+        if(area.width>Width*.75f||overviewScale>0&&area.Overlaps(overview))return;
+        foreach(var n in visibleNodes)if(area.Overlaps(rectangles[n]))return;
+        legend=area;
+        float x=area.x+12;
+        foreach(var port in model.Legend)
+        {
+            Label(null,port.Label,new Rect(x+18,area.y,port.Label.Length*16+6,area.height),15,false,false,Muted);
+            x+=42+port.Label.Length*16;
+        }
+    }
+    private void DrawLegend(VertexHelper mesh)
+    {
+        if(legend.width==0)return;
+        Fill(mesh,legend,new Color(.051f,.044f,.15f,.92f));
+        float x=legend.x+12;
+        foreach(var port in model.Legend)
+        {
+            PortShape(mesh,new Vector2(x,legend.center.y),port.SignalType,.95f,PortColor(port),true);
+            x+=42+port.Label.Length*16;
+        }
+    }
     private void DrawOverview(VertexHelper mesh)
     {
         if(overviewScale<=0||drag==DragKind.Port||drag==DragKind.Node)return;
@@ -452,7 +575,7 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         {
             var rect=rectangles[node];
             var size=Vector2.Max(Vector2.one*edge*1.8f,rect.size*overviewScale);
-            Fill(mesh,new Rect(Map(rect.center)-size*.5f,size),node.Selected?Selection:Edge);
+            Fill(mesh,new Rect(Map(rect.center)-size*.5f,size),node.Selected?Selection:DiagramGlyph.Tint(node.Style));
         }
         var min=Vector2.Max(overview.min+Vector2.one*edge*2,Map(Vector2.zero));
         var max=Vector2.Min(overview.max-Vector2.one*edge*2,Map(new Vector2(Width,Height)));
@@ -460,71 +583,22 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         Fill(mesh,view,new Color(.67f,.83f,.99f,.09f));
         Stroke(mesh,view,edge,new Color(.75f,.88f,.99f,.94f));
     }
-    private float HeaderHeight(Rect area)=>Math.Min(area.height*.35f,32*scale);
-    private void Link(VertexHelper mesh,Vector2 a,Vector2 b,Color color)
-    {
-        float bend=Mathf.Clamp(Mathf.Abs(b.x-a.x)*.5f,24,180);
-        var c1=a+new Vector2(bend,0);var c2=b-new Vector2(bend,0);var prev=a;
-        for(int i=1;i<=14;i++)
-        {
-            float t=i/14f,u=1-t;var point=u*u*u*a+3*u*u*t*c1+3*u*t*t*c2+t*t*t*b;
-            Line(mesh,prev,point,Math.Clamp(2.5f/frame.Scale,2,4),color);prev=point;
-        }
-    }
-    private void DrawLinks(VertexHelper mesh,int first)
-    {
-        for(int i=first;i<Math.Min(model.Links.Count,first+Batch);i++)
-        {
-            var link=model.Links[i];if(!sockets.TryGetValue((link.From,true,link.Output),out var from)||!sockets.TryGetValue((link.To,false,link.Input),out var to))continue;
-            var a=from.Position;var b=to.Position;
-            if(Math.Max(a.x,b.x)+180<0||Math.Min(a.x,b.x)-180>Width||Math.Max(a.y,b.y)<0||Math.Min(a.y,b.y)>Height)continue;
-            Link(mesh,a,b,PortColor(from.Port));
-        }
-    }
-    private void DrawNodes(VertexHelper mesh,int first)
-    {
-        for(int i=first;i<Math.Min(model.Nodes.Count,first+Batch);i++)
-        {
-            var node=model.Nodes[i];if(!rectangles.TryGetValue(node,out var rect)||!viewport.Overlaps(rect))continue;
-            float edge=Math.Clamp(1.45f/frame.Scale,1,3);
-            if (rect.width<edge*3 || rect.height<edge*3){Fill(mesh,rect,node.Selected?Selection:Edge);continue;}
-            Fill(mesh,new Rect(rect.x+3,rect.y+5,rect.width,rect.height),new Color(.022f,.014f,.073f,.55f));
-            Fill(mesh,rect,new Color(.106f,.087f,.207f,.99f));
-            var bar=new Rect(rect.x,rect.y,rect.width,HeaderHeight(rect));
-            Fill(mesh,bar,node.Selected?new Color(.30f,.22f,.21f):new Color(.211f,.162f,.328f));
-            var rim=node.Selected?Selection:Edge;
-            Fill(mesh,new Rect(bar.x,bar.yMax-edge*.5f,bar.width,edge*.5f),rim);
-            Stroke(mesh,rect,node.Selected?edge*1.6f:edge,rim);
-            float corner=Math.Min(7*scale,edge*6);
-            for(int side=0;side<2;side++)
-            {
-                float x=side==0?rect.xMin:rect.xMax-corner;
-                Fill(mesh,new Rect(x,rect.yMin,corner,edge*1.8f),node.Selected?Selection:new Color(.72f,.63f,.55f));
-                Fill(mesh,new Rect(x,rect.yMax-edge*1.8f,corner,edge*1.8f),node.Selected?Selection:new Color(.72f,.63f,.55f));
-            }
-        }
-    }
-    private void DrawPorts(VertexHelper mesh,int first)
-    {
-        for(int i=first;i<Math.Min(ports.Count,first+512);i++)
-        {
-            var (node,port)=ports[i];
-            if(!sockets.TryGetValue((node.Id,port.Output,port.Id),out var socket))continue;
-            float r=Mathf.Clamp(5*scale,4,9);var where=socket.Position;
-            if(!viewport.Contains(where)||Covered(node,new Rect(where,Vector2.one)))continue;
-            Color tone=PortColor(port);
-            if(drag==DragKind.Port&&startSocket is Socket start && !ReferenceEquals(start.Port,port))
-            {
-                if (start.Port.Accepts(port) && node!=start.Node)r*=1.3f;
-                else tone=Color.Lerp(tone,new Color(.16f,.12f,.27f),.65f);
-            }
-            float outer=r+2;
-            Quad(mesh,where+Vector2.left*outer,where+Vector2.up*outer,where+Vector2.right*outer,where+Vector2.down*outer,new Color(.05f,.04f,.12f));
-            Quad(mesh,where+Vector2.left*r,where+Vector2.up*r,where+Vector2.right*r,where+Vector2.down*r,tone);
-        }
-    }
     private void DrawGesture(VertexHelper mesh)
     {
+        if(draggedTemplate!=null)
+        {
+            var color=canPlace?Selection:Negative;
+            var rect=new Rect(lastPoint.x-29,lastPoint.y-22,58,44);
+            Octagon(mesh,rect,5,color);
+            Octagon(mesh,Pad(rect,-2),4,Night);
+            DiagramGlyph.Draw(mesh,canPlace?draggedTemplate.Icon:"Warn",lastPoint.x,lastPoint.y,24,color);
+        }
+        if(popup!=null&&pendingPort is Vector2 pin)
+        {
+            bool before=pin.x>menuRect.center.x;
+            var edge=new Vector2(before?menuRect.xMax:menuRect.xMin,menuRect.y+78);
+            Link(mesh,before?edge:pin,before?pin:edge,Cyan,2,true);
+        }
         if(drag==DragKind.Box&&moved)
         {
             var min=Vector2.Min(down,position);var area=new Rect(min,Vector2.Max(down,position)-min);
@@ -532,9 +606,9 @@ internal sealed class DiagramCanvasView : Selectable, IInitializePotentialDragHa
         }
         if(drag==DragKind.Port&&startSocket is Socket from)
         {
-            var target=HitSocket(position);
+            var target=dragTarget;
             bool good=target.HasValue && from.Node!=target.Value.Node && from.Port.Accepts(target.Value.Port);
-            Color wire=good?Positive:target.HasValue?Negative:PortColor(from.Port);
+            Color wire=good?PortColor(from.Port):target.HasValue?Negative:PortColor(from.Port);
             var end=good?target!.Value.Position:position;
             if(from.Port.Output)Link(mesh,from.Position,end,wire);
             else Link(mesh,end,from.Position,wire);

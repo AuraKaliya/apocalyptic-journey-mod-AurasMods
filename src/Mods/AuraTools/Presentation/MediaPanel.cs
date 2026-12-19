@@ -18,6 +18,9 @@ namespace AuraTools.Presentation
         private readonly Dictionary<string,Action<string?>> actions=new Dictionary<string,Action<string?>>(StringComparer.Ordinal);
         private readonly Dictionary<string,(SettingSnapshot Field,string? Value)> preferences=new(StringComparer.Ordinal);
         private readonly List<ViewRegistration> registrations=new List<ViewRegistration>();
+        private ViewRegistration? overlay,settingsPanel;
+        private IDisposable? dressing;
+        private string showDrawer="";
         private ViewRegistration? panel;private ScopeRef? open;private IDisposable? watch,readOnly,playback,recent;
         private IReadOnlyList<PresentationReceipt> roomShows=Array.Empty<PresentationReceipt>();
         private OwnerRef? viewer;private PresentationSlot? slot;private string subject="*",returnRole="",subjectQuery="",message="",active="";
@@ -25,12 +28,17 @@ namespace AuraTools.Presentation
         private (ScopeRef Scope,PresentationSlot? Slot)? fromSetting;
         internal MediaPanel(ICoreSession session)
         {
+            pictures=session.GetService<Aura.Core.Api.Workshop.IWorkshopApi>() is {IsSuccess:true} works?works.Value as IPersonalPictures:null;
+            var catalog=session.GetService<IContentApi>();if(catalog.IsSuccess)visualCatalog=catalog.Value;
             media=session.GetService<IPresentationApi>().Value;views=session.GetService<IViewApi>().Value;choices=session.GetService<IChoiceApi>().Value;
             resources=session.GetService<IResourceApi>().Value;settings=session.GetService<ISettingsApi>().Value;
             ops=session.GetService<IOperationApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System).Value;
         }
         internal Result<Unit> Register()
         {
+            var preset=settings.RegisterSetting(new SettingSpec("Tools.VisualPreset","个人材质预设",SettingValueKind.Text,"\"\""));
+            if(!preset.IsSuccess)return Result<Unit>.Failure(preset.Error);
+            presetField=preset.Value;
             var offerings=new[]{
                 new PresentationDefinition("FrameCopper","原生铜卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/铜卡")),
                 new PresentationDefinition("FrameGold","原生金卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/金卡")),
@@ -42,8 +50,26 @@ namespace AuraTools.Presentation
                 new PresentationDefinition("HouseScore","小屋音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("HouseBGM",0))};
             foreach(var offering in offerings){var add=media.RegisterPresentation(offering);if(!add.IsSuccess)return Result<Unit>.Failure(add.Error);}
             var window=views.RegisterView(new ViewDefinition("MediaSettings","1",ScopeKind.Runtime,
-                new MountSpec(ViewSurface.SettingsDetail,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),Render,Click);
-            if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);panel=window.Value;registrations.Add(panel);
+                new MountSpec(ViewSurface.SettingsDetail,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),ctx=>panel==settingsPanel?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click);
+            if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);settingsPanel=panel=window.Value;registrations.Add(panel);
+            var layer=views.RegisterView(new ViewDefinition("DressingRoom","1",ScopeKind.Runtime,
+                new MountSpec(ViewSurface.Overlay,GuiControls.DetailBounds),GuiControls.SettingsTheme,GuiWindowKind.Modal,"Close"),
+                ctx=>panel==overlay?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click);
+            if(!layer.IsSuccess)return Result<Unit>.Failure(layer.Error);
+            overlay=layer.Value;registrations.Add(overlay);
+            var drawer=settings.RegisterSetting(new SettingSpec("Tools.DressingRoom","备战显示换装入口",SettingValueKind.Boolean,"true"));
+            if(!drawer.IsSuccess)return Result<Unit>.Failure(drawer.Error);
+            showDrawer=drawer.Value;
+            if(media is IVisualPreferences wardrobe)
+            {
+                var attached=wardrobe.RegisterDressingRoom(()=>!choices.HasPendingInput&&scopes.HasLocalPlayer&&
+                    settings.GetEffectiveSetting(showDrawer,runtime) is {IsSuccess:true,Value.EffectiveJson:"true"},role=>{
+                    if(open.HasValue)return;
+                    panel=overlay;Open(PresentationSlot.RoleSkin);Target(role);views.Refresh(panel);
+                });
+                if(!attached.IsSuccess)return Result<Unit>.Failure(attached.Error);
+                dressing=attached.Value;
+            }
             var gui=((IGuiSource)views).Gui;
             foreach(var item in new (string Id,string Title,PresentationSlot? Slot)[]{
                 ("Media","全部音画资源",null),
@@ -56,7 +82,7 @@ namespace AuraTools.Presentation
                 ("Media.CardScene","卡牌 CG",PresentationSlot.CardScene)})
             {
                 var entry=gui.Register(new GuiEntry(item.Id,item.Title,GuiArea.Settings,_=>{Clear();views.Refresh(panel);},inlineDetail:true,settingsView:"MediaSettings"),
-                    _=>Open(item.Slot));
+                    _=>{panel=settingsPanel;return Open(item.Slot);});
                 if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
             }
             var observing=scopes.Observe(c=>{
@@ -154,6 +180,7 @@ namespace AuraTools.Presentation
 
         private void Select(PresentationSlot? next)
         {
+            ReleaseVisuals();
             ResetPending();
             skinEditor=false;
             slot=next==PresentationSlot.RouteStory?null:next;
@@ -165,6 +192,7 @@ namespace AuraTools.Presentation
             ResetPending();
             subject=id;
             skinEditor=slot==PresentationSlot.RoleSkin;
+            if(skinEditor)ResetSkinView();
         }
 
         private ViewComponent Button(string key,string title,Action act,bool enabled=true,bool primary=false)
@@ -208,6 +236,8 @@ namespace AuraTools.Presentation
             if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
             actions.Clear();preferences.Clear(); language=ctx.Language;
             var scope=open.Value;
+            if(slot is PresentationSlot.CardFrame or PresentationSlot.CardArtwork or PresentationSlot.CardMaterial)return CardWindow(scope);
+            if(slot==PresentationSlot.RoleSkin&&skinEditor&&subject!="*")return SkinWindow(scope);
             var header=new List<ViewComponent>();
             var footer=new List<ViewComponent>();
             var layout=GuiDetailLayout.Resources;
@@ -442,6 +472,6 @@ namespace AuraTools.Presentation
             }
             run(action.Value);return views.Refresh(panel!);
         }
-        public void Dispose(){Clear();watch?.Dispose();foreach(var r in registrations.AsEnumerable().Reverse())views.Unregister(r);registrations.Clear();}
+        public void Dispose(){dressing?.Dispose();Clear();watch?.Dispose();foreach(var r in registrations.AsEnumerable().Reverse())views.Unregister(r);registrations.Clear();}
     }
 }

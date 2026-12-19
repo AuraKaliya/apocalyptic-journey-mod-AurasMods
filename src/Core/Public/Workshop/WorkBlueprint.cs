@@ -62,6 +62,22 @@ public sealed class WorkBlueprintGroup
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public bool Collapsed { get; set; }
+    public List<WorkGroupParameter> Exposed { get; set; } = new();
+}
+
+/// <summary>References a member's real input or editable field. Its value is always stored on that node.</summary>
+public sealed class WorkGroupParameter
+{
+    public string NodeId { get; set; } = "";
+    /// <summary>Non-execution input ID, "a" on a literal, "status" on a state node or "variable" on a capture or picker.</summary>
+    public string PortId { get; set; } = "";
+}
+
+/// <summary>Ordered manual bend in canvas coordinates. A bend is never a node or a junction.</summary>
+public sealed class WorkWaypoint
+{
+    public double X { get; set; }
+    public double Y { get; set; }
 }
 
 public sealed class WorkBlueprint

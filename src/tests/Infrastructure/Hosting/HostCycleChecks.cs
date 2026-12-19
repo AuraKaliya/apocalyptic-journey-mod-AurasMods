@@ -173,9 +173,11 @@ namespace Aura.Hosting.Tests
         {
             host.EditManifest("Terrias", json =>
             {
-                json["apiVersion"]="0.1.156";
-                json["coreVersion"]="0.1.156";
-                json["requiredApi"]!["minInclusive"]="0.1.156";
+                // A permissive version range must not bridge the incompatible diagram constructors.
+                const string beforeDiagramChange="0.1.173";
+                json["apiVersion"]=beforeDiagramChange;
+                json["coreVersion"]=beforeDiagramChange;
+                json["requiredApi"]!["minInclusive"]=beforeDiagramChange;
             });
             host.NormalRound("Terrias","AuraTools");
             host.Choice()();

@@ -16,7 +16,7 @@ internal sealed partial class WorkshopPanel
     private Result<Unit> RecoverLibrary(string reason)
     {
         editing=null;recoveredView=null;draft=null;dirty=false;
-        pendingSwitch="";page=Page.Library;
+        pendingSwitch=popup="";page=Page.Library;
         ResetGraphEditor();ResetArtEditor();ResetCandidate();
         return Message(reason);
     }
@@ -33,18 +33,25 @@ internal sealed partial class WorkshopPanel
         fields["graph.selected"] = selectedNode; fields["graph.filter"] = filter;
         fields["graph.palettePage"] = Val(palettePage); fields["graph.nodePage"] = Val(nodePage);
         fields["version"] = version; fields["studio.artMode"]=browseArt?"gallery":"draw";
-        fields["preview.target"] = previewTarget; fields["preview.random"] = knownTargets; fields["preview.trigger"] = previewTrigger.ToString();
+        fields["preview.trigger"] = previewTrigger.ToString();
         fields["art.zoom"]=Val(artViewport.Zoom);fields["art.panX"]=Val(artViewport.PanX);fields["art.panY"]=Val(artViewport.PanY);
         fields["art.grid"]=artViewport.ShowGrid?"1":"0";
         fields["art.frame"] = Val(frame); fields["art.width"] = Val(width); fields["art.height"] = Val(height);
         fields["art.brush"] = brush.ToString("X8",CultureInfo.InvariantCulture); fields["art.tool"] = tool.ToString();
         fields["art.offsetX"] = Val(offsetX); fields["art.offsetY"] = Val(offsetY);
         fields["art.scale"] = Val(scale); fields["art.opacity"] = Val(opacity);
-        return new WorkEditorView { Page = editorTab.ToString(), Selected = diagramSelection.OrderBy(k => k,StringComparer.Ordinal).ToList(), Fields = fields };
+        IEnumerable<string> selection=diagramSelection;
+        if(plays.Count>1&&plays[1].PreviousView is {} authorView)
+        {
+            fields["diagram.x"]=Val(authorView.X);fields["diagram.y"]=Val(authorView.Y);fields["diagram.scale"]=Val(authorView.Scale);
+            fields["graph.selected"]=authorView.Node;selection=authorView.Selection;
+        }
+        return new WorkEditorView { Page = editorTab.ToString(), Selected = selection.OrderBy(k => k,StringComparer.Ordinal).ToList(), Fields = fields };
     }
 
     private Result<Unit> RestoreWorkEditor(WorkEditSession recovered)
     {
+        deletingFragment="";
         ResetArtEditor(); ResetGraphEditor(); ResetCandidate();
         importPage = 0;
         editing = recovered; draft = recovered.Draft; kind = draft.Kind; dirty = recovered.Dirty || recovered.SavedChanged;
@@ -85,9 +92,11 @@ internal sealed partial class WorkshopPanel
         offsetX = (int)Number("art.offsetX",0,-100000,100000); offsetY = (int)Number("art.offsetY",0,-100000,100000);
         scale = (int)Number("art.scale",100,1,1600); opacity = (int)Number("art.opacity",45,0,100);
         version = Field("version","1.0.0"); browseArt = Field("studio.artMode",draft.Content.Art==null?"gallery":"draw")=="gallery";
-        previewTarget = Field("preview.target"); knownTargets = Field("preview.random");
         previewTrigger = Enum.TryParse<WorkTrigger>(Field("preview.trigger"),out var t) && Enum.IsDefined(typeof(WorkTrigger),t) ? t : WorkTrigger.Use;
-        return recovered.SavedChanged ? Message("正式草稿已经被其他编辑者保存。此处保留的是原工作区，放弃当前编辑后可打开最新草稿。") : Refresh();
+        if(!recovered.SavedChanged)return Refresh();
+        InvalidateCollection();
+        popup="Conflict";
+        return Message("作品库已有新修改。当前编辑与最新保存的内容均已保留。");
     }
 
     private bool restoredDiagramPosition;
@@ -96,8 +105,8 @@ internal sealed partial class WorkshopPanel
         if (workshop is not IWorkshopEditHistoryApi api || editing == null) return Message("当前没有个人编辑工作区。");
         var result = api.MoveHistory(editing,redo,CaptureWorkView());
         if (!result.IsSuccess) return Fault(result.Error);
-        editing = result.Value; draft = editing.Draft; dirty = editing.Dirty || editing.SavedChanged;
-        fromNode = chosenOutput = ""; status = ""; ResetCandidate();
+        ResetTrial(false); editing = result.Value; draft = editing.Draft; dirty = editing.Dirty || editing.SavedChanged;
+        InvalidateCheck(); deletingFragment=""; fromNode = chosenOutput = ""; status = ""; ResetCandidate();
         width = draft.Content.Art?.Width ?? width; height = draft.Content.Art?.Height ?? height;
         frame = Math.Min(frame,Math.Max(0,(draft.Content.Art?.Frames.Count ?? 1) - 1));
         var converted=EnsureBlueprint();

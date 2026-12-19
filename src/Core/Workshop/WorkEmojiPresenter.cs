@@ -23,7 +23,9 @@ namespace Aura.Core.Workshop
             internal GameObject Anchor = null!;
             internal DialogueBox Box = null!;
             internal PublishedResourceRef Release;
-            internal float Due;
+            internal float Due,Started;
+            internal UIAnimation? Playback;
+            internal int LastFrame=-1;
             internal bool Shown;
             internal GifAsset? Native;
         }
@@ -70,6 +72,8 @@ namespace Aura.Core.Workshop
                 owner.added.Add((clone,image));
                 // Preserve the host prefab's navigation, but never invoke its built-in GIF RPC for personal works.
                 foreach(var native in clone.GetComponentsInChildren<Button>(true))native.enabled=false;
+                foreach(var handler in clone.GetComponents<MonoBehaviour>())
+                    if(handler&&handler.GetType().FullName=="Michsky.MUIP.ButtonManager")handler.enabled=false;
                 var button=clone.GetComponent<Button>()??clone.gameObject.AddComponent<Button>();
                 button.onClick=new Button.ButtonClickedEvent();
                 button.onClick.AddListener(()=>{if(current==owner&&owner.allowed())owner.Send?.Invoke(id);});
@@ -153,7 +157,18 @@ namespace Aura.Core.Workshop
                 { Remove(slot.Player); continue; }
                 if(slot.Shown&&(!slot.Box.gameObject.activeInHierarchy||slot.Native==null&&!allowed()))
                 {Remove(slot.Player);continue;}
-                if (slot.Shown || now < slot.Due) continue;
+                if(slot.Shown)
+                {
+                    if(slot.Native==null&&slot.Playback&&animations.TryGetValue(slot.Release,out var playing)&&slot.Playback!.GifAsset==playing.Asset)
+                    {
+                        // Host closes the bubble after two seconds. Compute the frame from elapsed time,
+                        // including overshoot, so short frames never extend that window on a slow client.
+                        int next=FrameAt(playing.Asset.frameDelays,now-slot.Started,playing.Loop);
+                        if(next!=slot.LastFrame){slot.Playback.SetSprite(next);slot.LastFrame=next;}
+                    }
+                    continue;
+                }
+                if(now<slot.Due)continue;
                 if (slot.Native != null)
                 {
                     slot.Shown = true;
@@ -172,11 +187,29 @@ namespace Aura.Core.Workshop
                 slot.Shown = true;
                 slot.Box.gameObject.SetActive(true);
                 var animation = slot.Box.transform.Find("Emoji/Icon")?.GetComponent<UIAnimation>();
-                if (animation != null) animation.Loop = cached.Loop;
+                if (animation != null){animation.AutoPlay=false;animation.Loop=cached.Loop;}
                 slot.Box.ShowEmoji(slot.Player, cached.Asset);
+                if(animation!=null&&animation.GifAsset==cached.Asset)
+                {
+                    animation.Pause();animation.SetSprite(0);
+                    slot.Playback=animation;slot.Started=now;slot.LastFrame=0;
+                }
             }
             foreach (var asset in animations.Where(p => p.Value.Until < now&&!boxes.Values.Any(slot=>slot.Native==null&&slot.Shown&&slot.Release.Equals(p.Key))).ToArray())
             { Release(asset.Value.Asset); animations.Remove(asset.Key); }
+        }
+        internal static int FrameAt(IReadOnlyList<float> delays,float elapsed,bool loop)
+        {
+            float length=0;
+            for(int i=0;i<delays.Count;i++)length+=delays[i];
+            if(length<=0||elapsed<=0)return 0;
+            if(loop)elapsed%=length;
+            for(int i=0;i<delays.Count-1;i++)
+            {
+                elapsed-=delays[i];
+                if(elapsed<0)return i;
+            }
+            return Math.Max(0,delays.Count-1);
         }
         private static GifAsset Build(PixelArt art)
         {

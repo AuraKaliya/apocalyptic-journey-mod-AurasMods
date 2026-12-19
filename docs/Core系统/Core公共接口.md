@@ -317,7 +317,16 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 ### 工坊与资源同步
 
-同一个 `IWorkshopApi` 可转为 `IWorkshopExchangeApi`。本机作者可通过 `ChooseWorkFile` 或 `InspectWorkFile` 获取原文件摘要和逐行读取结果，再以该结果、行号和新草稿 ID 调用 `ImportWork`。来源受本机作者、提供者、当前会话和身份切换代次约束。回执给出实际保存的草稿与修订。相同原行重发返回已有的私人草稿，同 ID 异原件或只有活动编辑记录时返回冲突。前端对导入回执调用 `OpenEditor`，再由返回的工作区恢复实际编辑值和历史。`HasImportOriginal` 由该作品的正式草稿来源决定，在保存、撤销和跨次重开时可查。`ExportDraft` 导出当前编辑值，`ExportRelease` 导出指定发布身份的确切原字节，`ExportOriginal` 和 `ExportImportedOriginal` 可在选择时及重开后分别取回完整导入原件。发布结构 4 增加原生焚毁、保留和公开卡面风味文字。`CurrentStatusSource` 可在作者明确切换时取得当前状态的实现摘要。[作品文件交换](../AuraTools功能/自制卡作品交换.md)
+同一 `IWorkshopApi` 可以转为 [ICardCollection](../../src/Core/Public/Workshop/CardCollection.cs) 和 [IWorkshopExchangeApi](../../src/Core/Public/Workshop/WorkExchange.cs)。所有个人操作按提供者与当前本机作者隔离。作品文件选择绑定会话、作者切换代次和完整文件摘要。详见[作品库与交换](../AuraTools功能/自制卡作品交换.md)。
+
+| 操作 | 读取、提交与恢复 |
+| --- | --- |
+| 浏览和收藏 | `ListDrafts` 返回独立作品名、牌名、保存修订、创建和最后保存的 UTC 时间以及收藏标记。按保存修订调用 `SetFavorite`，收藏不修改正文。 |
+| 文件预览与导入 | `ChooseCards` 允许多选，`InspectCard` 只读，`ImportCard` 重读原件后建立独立工作区。来源与编辑历史共同持久化，`SaveEditor` 才写入正式个人稿与索引。显式导入并保存的 `ImportWork` 按目标身份、文件和行号识别重试，像素表情沿用它。 |
+| 设计稿与原件 | `ExportDraft` 保留蓝图和编辑注释，`ExportWithoutArt` 只移除图像。两者均检查作者授权。通过 `ExportOriginal` 或 `ExportImportedOriginal` 取回收到的原件，通过 `ExportRelease` 取回本人发布的确切字节。 |
+| 片段 | `PreviewFragment` 检查格式和连线，`ImportFragment`、`RenameFragment`、`ExportFragment` 面向个人片段库。粘贴时为新增节点分配独立身份。 |
+| 发布 | `PublishCard` 将公开说明、再创作权限和是否进入普通卡池随版本一并冻结。默认仅共享、仅供游戏使用。原件采用结构 4。保存修订、手稿复核、状态来源、素材分享资格、原件与依赖在提交前核实。 |
+| 版本 | `Editions` 区分本机记录和当前有效版本。`SetPublishing` 按本人最新原件启停。停发撤出后续本机发布清单，不抹掉原件和实牌，已核实的房间继续按同步结果运行。`RestoreRelease` 仅恢复到同身份编辑区，`CopyRelease` 创建新身份并沿用再创作限制。 |
 
 第九阶段提供 `Workshop.Works`。第三方模块从自己的会话取得 `IWorkshopApi`。草稿身份包含调用提供者、当前本机作者、作品种类和本地 ID。新建只取得修订 0 的草稿，`SaveDraft` 比较打开时的修订并返回已保存的新修订。接口在宿主线程返回结果。节点或连线未完成时仍可保存，发布会重新打开原修订并拒绝尚未保存的修改。[工坊 SDK](../../src/Core/Public/Workshop/WorkshopContracts.cs)
 
@@ -327,10 +336,11 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 | 来源 | 选择与转换 |
 | --- | --- |
-| 游戏卡面 | 通过当前 `GetCardTable` 普通目录和 `WorkshopGameArtwork.IsCandidate` 浏览确有卡牌使用的游戏图像。选择「再创作」时调用 `RecreateCardArt(nativeCardId, expectedIcon, width, height)`，传入卡牌原生 ID 和当时的 `Effective["Icon"]`。Core 重新核对目录中该行及图像地址，卡牌被移除或图像变化时返回 `StaleRevision`。沿预览共用的媒体池借用原图，按当前画布宽高各 1–128 像素等比居中、透明补边。读图后立即归还租约。 |
+| 卡图目录 | `ListCardArt(locale)` 从当前卡表和已登记的再创作资源生成目录，共用原件合并关联名称。原生卡图须有本人可用的游戏原始卡行，按原图判断基础或 DLC 来源。MOD 由发布者明确授予 `CardRecreation` 用途和 `Creator` 可见范围。随作品分享还要在同一对象与有效版本上核实 `CardSharing` 用途和 `Creator` 可见范围。 |
+| 试装与应用 | `PreviewCardArt(item, size)` 核对来源及版本，借用原件，生成 64 或 128 像素的独立样本并归还租约。`AcceptCardArt(preview)` 复核当前账号、会话、原件和资格。预览仅可接受一次。换档或素材更新后须重新选择。 |
 | 本人选择的文件 | `ChooseReference` 读取本人选择的 PNG 或 JPEG。卡牌图片最多 8 MB，宽高分别不超过 4096 像素。`IWorkshopReferenceImage.ConvertArt(size, fit, zoomPercent, offsetX, offsetY)` 输出 64 或 128 像素方形预览。`Contain` 等比完整显示，`Cover` 等比填满并允许 100%–800% 缩放，`Stretch` 拉伸填满。偏移按目标画布像素计算，向右、向下为正，限制在相应布局的边界内。更换来源或结束编辑时调用 `Dispose`，换档或会话关闭时 Core 释放图像。表情参考图沿用 `Sample`。 |
 
-两种转换均保留原有透明边距，采用透明度加权双线性采样。8 位透明通道小于等于 76 时取透明色，其余映射到 `WorkshopPalette.Colors` 中 RGB 最接近的 31 种不透明色之一。返回的数据从左上角逐行排列，不包含原文件路径、图集或宿主纹理。
+卡图转换保留透明边距。两类来源均采用透明度加权双线性采样。8 位透明通道小于等于 76 时取透明色，其余映射到 `WorkshopPalette.Colors` 中 RGB 最接近的 31 种不透明色之一。返回的数据从左上角逐行排列，不包含原文件路径、图集或宿主纹理。
 
 #### 卡面说明与个人制卡
 
@@ -338,7 +348,8 @@ Core 在写入入口按当前提供者、执行阶段及具体操作重新检查
 
 | 玩家的操作 | 调用与结果 |
 | --- | --- |
-| 预览效果说明 | `DescribeCard(draft) → Result<string>` 读取当前编辑内容。蓝图的 `WorkContent.Description` 留空时，由[编译后的规则](../../src/Core/Workshop/Graph/CustomCardDescription.cs)生成说明，状态使用显示名。手写说明优先，清空后随蓝图变化。自动模式随草稿保存，预览不写回。蓝图未完成或生成文字超过 2048 字符时，自动预览返回失败。 |
+| 预览效果说明 | `InspectCardText` 返回自动稿、效果标识与诊断。`DescribeCard` 按[编译后的规则](../../src/Core/Workshop/Graph/CustomCardDescription.cs)生成说明。`UseCustomDescription` 决定牌面是否读取 `CustomDescription`，`ReviewedEffects` 记录核对过的实际效果。切换模式保留未启用的手稿，成品只冻结生效文字。 |
+| 编辑器确认 | `CraftEditor` 核对当前编辑修订、正文、蓝图效果以及预览时所见说明。重试以账号、作品和成品内容恢复原操作，换视口或重开窗口后仍按原回执核对。成功后再次确认可另做一张。 |
 | 制作到仓库 | `CraftCard(draft, operationId) → Result<string>` 冻结当前有效的编辑内容，允许尚未主动保存的修改。成功后本机账号仓库增加一张实牌，返回成品原生定义 ID。每次有意再制一张须使用新的操作 ID，多个实例可以共用同一份定义。作品库、公开候选、商店和战斗奖励均保持原状。 |
 | 保存或发布 | 保存只更新作品库。发布需要已保存的修订和显式版本。制作和发布分别冻结当时的卡面、效果说明与可执行规则。后续编辑不会改写既有成品。 |
 
@@ -1143,6 +1154,10 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 
 [PixelCanvasViewport](../../src/Core/Public/Presentation/ViewContracts.cs) 由编辑器按作品持有，选择启用后支持画布平移、网格和缩放。视口操作不写入像素帧。确认笔画时按当前绑定一次提交，更换作者或撤回窗口后拒绝旧回调。
 
+绑定的工坊服务还提供 [IWorkshopTrialApi](../../src/Core/Public/Workshop/WorkshopTrials.cs)。CreatePractice 读取本机作品，Freeze 接受同一运行时签发的本人战斗快照。练习使用独立的签发者，不能进入通用战斗模拟。TryCard 以不可变起点、选定入口、目标和已确认选择求值。返回完整、等待选择、部分完成或拒绝。每个步骤保留执行节点、次数、输出、对象、读数及派生快照。PracticeCard 只返回当前练习牌的独立内容副本。InspectBlueprint 分列错误、提醒、提示和执行容量，StatusCatalog 只提供有效状态及用途匹配的图标。
+
+[ICardCollection](../../src/Core/Public/Workshop/CardCollection.cs) 的 InspectCards 只在本次只读调用中复用作品索引，按请求顺序分别返回文件检查结果。正式导入再次核对提供者、作者、文件和权限。[IWorkshopRecoveryApi](../../src/Core/Public/Workshop/WorkshopRecovery.cs) 只接受本机作者索引中的卡牌身份。备份、复制保存版本、移除异常条目前都重新检查对应记录。恢复备份直接校验原始字节，使用独立扩展名，与可交换设计稿分开。
+
 ### 个人工坊的图像文件与画布输入
 
 绑定的 `IWorkshopApi` 同时提供 `IWorkshopImageFiles`。玩家在本机选择 PNG 或 JPEG 时，`ChooseReference(draft, completed)` 对照当前作者和草稿返回可取消的选择票据。回调在游戏线程交付只读的 `IWorkshopReferenceImage`，以画布宽高、1–100% 缩放和带符号位移取局部 RGBA，编辑结束释放。文件字节、路径、参考层和撤销记录由本机持有。队友只能经资源管理器获得显式发布的作品。卡图与像素表情共用文件能力。
@@ -1159,6 +1174,16 @@ Companions.FamiliarTraining 提供 IFamiliarTrainingApi。提供者登记已发�
 ### 本人原行动触发的临时补牌
 
 `IFamiliarTrainingApi` 的 `IFamiliarPaidHandApi` 扩展面以方案、效果名和修订注册、更新或撤回 `FamiliarPaidHandRule`。输入原提供者的物理标记、替代性的标签与临时费差、可抽稀有度、排除标签、所获牌标签和临时基础费。Core 在原卡付款时冻结资格，原提交后核实冒险实际选择，再按本人原回合开放一次。声明返回修订；同身份不同内容返回冲突，旧修订写入被拒。原手牌操作统一记录排队、改道、进入、拒绝或移除，补牌仍由原角色管理自己的牌堆。
+
+### 个人外观与像素表情
+
+Core 0.1.178 的 `IPresentationApi` 提供 [IVisualPreferences](../../src/Core/Public/Presentation/VisualStyle.cs)。`ReadOverrides` 读取本机玩家的显式选择。`VisualScope` 区分角色形态、卡包、稀有度、通用、背面卡图和独立牌底。背面和正面的素材使用资格都由真实卡定义决定，保存位置彼此独立。空值移除覆盖，`Original` 使用游戏原件，`Recommended` 跳到提供者推荐。界面将未提交的图层与数值放进 `CardTryOn`，由 Core 按实际选择顺序解析。试配不执行卡牌脚本。单卡及一次性批量应用沿用同一事务，逐项重核候选、个人档和修订。
+
+[ICardMaterialApi](../../src/Core/Public/Presentation/CardMaterialStyle.cs) 按材质和属性解析个人参数。通过 `ReadCardParameters` 取得当前修订下的参数范围，用 `ClearCardParameters` 清除指定范围的个人参数。多目标写入共用初始修订，在事务内合并暂存值。
+
+`RegisterDressingRoom` 登记选角换装入口的可用性和管理动作，释放登记时撤回入口。`VisualPose` 表达待预览的姿态，暂停、逐帧和缩放通过当前视图持有的 `PoseCursor` 保留位置。Core 持有实际图像、时钟和原生界面生命周期。
+
+`IWorkshopApi` 提供 [IPersonalPictures](../../src/Core/Public/Presentation/PersonalPictures.cs) 与 [IEmojiLibrary](../../src/Core/Public/Workshop/EmojiLibrary.cs)。个人素材按本机玩家、用途和对象选择。确认更新或移除时核对打开操作时的修订，个人原件不进入房间同步。收藏调整依据原列表和精确发布引用，排序或替换前核对快照。表情原件交换和个人外观导入使用各自的格式与资格校验。
 
 ### 角色皮肤动作帧
 
@@ -1250,11 +1275,17 @@ Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩�
 
 ### 空间画布与草稿选区
 
-视图可以通过 `ViewComponent(key, ViewDiagram)` 提交一次只读画面。节点有稳定身份、世界坐标、尺寸、标题和具名输入输出，连线引用两端的节点和端口。虚拟视口为 1040 × 420，左上为原点，向右和向下为正。Core 负责裁切、绘制、命中、拖拽预览、键盘焦点和手势。系统剪贴板的内容只取自本次 Copy 经本人校验后提供的 ProvideCopyText 回执。视图所有者从原绑定的 `ViewAction.Diagram` 接收已完成的 `DiagramGesture`，决定该手势能否更改数据。浏览者可以平移和缩放；切换视图、出现选择弹窗或输入框取得焦点时，旧画布不能消费该次键盘操作。卡牌蓝图与第三方 MOD 的技能前置关系图都可以用同一组节点和连线，后者可以只接受选择与缩放。
+视图通过 [ViewDiagram](../../src/Core/Public/Presentation/ViewDiagram.cs) 提交不可变的画面快照。节点带稳定身份、世界坐标、尺寸、端口和可编辑字段，连线引用两端节点与端口并保留转接点。目录声明可创建的节点、候选端口和是否支持插入，分组边界和图例由业务提供。基准视口为 1184 × 760，左上为原点，向右和向下为正。在更宽或更高的区域保持比例并居中展开视野。
+
+Core 负责裁切、绘制、命中、拖动预览、键盘焦点与菜单。节点库使用 `DiagramControls.Template` 声明可拖入画布的节点类型。视图所有者从原绑定的 `ViewAction.Diagram` 接收已完成的 `DiagramGesture`，决定手势能否写入数据。取消、换绑或失焦后不提交旧手势。复制时只将本人校验后的 `ProvideCopyText` 回执写入系统剪贴板。只读视图可以单独开放选择与缩放。
+
+[工坊编辑接口](../../src/Core/Public/Workshop/WorkBlueprintEditing.cs)在草稿副本上执行连接、替换、插入、断开与删除。连接被拒绝时保留原图和历史。单条线最多保存 32 个转接点，一个组合最多显式展示 32 项参数，跨组连线另计。内置组合通过 `CreateFragment` 生成独立片段，个人选区由 `SaveFragment` 保存，按作者和提供者隔离。两者都经 `PasteNodes` 重建身份、内部连线与参数引用。
 
 `IWorkshopBlueprintEditingApi.CopyNodes` 接收自己的卡牌草稿与选中节点，返回带格式标识的片段。复制保留选中节点间的执行与数据线，已失去来源的输入继续报缺。`PasteNodes` 在草稿的独立副本中为节点、分组和连线端点重新分配身份，按给定偏移放置，返回新图和新增节点 ID。重复触发入口、未支持的类型、无效坐标或超出容量会返回失败，调用者可以保留当前图。ConnectNodes 在副本中核对端口、环、新增控制作用域及数值类别，已断开的其他字段可以继续编辑；成功的重连只产生一步历史。粘贴后由原草稿的保存接口提交修订。画布只在玩家明确复制或粘贴时访问系统剪贴板，格式前缀与 1,048,576 字符上限均由 Core 校验。草稿、选区与系统剪贴板分别由个人作品服务、当前编辑面板与本机持有。
 
 ### 个人作品编辑历史
+
+`ConvertEditorChains` 将个人卡牌的简单效果链展开为可编辑蓝图。Core 核对已接受的检查点并转换内容，编辑器只提供节点位置。转换保留原草稿的保存基线与撤销、重做栈。转换后可以直接预览或制作，主动保存才写入作品库。
 
 `IWorkshopEditHistoryApi` 是 `IWorkshopApi` 的可选接口。OpenEditor 以本人的实际草稿为基准。ResumeLastEditor 可找到本提供者、本人、对应作品类型的上次编辑，即使新作品尚未正式保存。返回的 WorkEditSession 携带编辑修订、正式草稿修订、当前内容、撤销和重做资格、保存差异及视图。RecordEdit 只在内容实际变化时追加一步。移动历史由 Core 核对本人、作品与原编辑修订，重新核对目标快照摘要后切换。MoveHistory 以及 SaveEditor 均以已接受的检查点为准。陈旧编辑单可从同一工作区重新打开。
 

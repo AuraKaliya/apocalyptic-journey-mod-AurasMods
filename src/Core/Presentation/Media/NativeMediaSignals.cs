@@ -28,6 +28,7 @@ namespace Aura.Core.Presentation.Media
             internal Sprite? OriginalCardIcon,AppliedCardIcon;
             internal List<Sprite>? LastIdle;
             internal bool CareerDetail;
+            internal PresentationOption? Trial;
             internal PortraitView? Portrait;
         }
         private const string HookId="Aura.Core.Presentation.Signals";
@@ -117,7 +118,7 @@ namespace Aura.Core.Presentation.Media
         private static void BindCard(Transform __0,DataConfig __1,bool ownArt)=>Guard(h=>{
             if(__0==null||__1==null||!__1.data.TryGetValue("Id",out var id))return;
             h.SealOnCard(__0,__1);
-            if(!ownArt)h.Bind(__0.Find("Front/icon"),null,__1,id,PresentationSlot.CardArtwork);
+            if(!ownArt)h.Bind(__0.Find("Front/icon"),null,__1,__1.FaceKey("Icon")=="BackIcon"?VisualScope.BackArt(id):id,PresentationSlot.CardArtwork);
             var front=__0.Find("Front/FrontBack");
             h.Bind(front,null,__1,id,PresentationSlot.CardFrame);
             h.Bind(front,null,__1,id,PresentationSlot.CardMaterial);});
@@ -286,10 +287,11 @@ namespace Aura.Core.Presentation.Media
             var key=(node.GetInstanceID(),slot);
             if(bound.TryGetValue(key,out var prior))Release(prior,careerDetail||slot==PresentationSlot.CardMaterial);
             var b=new Binding{Key=key,Scope=media.NativeScope(),Slot=slot,Node=node,Role=role,Definition=definition,Subject=subject,CareerDetail=careerDetail};
-            bound[key]=b;Apply(b);
+            bound[key]=b;Apply(b);if(careerDetail)AttachDrawer(b);
         }
         private void Release(Binding b,bool restore)
         {
+            if(b.CareerDetail)DetachDrawer(b);
             bound.Remove(b.Key);
             ClearVisual(b,restore);
         }
@@ -309,16 +311,26 @@ namespace Aura.Core.Presentation.Media
             var appearance=b.Slot!=PresentationSlot.RoleSkin?null:new CharacterAppearance(b.Subject,
                 b.CareerDetail?ResourceUse.CareerPortrait:ResourceUse.CharacterPortrait,
                 b.CareerDetail?AppearanceMotion.Live2D:AppearanceMotion.Frames);
-            var outfit=appearance==null?default:media.ResolveOutfit(b.Scope,appearance);
+            MediaService.Outfit Outfit()
+            {
+                if(b.Role is Witch.MapRole or Witch.SceneRole&&media.IsConnectedRoom&&
+                    !string.IsNullOrEmpty(b.Role.InstanceId)&&b.Role.InstanceId!=owner.LocalPlayer.Id)
+                {
+                    media.SetKnownMemberCareer(b.Role.InstanceId,b.Subject);
+                    return new MediaService.Outfit(media,appearance!,media.RemoteRoleSkin(b.Scope,b.Role.InstanceId,b.Subject));
+                }
+                return media.TryOn(b.Scope,appearance!,b.Trial);
+            }
+            var outfit=appearance==null?default:Outfit();
             var candidates=appearance==null?media.PersonalAssets(b.Scope,b.Slot,b.Subject):outfit.Choices;
             long revision=media.SceneryResourceRevision;
             var portrait=b.CareerDetail?outfit.Portrait(0,out _):null;
             if(portrait!=null&&b.Portrait!=null&&b.Portrait.Matches(portrait,revision))return;
             ClearVisual(b,true);
             if(portrait!=null&&ShowPortrait(b,portrait))return;
-            if(candidates.Length==0){media.Actual(b.Scope,b.Slot,b.Subject,"原生外观");return;}
+            if(candidates.Length==0){if(b.Trial==null)media.Actual(b.Scope,b.Slot,b.Subject,"原生外观");return;}
             var originalChoices=b.Slot==PresentationSlot.RoleSkin?candidates.Select(media.ScenerySignature).ToArray():null;
-            var selection=b.Slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial?candidates.Select(media.ScenerySignature).ToArray():null;
+            var selection=b.Slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial or PresentationSlot.CardArtwork?candidates.Select(media.ScenerySignature).ToArray():null;
             long resourceRevision=media.SceneryResourceRevision,tableRevision=media.CardVisualRevision;
             Prepare(0,b.Lease);
             bool CurrentRoleChoice(string lease)
@@ -326,7 +338,7 @@ namespace Aura.Core.Presentation.Media
                 if(originalChoices==null)return true;
                 if(b.Lease!=lease)return false;
                 if(owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(b.Scope)&&revision==media.SceneryResourceRevision&&
-                    originalChoices.SequenceEqual(media.ResolveOutfit(b.Scope,appearance!).Choices.Select(media.ScenerySignature),StringComparer.Ordinal))return true;
+                    originalChoices.SequenceEqual(Outfit().Choices.Select(media.ScenerySignature),StringComparer.Ordinal))return true;
                 refresh=true;return false;
             }
             bool OriginalSelection()
@@ -351,6 +363,8 @@ namespace Aura.Core.Presentation.Media
                 }
                 if(index==candidates.Length){b.Lease="";player.Stop(lease);media.Actual(b.Scope,b.Slot,b.Subject,"候选素材均未能解码，沿用原生外观。");return;}
                 var selected=candidates[index];
+                if(b.Role!=null&&selected.Picture!=null&&!media.HasRoleAnimations(selected))
+                {b.Lease="";player.Stop(lease);return;}
                 if(b.Role!=null&&media.HasRoleAnimations(selected))
                 {
                     var originalFrames=Frames?.GetValue(b.Role);
@@ -372,7 +386,7 @@ namespace Aura.Core.Presentation.Media
                 }
                 player.Probe(selected,lease,ok=>{
                 if(b.Lease!=lease||!owner.HasLocalPlayer||profile!=owner.LocalPlayer.Id||!scopes.IsLive(b.Scope)||b.Node==null||
-                    !b.Node.gameObject.activeInHierarchy||b.Role!=null&&!ReferenceEquals(b.Definition,b.Role.dataConfig)||!CurrentRoleChoice(lease))return;
+                    !b.Node.gameObject.activeInHierarchy||b.Role!=null&&!ReferenceEquals(b.Definition,b.Role.dataConfig)||!CurrentRoleChoice(lease)||!OriginalSelection())return;
                 var sprite=ok?player.SpriteFor(selected):null;if(sprite==null){Prepare(index+1,lease);return;}
                 var image=b.Node.GetComponent<Image>();var renderer=b.Node.GetComponent<SpriteRenderer>();var mesh=b.Node.GetComponent<MeshRenderer>();
                 if(b.Slot==PresentationSlot.CardArtwork&&b.Node.parent!=null)
@@ -397,7 +411,7 @@ namespace Aura.Core.Presentation.Media
                     b.Restore=()=>{if(role!=null&&ReferenceEquals(Frames.GetValue(role),held))Frames.SetValue(role,prior);visual();};
                 }
                 else b.Restore=visual;
-                media.Actual(b.Scope,b.Slot,b.Subject,selected.Id+" · "+selected.Version);
+                if(b.Trial==null)media.Actual(b.Scope,b.Slot,b.Subject,selected.Id+" · "+selected.Version);
                 });
             }
         }
@@ -461,7 +475,7 @@ namespace Aura.Core.Presentation.Media
             DrawIcons();
             if(Time.unscaledTime<next)return;next=Time.unscaledTime+.22f;
             string actual=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
-            if(profile!=actual){changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
+            if(profile!=actual){if(dressing!=null)DetachDrawer(dressing);changed?.Dispose();changed=null;profile=actual;refresh=true;media.ProfileChanged();
                 ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);CloseNotation();lowBody=null;lowScope=null;victory=null;dyingSceneBattles.Clear();
                 foreach(var held in speaking.ToArray())EndVoice(held.Key,held.Value,true);
                 foreach(var b in bound.Values)ClearVisual(b,true);
@@ -484,7 +498,7 @@ namespace Aura.Core.Presentation.Media
             bool redrawModeCovers=refresh;
             if(refresh)
             {
-                refresh=false;foreach(var b in bound.Values.ToArray())Apply(b);DiscoverExisting();
+                refresh=false;UpdateDrawers();foreach(var b in bound.Values.ToArray())Apply(b);DiscoverExisting();
                 foreach(string subject in voices.Keys.Concat(new[]{"*"}).Distinct().ToArray())WarmVoice(subject,media.NativeScope());
                 Music();
             }

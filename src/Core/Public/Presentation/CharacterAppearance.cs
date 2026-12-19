@@ -34,12 +34,13 @@ public sealed class CharacterAppearance
     public string? Form { get; }
     public string? Animation { get; }
     public PublishedResourceRef? Published { get; }
+    public bool Original {get;}
     public AppearanceFraming? Framing { get; }
 
     public CharacterAppearance(string subject, ResourceUse use, AppearanceMotion motion=AppearanceMotion.Still,
-        string? form=null, string? animation=null, PublishedResourceRef? published=null, AppearanceFraming? framing=null)
+        string? form=null, string? animation=null, PublishedResourceRef? published=null, AppearanceFraming? framing=null,bool original=false)
     {
-        Subject=subject; Use=use; Motion=motion; Form=form; Animation=animation; Published=published; Framing=framing;
+        Original=original;Subject=subject; Use=use; Motion=motion; Form=form; Animation=animation; Published=published; Framing=framing;
     }
 }
 

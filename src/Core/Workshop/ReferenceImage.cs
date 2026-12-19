@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Aura.Core.Workshop
 {
-    internal sealed class ReferenceImage : IWorkshopReferenceImage
+    internal sealed class ReferenceImage : IWorkshopCropSource
     {
         private readonly SessionAccess access;
         private readonly OwnerRef player;
@@ -55,7 +55,7 @@ namespace Aura.Core.Workshop
         }
 
         // Read dimensions before asking Unity to allocate the decoded image.
-        private static (int Width, int Height) Dimensions(byte[] data)
+        internal static (int Width, int Height) Dimensions(byte[] data)
         {
             int Word(int i) => data[i] << 8 | data[i + 1];
             int Integer(int i) => Word(i) << 16 | Word(i + 2);
@@ -78,6 +78,28 @@ namespace Aura.Core.Workshop
                 pos += length;
             }
             return (0, 0);
+        }
+
+        public int SourceWidth=>texture!=null?texture.width:0;
+        public int SourceHeight=>texture!=null?texture.height:0;
+        public Result<byte[]> Preview(int width,int height)
+        {
+            var permission=access.CheckRead(access.Runtime);
+            if(!permission.IsSuccess)return Result<byte[]>.Failure(permission.Error);
+            var source=texture;
+            if(source==null || !access.HasLocalPlayer || !player.Equals(access.LocalPlayer))
+                return Result<byte[]>.Failure(CoreErrorCode.ScopeClosed,"参考图所属的编辑会话已结束。");
+            if (width is <1 or >256 || height is <1 or >256)
+                return Result<byte[]>.Failure(CoreErrorCode.InvalidInput,"原图预览尺寸超出范围。");
+            try
+            {
+                raster??=WorkshopSprite.ReadableCopy(source);
+                return Result<byte[]>.Success(raster.Preview(width,height));
+            }
+            catch(Exception ex) when(ex is UnityException or InvalidOperationException or ArgumentException)
+            {
+                return Result<byte[]>.Failure(CoreErrorCode.SourceUnavailable,"无法读取参考图，请重新选择。");
+            }
         }
 
         public Result<PixelArt> ConvertArt(int size, ArtworkFit fit, int zoomPercent, int offsetX, int offsetY)

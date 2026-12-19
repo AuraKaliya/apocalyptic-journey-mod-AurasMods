@@ -17,6 +17,7 @@ namespace Aura.Gui.Editor
     {
         const string ShowcaseFolder="Assets/Preview/Components/";
         const string SettingsPath=ShowcaseFolder+"SettingsShowcase.unity";
+        const string GamePath=ShowcaseFolder+"GameShowcase.unity";
         const string GalleryPath=ShowcaseFolder+"ComponentShowcase.unity";
         static readonly Dictionary<ShowcaseStage,Showcase> stages=new();
 
@@ -81,7 +82,8 @@ namespace Aura.Gui.Editor
             stages.Add(stage,view);
             stage.Toggle=_=>view.Switch();
             stage.Back=view.Back;
-            try{view.Show(stage.start==ShowcaseStage.Page.Components);}
+            stage.AfterInput=view.StudioFrame;
+            try{if(stage.start==ShowcaseStage.Page.Game)view.ShowGame();else view.Show(stage.start==ShowcaseStage.Page.Components);}
             catch{Detach(stage);throw;}
         }
 
@@ -89,6 +91,7 @@ namespace Aura.Gui.Editor
         {
             if(!stages.TryGetValue(stage,out var view))return;
             stages.Remove(stage);
+            stage.Toggle=null;stage.Back=null;stage.AfterInput=null;
             view.Dispose();
         }
 
@@ -118,11 +121,13 @@ namespace Aura.Gui.Editor
         public static void OpenSettingsShowcase()=>OpenShowcase(SettingsPath);
         [MenuItem("Aura/GUI/组件图鉴 _F8",false,2)]
         public static void OpenComponentShowcase()=>OpenShowcase(GalleryPath);
+        [MenuItem("Aura/GUI/游戏场景预览 _F9",false,3)]
+        public static void OpenGameShowcase()=>OpenShowcase(GamePath);
         static void OpenShowcase(string path)
         {
             if(EditorApplication.isPlayingOrWillChangePlaymode)
             {
-                foreach(var view in stages.Values)view.Show(path==GalleryPath);
+                foreach(var view in stages.Values)if(path==GamePath)view.ShowGame();else view.Show(path==GalleryPath);
                 return;
             }
             var scene=SceneManager.GetActiveScene();
@@ -132,7 +137,7 @@ namespace Aura.Gui.Editor
                 scene=EditorSceneManager.OpenScene(path,OpenSceneMode.Single);
             }
             var stage=scene.GetRootGameObjects().Single(o=>o.GetComponent<ShowcaseStage>()).GetComponent<ShowcaseStage>();
-            if(stages.TryGetValue(stage,out var current))current.Show(path==GalleryPath);
+            if(stages.TryGetValue(stage,out var current)){if(path==GamePath)current.ShowGame();else current.Show(path==GalleryPath);}
             else Attach(stage);
             Selection.activeGameObject=stage.gameObject;
             EditorApplication.update-=FocusAfterLoad;
@@ -157,6 +162,7 @@ namespace Aura.Gui.Editor
                 EditorGUILayout.BeginHorizontal();
                 if(GUILayout.Button("设置模拟"))view.Show(false);
                 if(GUILayout.Button("组件图鉴"))view.Show(true);
+                if(GUILayout.Button("游戏场景预览"))view.ShowGame();
                 EditorGUILayout.EndHorizontal();
                 var tabs=view.Tabs;
                 int chosen=GUILayout.SelectionGrid(view.PageIndex,tabs,2);

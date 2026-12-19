@@ -22,6 +22,7 @@ namespace Aura.Core.Workshop
         private readonly Dictionary<string, long> lastSequence = new Dictionary<string, long>(StringComparer.Ordinal);
         private readonly Dictionary<string, double> lastRendered = new Dictionary<string, double>(StringComparer.Ordinal);
         private WorkEmojiPresenter? presenter;
+        private Action? detachEmoji,resetEmojiRoom,invalidateEmojiTiles;
         private long emojiSequence;
         private double nextSend;
 
@@ -34,6 +35,7 @@ namespace Aura.Core.Workshop
             if(!share.IsSuccess)throw new InvalidOperationException(share.Error.Message);
             sharePreference=share.Value;
             emojiNetwork = network; emojiSettings = settings;
+            detachEmoji = CloseEmoji;
             network.PresentationReceived += ReceiveEmoji;
             network.MembershipChanged += EmojiRoomChanged;
             network.Ticked += ReleaseFinishedAnimations;
@@ -46,9 +48,11 @@ namespace Aura.Core.Workshop
             });
             if(presenter!=null)
             {
+                resetEmojiRoom=presenter.RoomChanged;
+                invalidateEmojiTiles=presenter.InvalidateTiles;
                 presenter.Favorites=()=>{
                     var items=Favorites(storage);
-                    return items.IsSuccess?items.Value.Where(id=>available.ContainsKey(id)):Array.Empty<PublishedResourceRef>();
+                    return items.IsSuccess?items.Value.Where(EmojiVersion):Array.Empty<PublishedResourceRef>();
                 };
                 presenter.Send=reference=>{
                     var result=SendEmoji(storage,reference);
@@ -97,11 +101,19 @@ namespace Aura.Core.Workshop
             return result;
         }
 
+        private bool EmojiVersion(PublishedResourceRef reference)
+        {
+            if(available.TryGetValue(reference,out var kind))return kind==WorkKind.PixelEmoji;
+            var store=catalog.ResourceStore;
+            return (!store.HasWorkRoom||store.IsVerifiedRoomRoot(reference))&&store.Dependency(reference).IsSuccess&&
+                Read(reference) is {IsSuccess:true,Value.Release.Kind:WorkKind.PixelEmoji};
+        }
+
         private Result<EmojiDelivery> SendEmoji(SessionAccess access, PublishedResourceRef reference)
         {
             if (emojiNetwork == null || !access.HasLocalPlayer) return Result<EmojiDelivery>.Failure(CoreErrorCode.CapabilityUnavailable, "表情传递或玩家档案尚未就绪。");
             if(!EmojiAllowed())return Result<EmojiDelivery>.Failure(CoreErrorCode.NotAuthorized,"开启像素表情后即可发送。");
-            if (!available.TryGetValue(reference, out var kind) || kind != WorkKind.PixelEmoji)
+            if (!EmojiVersion(reference))
                 return Result<EmojiDelivery>.Failure(CoreErrorCode.SourceUnavailable, "当前房间还没有核实这份表情原件。");
             var room = emojiNetwork.CurrentMembership;
             double now = room.Connected ? Mirror.NetworkTime.time : Time.realtimeSinceStartup;
@@ -153,7 +165,7 @@ namespace Aura.Core.Workshop
             double now = Mirror.NetworkTime.time;
             if (lastRendered.TryGetValue(message.PlayerId, out var earlier) && now - earlier < .85) return;
             lastRendered[message.PlayerId] = now;
-            if (!available.TryGetValue(reference, out var kind) || kind != WorkKind.PixelEmoji)
+            if (!EmojiVersion(reference))
             { Diag.For(log, "work.emoji-skipped")?.Write(("sender", message.PlayerId), ("release", reference), ("reason", "Unavailable")); return; }
             Display(message.PlayerId, reference);
         }
@@ -177,7 +189,9 @@ namespace Aura.Core.Workshop
                 emojiNetwork.MembershipChanged -= EmojiRoomChanged;
                 emojiNetwork.Ticked -= ReleaseFinishedAnimations;
             }
+            resetEmojiRoom=invalidateEmojiTiles=null;
             presenter?.Dispose(); presenter = null;
+            emojiNetwork = null;
         }
     }
 }

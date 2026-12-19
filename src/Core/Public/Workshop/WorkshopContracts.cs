@@ -25,6 +25,8 @@ namespace Aura.Core.Api.Workshop
         public int Width { get; set; }
         public int Height { get; set; }
         public bool PlayOnce { get; set; }
+        /// <summary>Direct drawings and local reference pictures start as personal originals.</summary>
+        public string Source { get; set; } = "original";
         public List<PixelFrame> Frames { get; set; } = new List<PixelFrame>();
     }
 
@@ -47,21 +49,35 @@ namespace Aura.Core.Api.Workshop
         public string Output { get; set; } = "next";
         public string To { get; set; } = "";
         public string Input { get; set; } = "in";
+        /// <summary>Blueprint editor layout only, from output to input.</summary>
+        public List<WorkWaypoint> Waypoints { get; set; } = new();
     }
 
     /// <summary>Editable local data. Saving may keep an incomplete graph. Publishing validates it and freezes a copy.</summary>
     public sealed class WorkContent
     {
         public string Name { get; set; } = "";
-        /// <summary>Leave blank on a blueprint to derive the face from its compiled rules.
-        /// A crafted card or public edition contains the resolved text at the time of creation.</summary>
-        public string Description { get; set; } = "";
+        /// <summary>The active override. An automatic blueprint derives its face from the compiled rules.
+        /// Public editions carry the resolved text, never an inactive author's buffer.</summary>
+        public string Description
+        {
+            get => UseCustomDescription ? CustomDescription : "";
+            set { CustomDescription = value; UseCustomDescription = !string.IsNullOrWhiteSpace(value); }
+        }
+        public bool UseCustomDescription { get; set; }
+        public string CustomDescription { get; set; } = "";
+        /// <summary>Opaque identity of the effects last reviewed alongside the author's text.</summary>
+        public string ReviewedEffects { get; set; } = "";
         public string GameIcon { get; set; } = "Icon/Card/卡面占位";
         public int Cost { get; set; } = 1;
         public int Rarity { get; set; } = 1;
         /// <summary>Use the native card disposition and round retention tags.</summary>
         public bool Burnout { get; set; }
         public bool Retain { get; set; }
+        public string WorkTitle { get; set; } = "";
+        public string PersonalNote { get; set; } = "";
+        public string Origin { get; set; } = "";
+        public bool PersonalOnly { get; internal set; }
         public string Note { get; set; } = "";
         public List<string> ImportReview { get; set; } = new List<string>();
         /// <summary>Private references retained for author review. Only active dependencies and art enter a release.</summary>
@@ -79,7 +95,13 @@ namespace Aura.Core.Api.Workshop
     {
         public string LocalId {get;}
         public string Name {get;}
-        internal DraftSummary(string id,string name){LocalId=id;Name=name;}
+        public string Title {get;}
+        public bool Favorite {get;}
+        public long CreatedUtc {get;}
+        public long SavedUtc {get;}
+        public long Revision {get;}
+        internal DraftSummary(string id,string name,string title="",bool favorite=false,long created=0,long saved=0,long revision=0)
+        { LocalId=id;Name=name;Title=string.IsNullOrWhiteSpace(title)?name:title;Favorite=favorite;CreatedUtc=created;SavedUtc=saved;Revision=revision; }
     }
 
     public sealed class WorkDraft
@@ -90,6 +112,7 @@ namespace Aura.Core.Api.Workshop
         public Revision Revision { get; }
         public WorkContent Content { get; }
         public bool HasImportOriginal { get; }
+        internal bool PreviewOnly { get; set; }
         internal WorkDraft(WorkKind kind, string localId, ResourceId resource, Revision revision, WorkContent content,bool hasImportOriginal=false)
         { Kind = kind; LocalId = localId; Resource = resource; Revision = revision; Content = content; HasImportOriginal=hasImportOriginal; }
     }
@@ -98,7 +121,10 @@ namespace Aura.Core.Api.Workshop
     {
         public string Path { get; }
         public string Message { get; }
-        internal WorkDiagnostic(string path, string message) { Path = path; Message = message; }
+        public bool RequiresUseTarget => TargetConflictAt.HasValue;
+        public WorkTrigger? TargetConflictAt { get; }
+        internal WorkDiagnostic(string path, string message, WorkTrigger? targetConflictAt = null)
+        { Path = path; Message = message; TargetConflictAt = targetConflictAt; }
     }
 
     public sealed class WorkRelease
@@ -107,8 +133,10 @@ namespace Aura.Core.Api.Workshop
         public WorkKind Kind { get; }
         public WorkContent Content { get; }
         public string? NativeCardId { get; }
-        internal WorkRelease(PublishedResourceRef reference, WorkKind kind, WorkContent content, string? nativeCardId)
-        { Reference = reference; Kind = kind; Content = content; NativeCardId = nativeCardId; }
+        public CardPublication Policy { get; }
+        public string Automatic { get; }
+        internal WorkRelease(PublishedResourceRef reference, WorkKind kind, WorkContent content, string? nativeCardId, CardPublication? policy=null,string automatic="")
+        { Reference = reference; Kind = kind; Content = content; NativeCardId = nativeCardId; Policy=policy??new CardPublication(); Automatic=automatic; }
     }
 
     /// <summary>Provider-owned declarative expansion. Each element is a built-in damage, shield or healing node.</summary>
@@ -150,10 +178,24 @@ namespace Aura.Core.Api.Workshop
         Result<SimulationStep> PreviewCard(WorkDraft draft, BattleSnapshot? snapshot, string? target, IReadOnlyList<string> knownRandomTargets);
     }
 
+    public sealed class WorkshopCardText
+    {
+        public string Automatic { get; }
+        public string Effects { get; }
+        public IReadOnlyList<WorkDiagnostic> Issues { get; }
+        public bool NeedsReview(WorkContent content) =>
+            content.UseCustomDescription && !string.IsNullOrWhiteSpace(content.Description) &&
+            Effects.Length > 0 && Effects != content.ReviewedEffects && content.Description != Automatic;
+        internal WorkshopCardText(string automatic, string effects, IReadOnlyList<WorkDiagnostic> issues)
+        { Automatic = automatic; Effects = effects; Issues = issues; }
+    }
+
     public interface IWorkshopDescriptionApi
     {
         /// <summary>Reads the current editor content. Never writes generated text back to the draft.</summary>
         Result<string> DescribeCard(WorkDraft draft);
+        /// <summary>Read the generated version independently of the active selection. Layout changes do not alter Effects.</summary>
+        Result<WorkshopCardText> InspectCardText(WorkDraft draft);
     }
 
     public interface IWorkshopTriggerPreview

@@ -9,6 +9,8 @@ using Aura.Core.Api.Operations;
 using Aura.Core.Api.Simulation;
 using Aura.Core.Combat.Effects;
 using Witch.UI.Window;
+using Data.Save;
+using Witch.Core;
 
 namespace Aura.Core.Simulation
 {
@@ -56,7 +58,7 @@ namespace Aura.Core.Simulation
                         if (trueType != null && match.Success && int.TryParse(match.Groups["amount"].Value, out int amount))
                         { reactions.Add(new AttackCompletion(buff.BuffId, amount, trueType.IgnoresShield)); continue; }
                     }
-                    gap ??= "Native buff continuation: " + buff.BuffId;
+                    gap ??= "角色身上有需要原生战斗继续结算的状态。";
                 }
                 unitRules.Add(unit.InstanceId, new UnitRule(unit.fatherObject is FightPlayer, unit.dynamicVariables, unit.DamageFilter, gap, reactions));
             }
@@ -113,7 +115,8 @@ namespace Aura.Core.Simulation
                     friends.Add(partner.Status.InstanceId);
             var work = new BlueprintBattleFacts(actor.MaxPowerCount, trueType == null ? null : trueType.IgnoresShield,
                 Commands.DebugPlayerMaxHpGainMultiplier, Commands.DebugPlayerHealMultiplier, enemies, friends,
-                !customGate&&!callbacks&&!transforms&&basePrices?.Invoke(battle)==true&&cards.GetCostModifiers(battle,player) is {IsSuccess:true} mods&&mods.Value.Count==0);
+                !customGate&&!callbacks&&!transforms&&basePrices?.Invoke(battle)==true&&cards.GetCostModifiers(battle,player) is {IsSuccess:true} mods&&mods.Value.Count==0,
+                GameSaveManager.GetValue<bool>(GameVar.LateThrow),transforms);
             var rules = new BattleRules(issuer, fight.TempVarsMap["Strength"], fight.TempVarsMap["Perceive"], Commands.DebugPlayerDefendGainMultiplier,
                 cardRules, unitRules, standardUses, work);
             return Result<SimulationCapture>.Success(new SimulationCapture(actor.Status.InstanceId, canPlay, actor.CurPowerCount,

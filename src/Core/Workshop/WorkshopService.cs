@@ -27,7 +27,7 @@ namespace Aura.Core.Workshop
         private readonly IResourceApi resources;
         private readonly IContentApi content;
         private readonly SimulationService simulation;
-        private readonly string imageRoot;
+        private readonly string imageRoot, storageRoot;
         private readonly string exportRoot;
         private readonly string importRoot;
         private long exchangeGeneration;
@@ -38,6 +38,8 @@ namespace Aura.Core.Workshop
         internal WorkshopService(string dataRoot, ScopeCatalog scopes, ContentCatalog catalog, SystemFileStore store,
             OperationCoordinator operations, SimulationService simulation, Action<string> log)
         {
+            storageRoot = dataRoot;
+            catalog.Pictures=new PersonalPictureStore(AtomicFileStore.Resolve(dataRoot,"PersonalPictures"),log);
             this.catalog = catalog; this.simulation = simulation; this.log = log;
             exportRoot = AtomicFileStore.Resolve(dataRoot, "Exports/Workshop");
             importRoot = AtomicFileStore.Resolve(dataRoot, "Imports/Workshop");
@@ -53,8 +55,8 @@ namespace Aura.Core.Workshop
         internal void Close()
         {
             authorChanged?.Invoke(); authorChanged = null;
-            CloseEmoji();
-            runningBlueprints?.Dispose(); runningBlueprints = null;
+            detachEmoji?.Invoke(); detachEmoji = null;
+            runningBlueprints?.Dispose(); runningBlueprints = null; openingBuffVersion = null;
             sharedCraftSources.Clear();
             publishedBlueprints.Clear();
             crafted.Clear();
@@ -119,20 +121,17 @@ namespace Aura.Core.Workshop
             public Result<WorkDraft> SaveDraft(WorkDraft draft) => Run(true, () => owner.SaveDraft(access, draft));
             public Result<string> DescribeCard(WorkDraft draft) => Run(false, () =>
             {
-                var guard = owner.CheckDraft(access, draft);
+                var guard = owner.CheckDraft(access, draft,true);
                 if (!guard.IsSuccess) return Result<string>.Failure(guard.Error);
                 if (draft.Kind != WorkKind.Card) return Result<string>.Failure(CoreErrorCode.InvalidInput, "请选择卡牌作品。");
-                var manual = draft.Content.Description;
-                if (!string.IsNullOrWhiteSpace(manual) && manual.Length <= 2048) return Result<string>.Success(manual);
-                var program = owner.Compile(draft);
-                var generated = program.Blueprint?.Description;
-                return !string.IsNullOrWhiteSpace(generated) && generated!.Length <= 2048
-                    ? Result<string>.Success(generated)
-                    : Result<string>.Failure(CoreErrorCode.InvalidInput, "效果尚未完成，或说明过长。");
+                var text = draft.Content.UseCustomDescription ? draft.Content.Description : ReadText(draft).Automatic;
+                return !string.IsNullOrWhiteSpace(text) && text.Length <= 2048
+                    ? Result<string>.Success(text)
+                    : Result<string>.Failure(CoreErrorCode.InvalidInput, text.Length > 2048 ? "生成的说明过长，请改用自定义说明。" : "效果尚未完成。");
             });
             public Result<IReadOnlyList<WorkDiagnostic>> ValidateDraft(WorkDraft draft) => Run(false, () =>
             {
-                var guard = owner.CheckDraft(access, draft);
+                var guard = owner.CheckDraft(access, draft,true);
                 return guard.IsSuccess ? Result<IReadOnlyList<WorkDiagnostic>>.Success(owner.Compile(draft).Diagnostics.AsReadOnly()) :
                     Result<IReadOnlyList<WorkDiagnostic>>.Failure(guard.Error);
             });
@@ -179,10 +178,12 @@ namespace Aura.Core.Workshop
                 });
         }
 
-        private string? StatusSource(string id)
+        // Keep native table types out of the preview path, even when Mono resolves method bodies eagerly.
+        internal void AttachStatusSource(Func<string,string?> resolve)=>openingBuffVersion=resolve;
+        private string? StatusSource(string id) => catalog.NativeGame ? NativeStatusSource(id) : openingBuffVersion?.Invoke(id);
+        private string? NativeStatusSource(string id)
         {
-            if (!catalog.NativeGame) return null;
-            try { return runningBlueprints?.Careers.OpeningBuffVersion(id) ?? catalog.OpeningSource(DataType.Buff, id); }
+            try { return openingBuffVersion?.Invoke(id) ?? catalog.OpeningSource(DataType.Buff, id); }
             catch (InvalidOperationException) { return null; }
         }
         private string? StatusName(string id)
@@ -193,8 +194,9 @@ namespace Aura.Core.Workshop
         private WorkCompilation Compile(WorkDraft draft) => WorkCompiler.Compile(draft.Kind, draft.Content, Lookup,
             catalog.ResourceStore.Dependency, StatusSource, StatusName);
 
-        private Result<Unit> CheckDraft(SessionAccess access, WorkDraft draft)
+        private Result<Unit> CheckDraft(SessionAccess access, WorkDraft draft,bool allowPreview=false)
         {
+            if(!allowPreview&&draft?.PreviewOnly==true)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"导入预览仅供查看，请先创建个人副本。");
             if (!access.HasLocalPlayer || draft == null || !CatalogRules.Identifier(draft.LocalId) || !Enum.IsDefined(typeof(WorkKind), draft.Kind) ||
                 !WorkFormat.Id(access.Provider, access.LocalPlayer, draft.Kind, draft.LocalId).Equals(draft.Resource))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized, "草稿属于另一位作者、提供者或作品。");
@@ -202,6 +204,6 @@ namespace Aura.Core.Workshop
         }
 
         private static bool Recoverable(Exception ex) => ex is IOException || ex is InvalidDataException || ex is UnauthorizedAccessException ||
-            ex is JsonException || ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException;
+            ex is JsonException || ex is InvalidCastException || ex is ArgumentException || ex is InvalidOperationException || ex is FormatException || ex is OverflowException;
     }
 }

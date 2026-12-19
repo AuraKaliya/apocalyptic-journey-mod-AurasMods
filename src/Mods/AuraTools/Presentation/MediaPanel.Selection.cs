@@ -55,6 +55,7 @@ internal sealed partial class MediaPanel
     private string SkinSource(string? image)
     {
         if(image==null)return Unavailable;
+        if(image.StartsWith("personal:",StringComparison.Ordinal))return "个人素材";
         if(GameMedia.TryResolveAddress(image,out _,out _))return T("游戏本体","遊戲本體","Base game","ゲーム本編");
         return ResourceId.TryParse(image,out var id)?id.Provider.Value:Unavailable;
     }
@@ -210,6 +211,7 @@ internal sealed partial class MediaPanel
             if(media is ICardMaterialApi controls)MaterialControls(rows,controls,option);
             return;
         }
+        if(section is PresentationSlot.RoleSkin or PresentationSlot.CardFrame or PresentationSlot.CardArtwork)return;
         if(scopes.IsAuthority)
         {
             actions["ShowOptions"]=_=>showOptions=!showOptions;

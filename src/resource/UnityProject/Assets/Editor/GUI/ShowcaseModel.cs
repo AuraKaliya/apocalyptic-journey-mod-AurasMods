@@ -16,8 +16,11 @@ namespace Aura.Gui.Editor
         // Never load a game assembly, profile or service to populate the editor.
         static Dictionary<string,StudioPart> ReadModel(string name,out StudioPart root)
         {
-            var path=Path.Combine(Output,name+".json");
-            var parts=JsonUtility.FromJson<StudioSample>(File.ReadAllText(path)).Items;
+            return ParseModel(File.ReadAllText(Path.Combine(Output,name+".json")),out root);
+        }
+        static Dictionary<string,StudioPart> ParseModel(string json,out StudioPart root)
+        {
+            var parts=JsonUtility.FromJson<StudioSample>(json).Items;
             var map=parts.ToDictionary(item=>item.Key);
             foreach(var part in parts)part.Children=part.ChildKeys.Select(key=>map[key]).ToArray();
             root=parts[0];

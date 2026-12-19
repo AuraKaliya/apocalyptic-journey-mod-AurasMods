@@ -41,6 +41,20 @@ internal sealed class WorkshopRaster
             ((uint)Math.Round(b / a) << 8) | (uint)Math.Round(a);
     }
 
+    internal byte[] Preview(int width,int height)
+    {
+        if (width is <1 or >256 || height is <1 or >256) throw new ArgumentOutOfRangeException();
+        var pixels=new byte[width*height*4];
+        for(int y=0;y<height;y++)
+        for(int x=0;x<width;x++)
+        {
+            var c=Sample((x+.5)/width,1-(y+.5)/height);
+            int i=(y*width+x)*4;
+            pixels[i]=(byte)(c>>24);pixels[i+1]=(byte)(c>>16);pixels[i+2]=(byte)(c>>8);pixels[i+3]=(byte)c;
+        }
+        return pixels;
+    }
+
     private static uint PaletteColor(uint rgba)
     {
         if ((rgba & 255) <= 76) return 0;

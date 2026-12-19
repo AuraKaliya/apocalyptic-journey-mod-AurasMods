@@ -11,12 +11,18 @@ namespace Aura.Core.Api.Presentation
     {
         public Content.ContentKind Kind {get;}
         public string Definition {get;}
-        public SelectionArtwork(Content.ContentKind kind,string definition)
+        /// <summary>Use the original card table image instead of a personal visual replacement.</summary>
+        public bool UseTableIcon {get;}
+        public Content.PublishedResourceRef? CreatorResource {get;}
+        public SelectionArtwork(Content.ContentKind kind,string definition,bool useTableIcon=false,
+            Content.PublishedResourceRef? creatorResource=null)
         {
             if(kind is not (Content.ContentKind.Card or Content.ContentKind.Relic or Content.ContentKind.Blessing or
                 Content.ContentKind.Career or Content.ContentKind.Partner)||string.IsNullOrWhiteSpace(definition))
                 throw new ArgumentException("A supported content definition is required.");
-            Kind=kind;Definition=definition;
+            if(creatorResource.HasValue&&(kind!=Content.ContentKind.Card||!useTableIcon))
+                throw new ArgumentException("A creation source requires a card illustration.");
+            Kind=kind;Definition=definition;UseTableIcon=useTableIcon;CreatorResource=creatorResource;
         }
     }
     public sealed class ChoiceOption

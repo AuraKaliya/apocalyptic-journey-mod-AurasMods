@@ -129,8 +129,10 @@ namespace Aura.Core.Api.Presentation
         public bool Available {get;}
         public string Reason {get;}
         public PresentationSyncPolicy SyncPolicy {get;}
-        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit)
-        {Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;}
+        public bool HasPaper {get;}
+        public IReadOnlyList<RoleAnimationTrack> Tracks {get;}
+        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit,bool hasPaper=false,IReadOnlyList<RoleAnimationTrack>? tracks=null)
+        {HasPaper=hasPaper;Tracks=tracks??Array.Empty<RoleAnimationTrack>();Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;}
     }
     public sealed class PresentationChoices
     {
@@ -148,11 +150,12 @@ namespace Aura.Core.Api.Presentation
         public string Reason {get;}
         public string? LastObserved {get;}
         public bool Inherited {get;}
+        public string MatchedSubject {get;}
         public PresentationSlotSyncPolicy SyncPolicy {get;}
         public string? SyncSetting {get;}
         internal PresentationChoices(ScopeRef scope,PresentationSlot slot,string player,string subject,string? selection,string? effective,PresentationSource source,string setting,Revision revision,
-            IEnumerable<PresentationOption> options,string why,string? lastObserved,bool inherited,long? defaultRevision,PresentationSlotSyncPolicy syncPolicy=PresentationSlotSyncPolicy.Local,string? syncSetting=null)
-        {Scope=scope;Slot=slot;Player=player;Subject=subject;Selection=selection;Effective=effective;Source=source;Setting=setting;Revision=revision;Options=Array.AsReadOnly(options.ToArray());Reason=why;LastObserved=lastObserved;Inherited=inherited;DefaultRevision=defaultRevision;SyncPolicy=syncPolicy;SyncSetting=syncSetting;}
+            IEnumerable<PresentationOption> options,string why,string? lastObserved,bool inherited,long? defaultRevision,PresentationSlotSyncPolicy syncPolicy=PresentationSlotSyncPolicy.Local,string? syncSetting=null,string? matchedSubject=null)
+        {MatchedSubject=matchedSubject??subject;Scope=scope;Slot=slot;Player=player;Subject=subject;Selection=selection;Effective=effective;Source=source;Setting=setting;Revision=revision;Options=Array.AsReadOnly(options.ToArray());Reason=why;LastObserved=lastObserved;Inherited=inherited;DefaultRevision=defaultRevision;SyncPolicy=syncPolicy;SyncSetting=syncSetting;}
     }
     /// <summary>Operation and step identify one completed gameplay signal. A unified request freezes its ordered declared choices before asking the room.</summary>
     public sealed class PresentationRequest

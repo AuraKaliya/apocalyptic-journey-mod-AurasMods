@@ -31,11 +31,19 @@ internal sealed class CustomCardDescription
             var body=new StringBuilder();var variables=new Dictionary<string,string>();
             if(rule.Condition.Kind!=CardValueKind.Exists || rule.Condition.Object.Kind!=CardObjectKind.Self)body.AppendLine(string.Format(CultureInfo.InvariantCulture, "  满足 {0} 时：", Value(rule.Condition)));
             Blocks(rule.Blocks,body,variables,1);
-            output.Append(CustomCardNames.Name(rule.Trigger,CustomCardNames.Triggers)).Append('：');
+            bool heading=rules.Count>1||rule.Trigger!=CardRuleTrigger.Use;
+            if(heading)output.Append(CustomCardNames.Name(rule.Trigger,CustomCardNames.Triggers));
             var lines=body.ToString().TrimEnd().Split('\n');
             if(lines.All(line=>line.StartsWith("  ",StringComparison.Ordinal)&&!line.StartsWith("    ",StringComparison.Ordinal)&&line.TrimEnd().EndsWith("。",StringComparison.Ordinal)))
-                output.AppendLine(string.Join("",lines.Select(line=>line.Trim())));
-            else {output.AppendLine();output.Append(body);}
+            {
+                if(heading)output.Append('，');
+                output.AppendLine(string.Join("，",lines.Select(line=>line.Trim().TrimEnd('。')))+"。");
+            }
+            else
+            {
+                if(heading)output.AppendLine("：");
+                foreach(var line in lines)output.AppendLine((!heading&&line.StartsWith("  ",StringComparison.Ordinal)?line.Substring(2):line).TrimEnd());
+            }
         }
         return output.ToString().TrimEnd().Replace("\r\n","\n");
     }
@@ -48,6 +56,15 @@ internal sealed class CustomCardDescription
             if(b==null) continue;
             // Only a top-level final stop is equivalent to naturally completing this trigger.
             if(depth==1&&index==blocks.Count-1&&b.Kind==CardBlockKind.Stop)continue;
+            if (b.Kind == CardBlockKind.Repeat && b.Value.Kind == CardValueKind.Number &&
+                b.Then.Count == 1 && b.Then[0] is { Kind:CardBlockKind.Effect, Effect:CardEffectKind.Damage,
+                    Value:{Kind:CardValueKind.Number}, Object:{Kind:CardObjectKind.Target or CardObjectKind.Self} } hit)
+            {
+                // Retain the hit count. A dynamic target or amount must stay inside the loop.
+                output.Append(' ',depth*2).AppendLine(Effect(hit.Effect,Subject(hit.Object,vars),
+                    EffectAmount(b.Value,vars)+" 次 "+EffectAmount(hit.Value,vars),""));
+                continue;
+            }
             output.Append(' ',depth*2).AppendLine(Block(b,vars));
             if(b.Kind==CardBlockKind.RememberNumber || b.Kind==CardBlockKind.RememberObject) vars[b.Id]=b.VariableName;
             bool pick=b.Kind==CardBlockKind.PickEnemy||b.Kind==CardBlockKind.PickFriend||b.Kind==CardBlockKind.PickFromSet;
@@ -72,11 +89,12 @@ internal sealed class CustomCardDescription
     }
     private static string Effect(CardEffectKind kind,string subject,string amount,string resource)
     {
-        subject=subject=="使用者"?"自身":subject=="使用时选中目标"?"选中目标":subject;
+        subject=subject=="使用者"?"自身":subject=="使用时选中目标"?"目标":subject;
         return kind switch
         {
             CardEffectKind.Damage=>string.Format(CultureInfo.InvariantCulture, "对{0}造成 {1} 点普通伤害。", subject, amount),
             CardEffectKind.TrueDamage=>string.Format(CultureInfo.InvariantCulture, "对{0}造成 {1} 点真实伤害。", subject, amount),
+            CardEffectKind.Shield when subject=="自身"=>"获得 "+amount+" 点护盾。",
             CardEffectKind.Shield=>string.Format(CultureInfo.InvariantCulture, "给予{0} {1} 点护盾。", subject, amount),
             CardEffectKind.Heal=>string.Format(CultureInfo.InvariantCulture, "为{0}恢复 {1} 点生命。", subject, amount),
             CardEffectKind.MaxHealth=>string.Format(CultureInfo.InvariantCulture, "{0}生命上限增加 {1}。", subject, amount),

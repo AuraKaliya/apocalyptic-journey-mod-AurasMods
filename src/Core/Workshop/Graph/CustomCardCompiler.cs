@@ -17,15 +17,16 @@ internal static class CustomCardCompiler
     private static readonly Regex Identifier = new("^[a-zA-Z0-9_-]{1,100}$", RegexOptions.CultureInvariant);
     private sealed class Scope
     {
+        internal CardRuleTrigger Trigger;
         internal bool Current;
         internal readonly Dictionary<string, bool> Variables = new(StringComparer.Ordinal);
-        internal Scope Copy() { var s = new Scope { Current = Current }; foreach (var p in Variables) s.Variables.Add(p.Key, p.Value); return s; }
+        internal Scope Copy() { var s = new Scope { Current = Current, Trigger = Trigger }; foreach (var p in Variables) s.Variables.Add(p.Key, p.Value); return s; }
     }
 
-    public static CustomCardCompilation Compile(CustomCardDocument document, Func<string, string?>? buffName = null)
+    public static CustomCardCompilation Compile(CustomCardDocument document, Func<string, string?>? buffName = null, bool checkConnections = false)
     {
         var c = new CustomCardCompilation();
-        var rules = CardBlueprintCompiler.Lower(document, c);
+        var rules = CardBlueprintCompiler.Lower(document, c, checkConnections);
         c.Program = rules;
         var ids = new HashSet<string>(StringComparer.Ordinal);
         int nodes = 0;
@@ -36,12 +37,14 @@ internal static class CustomCardCompiler
             if (rule.Trigger < CardRuleTrigger.Draw || rule.Trigger > CardRuleTrigger.Discard) Error(c, rule.Id, "不支持持续监听入口。");
             if (rule.Blocks == null || rule.Blocks.Count == 0) { Error(c, rule.Id, "触发规则还没有效果。"); continue; }
             var targetAvailable = document.Targeted && rule.Trigger == CardRuleTrigger.Use;
-            Value(rule.Condition, true, new Scope(), targetAvailable, 0, ref nodes, rule.Id, c, buffName);
-            ValidateBlocks(rule.Blocks, new Scope(), targetAvailable, 0, ref nodes, ids, c, buffName);
+            var scope = new Scope { Trigger=rule.Trigger };
+            Value(rule.Condition, true, scope, targetAvailable, 0, ref nodes, rule.Id, c, buffName);
+            ValidateBlocks(rule.Blocks, scope, targetAvailable, 0, ref nodes, ids, c, buffName);
         }
+        c.ExecutableCount=nodes;
         bool HasEffect(IEnumerable<CardRuleBlock> blocks)=>blocks.Any(b=>b.Kind==CardBlockKind.Effect||HasEffect(b.Then)||HasEffect(b.Else));
-        if(!rules.Any(r=>HasEffect(r.Blocks)))Error(c,"","请连接至少一个卡牌效果。");
-        if (!c.Success) return c;
+        if((rules.Count>0||c.Issues.Count==0)&&!rules.Any(r=>HasEffect(r.Blocks)))Error(c,"","请连接至少一个卡牌效果。");
+        if (!c.Success || checkConnections) return c;
         c.Scripts["InitScript"] = "self.Vars:set_Item(\"BaseScript\", " + Quote(document.Targeted ? "AttackCardItem" : "CommonCardItem") + ")\n";
         foreach (var trigger in new[] { CardRuleTrigger.Draw, CardRuleTrigger.Use, CardRuleTrigger.Discard })
         {
@@ -59,6 +62,7 @@ internal static class CustomCardCompiler
     private static void ValidateBlocks(List<CardRuleBlock>? blocks, Scope scope, bool target, int depth, ref int nodes, HashSet<string> ids, CustomCardCompilation c, Func<string, string?>? buffName)
     {
         if (blocks == null) { Error(c, "", "效果分支为空。"); return; }
+        c.Depth=Math.Max(c.Depth,depth);
         if (depth > MaximumDepth) { Error(c, "", "嵌套层数过多，请拆分规则。"); return; }
         foreach (var b in blocks)
         {
@@ -88,6 +92,7 @@ internal static class CustomCardCompiler
                     break;
                 case CardBlockKind.Repeat:
                     Value(b.Value, false, scope, target, depth + 1, ref nodes, b.Id, c, buffName);
+                    if(b.Value?.Kind==CardValueKind.Number&&b.Value.Number is >=0 and <=1000000)c.LargestRepeat=Math.Max(c.LargestRepeat,(int)b.Value.Number);
                     if (b.Value?.Kind == CardValueKind.Number && (b.Value.Number < 0 || b.Value.Number > MaximumRepeat || b.Value.Number != Math.Floor(b.Value.Number))) Error(c, b.Id, "重复次数必须是 0～64 的整数。");
                     ValidateBlocks(b.Then, scope.Copy(), target, depth + 1, ref nodes, ids, c, buffName);
                     break;
@@ -119,6 +124,7 @@ internal static class CustomCardCompiler
     private static void Value(CardValue? v, bool boolean, Scope scope, bool target, int depth, ref int nodes, string id, CustomCardCompilation c, Func<string, string?>? buffName)
     {
         if (!string.IsNullOrEmpty(v?.NodeId)) id = v!.NodeId;
+        c.Depth=Math.Max(c.Depth,depth);
         if ((v==null||!CardBlueprintNumbers.Conversion(v.Kind))&&++nodes > MaximumNodes || depth > MaximumDepth) { Error(c, id, "表达式过于复杂。"); return; }
         if (v == null || !Enum.IsDefined(typeof(CardValueKind), v.Kind)) { Error(c, id, "缺少有效表达式。"); return; }
         if (CustomCardNames.Boolean(v.Kind) != boolean) Error(c, id, boolean ? "此处需要条件。" : "此处需要数值。");
@@ -146,7 +152,7 @@ internal static class CustomCardCompiler
         if (o == null || !Enum.IsDefined(typeof(CardObjectKind), o.Kind)) { Error(c, id, "请选择有效对象。"); return; }
         if (single && !CustomCardNames.Single(o.Kind)) Error(c, id, "此处需要单个对象，请先逐个遍历或记住对象。",true);
         if (o.Kind == CardObjectKind.Current && !scope.Current) Error(c, id, "当前遍历对象只能在逐个执行内部使用。",true);
-        if (o.Kind == CardObjectKind.Target && !target) Error(c, id, "只有需要选中目标的卡牌在使用时可引用选中目标。",true);
+        if (o.Kind == CardObjectKind.Target && !target) Error(c, id, "只有需要选中目标的卡牌在使用时可引用选中目标。",true,scope.Trigger);
         if (o.Kind == CardObjectKind.Saved && (!scope.Variables.TryGetValue(o.VariableId ?? "", out var isObject) || !isObject)) Error(c, id, "引用的对象尚未定义，或不在这个分支内。",true);
     }
 
@@ -160,7 +166,11 @@ internal static class CustomCardCompiler
     }
     private static bool ValidId(string? id) => id != null && Identifier.IsMatch(id);
     private static void CheckId(string? id, CustomCardCompilation c, HashSet<string> ids) { if (!ValidId(id) || !ids.Add(id!)) Error(c, id ?? "", "积木身份无效或重复。"); }
-    private static void Error(CustomCardCompilation c, string id, string message,bool connection=false) { if (c.Issues.Count < 40) c.Issues.Add(new() { NodeId = id, Message = message,BlocksConnection=connection }); }
+    private static void Error(CustomCardCompilation c, string id, string message,bool connection=false,CardRuleTrigger? targetConflictAt=null)
+    {
+        if (c.Issues.Count < 40 || connection && c.ConnectionCheckReady)
+            c.Issues.Add(new() { NodeId = id, Message = message, BlocksConnection = connection, TargetConflictAt = targetConflictAt });
+    }
     internal static string Quote(string? s)
     {
         var b = new StringBuilder("\"");

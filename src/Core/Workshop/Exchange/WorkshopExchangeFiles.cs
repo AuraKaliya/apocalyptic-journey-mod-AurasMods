@@ -27,6 +27,12 @@ internal static class WorkshopExchangeFiles
         string target=AtomicFileStore.Resolve(Author(root,provider,player),digest.Substring(0,32)+suffix);
         Put(target,input,digest);return(target,digest);
     }
+    internal static string Backup(string root,string provider,string player,Stream input,string digest)
+    {
+        // Recovery archives preserve the physical file, including damaged and oversized editor journals.
+        string path=AtomicFileStore.Resolve(Author(root,provider,player),digest+".recovery.json");
+        input.Position=0;Put(path,input,digest);return path;
+    }
     internal static FileStream Read(string root,string provider,string player,string digest)
     {
         if(!Sha(digest))throw new InvalidDataException("源文件摘要无效。");

@@ -1,0 +1,2128 @@
+{
+  "owner": "AuraTools",
+  "family": "QuickTools",
+  "stage": "QuickToolsArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "本机排样代字，正式界面沿用游戏字体",
+    "tileTitle": 23,
+    "summary": 18,
+    "field": 21,
+    "choiceQuota": 27
+  },
+  "scope": "本组共 44 张静态样张。PNG 由同名分层 SVG 导出。首页、选牌、休整、地图和保险箱的数值与状态均为示例。F9 展示预览窗口的设计，快捷键与场景模拟尚未接入。",
+  "referenceNotes": "画面参考游戏构建 27493125 的控件尺度。原生窗体、按钮材质、角色、地图与餐桌用项目素材和手绘矢量图形示意。字体使用本机 Noto Sans SC 代排。实际显示以游戏资源及运行时布局为准。",
+  "license": "沿用仓库现有资源的使用范围。新增矢量造型仅用于项目母版。文件不含解包件、游戏存档或字体文件，整组不随产品分发。",
+  "geometry": {
+    "coordinateSystem": "左上角为坐标原点，矩形用左、上、宽、高表示，单位为参考画布像素。",
+    "settings": {
+      "card": [
+        636,
+        72
+      ],
+      "gap": 8,
+      "railWidth": 208,
+      "firstCardOrigin": [
+        851,
+        270
+      ],
+      "toggle": [
+        92,
+        44
+      ],
+      "titleSize": 26
+    },
+    "choice": {
+      "skip": [
+        779,
+        860,
+        169,
+        81
+      ],
+      "refresh": [
+        972,
+        860,
+        169,
+        81
+      ],
+      "gap": 24,
+      "outerFocus": 5,
+      "soloSkipCenterX": 960,
+      "quotaCenter": [
+        960,
+        822
+      ]
+    },
+    "hud": {
+      "anchor": "以可见原生按钮右端为参照，扩展项逐个向左",
+      "slot": [
+        110,
+        110
+      ],
+      "orderFromRight": [
+        "精灵",
+        "保险箱",
+        "撤离"
+      ]
+    },
+    "preview": {
+      "viewport": [
+        416,
+        191.5,
+        1440,
+        810
+      ],
+      "formats": [
+        [
+          1920,
+          1080
+        ],
+        [
+          1280,
+          720
+        ],
+        [
+          2520,
+          1080
+        ]
+      ],
+      "fit": "上限为原尺寸，画面等比居中"
+    }
+  },
+  "sceneStates": [
+    {
+      "title": "战斗奖励",
+      "states": [
+        {
+          "id": "ChoiceOriginal",
+          "label": "关闭刷新"
+        },
+        {
+          "id": "Choice",
+          "label": "剩余两次"
+        },
+        {
+          "id": "ChoicePending",
+          "label": "正在刷新"
+        },
+        {
+          "id": "ChoiceNext",
+          "label": "刷新成功"
+        },
+        {
+          "id": "ChoiceFailed",
+          "label": "刷新失败"
+        },
+        {
+          "id": "ChoiceSpent",
+          "label": "次数用完"
+        },
+        {
+          "id": "ChoiceUnlimited",
+          "label": "不限次数"
+        }
+      ]
+    },
+    {
+      "title": "休整美餐",
+      "states": [
+        {
+          "id": "Rest",
+          "label": "进入休整"
+        },
+        {
+          "id": "Meal",
+          "label": "聚焦食物"
+        },
+        {
+          "id": "MealLimit",
+          "label": "本批上限三份"
+        },
+        {
+          "id": "MealDone",
+          "label": "合并反馈"
+        },
+        {
+          "id": "Stock",
+          "label": "出现共享库存"
+        },
+        {
+          "id": "Shared",
+          "label": "选择受益人"
+        },
+        {
+          "id": "SharedWaiting",
+          "label": "等待确认"
+        },
+        {
+          "id": "SharedReceipt",
+          "label": "领取进度"
+        }
+      ]
+    },
+    {
+      "title": "冒险地图",
+      "states": [
+        {
+          "id": "MapSolo",
+          "label": "单装妙妙工具"
+        },
+        {
+          "id": "MapOff",
+          "label": "关闭入口"
+        },
+        {
+          "id": "Map",
+          "label": "双装与撤离"
+        },
+        {
+          "id": "MapLocked",
+          "label": "奖励待核对"
+        },
+        {
+          "id": "MapPreparation",
+          "label": "整备待完成"
+        },
+        {
+          "id": "ReturnGuide",
+          "label": "前往归还"
+        },
+        {
+          "id": "ReturnOff",
+          "label": "入口已关闭"
+        },
+        {
+          "id": "Vault",
+          "label": "辨认同名卡"
+        },
+        {
+          "id": "Returned",
+          "label": "已归还"
+        },
+        {
+          "id": "VaultFull",
+          "label": "牌组已满"
+        }
+      ]
+    }
+  ],
+  "references": [
+    {
+      "source": "../../Map/vault.png",
+      "role": "地图扩展图标",
+      "sha256": "661c1ecd623b12e47a6b066803f1b7a427260d85c02689cf8099d39bef8cea6e"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/BattleMusic.png",
+      "role": "项目既有界面分件",
+      "sha256": "a66eb50bc8682e963147617fbe9d37102e863260a146952d78797c6be58d4695"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/CardRefresh.png",
+      "role": "项目既有界面分件",
+      "sha256": "f02e239825b27b7b5c60202c5f0477de59f9e10f0be2bc000e64c3e3d033a233"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/CardScene.png",
+      "role": "项目既有界面分件",
+      "sha256": "c8667371ebc866f21b91fbbd949220fedf7b195c717537811d7bf6dd6b997687"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/CardSound.png",
+      "role": "项目既有界面分件",
+      "sha256": "fb3297c33c143c2f00706c6c9649a50560a48835a226ab2374bb4cde3a46054a"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/CardVisual.png",
+      "role": "项目既有界面分件",
+      "sha256": "df828cc5fea0e76dd41518b3fd6031116c210ec7b8dced8f515be556f467aa47"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/CardWorkshop.png",
+      "role": "项目既有界面分件",
+      "sha256": "609a77226b2205d897760f8e25caa3637652cfff930eb408fa3b4f7d44f0003e"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/DataRecord.png",
+      "role": "项目既有界面分件",
+      "sha256": "1edff487f46bbac05b81f820ba7c4085931b6638e01d81d0b55534909c0656ae"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/Feast.png",
+      "role": "项目既有界面分件",
+      "sha256": "eb4b5d4182b122e3a4c437fa9a5d81c40da6e22576abb01638390d81d3f492c4"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/PixelEmoji.png",
+      "role": "项目既有界面分件",
+      "sha256": "626c1dbd30a0634b56f5b67d9ab229b891c3ba4d49b1291e5f387baba2837cd0"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/RandomRole.png",
+      "role": "项目既有界面分件",
+      "sha256": "e59384525aeffa8149e0e9a5a242d1ce6b3353b402dfaabc6d7bad55079fa066"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/RoleScene.png",
+      "role": "项目既有界面分件",
+      "sha256": "3b7ca06bccbd1f3d4a414ac93228646312152207cf0e5365da7aca7d59e98f55"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/RoleSkin.png",
+      "role": "项目既有界面分件",
+      "sha256": "d17f81f38971680dcb659cbb6080d1e240cd95e1855e6e386bcc36955ef55d49"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/RoleVoice.png",
+      "role": "项目既有界面分件",
+      "sha256": "e12da8a2f14ea2896a18407c653622664c3634620467bd11d1e61b5543147509"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/SafeBox.png",
+      "role": "项目既有界面分件",
+      "sha256": "6c5e53158fb595a027d08c08b22238cce7a95990520efea1f09bc20a4abfcfe5"
+    },
+    {
+      "source": "../../Sources/ToolCards/Icons/StarterDeck.png",
+      "role": "项目既有界面分件",
+      "sha256": "028abd198645559ea28fc038a264abab1a85b1f1a611c7236dd5b9b90b7b3991"
+    },
+    {
+      "source": "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+      "role": "卡牌展示示例",
+      "sha256": "99ec60aed4f3b8a2b77aace32252e29fa94c244d8b69d8a626b3ea9007153cb0"
+    },
+    {
+      "source": "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+      "role": "卡牌展示示例",
+      "sha256": "fcaf8b3e7b0e16d9ae4c4f2fc941c78e69a644a1280243528a48d072d3bd7d7c"
+    },
+    {
+      "source": "../../../Resources/Media/Cards/Frames/solar/background.png",
+      "role": "卡牌展示示例",
+      "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
+    },
+    {
+      "source": "../../../Resources/Media/Cards/Frames/solar/frame.png",
+      "role": "卡牌展示示例",
+      "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
+    },
+    {
+      "source": "../../../../Core/GUI/Masters/CardDisplay/Frames.svg",
+      "role": "卡牌展示母版中每张牌的分层图、牌框和文案",
+      "sha256": "265a341c67f3c80b30641796863e9c0a598c69d857a6a245ff5570608ddbebfb"
+    },
+    {
+      "source": "../../../../Core/GUI/Masters/Common/ArtSheet.json",
+      "role": "Core 分件、设计尺寸与切片",
+      "sha256": "370a9d83abb4b80ca5aadfb06e1d2b45dd3c44210a7022c45881f916f2b8a5f3"
+    },
+    {
+      "source": "../../../../Core/GUI/Masters/ToolCards/ArtSheet.json",
+      "role": "Core 分件、设计尺寸与切片",
+      "sha256": "daf7917776e213b8479e1ee4ebb56a55ef7e6cb054ef941a23e541c11dad8776"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "role": "项目既有界面分件",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "role": "项目既有界面分件",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "role": "项目既有界面分件",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "role": "项目既有界面分件",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "role": "项目既有界面分件",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "role": "项目既有界面分件",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "role": "项目既有界面分件",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "role": "项目既有界面分件",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "role": "项目既有界面分件",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+      "role": "项目既有界面分件",
+      "sha256": "927a09f0dca13da9df46ec6c7538785a78c56c9c690ee785fade64e37451037e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Clear.png",
+      "role": "项目既有界面分件",
+      "sha256": "2401a7316258ffcb3b6ac741ca44fc73561833b722bfcc9ea2d429d41c32291e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "role": "项目既有界面分件",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "role": "项目既有界面分件",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "role": "项目既有界面分件",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "role": "项目既有界面分件",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+      "role": "项目既有界面分件",
+      "sha256": "a1de13aff7cf4e0d46bed2c6042ee3d37aa10abebe0edc3261614ebf24d7164f"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "role": "项目既有界面分件",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "role": "项目既有界面分件",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/InputLight.png",
+      "role": "项目既有界面分件",
+      "sha256": "3cc704d39d385ed5bb8e45b951f4ae6695b2fd90442f9accbb7caf2dfc878a7e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "role": "项目既有界面分件",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "role": "项目既有界面分件",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "role": "项目既有界面分件",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+      "role": "项目既有界面分件",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+      "role": "项目既有界面分件",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+      "role": "项目既有界面分件",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+      "role": "项目既有界面分件",
+      "sha256": "18a3ab44e53fbfe5c8caf8149026ba81ee1466ac196080210d94fae487dbaea6"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+      "role": "项目既有界面分件",
+      "sha256": "798d3a49fc6c427fd5c617100c7c1a8c160acf5bd1583aa889b422a0fe519b47"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+      "role": "项目既有界面分件",
+      "sha256": "96f9cd383fde92954d126a8772028da5c5aebdc24436c0e912afe0755418727d"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+      "role": "项目既有界面分件",
+      "sha256": "f34a7bf414f8035536f8f529f70bc29781ba562de6964144922e5626b2b43696"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+      "role": "项目既有界面分件",
+      "sha256": "b74d1e85364b4419a3761a6e72077e65e57d05ed39074b3ac712875d9113e89e"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+      "role": "项目既有界面分件",
+      "sha256": "1caa371f013141fece7a4ba44033fca1ad33f296d63c5324b84514f134739551"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+      "role": "项目既有界面分件",
+      "sha256": "15af2c53d34255c2ec551ccdc95644246b704fbc7a29c7a42e82f0e5d7b490c8"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+      "role": "项目既有界面分件",
+      "sha256": "796306a4926a7da13f771de9c68a0a182366cf6f25d1c50d8adcbb736090bfdf"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+      "role": "项目既有界面分件",
+      "sha256": "ee7e5fec98ec0e4c35991d7bb33d57a379c54dd3b2e6ef9f37599c3e391c8cc8"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Icons/ToolRestore.png",
+      "role": "项目既有界面分件",
+      "sha256": "7683b6dede758cf5b0b7ce6b6548c85a671fa4838af569a02687c550f61b99bc"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+      "role": "项目既有界面分件",
+      "sha256": "597f479187295bcb90a10d62cfc5a4e2ada76e6c47414c52a954dec5a97ce835"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+      "role": "项目既有界面分件",
+      "sha256": "ad180667b687b33d985c59476bff551828e64c15119605aac758336a21f8414a"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardRaised.png",
+      "role": "项目既有界面分件",
+      "sha256": "24e8c8f108f1bf8cb9dc4569a35976c262b0b90576cde09bb5a73c525d93f7f7"
+    },
+    {
+      "source": "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+      "role": "项目既有界面分件",
+      "sha256": "e6099224518bb8ba5f67aa4b189dbac244a21e851a8633d6bf0734a3f65bdb5d"
+    },
+    {
+      "source": "../../../../Terrias/GUI/Map/evacuate.png",
+      "role": "地图扩展图标",
+      "sha256": "648dffbbdee90b600282fb075821b9fa8527028e579b0642439c3946ea038293"
+    },
+    {
+      "source": "../../../../Terrias/GUI/Map/spirit.png",
+      "role": "地图扩展图标",
+      "sha256": "6218db5e0d9031559e3403faba93cdbe5df5d2bfc0ea3b0703c7a8ee649bce3f"
+    },
+    {
+      "source": "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "014c1600cc54817adf1672e03546e608f88102fe3069fb975696a62462f3fef8"
+    },
+    {
+      "source": "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "453d774cfa8ecb588991c98affc63d053b34bbc74d0dec737b30b1a77bb92731"
+    },
+    {
+      "source": "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "84d6d35234a08a8c2b826762c92a36bd6eef28c92826a034d872704b790aab23"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+      "role": "项目角色与使魔的静态首帧，仅供排样",
+      "sha256": "d80937e0dcd646a697b57e7b799c3981776d6fc55a1a5e31efc5af86a213b394"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+      "role": "项目角色与使魔的静态首帧，仅供排样",
+      "sha256": "9ea7ae3467316e5d3fb7bc140ebd5dab3c9d9d5afa1f844c238b140c96359a99"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+      "role": "项目角色与使魔的静态首帧，仅供排样",
+      "sha256": "620df1c19e6a27cf1150aa24700f27b488d516d835bf41a297af782ba835d41b"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+      "role": "卡牌展示示例",
+      "sha256": "270bf984b423467e29ceaa0de89e972d443f28e5221030f76aacd9e931a94266"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+      "role": "卡牌展示示例",
+      "sha256": "d09aa21ff7295d2d003cb4179cc6791ebc815bdb5bd75c53531da938e593de5d"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+      "role": "卡牌展示示例",
+      "sha256": "5094231228a5bc66cd6234fda1e62dd731a84940af79cfb822c5ff0995dad8b3"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+      "role": "卡牌展示示例",
+      "sha256": "5256e9cb1a7b8074a2ff1571c8b82e6bd6e1a49e3a174e7c2f3c9ab71a25c59f"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+      "role": "卡牌展示示例",
+      "sha256": "08697fe0474e4bb067ada85b3893c5ab682c252d70a4a58681e6eb9255b6fca8"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+      "role": "卡牌展示示例",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+      "role": "卡牌展示示例",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+      "role": "遗物示例",
+      "sha256": "c28814513a6d069da6f700b1bec57a749ece4a65b3ba65f1bb470912ad74ccd0"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+      "role": "遗物示例",
+      "sha256": "d5db75552af1938ec0e513adc4f7ef40d9dc894f1037376245af2744ab0284d1"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+      "role": "遗物示例",
+      "sha256": "eb8dcd44a665c7ac0f3237e93b2d09b788bf00f1750d4b3b8c3823d20a11ce04"
+    },
+    {
+      "source": "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+      "role": "遗物示例",
+      "sha256": "70fa0178dc6539adca569d37a7f3bd55ce2fd99d2b0e397abc085658e4b848ee"
+    },
+    {
+      "source": "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "7693f38d516efa9cb3edab3574b3d8254902e1913d5fcb8e02491401b1f21586"
+    },
+    {
+      "source": "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "924599114b81f32d47fd097c00a4ca7d6680b9711e8cb2fabfa1a66591939555"
+    },
+    {
+      "source": "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+      "role": "场景气氛与地图节点示意",
+      "sha256": "18adf4a6d4a5dd0d0e7eae364feae19029707de7f3f3a8093b0263900656659f"
+    }
+  ],
+  "samples": [
+    {
+      "id": "Directory",
+      "category": "首页",
+      "title": "首次打开 · 全部",
+      "detail": "按照真实分类顺序排列。第一屏露出下一个分类，右边滚动指示显示列表位置。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Directory.svg",
+      "svgSha256": "6c8e06c0e3cd5aca589968bb9fd20d96cd32dc660f32f38f7d7cc5d92a1e3160",
+      "png": "Directory.png",
+      "pngSha256": "8480d91b540c5da0c748000c153f33d67f47b26fa848334ad066ceeb902bc9f7",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png",
+        "../../Sources/ToolCards/Icons/RoleSkin.png"
+      ]
+    },
+    {
+      "id": "Home",
+      "category": "首页",
+      "title": "游戏体验 · 收起",
+      "detail": "保留第五页签和固定开关列。普通分类隐藏数量。仅快捷访问的保险箱保持单行。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Home.svg",
+      "svgSha256": "31f17ece12d1f48c388b1630d15a3212778cc59ed3f25f0e1fd28090ed8019e2",
+      "png": "Home.png",
+      "pngSha256": "ae71df1be7e09acc848ebe580b8b15897ae70a2289e9a115e4b645084c4ff6f8",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png"
+      ]
+    },
+    {
+      "id": "Search",
+      "category": "首页",
+      "title": "搜索美餐 · 所有分类",
+      "detail": "两张卡片命中。关闭的美餐工具可改上限。角色 CG 的功能说明命中相同搜索词。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Search.svg",
+      "svgSha256": "027130e1ad2c153d26794aceb3a8e5249ce0a15a8e28171b718de90c12aab273",
+      "png": "Search.png",
+      "pngSha256": "a47f8c35ad9976e056bc99869587fd393820101240a4c2ced70d3390e40e4105",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/InputLight.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Clear.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../Sources/ToolCards/Icons/RoleScene.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png"
+      ]
+    },
+    {
+      "id": "Filtered",
+      "category": "首页",
+      "title": "搜索美餐 · 游戏体验",
+      "detail": "切换分类保留输入。左栏保留各分类命中数，右侧只显示本分类的一项。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Filtered.svg",
+      "svgSha256": "6a142b55fd0462ef4ce806bfc1e7d9ae89263175145da1081a8046913e370c17",
+      "png": "Filtered.png",
+      "pngSha256": "3ed083762b4d643e68f0399fe60c176bc771f208c306c42b706cc2e880f684d3",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/InputLight.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Clear.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Plus.png"
+      ]
+    },
+    {
+      "id": "Parameters",
+      "category": "首页",
+      "title": "同时展开 · 已配置与已开启",
+      "detail": "卡牌刷新关闭时保留参数，在展开区域显示生效条件。美餐的上限含点击的第一份。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Parameters.svg",
+      "svgSha256": "527b6e5f1e8092bc6a38dcef0f4d95172ffdcdb252a06bfa593a7efd698019ae",
+      "png": "Parameters.png",
+      "pngSha256": "c7f76adfc16e051b2e5fc94fd8fa01eb0782fff8b08905101b0038fe853fa940",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png"
+      ]
+    },
+    {
+      "id": "Edit",
+      "category": "首页",
+      "title": "每次选牌 · 编辑次数",
+      "detail": "输入草稿为 999。两端操作改为确认和取消。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Edit.svg",
+      "svgSha256": "66ee575b11336285aa91135c9d88e3f7c60e976b7c5766c16eef72b9d417cce1",
+      "png": "Edit.png",
+      "pngSha256": "8b93ad9ef288d3905533d0b3ead8f4a7b37a49da370a5726a4fe976eb243126d",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png"
+      ]
+    },
+    {
+      "id": "Unlimited",
+      "category": "首页",
+      "title": "每次选牌 · 不限",
+      "detail": "勾选不限后显示 ∞。加号回到一次。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Unlimited.svg",
+      "svgSha256": "12a7e78dffe370b903b673e2f38fdf7079de372b2b98ff98d0e92c5a8cb9dc73",
+      "png": "Unlimited.png",
+      "pngSha256": "e98e90003202c1105423547010a7f33cac3ac6a7563609c9f8145247fd2228b1",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardOpen.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardCorners.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Decorations/ToolCardDivider.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png"
+      ]
+    },
+    {
+      "id": "Media",
+      "category": "首页",
+      "title": "表现资源 · 刷新共享资源",
+      "detail": "保留八张入口，在分类标题旁放置统一刷新。数量仅为预览值。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Media.svg",
+      "svgSha256": "b44eceb59ce9e9bcebf9d91b6df90493a84d96648b003bb76fa0dd20a5a8b0fb",
+      "png": "Media.png",
+      "pngSha256": "eba93de5f04ef2a15438c484550460c9dd9a4320c7c127f9f457c3fc450d2a5f",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../Sources/ToolCards/Icons/RoleSkin.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/CardVisual.png",
+        "../../Sources/ToolCards/Icons/BattleMusic.png",
+        "../../Sources/ToolCards/Icons/CardSound.png",
+        "../../Sources/ToolCards/Icons/PixelEmoji.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../Sources/ToolCards/Icons/RoleVoice.png",
+        "../../Sources/ToolCards/Icons/RoleScene.png",
+        "../../Sources/ToolCards/Icons/CardScene.png"
+      ]
+    },
+    {
+      "id": "System",
+      "category": "首页",
+      "title": "系统数据 · 打开数据目录",
+      "detail": "目录操作位于当前分类标题旁。不会打开玩家文件。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "System.svg",
+      "svgSha256": "b63bb2a54138d1dcef9056faa264b8b29de1d90285945866e2602d98ad7962ee",
+      "png": "System.png",
+      "pngSha256": "0cb71508db5e84c424122ec45df35c0a1b99ae9f4b477e21aee28f9b0c7e2127",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../Sources/ToolCards/Icons/DataRecord.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png"
+      ]
+    },
+    {
+      "id": "VaultHint",
+      "category": "首页",
+      "title": "游戏体验 · 随身保险箱说明",
+      "detail": "焦点停留时在下方补充地图入口说明。上方的卡牌刷新展示可还原的个人设置。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "VaultHint.svg",
+      "svgSha256": "6ca9ae7d56322825fed2dff8a7c2b682fe765c82f83a8ccc9d5cebf1d9ce05a4",
+      "png": "VaultHint.png",
+      "pngSha256": "d039e58cc94723d2f8e79fc16b74f3faa71ef1b6ae78a7820cac5fc87f5ed66e",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardRaised.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../Sources/ToolCards/Icons/StarterDeck.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolGear.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchTrack.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchHandle.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOn.png",
+        "../../Sources/ToolCards/Icons/RandomRole.png",
+        "../../Sources/ToolCards/Icons/CardWorkshop.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolEntry.png",
+        "../../Sources/ToolCards/Icons/CardRefresh.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolRestore.png",
+        "../../../../Core/GUI/Sources/ToolCards/Icons/ToolDisclosure.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SwitchGemOff.png",
+        "../../Sources/ToolCards/Icons/Feast.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png"
+      ]
+    },
+    {
+      "id": "Choice",
+      "category": "选牌",
+      "title": "选牌 · 剩余两次",
+      "detail": "跳过与刷新同宽，按钮间隔 24。焦点在刷新。三张牌沿用卡牌展示母版的素材与示例文本。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Choice.svg",
+      "svgSha256": "4a5cdbf7463f8ab6acc19d23b12bf5c2ac80df8900ff0495457f67da42fed986",
+      "png": "Choice.png",
+      "pngSha256": "5a491d6d3c74112d9c2285ba971aa3aed5be05dc37bdf7a0093ec3700277a752",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoicePending",
+      "category": "选牌",
+      "title": "选牌 · 等待",
+      "detail": "沿用本次候选。操作等待时避免再次提交。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoicePending.svg",
+      "svgSha256": "3a4ed17610c4438cab8f63b00ab42a06f218e3890c1480f6ee6e94a62987bfe3",
+      "png": "ChoicePending.png",
+      "pngSha256": "c5beca46e44a5fcf787ed472aabd3547e3140a5f2bb3783da5d16ae9eb1db503",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoiceFailed",
+      "category": "选牌",
+      "title": "选牌 · 刷新失败",
+      "detail": "本轮失败，保留原三张候选和两次额度。结果留在操作下方。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoiceFailed.svg",
+      "svgSha256": "42d6114c5965c941bf0164d4e5a21ca0b5d30c31f23564c07b47d6e2b709231b",
+      "png": "ChoiceFailed.png",
+      "pngSha256": "153f18e422a1fb9a081d56eb97e62906c8a7acce5dd091dca3f349df852149d5",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoiceNext",
+      "category": "选牌",
+      "title": "选牌 · 刷新成功",
+      "detail": "刷新后剩一次。新候选可以出现前一组中的牌。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoiceNext.svg",
+      "svgSha256": "6eb1627f440d1d978f629daee08cf3d76c00bbd8b1997385d12159cb09d2ce4b",
+      "png": "ChoiceNext.png",
+      "pngSha256": "9fa14dbce8bf1ff337e54d6e7ad204d2d2a06ea6fc5a7114d1c3e578b9fa81de",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoiceSpent",
+      "category": "选牌",
+      "title": "选牌 · 次数用尽",
+      "detail": "刷新保持占位并禁用，跳过按钮不挪位，候选仍可选。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoiceSpent.svg",
+      "svgSha256": "62f9f1ec0751a86f7d5a64d131d18f0339bcecaf3517c2893cc83d1fed5946c1",
+      "png": "ChoiceSpent.png",
+      "pngSha256": "f083d80b2f1ca9066b2c895277f619d06a9cdb8711e1073b776b1f7d2b157be5",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoiceUnlimited",
+      "category": "选牌",
+      "title": "选牌 · 不限次数",
+      "detail": "工具开启并允许不限次数。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoiceUnlimited.svg",
+      "svgSha256": "5088d4dc7c306af1f4f7376e09acfa3cd386f77935425eeee421d2dba77226e0",
+      "png": "ChoiceUnlimited.png",
+      "pngSha256": "b0914d9348d71df2c25d72a12ef3f3d78367783fa909a4976f9dabd50d4a20bb",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "ChoiceOriginal",
+      "category": "选牌",
+      "title": "选牌 · 关闭工具",
+      "detail": "仅显示居中的原生跳过。特殊奖励按原奖励规则判断。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ChoiceOriginal.svg",
+      "svgSha256": "e28b83de1b321b538a884b8bf6e1f030e8cfc45d4477159d0330810075748009",
+      "png": "ChoiceOriginal.png",
+      "pngSha256": "83417cf9877341ac501285b934305265272310bc4136c947689d8caf9a4baa4f",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "Rest",
+      "category": "休整",
+      "title": "休整 · 未聚焦",
+      "detail": "仅展示本机食物。没有共享库存或待办时收起共享入口。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Rest.svg",
+      "svgSha256": "5647e205fbe5ded51d912fabea6ff781f30dd37aef08a5082b2491f41bcb8f22",
+      "png": "Rest.png",
+      "pngSha256": "92625863cb305031ec8a4e4a350da85c47e942fdd81f122ba882301cdcf0e41d",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png"
+      ]
+    },
+    {
+      "id": "Meal",
+      "category": "休整",
+      "title": "进食 · 聚焦汉堡",
+      "detail": "一键美餐已开启。本人有六份，点击的汉堡计入上限。原生信息与本批份数用细线分隔。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Meal.svg",
+      "svgSha256": "a950e48000935a4e6b0f3c7c16f4a8d39a1a94c4cf71e49c4031f4e7a65fb57e",
+      "png": "Meal.png",
+      "pngSha256": "4d65b83237ae133ae7517fc762be7b8f46911bba6621bbf74aef96014ba229e8",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../Sources/ToolCards/Icons/Feast.png"
+      ]
+    },
+    {
+      "id": "MealLimit",
+      "category": "休整",
+      "title": "进食 · 本批上限三份",
+      "detail": "桌上仍有六份。上限为三份时，只提示这次可吃的三份，包含选中的汉堡。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MealLimit.svg",
+      "svgSha256": "b588069dd9daa182de586368a483db3c3b2fd681c9379d2fa288f0d2f4d98243",
+      "png": "MealLimit.png",
+      "pngSha256": "5795f95b886d2ccf489486ef8a7e0fc744bfbe4f514e8f572ea3b5ef64726e99",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../Sources/ToolCards/Icons/Feast.png"
+      ]
+    },
+    {
+      "id": "MealDone",
+      "category": "休整",
+      "title": "进食 · 合并反馈",
+      "detail": "同一批实际吃下六份。用示例生命从 32 到 158 排样，合并反馈后消退，不加确认弹窗。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MealDone.svg",
+      "svgSha256": "e4b136e9a1a5519dfbcf5810afc4d2776985e025591188d84155edd5f0270d01",
+      "png": "MealDone.png",
+      "pngSha256": "1727bf99e03896f956d4b98c5848a553f7a54732dc0e05ea3e35462f4273085b",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png"
+      ]
+    },
+    {
+      "id": "Stock",
+      "category": "休整",
+      "title": "休整 · 有共享库存",
+      "detail": "右下角出现独立的共享食物入口。本机进食仍从桌面发起。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Stock.svg",
+      "svgSha256": "7ff1c2aa2653872023bda5ed35df14f6c5920732d691414a433c54a59ac2b6cc",
+      "png": "Stock.png",
+      "pngSha256": "c38a132f9bc5ada5f64aae7a3dffd1cc2e2fd61a4a0a4baa7044ae3165cbbf82",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png"
+      ]
+    },
+    {
+      "id": "Shared",
+      "category": "休整",
+      "title": "共享食物 · 选择受益人",
+      "detail": "四份共享库存与桌上的六份分开。单份和整批均按受益人申请。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Shared.svg",
+      "svgSha256": "3606fb31a505365d19bf2cbbbe0ffb242f9fd7a5f8f81eaf7d3fe9c61fe6515c",
+      "png": "Shared.png",
+      "pngSha256": "61aee9bb3d6bfbe079de14671363e748fcbac1f56d456a13dc9e62132cc03f97",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "SharedWaiting",
+      "category": "休整",
+      "title": "共享食物 · 等待房主",
+      "detail": "受益人显示为只读。单份申请置灰，保留返回和查询原申请。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "SharedWaiting.svg",
+      "svgSha256": "9a244a598c73d010a0f93a38c922f019384226a1cbd7e1d11213befe0273f3de",
+      "png": "SharedWaiting.png",
+      "pngSha256": "2c434928b6f141f601abf0eeca96532f97ab245270a3771528ed128874e9a6da",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "SharedReceipt",
+      "category": "休整",
+      "title": "共享食物 · 已受理与待核对",
+      "detail": "同一份回执中，三份汉堡已到账，一份葡萄待核对。个人批次的六份食物始终单独展示。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "SharedReceipt.svg",
+      "svgSha256": "47d216142ddbeca99dd88b2e99b37278eca57c0dba7b05f6f21d1c6636d0a351",
+      "png": "SharedReceipt.png",
+      "pngSha256": "1fde1cfb2b84ddc36b57712410c64b40f7f9897a7ca50381cc439919ab652d5a",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/ToolCards/Surfaces/ToolCardFace.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png"
+      ]
+    },
+    {
+      "id": "Map",
+      "category": "地图",
+      "title": "循环地图 · 保险箱焦点",
+      "detail": "从右端原生操作开始，依次向左追加精灵、保险箱与撤离。保险箱名称在按钮下方显示。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Map.svg",
+      "svgSha256": "ced36e7bb3d94e814b66a2a8247b110d9683f1d0c0e318ef15c11972c9221719",
+      "png": "Map.png",
+      "pngSha256": "350634096d0c95432d552713530ae528f64589f14b59bb596ba4380a92e50f8f",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Terrias/GUI/Map/evacuate.png"
+      ]
+    },
+    {
+      "id": "MapSolo",
+      "category": "地图",
+      "title": "仅启用妙妙工具 · 顶栏",
+      "detail": "只保留开关允许的保险箱，紧邻可见的原生按钮。底图仅作氛围参照。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MapSolo.svg",
+      "svgSha256": "5c6708a54a3813ffc9491fa451cf7afa45a2148e6132d2850c2553436aeb1add",
+      "png": "MapSolo.png",
+      "pngSha256": "2e96ccb0491560b4c6802ad4be6194876b0fd99e938fc827b0f45ec5184d9c37",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../Map/vault.png"
+      ]
+    },
+    {
+      "id": "MapOff",
+      "category": "地图",
+      "title": "关闭快捷入口 · 顶栏",
+      "detail": "双装普通地图。精灵仍在，保险箱让出位置。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MapOff.svg",
+      "svgSha256": "06f777c6f7fe6ea2cd7c40442b189f6905615a2fb71fb8573ddfc741ac862cc5",
+      "png": "MapOff.png",
+      "pngSha256": "552f9c9c822cc1342974c1aef152df1a7f3f175eb1206df4338cb0d9e1a9120c",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png"
+      ]
+    },
+    {
+      "id": "MapLocked",
+      "category": "地图",
+      "title": "等待本层奖励核对",
+      "detail": "保险箱暂时不可用，保留图标位置和禁用原因。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MapLocked.svg",
+      "svgSha256": "650b07f3c8f1d2961029520a7956c6d1fc7a33eb68342672ba72b25d42abd35c",
+      "png": "MapLocked.png",
+      "pngSha256": "7f4035e918f3165ba5a5598e843406a9d44e70f0ed2782f18d3400642cc59749",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Terrias/GUI/Map/evacuate.png"
+      ]
+    },
+    {
+      "id": "MapPreparation",
+      "category": "地图",
+      "title": "日耀回忆 · 开局整备中",
+      "detail": "没有需要归还的原卡，保险箱提示先整备。继续整备保留独立位置。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "MapPreparation.svg",
+      "svgSha256": "228cd061c8182c26fa03279fe3f420d22a15dfd7cefebce4f26db35842cfc9e3",
+      "png": "MapPreparation.png",
+      "pngSha256": "f2ee752307296fe0b0ab4eadd30c1bf56fb0a63e5d2c020a14ac57f5504ebf79",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png"
+      ]
+    },
+    {
+      "id": "ReturnGuide",
+      "category": "保险箱",
+      "title": "开局整备 · 前往归还",
+      "detail": "原卡未归还时指出卡名，提供返回整备和前往归还。保留整备草稿。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ReturnGuide.svg",
+      "svgSha256": "5f3173e59badbebbfe5efac3a78eb12e5f3a2d5fce731b38d140a17730747099",
+      "png": "ReturnGuide.png",
+      "pngSha256": "dea474f089b6cc373454ef54f49b3dda3ca73b0c4166d912fcf5a5b7c7e1fd0d",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "ReturnOff",
+      "category": "保险箱",
+      "title": "开局整备 · 入口已关闭",
+      "detail": "只引导至设置，不绕过本人的开关和当前模式限制。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "ReturnOff.svg",
+      "svgSha256": "ded1327a7e4cc52eceab6f50c77eba9d6b1a8cbfec758e96108401ae7dde1214",
+      "png": "ReturnOff.png",
+      "pngSha256": "9ab1a3d89d05221f6e4cf4561148ba25f92e27d2c671d94925c78cef7e32276c",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Vault",
+      "category": "保险箱",
+      "title": "保险箱 · 同名原卡",
+      "detail": "沿用原生左右分栏比例，排三张示例牌。右侧两张星火中只有第二张要归还。保留原生存取手势。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Vault.svg",
+      "svgSha256": "cb2623af1953d1b059df6464aec7c9bd85da1de42d00c054dfd465c3bfc0798d",
+      "png": "Vault.png",
+      "pngSha256": "46e084b1128786f063fcb5a91666fa4d68e63b2d24ed4af6b9eb02e1e4de1d24",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png"
+      ]
+    },
+    {
+      "id": "Returned",
+      "category": "保险箱",
+      "title": "保险箱 · 已归还",
+      "detail": "本次原件移到箱内，第一张同名星火留在背包。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "Returned.svg",
+      "svgSha256": "a90f8df0eb620f430680c9b3d6ec2f58690cf348a936855b4d74bdb8f36f1a8e",
+      "png": "Returned.png",
+      "pngSha256": "845cafdfcf87f1ad79759023fc846c8c6da23566d4397796df91443629dd7c79",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png"
+      ]
+    },
+    {
+      "id": "VaultFull",
+      "category": "保险箱",
+      "title": "保险箱 · 两个牌组均已满",
+      "detail": "容量不足时保留原件及额度。样张只节选可见卡片。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "VaultFull.svg",
+      "svgSha256": "cbd65415487809e922269deed892be2f344ca50978129fbaf376e4d4ae273a02",
+      "png": "VaultFull.png",
+      "pngSha256": "2a0e3fe5f7d8137e53ecfc407a04fc26fb1e33e3cf14771382cdeecfd105f342",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png"
+      ]
+    },
+    {
+      "id": "F9Choice",
+      "category": "F9",
+      "title": "场景预览 · 战斗奖励",
+      "detail": "开发预览窗口母版。沿用本次三张候选，检查刷新与跳过的位置。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Choice.svg",
+      "svgSha256": "ef0b0019bd4a539d1165e3bbf299559c89a74faacb93bfc1b31a99ee71c9988c",
+      "png": "F9Choice.png",
+      "pngSha256": "58d6b1f0ba4b07f757faa1baf2d96fd225c13d8ee05b7b0c7b95ccc4531d3a8c",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "F9Meal",
+      "category": "F9",
+      "title": "场景预览 · 休整美餐",
+      "detail": "开发预览窗口母版。本人食物 6 份，本批上限 6 份。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Meal.svg",
+      "svgSha256": "f49d9a899eda4978e3d4f1d7a829f1018cb2bfa2c97b204065287b1b575a573a",
+      "png": "F9Meal.png",
+      "pngSha256": "9e08d7e6250818b705ff5cfeffe1c89c527739adfaca4346b93eb3599b9c3875",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../Sources/ToolCards/Icons/Feast.png"
+      ]
+    },
+    {
+      "id": "F9Map",
+      "category": "F9",
+      "title": "场景预览 · 冒险地图",
+      "detail": "开发预览窗口母版。精灵、保险箱和撤离依次向左排列。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Map.svg",
+      "svgSha256": "9b1b2ec61acef4e225f8f3a133cb5eb8b9fbb736bc8be5aad368d7c81f2e6d5b",
+      "png": "F9Map.png",
+      "pngSha256": "a559a79eb89ceb175c71ae31cb9ae5cb85f71f3aa4d30ca07ed0c6d257670e4d",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Terrias/GUI/Map/evacuate.png"
+      ]
+    },
+    {
+      "id": "F9Vault",
+      "category": "F9",
+      "title": "场景预览 · 冒险地图 · 归还",
+      "detail": "开发预览窗口母版。两张同名卡牌，仅第二张为暂取原卡。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Vault.svg",
+      "svgSha256": "284698939d9246efd6d816709ceb30b69943b7e8b8c54c38c17ad25ec8c5e13e",
+      "png": "F9Vault.png",
+      "pngSha256": "8ded53f02ebcd4bc7384e392f0973d81572c801fcf084c8a239e393514e6a319",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitlePlate.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../Sources/ToolCards/Icons/SafeBox.png"
+      ]
+    },
+    {
+      "id": "F9Compact",
+      "category": "F9",
+      "title": "场景预览 · 休整美餐 · 小窗口",
+      "detail": "1280 × 720 以原尺寸放入预览区，留出四周空白。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Compact.svg",
+      "svgSha256": "053bda0f733ef687f4b6146722a9cd9d685bce3ab2cd404daaf9a610d8bbc6de",
+      "png": "F9Compact.png",
+      "pngSha256": "06dade52bb58fa15a2d896cffe92f4f57753edda788ab943403e65659a1d8be1",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../Sources/ToolCards/Icons/Feast.png"
+      ]
+    },
+    {
+      "id": "F9Wide",
+      "category": "F9",
+      "title": "场景预览 · 冒险地图 · 宽屏",
+      "detail": "2520 × 1080 等比缩小，上下留空。顶栏沿画面边缘定位。",
+      "width": 1920,
+      "height": 1080,
+      "svg": "F9Wide.svg",
+      "svgSha256": "fa758282f12e886ac5575b0c32dd5429aa4d2aa53612b27d7500e30c6a646bbf",
+      "png": "F9Wide.png",
+      "pngSha256": "220cc9bb3b7f7661567ab00ef6ce9586cc57dc34edf47913f35591551eaebc56",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Terrias/GUI/Map/evacuate.png"
+      ]
+    },
+    {
+      "id": "ChoiceCompact",
+      "category": "适配",
+      "title": "1280 × 720 · 选牌",
+      "detail": "检查刷新失败时的两行文字与底部边距。",
+      "width": 1280,
+      "height": 720,
+      "svg": "ChoiceCompact.svg",
+      "svgSha256": "8f4040daf27c55fc44c33e9bee683616285b7c89b5aa917774a8d3dd437d76db",
+      "png": "ChoiceCompact.png",
+      "pngSha256": "a76ecc958d80a620a1e2a42c2863a6efef5de2852c8eee0ac33bd164015c0621",
+      "sources": [
+        "../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../Terrias/ModResource/Images/Card/MoreDimension/spirit_ball.png",
+        "../../../Resources/Media/Cards/Frames/solar/frame.png",
+        "../../../Resources/Media/Cards/Frames/morning-star/frame.png",
+        "../../../Resources/Media/Cards/Frames/radiant-moon/frame.png",
+        "../../../Resources/Media/Cards/Frames/solar/background.png",
+        "../../../../Terrias/ModResource/Images/Card/Loneer/stellar_overture_start.png",
+        "../../../../Terrias/ModResource/Images/Card/GenshinImpact/flower_sea_moon_night.png",
+        "../../../../Terrias/ModResource/Images/Card/Gold/豪掷千金.png",
+        "../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png"
+      ]
+    },
+    {
+      "id": "MealCompact",
+      "category": "适配",
+      "title": "1280 × 720 · 食物焦点",
+      "detail": "检查提示、食物轮廓与原生焦点。",
+      "width": 1280,
+      "height": 720,
+      "svg": "MealCompact.svg",
+      "svgSha256": "8630a6a502eb732df26594824d5aac79557bd28d076b46b342514ee5d1d9c581",
+      "png": "MealCompact.png",
+      "pngSha256": "27fd56c3962d3bdaf2c153dd6bb7db5da244a6c060d068ad5ebe79c8b5096a24",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../Core/GUI/Sources/Common/Indicators/FocusCorners.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "../../../../Terrias/ModResource/AnimationLib/Dusk/Idle/Idle_00.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../Sources/ToolCards/Icons/Feast.png"
+      ]
+    },
+    {
+      "id": "MapWide",
+      "category": "适配",
+      "title": "2520 × 1080 · 顶栏",
+      "detail": "居中保留地图主体，角色资料与原生按钮贴两侧。",
+      "width": 2520,
+      "height": 1080,
+      "svg": "MapWide.svg",
+      "svgSha256": "acb86112497469a86d05cbb02c35d20f2aeaa70e72f1ef96e74854cd9cd2c1c1",
+      "png": "MapWide.png",
+      "pngSha256": "6ef889f32ef1ab0e1b9276b344c2a345b9a7a027c00dfaf936e87792ace5fe35",
+      "sources": [
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/CourtNight.png",
+        "../../../../Terrias/Resources/Media/Scenery/moon_domain.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/FamiliarGarden.png",
+        "../../../../Terrias/GUI/Sources/LibraryBook/WitchGallery.png",
+        "../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../Terrias/Resources/Media/Scenery/scorching_canopy.png",
+        "../../../../Terrias/ModResource/AnimationLib/Loneer/Idle/Idle-01.png",
+        "../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/LoneerStarStonePouch.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/FoxHarp.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/BlackSunCross.png",
+        "../../../../Terrias/ModResource/Images/Relic/Terrias/DimStarStone.png",
+        "../../../../Terrias/GUI/Map/spirit.png",
+        "../../Map/vault.png",
+        "../../../../Terrias/GUI/Map/evacuate.png"
+      ]
+    }
+  ]
+}

@@ -17,9 +17,10 @@ public sealed class CardProof
     public string Icon { get; }
     public ViewBitmap? Art { get; }
 
-    public CardProof(string name,string description,int cost,int rarity,bool retain,bool burnout,bool targeted,string icon,ViewBitmap? art=null,string note="")
+    public CardTryOn? Visual {get;}
+    public CardProof(string name,string description,int cost,int rarity,bool retain,bool burnout,bool targeted,string icon,ViewBitmap? art=null,string note="",CardTryOn? visual=null)
     {
-        Name=name??""; Description=description??""; Note=note??"";
+        Visual=visual; Name=name??""; Description=description??""; Note=note??"";
         Cost=Math.Clamp(cost,0,99); Rarity=Math.Clamp(rarity,1,3);
         Retain=retain; Burnout=burnout; Targeted=targeted; Art=art;
         Icon=art==null && icon!=null && icon.StartsWith("Icon/",StringComparison.Ordinal) &&

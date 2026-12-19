@@ -41,6 +41,7 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
 
     private readonly bool readPublishedTables;
     private readonly HashSet<(ContentKind Kind,string Id)> publishedRows=new();
+    internal readonly List<NativeDefinition> AdditionalRows=new();
     internal readonly Dictionary<string,string> Careers=new(StringComparer.Ordinal);
     internal readonly Dictionary<string,string> CareerImages=new(StringComparer.Ordinal);
     internal ContentTableFixture(bool readPublishedTables = false) => this.readPublishedTables = readPublishedTables;
@@ -52,6 +53,7 @@ internal sealed class ContentTableFixture : INativeContentBoundary, INativeCardP
     public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)
     {
         publishedRows.Clear();
+        foreach(var row in AdditionalRows){publishedRows.Add((row.Kind,row.Id));yield return row;}
         foreach(var role in Careers)
         {
             publishedRows.Add((ContentKind.Career,role.Key));

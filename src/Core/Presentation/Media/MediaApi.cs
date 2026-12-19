@@ -43,7 +43,7 @@ namespace Aura.Core.Presentation.Media
             {definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();}
             optionsCache.Clear();dirty=true;signals?.RefreshBindings();
         }
-        private sealed partial class Api:IPresentationApi,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi,IPresentationSyncApi
+        private sealed partial class Api:IPresentationApi,IVisualPreferences,IRegisteredPresentationSubjects,IRouteStoryPresentation,ICardMaterialApi,IPresentationSyncApi
         {
             private readonly MediaService world;private readonly SessionAccess actor;
             internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
@@ -63,6 +63,22 @@ namespace Aura.Core.Presentation.Media
                 if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory)
                     return Fail<bool>(CoreErrorCode.InvalidInput,"仅支持可配置的个人演出。");
                 return Result<bool>.Success(world.CanShareOption(scope,slot,optionId,allowWildcardWhenNull:true));
+            }
+            public Result<IReadOnlyDictionary<string,string>> ReadOverrides(ScopeRef scope,PresentationSlot slot)
+            {
+                var guard=actor.CheckRead(scope);
+                if(!guard.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(guard.Error);
+                if(!actor.HasLocalPlayer||!(IsCardLayer(slot)||slot==PresentationSlot.RoleSkin))
+                    return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.NotAuthorized,"当前没有可用的个人外观。");
+                var local=world.preferences.GetEffectiveSetting(world.fields[(slot,"")],scope);
+                if(!local.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(local.Error);
+                var rows=SubjectSelections(local.Value.PlayerJson);
+                if(!rows.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(rows.Error);
+                var result=rows.Value.Properties().ToDictionary(p=>p.Name,p=>(string)p.Value!,StringComparer.Ordinal);
+                var global=world.preferences.GetEffectiveSetting(world.fields[(slot,"*")],scope);
+                if(!global.IsSuccess)return Result<IReadOnlyDictionary<string,string>>.Failure(global.Error);
+                if(global.Value.PlayerJson is string raw&&JsonConvert.DeserializeObject<string>(raw) is {Length:>0} key)result["*"]=key;
+                return Result<IReadOnlyDictionary<string,string>>.Success(result);
             }
             public Result<IReadOnlyDictionary<string,string>> ListSubjects(ScopeRef scope,PresentationSlot slot,string? language=null)
             {
@@ -110,7 +126,7 @@ namespace Aura.Core.Presentation.Media
             public Result<PresentationChoices> GetPresentationChoices(ScopeRef scope,PresentationSlot slot,string subject,string? nativeResource=null)
             {
                 if(slot==PresentationSlot.RouteStory)return Fail<PresentationChoices>(CoreErrorCode.InvalidInput,"模式剧情只由原剧情页面触发。");
-                var h=actor.CheckRead(scope);world.optionsCache.Remove((scope,slot,subject));return h.IsSuccess&&actor.HasLocalPlayer?world.Choices(scope,slot,subject,nativeResource):
+                var h=actor.CheckRead(scope);world.optionsCache.Remove((scope,slot,AssetSubject(slot,subject)));return h.IsSuccess&&actor.HasLocalPlayer?world.Choices(scope,slot,subject,nativeResource):
                 h.IsSuccess?Fail<PresentationChoices>(CoreErrorCode.NotAuthorized,"当前没有本机玩家视角。"):Result<PresentationChoices>.Failure(h.Error);
             }
             public Result<StepId> SetPreference(IStagingContext transaction,PresentationChoices original,string? option)
@@ -118,7 +134,7 @@ namespace Aura.Core.Presentation.Media
                 if(transaction==null||original==null||!transaction.Scope.Equals(original.Scope)||!actor.HasLocalPlayer||original.Player!=actor.LocalPlayer.Id)
                     return Fail<StepId>(CoreErrorCode.InvalidInput,"个人设置必须使用同一玩家、范围和原预览。");
                 var health=world.operations.ValidateStaging(actor,transaction);if(!health.IsSuccess)return Result<StepId>.Failure(health.Error);
-                world.optionsCache.Remove((transaction.Scope,original.Slot,original.Subject));
+                world.optionsCache.Remove((transaction.Scope,original.Slot,AssetSubject(original.Slot,original.Subject)));
                 var now=world.Choices(transaction.Scope,original.Slot,original.Subject,null);
                 if(!now.IsSuccess)return Result<StepId>.Failure(now.Error);
                 if(now.Value.Setting!=original.Setting||now.Value.Revision.Value!=original.Revision.Value||now.Value.DefaultRevision!=original.DefaultRevision)

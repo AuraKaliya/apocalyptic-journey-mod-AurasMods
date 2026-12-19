@@ -20,7 +20,23 @@ internal sealed partial class MediaPanel
         if(media is not IRegisteredPresentationSubjects index)return Array.Empty<(string,string)>();
         var known=index.ListSubjects(scope,section,language);
         if(!known.IsSuccess)return Array.Empty<(string,string)>();
-        var ordered=known.Value.Select(p=>(p.Key,Value:section==PresentationSlot.RoleSkin?
+        var subjects=known.Value.ToDictionary(x=>x.Key,x=>x.Value);
+        if(section==PresentationSlot.RoleSkin)
+        {
+            var all=visualCatalog?.ListContributions(new ContentQuery(scope,ContentKind.Career,locale:language));
+            if(all?.IsSuccess==true)
+            {
+                var forms=all.Value.Rows.Where(x=>x.IsAvailable&&x.IsVisible!=false&&x.NativeId!=null&&!string.IsNullOrWhiteSpace(x.Name)).ToArray();
+                formTitles=forms.ToDictionary(x=>x.NativeId!,x=>x.Name+(x.NativeId=="career_13"?" · 变身":""));
+                var mine=pictures?.Pictures();
+                if(mine?.IsSuccess==true)foreach(var skin in mine.Value.Where(x=>x.Use==PictureUse.Portrait))
+                    if(formTitles.TryGetValue(skin.Subject,out var name))subjects[skin.Subject]=name;
+                foreach(var form in forms)if(showAllForms||subjects.ContainsKey(form.NativeId!))subjects[form.NativeId!]=form.Name;
+            }
+            subjects=subjects.GroupBy(x=>RoleGroup(x.Key)).Select(group=>group.OrderByDescending(x=>x.Key==returnRole).ThenBy(x=>x.Key).First())
+                .ToDictionary(x=>x.Key,x=>x.Value);
+        }
+        var ordered=subjects.Select(p=>(p.Key,Value:section==PresentationSlot.RoleSkin?
                 BundledRoleSkins.SubjectTitle(p.Key,p.Value,language):p.Value))
             .OrderBy(pair=>pair.Value,StringComparer.Ordinal)
             .ThenBy(pair=>pair.Key,StringComparer.Ordinal).ToArray();
@@ -51,7 +67,7 @@ internal sealed partial class MediaPanel
     {
         string query=subjectQuery.Trim();
         var filtered=query.Length==0?source:source.Where(s=>s.Name.Contains(query,StringComparison.OrdinalIgnoreCase)||
-            s.Id.Contains(query,StringComparison.OrdinalIgnoreCase)).ToArray();
+            s.Id.Contains(query,StringComparison.OrdinalIgnoreCase)||slot==PresentationSlot.RoleSkin&&formTitles.Any(pair=>RoleGroup(s.Id)==RoleGroup(pair.Key)&&pair.Value.Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
         subjectPage=Math.Min(subjectPage,Math.Max(0,(filtered.Length-1)/size));
         return filtered;
     }
@@ -91,6 +107,7 @@ internal sealed partial class MediaPanel
         var target=ResourceTarget.ForSlot(section,id);
         if(GameMedia.TryResolveAddress(option.Resource,out var native,out _))
             return native==ResourceKind.Image&&target.Accepts(native)?Picture(key,option.Resource,Caption(option)):null;
+        if(option.Id.StartsWith("personal:",StringComparison.Ordinal))return new ViewComponent(key,new VisualPose(section,id,option),option.Title);
         if(!ResourceId.TryParse(option.Resource,out var resource))return null;
         var current=resources.ResolveResource(resource,scope);
         if(!current.IsSuccess)return null;
@@ -113,9 +130,17 @@ internal sealed partial class MediaPanel
         List<ViewComponent> footer,int size)
     {
         var collection=new List<ViewComponent>();
+        var drawer=settings.GetEffectiveSetting(showDrawer,scope);
+        if(drawer.IsSuccess)
+        {
+            bool show=drawer.Value.EffectiveJson=="true",write=CanEdit&&drawer.Value.CanWrite;
+            if(write)preferences["Drawer"]=(drawer.Value,show?"false":"true");
+            footer.Add(GuiControls.CheckBox("Drawer","备战显示换装入口",show,write));
+        }
         var general=media.GetPresentationChoices(scope,PresentationSlot.RoleSkin,"*");
         actions["Subject"]=_=>Target("*");
         header.Add(GuiControls.DetailLine("RoleSearch","detail.filters",SearchSubjects(true),
+            Button("AllForms",showAllForms?"只看有皮肤":"全部角色",()=>{showAllForms=!showAllForms;subjectPage=0;returnRole="";}),
             GuiControls.DetailLink("Subject",GeneralSkin+"　"+(general.IsSuccess?CurrentName(general.Value):Unavailable))));
         // After a size change retain the first visible character, or the one just inspected.
         if(skinPageSize!=size)subjectPage=subjectPage*skinPageSize/size;
@@ -128,10 +153,12 @@ internal sealed partial class MediaPanel
         {
             var state=media.GetPresentationChoices(scope,PresentationSlot.RoleSkin,id);
             var picture=RoleImage("RoleImage/"+id,scope,id,name);
+            if(state.IsSuccess&&state.Value.Effective?.StartsWith("personal:",StringComparison.Ordinal)==true)
+                picture=OptionImage("RoleImage/"+id,scope,PresentationSlot.RoleSkin,id,state.Value.Options.FirstOrDefault(x=>x.Id==state.Value.Effective));
             string current=state.IsSuccess?CurrentName(state.Value):Unavailable;
             string label=T("当前　","目前　","Current · ","現在　")+current;
             // The native career portrait is resolved separately. Only declared, available options are extra skins.
-            int count=state.IsSuccess?state.Value.Options.Count(o=>o.Available):0;
+            int count=state.IsSuccess?state.Value.Options.Count(o=>o.Available&&o.Id!=VisualScope.Original):0;
             if(picture==null&&state.IsSuccess)
             {
                 foreach(var option in state.Value.Options.Where(o=>o.Available).OrderByDescending(o=>o.Id==state.Value.Effective))

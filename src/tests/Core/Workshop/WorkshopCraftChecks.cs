@@ -67,10 +67,11 @@ internal static class WorkshopCraftChecks
                 "断开的蓝图不占用制作回执、不发牌");
             content.Blueprint.Edges.Add(new WorkEdge { From = entry.Id, To = damage.Id });
             string description = Take(copy.DescribeCard(draft));
-            Check(description == "使用时：对选中目标造成 6 点普通伤害。" && content.Description == "",
+            Check(description == "对目标造成 6 点普通伤害。" && content.Description == "",
                 "自动说明来自实际执行流程，不污染草稿");
             damage.Numbers["a"].Value = 12;
             Check(Take(copy.DescribeCard(draft)).Contains("12 点"), "效果改动后预览重算");
+            WorkshopDescriptionChecks.Run(editor);
             content.Description = "由玩家编写。";
             damage.Numbers["a"].Value = 6;
             Check(Take(copy.DescribeCard(draft)) == content.Description, "新数值不能覆盖手写说明");
@@ -108,8 +109,9 @@ internal static class WorkshopCraftChecks
             content.GameIcon = "Icon/Card/Example";
             var privateCard = Take(crafts.CraftCard(draft, "privateArt"));
             var hidden = Take(editor.Content.ResolveNative(ContentKind.Card, privateCard, editor.Runtime));
-            Check(WorkshopGameArtwork.IsCandidate(hidden) &&
-                ((IWorkshopArtworkApi)editor.Api).RecreateCardArt(privateCard, content.GameIcon, 64, 64).Error.Code ==
+            Check(hidden.Effective["Icon"]==content.GameIcon &&
+                ((IWorkshopArtworkApi)editor.Api).PreviewCardArt(new WorkshopArtworkItem(privateCard,content.GameIcon,
+                    hidden.Name,ArtworkOrigin.Game,"游戏主体",new[]{hidden.Name},hidden.Revision+"/"),64).Error.Code ==
                 CoreErrorCode.StaleRevision, "私有成品可按实例读取，但不能绕过普通目录取得素材");
             content.Art = drawing;
             content.GameIcon = originalIcon;

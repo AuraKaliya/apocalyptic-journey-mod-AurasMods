@@ -17,8 +17,11 @@ internal static class WorkshopChecks
 
     internal static void Run(string root)
     {
+        WorkshopTrialChecks.Run(Path.Combine(root,"Trials"));
+        CardCollectionChecks.Run(Path.Combine(root,"AuthorCollection"));
         WorkshopArtworkChecks.Run(Path.Combine(root, "CardArtwork"));
         WorkshopBlueprintImportChecks.Run(Path.Combine(root, "BlueprintImport"));
+        WorkshopBlueprintEditingChecks.Run(Path.Combine(root, "BlueprintEditing"));
         WorkshopCraftChecks.Run(Path.Combine(root, "CardCraft"));
         using (var author = new WorkshopContext(root))
         {
@@ -104,6 +107,9 @@ internal static class WorkshopChecks
                 .Select(s=>s.LocalId).SequenceEqual(new[]{"alpha","otherTitle"}),"同名草稿保持独立身份和稳定次序");
             Check(!conflict.IsSuccess && Take(author.Api.OpenDraft(WorkKind.Card, "alpha")).Content.Name == next.Content.Name,
                 "过期修订写入失败且保留新稿");
+            Check(!author.Api.PublishDraft(next,Second).IsSuccess,"转成蓝图后的手稿须重新核对，普通发布不能绕过确认");
+            next.Content.ReviewedEffects=Take(((IWorkshopDescriptionApi)author.Api).InspectCardText(next)).Effects;
+            next=Take(author.Api.SaveDraft(next));
             var tx = Take(author.Operations.BeginOperation(new OperationRequest(author.Runtime, "stage", author.Author, "Publish"))).Transaction!;
             var staged = Take(author.Api.PublishDraft(tx, next, Second));
             Check(!author.HasWorkshopImage(Image(staged)), "暂存作品没有发放可见卡图");

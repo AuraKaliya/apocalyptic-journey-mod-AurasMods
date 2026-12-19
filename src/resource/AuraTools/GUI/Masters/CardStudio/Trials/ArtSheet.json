@@ -1,0 +1,885 @@
+{
+  "owner": "AuraTools",
+  "family": "CardStudio",
+  "stage": "TrialsArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "本机美术排样代字，实机以游戏字体为准",
+    "document": 30,
+    "section": 22,
+    "body": 19,
+    "secondary": 17
+  },
+  "scope": "卡牌工坊第五阶段 A 静态美术母版。所有练习角色、卡牌、状态、版本、作者、选择与试算读数均为排样示例。",
+  "license": "沿用仓库已有母版、通用切片与 Terrias 图像的使用范围。无游戏解包件、玩家数据或字体文件。",
+  "references": [
+    {
+      "source": "../Trial.svg",
+      "role": "夜空、窗体、金框、节点与蓝图图标",
+      "sha256": "b9f5eb332956ca544ffda12baf4b7ac0e590376eea8072cdf25b26d9e2531388"
+    },
+    {
+      "source": "../Collection/Library.svg",
+      "role": "卡面、位图引用及搜索框",
+      "sha256": "b27ff22e65ecdaa7ac193eabf641130b1a32a424dc1124753fcf6aab09ed23dc"
+    },
+    {
+      "source": "../Collection/Export.svg",
+      "role": "作品库多选与批量导出",
+      "sha256": "02af7cb528716751c8083d50787691873983b95b9f8a5582f98c3f68505fd443"
+    },
+    {
+      "source": "../Collection/Publish.svg",
+      "role": "发布对照和版本信息",
+      "sha256": "39bd4346ce5a948515f4957f8c4b777d9411a37e0d06e9484012043cf2115fda"
+    }
+  ],
+  "assets": [
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Buff/Terrias/starlight.png",
+      "sha256": "6423f90766bdc06fdd110c7fe8d9f7652b9186ddc29269285564681c68204247"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+      "sha256": "d5af2df1a9d4d65e207e1e52a326189779d3681e7b526dcb16fa7ed4616b7605"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+      "sha256": "a067a700c668428a83f4c3506fec67f77f5dab75f2447b8c0f35ec061818ac7a"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+      "sha256": "2afe8c75ce33ba042ab22e4f01dafe5779dac6b3e12267b3371e1671f8561a51"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Buff/Terrias/star_score.png",
+      "sha256": "79ae1e0a93798c2cd8d070acc8fe985f0df472a88618164af624626326378308"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Buff/Terrias/moonlight.png",
+      "sha256": "92ff594de68afda659e7be8aca7eb1fea32e7d91eb18a7eaa4a9d42133052540"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Buff/Terrias/star_blessing.png",
+      "sha256": "ec40192c6fc608a6cda16ba81ff72d5adf1a7db40291b81b7cf1127018fc7467"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Buff/Terrias/afterglow_omen.png",
+      "sha256": "a332ab60975d2bbe67d0370d573e56f5a3698822e5f565bc8b63b21832921a78"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_eclipse.png",
+      "sha256": "6df3d20c118f37908ac0f4b0a05af77aa3c962f1f9724abb0439ce740744b418"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+      "sha256": "79c22b08ff8cfffbcd86af0f222c89efa055f30f8e5156844ca3195ede51b1fd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+      "sha256": "dbbdb2e4e88729d88c56921a2828f09dedce920257d211a01d9a8fc02b54e03d"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_cloak_card.png",
+      "sha256": "0f07449d36c7847d737dc208bc08a1efd794ece8cd2e4213f5af8dbe9f61120b"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/flamewheel_recurrence.png",
+      "sha256": "e9800e86bd79a1f29acadc3135826ac03ddbd9a605b02454f08c88e7a2bbf698"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    }
+  ],
+  "screens": [
+    {
+      "id": "Ready",
+      "title": "打开试算 · 选择场景与目标",
+      "family": "效果试算与训练场景",
+      "description": "首次进入沿用原蓝图，尚未结算的连线和节点不显示步号。先检查使用者、目标和费用，再开始试算。",
+      "source": "Ready.svg",
+      "preview": "Ready.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "e08e80e6f9030154dca78d6397fd5129a3a481dee12f6c6af1073eaadb545ba3",
+      "previewSha256": "f05bdc8b8ecb4ffa95c3a7e90e3e64aab6ab7cb76a091b0101538b31ad13c236"
+    },
+    {
+      "id": "Result",
+      "title": "基础试算 · 直接看结果",
+      "family": "效果试算与训练场景",
+      "description": "轨迹收起时保留大画布。使用者还有 80% 生命，条件不成立，目标承受 6 点普通伤害。",
+      "source": "Result.svg",
+      "preview": "Result.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "c8932ed78f254fb27b0b76aa2ca6b7317f9b989d27aa9613a11c0532f4ca0d2a",
+      "previewSha256": "5b07c3fa12f4bd094acf7dc7e7a70a2ec4b5adb9b96e61d405e8abc06caacba7"
+    },
+    {
+      "id": "Practice",
+      "title": "练习场景 · 角色与状态",
+      "family": "效果试算与训练场景",
+      "description": "把使用者调到 4 / 10 生命。角色、能量、状态和牌区分别设置，个人预设留在本机。",
+      "source": "Practice.svg",
+      "preview": "Practice.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Presets",
+        "Roster",
+        "UnitDetails",
+        "Actions"
+      ],
+      "sourceSha256": "9a9b4e7d2ab01bc4b3f4fedbcc877aa3723c6b72b9e7ebccacc7515029d5ef74",
+      "previewSha256": "e3a6e5dafaf8f15addee8ecb1c4054a3f742482aced9df20becf752bf1121db5"
+    },
+    {
+      "id": "Order",
+      "title": "练习场景 · 抽牌顺序",
+      "family": "效果试算与训练场景",
+      "description": "抽牌堆按从顶到底排列。用移动按钮调整下一张牌，手牌与弃牌堆仍可切换。",
+      "source": "Order.svg",
+      "preview": "Order.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Zones",
+        "ActiveCard",
+        "Actions"
+      ],
+      "sourceSha256": "f92407250fef79ee5b064d37bc1b32b0b79e872422b018d7d8191a2b06e6252b",
+      "previewSha256": "e0e084c22df7b61ac626b0285265703bd157855ec141631dee34931397df8607"
+    },
+    {
+      "id": "Snapshot",
+      "title": "当前战斗 · 快照已过时",
+      "family": "效果试算与训练场景",
+      "description": "保留读取时的可见值和上一次结果。战局变化时提示手动重读，受限信息继续隐藏。",
+      "source": "Snapshot.svg",
+      "preview": "Snapshot.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Trace",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "62133338b05236df0909d566d2d547cb65573bbb1adfe71331406b6a17b3a583",
+      "previewSha256": "0edd30a3a7ec4defc490b509c942d60a0693ee4a4213cf1a0fdd14029c60c6ef"
+    },
+    {
+      "id": "Branch",
+      "title": "条件分支 · 生命低于一半",
+      "family": "执行轨迹与选择",
+      "description": "从第 3 步回看 12 点普通伤害，金线标记生效路径。完成后，使用者获得 3 点护盾。",
+      "source": "Branch.svg",
+      "preview": "Branch.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "ef4c0875247f682eab232842b0c48da268e2bf34d8458ba31cd6fc2f743b1aa8",
+      "previewSha256": "327a5923f2a1283b6ba8efe0f8fbf0f8546d05474541b8dccb40e4cbf5978271"
+    },
+    {
+      "id": "Threshold",
+      "title": "条件分支 · 正好半血",
+      "family": "执行轨迹与选择",
+      "description": "正好 50% 不满足「小于 50%」。选中条件判断，查看两项输入、判断结果与另一条执行路径。",
+      "source": "Threshold.svg",
+      "preview": "Threshold.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "9d121293920b7a4f5b874dbc9034d9cc15a4c2b1f3a4905df7b712cdbcf541db",
+      "previewSha256": "a43b89bdbfc43e26fa2f724958c5ac08f650b288b5af7ae8b0c3be244debd4fb"
+    },
+    {
+      "id": "Repeats",
+      "title": "流星连击 · 临时断点",
+      "family": "执行轨迹与选择",
+      "description": "三次 4 点伤害分别列出。第 2 次结算后暂停，第 3 次的预期伤害不会计入当前结果。",
+      "source": "Repeats.svg",
+      "preview": "Repeats.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "2c0822e5f64e51a3985c72b2636251529f09d3e98280d7da88d74ade9655986d",
+      "previewSha256": "19735e7b5926122ef05d452452529a77aae899e456b20d3d32eecb1072a4a676"
+    },
+    {
+      "id": "Random",
+      "title": "随机目标 · 等待指定",
+      "family": "执行轨迹与选择",
+      "description": "三个练习敌人并列可见。可手动指定、在练习中自动随机，或复用上次选择。",
+      "source": "Random.svg",
+      "preview": "Random.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "ee06a2e872e2fbabd126bc13a0e556d04796fbeb83a0fcdf361c1c6746d27755",
+      "previewSha256": "23d5b81b6ca33843a87d07c9337aab5bb925a44c561b3e05200f6133db7a3b1f"
+    },
+    {
+      "id": "NoTarget",
+      "title": "随机目标 · 无可选目标",
+      "family": "执行轨迹与选择",
+      "description": "没有候选时不弹出选择，沿「无可选目标」执行使用者获得护盾。",
+      "source": "NoTarget.svg",
+      "preview": "NoTarget.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "b8eb57aeeefa1ed80748405a22f9c7134ba5612419aa405e45951250933c6716",
+      "previewSha256": "a8c7891930511ee573f37c7b7201e15e27be4d6346a94c4fc6d1ca72722a0d68"
+    },
+    {
+      "id": "PickCard",
+      "title": "本人选牌 · 丢弃一张手牌",
+      "family": "执行轨迹与选择",
+      "description": "暂停在丢弃手牌步骤，展示当前仍可选的手牌、来源和数量。已打出的本牌不在候选内。",
+      "source": "PickCard.svg",
+      "preview": "PickCard.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "PendingStep",
+        "Hand",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "eafdf92708634ce7cee36768d74fb08d4a8cf9da143d7f3915a77328e677db37",
+      "previewSha256": "e236e2d386067a2f260b6b4532a30a7d4fd7e46fe0ded25c14d4777185e47085"
+    },
+    {
+      "id": "Partial",
+      "title": "战斗快照 · 部分完成",
+      "family": "执行轨迹与选择",
+      "description": "护盾已结算。抽牌堆顶不可见时停在抽牌，不代填未知牌，也不执行之后的伤害。",
+      "source": "Partial.svg",
+      "preview": "Partial.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "7f421b4e8d2fb2cd6da4e6d1ea154126ba9c1e87a78adb40b12ce59c7094c969",
+      "previewSha256": "78d810619d6da7e08992de4c8965fe3eb61eef2d71d71534392daf8db9ff9a69"
+    },
+    {
+      "id": "Blocked",
+      "title": "无法执行 · 能量不足",
+      "family": "执行轨迹与选择",
+      "description": "开始前先检查使用资格。费用不足时停在入口，能量、护盾、牌区等数值均保持原样。",
+      "source": "Blocked.svg",
+      "preview": "Blocked.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Progress",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "973813ed0addba8fef84f0047aa6096b4955bfd3649469b8d1304c34d1a4ef88",
+      "previewSha256": "18805fe8b59a74b873c5bacefd3977d7cc12271674745e4af394981de8a4dd63"
+    },
+    {
+      "id": "Sequence",
+      "title": "连续试算 · 晨光壁垒接盾击",
+      "family": "执行轨迹与选择",
+      "description": "第二张牌读取第一张牌留下的 5 点护盾。继续试算、回到上一张和从初始场景重算分别呈现。",
+      "source": "Sequence.svg",
+      "preview": "Sequence.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Sequence",
+        "Connections",
+        "Nodes",
+        "Inspector",
+        "Trace",
+        "Status"
+      ],
+      "sourceSha256": "65c57420d37735b103396af0973844860b531b5d9cae6ccd3e4a06b026491548",
+      "previewSha256": "046aede2211a2a414de14bb612ed6995916692bd23cf1314848125dc6e27ee76"
+    },
+    {
+      "id": "Overview",
+      "title": "星流回响 · 多入口蓝图",
+      "family": "复杂蓝图与定位",
+      "description": "三条入口独立分区。抽到时折叠一组，使用时展开记住数值与重复执行，丢弃时遍历敌方。",
+      "source": "Overview.svg",
+      "preview": "Overview.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Groups",
+        "DrawLane",
+        "UseLane",
+        "DiscardLane",
+        "Navigator",
+        "Status"
+      ],
+      "sourceSha256": "c753b4aff6139c321af9dbe3a87b00636417cec697bfa71db7150df8db2bc771",
+      "previewSha256": "63fe7e434fa438bfeb0293b0547e4dc486b9b33efb576e27a0a7cf985e19f87c"
+    },
+    {
+      "id": "References",
+      "title": "查找引用 · 初始护盾",
+      "family": "复杂蓝图与定位",
+      "description": "查找同名记忆值，按定义、数值来源和两个引用定位，可回到上一个视野。",
+      "source": "References.svg",
+      "preview": "References.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Navigator",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "4045c13193de64b8b596679d9f3c3265415ff2ad2bf69623c883412a03d9ebf8",
+      "previewSha256": "637c1f03430b51f75f2d440f7d8f4f850698f64d568e5a2c28f6df075042d360"
+    },
+    {
+      "id": "Limits",
+      "title": "复杂蓝图 · 检查容量",
+      "family": "复杂蓝图与定位",
+      "description": "分开显示草稿容量和可执行内容的上限。超过可执行数量时，指出相关入口和片段，保留保存草稿。",
+      "source": "Limits.svg",
+      "preview": "Limits.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Cluster",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "64efc241f5dab0f50c7cbc19cd85f57513a8be2208cbf6eab7ec39487d630cec",
+      "previewSha256": "09f824d34295f48ca31fec52490f9811690b6b683efaad50ff1880102ebe8e86"
+    },
+    {
+      "id": "Issues",
+      "title": "星痕 · 作品检查",
+      "family": "问题诊断与资源修复",
+      "description": "按错误、提醒和提示分组，缺失的状态直接定位到节点。允许保存草稿，先修复再制作或发布。",
+      "source": "Issues.svg",
+      "preview": "Issues.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Focus",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "b2791d5a35b6d2584bcfa019abb786532c83c757a66b042149f8e91a940458cf",
+      "previewSha256": "876bbe4f056c9dfe5fd304f23f9d885acb5621181ef9c0c8f529bc849d0faa34"
+    },
+    {
+      "id": "EmptyEntry",
+      "title": "空入口 · 完整的检查提示",
+      "family": "问题诊断与资源修复",
+      "description": "没有可执行的入口时，检查原因和建议分行显示。保留节点库、定位入口与保存草稿。",
+      "source": "EmptyEntry.svg",
+      "preview": "EmptyEntry.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Entry",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "7407a373e9699647f3cd8c4c847c6588da560b038635ee39eeaff06e1f1baa6b",
+      "previewSha256": "a6dd2f8e2aea97bfe26f658d72316a402335fe1dda46d5bb701eaf3771fbd548"
+    },
+    {
+      "id": "Picker",
+      "title": "状态选择 · 区分同名来源",
+      "family": "问题诊断与资源修复",
+      "description": "名称、别名或效果均可搜索。两条同名状态分开展示来源和效果，选择候选后先查看差异。",
+      "source": "Picker.svg",
+      "preview": "Picker.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Sources",
+        "Results",
+        "Candidate",
+        "Actions"
+      ],
+      "sourceSha256": "fa83e86a41d78a35af09f4eb18b9e25546a5defba160fec8eac1be61b8a931e4",
+      "previewSha256": "7648b136888c99f2a827d3caa80a3339f6635f4f45ecf023879db21d94223ab9"
+    },
+    {
+      "id": "Repair",
+      "title": "替换前对照 · 星蚀与星之侵蚀",
+      "family": "问题诊断与资源修复",
+      "description": "原状态保留原说明。对照新来源、效果与目标，明确只改一处，取消可返回选项，确认后可撤销。",
+      "source": "Repair.svg",
+      "preview": "Repair.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Comparison",
+        "Scope",
+        "Actions"
+      ],
+      "sourceSha256": "ed4075ea58fe510eac4d47e4ded6caa53890e22c18ee75321a84a0bcbff32a32",
+      "previewSha256": "9872eef971acea83bfeea8f604bf41195ed0fc966ef6f8f24864eba0cf778f4f"
+    },
+    {
+      "id": "Repaired",
+      "title": "修复后 · 撤销与重新检查",
+      "family": "问题诊断与资源修复",
+      "description": "替换后标记未保存，提供撤销与重新检查。未使用的节点提醒和试算提示仍然可见。",
+      "source": "Repaired.svg",
+      "preview": "Repaired.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Focus",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "33c9876dbfc2023195fa6d7fde7a967b3835a3775148c52be654ab2890ad27f1",
+      "previewSha256": "0f6aa7db9aa91d285687de0fa206c2182ba1bace0cf9458ade09648e8a073461"
+    },
+    {
+      "id": "Unfinished",
+      "title": "异常作品 · 效果待修复",
+      "family": "作品库、导入与发布",
+      "description": "可读取的草稿保留卡牌预览和蓝图定位，明确指出制作与发布前需要补齐的内容。",
+      "source": "Unfinished.svg",
+      "preview": "Unfinished.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkList",
+        "Review",
+        "Actions"
+      ],
+      "sourceSha256": "a1191794527cbae5c9a8b1735cc0df7384560eb45c0f0b21e34aa4e4e9b4628f",
+      "previewSha256": "db3e876013ff081f5e2b170610ad8bdbd4836b61817197c60154bdceb529c59c"
+    },
+    {
+      "id": "Damaged",
+      "title": "异常作品 · 无法读取",
+      "family": "作品库、导入与发布",
+      "description": "同牌名以作品名区分。单份记录无法读取时先保留原件，可导出原始资料，删除另行确认。",
+      "source": "Damaged.svg",
+      "preview": "Damaged.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkList",
+        "Unreadable",
+        "Actions"
+      ],
+      "sourceSha256": "7be22f97ff6e3fec6aaf02472338cd177522de985656eba43c311385d86ee0fe",
+      "previewSha256": "d9d9ab6c47edf686b81a31f3dd586734bc12f27db2c88589b89582b9c7252ec1"
+    },
+    {
+      "id": "DeleteDamaged",
+      "title": "删除异常作品 · 单独确认",
+      "family": "作品库、导入与发布",
+      "description": "确认页再次展示作品名与上次保存时间，危险项保留明确后果与取消。",
+      "source": "DeleteDamaged.svg",
+      "preview": "DeleteDamaged.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkList",
+        "Unreadable",
+        "Actions",
+        "Shade",
+        "ConfirmDelete"
+      ],
+      "sourceSha256": "470080d32a7e6f49d29ba75d53b4bda74fc90d2a126fe587197cf18d7e988faa",
+      "previewSha256": "7b0a8150a3c074b18dc55b2f92412dd3c128b12a6ee65bafe7b4b65e6eae401b"
+    },
+    {
+      "id": "LibraryIndex",
+      "title": "作品库 · 列表暂时不可用",
+      "family": "作品库、导入与发布",
+      "description": "列表无法读取时，保留原资料，暂停会改写作品库的操作。单独显示恢复入口。",
+      "source": "LibraryIndex.svg",
+      "preview": "LibraryIndex.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "WorkList",
+        "LibraryUnavailable",
+        "Actions"
+      ],
+      "sourceSha256": "a69706ac6fbe014b1e4dcfc250f0f2af0442e2d199276432d22bafe4ac04be01",
+      "previewSha256": "30885031cecd93692fb6d0047856c58b3ef9047aacf1dc6a58ad5cc6ebe4978d"
+    },
+    {
+      "id": "ImportUpdate",
+      "title": "导入更新 · 我的修改与新版本",
+      "family": "作品库、导入与发布",
+      "description": "沿同一作品来源核对已保存副本和收到的发布原件。费用、效果、特性、卡面与依赖独立比较，不覆盖本机修改。",
+      "source": "ImportUpdate.svg",
+      "preview": "ImportUpdate.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "Editions",
+        "Differences",
+        "Actions"
+      ],
+      "sourceSha256": "9db1690a474a5b2b8e4205c4ac5e824494df31ca1a78b94dadcb7f5b390349f2",
+      "previewSha256": "8ef4d0c7bf627dab9652c61fb466a74eeae894512d4262fbe0d351c9407e5227"
+    },
+    {
+      "id": "Export",
+      "title": "多选导出 · 说明与范围",
+      "family": "作品库、导入与发布",
+      "description": "分开写明每份文件的内容、本机保留的记录以及未保存修改的处理方式，避免长句和标点单独换行。",
+      "source": "Export.svg",
+      "preview": "Export.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "MultiSelect",
+        "ExportQueue",
+        "Status"
+      ],
+      "sourceSha256": "bac17bb478cdcedd6df9dd90bee2bc49cafed369dac7356f5af44e86dad7b581",
+      "previewSha256": "c3565311df62b66fdbc8221a7ce3e18c0f6361adb766bd1c19682929baa8e1d6"
+    },
+    {
+      "id": "Signature",
+      "title": "发布设置 · 可选的公开署名",
+      "family": "作品库、导入与发布",
+      "description": "公开名称可以留空，留空时匿名显示。署名和发布权限分开设置，个人信息与编辑记录留在本机。",
+      "source": "Signature.svg",
+      "preview": "Signature.png",
+      "width": 1920,
+      "height": 1080,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Navigation",
+        "RevisionComparison",
+        "Distribution",
+        "Preflight",
+        "Actions"
+      ],
+      "sourceSha256": "b325d92543aaf6b26a33358952fc1acd8f4bd4a0cf92826868237633f137a4b0",
+      "previewSha256": "01323fd272ee69ee7ea7c091fe334bf020fce1ad532abf7e9dd254c0f0b50bab"
+    },
+    {
+      "id": "Compact",
+      "title": "小窗口 · 试算与轨迹",
+      "family": "小窗口适配",
+      "description": "1280 × 720 下缩短工具栏，场景收为摘要。保留触发条件、选中步骤、伤害分摊和下方操作。",
+      "source": "Compact.svg",
+      "preview": "Compact.png",
+      "width": 1280,
+      "height": 720,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Connections",
+        "Nodes",
+        "Trace",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "a0d1d257200e1bbb2ab1c6516ec4f108374265ecfebc833f67834fec609ffef8",
+      "previewSha256": "45ee64bc5b2e66d01ba78c1f42d4c40045486b8196868b16fe075bba70ac4df2"
+    },
+    {
+      "id": "CompactIssues",
+      "title": "小窗口 · 检查长提示",
+      "family": "小窗口适配",
+      "description": "1280 × 720 下检查原因、修复建议和保存草稿同时可见，验证长句在窄栏中的分行。",
+      "source": "CompactIssues.svg",
+      "preview": "CompactIssues.png",
+      "width": 1280,
+      "height": 720,
+      "layers": [
+        "Night",
+        "OuterFrame",
+        "Document",
+        "Canvas",
+        "Nodes",
+        "Inspector",
+        "Status"
+      ],
+      "sourceSha256": "73d55542ffcb29f34731e4970797aedcf9fe1c589d16848457775a3736db0cb6",
+      "previewSha256": "f84b570d009186ab3e64c76e12065baeffabf37afffa1846d9c7c5ece7f83c15"
+    }
+  ]
+}

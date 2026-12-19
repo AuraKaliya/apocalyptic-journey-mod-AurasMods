@@ -12,7 +12,8 @@ public enum ResourceUse
     RoleSkin, CardArtwork, CardFrame, BattleMusic, CardSound, Voice, SkillScene, CardScene, MealScene, RouteStory,
     ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon,
     CardMaterial, GuiEntryIcon, Avatar, ChoiceIcon, CharacterPortrait, CareerPortrait, ArchivePortrait, BattlePortrait,
-    DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait, LowHealthScene
+    DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait, LowHealthScene,
+    CardRecreation, CardSharing
 }
 
 /// <summary>Internal dependencies are accessed only by their owning flow. Creator is an opt-in for browsing.</summary>
@@ -127,5 +128,12 @@ public sealed partial class ResourceDescriptor
     /// <summary>For an explicitly bound display, including a private portrait. Never use this for a player picker.</summary>
     public bool HasUsage(ResourceUse use,string subject)=>!string.IsNullOrWhiteSpace(subject)&&VisibilityFor(use,subject).HasValue;
     public bool Supports(ResourceTarget? target)=>target!=null&&VisibilityFor(target.Use,target.Subject)==ResourceVisibility.Player;
-    public bool Creative=>Usages.Any(u=>u.Visibility is ResourceVisibility.Creator or ResourceVisibility.Player);
+    internal bool AllowsSharing(string nativeId)=>AllowsRecreation(nativeId)&&
+        VisibilityFor(ResourceUse.CardSharing,nativeId)==ResourceVisibility.Creator;
+    internal bool AllowsRecreation(string nativeId)=>Kind==ResourceKind.Image&&
+        VisibilityFor(ResourceUse.CardRecreation,nativeId)==ResourceVisibility.Creator;
+    // A workshop-only illustration has a dedicated picker with a card/subject check. Other
+    // purposes on the same image can still opt it into the general creative browser.
+    public bool Creative=>Usages.Any(u=>u.Use!=ResourceUse.CardRecreation&&u.Use!=ResourceUse.CardSharing&&
+        u.Visibility is ResourceVisibility.Creator or ResourceVisibility.Player);
 }

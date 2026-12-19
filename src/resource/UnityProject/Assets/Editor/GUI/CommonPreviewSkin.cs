@@ -43,7 +43,7 @@ namespace Aura.Gui.Editor
                 if(face==ControlFace.Check&&label)label.fontSize=23;
             }
             else if(t.parent&&t.parent.TryGetComponent<DetailCard>(out _))face=ControlFace.DetailEntry;
-            else if(t.Find("ToolGlyph")||t.Find("CommandTrim")||t.Find("NodeType")||t.Find("Disclosure")||
+            else if(t.Find("ToolGlyph")||StudioLayout.UsesOwnFace(t)||t.Find("NodeType")||t.Find("Disclosure")||
                     DetailLayout.IsTileAction(t))return null;
             else if(t.Find("Frame"))
                 face=part?.Role=="Category"||key.StartsWith("Category-",StringComparison.Ordinal)?ControlFace.Category:ControlFace.Segment;

@@ -62,7 +62,7 @@ namespace Aura.Core.Presentation
             if(objects==objectCount&&resources==resourceCount&&compactCards==compact)return;
             bool change=compactCards!=compact;compactCards=compact;
             objects=objectCount;resources=resourceCount;
-            foreach(var view in mounted.Values.Where(i=>i.Components.Values.Any(v=>v.Resource is "detail.subject" or "detail.material"||change&&v.Placement?.Style=="Card"))
+            foreach(var view in mounted.Values.Where(i=>i.Components.Values.Any(v=>v.Resource is "detail.subject" or "detail.material"||change&&(v.Placement?.Style=="Card"||v.Key=="SavedWorks"||v.Key=="TemplateGrid")))
                 .Select(i=>i.View).Distinct().ToArray())Refresh(view,true);
         }
         internal string Language
@@ -295,8 +295,9 @@ namespace Aura.Core.Presentation
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
             bool Drop(ViewComponent target)=>value!=null&&value!=key&&target.Kind==ComponentKind.Button&&
-                !string.IsNullOrEmpty(target.Placement?.DragGroup)&&source.Components.TryGetValue(value,out var origin)&&
-                origin.Kind==ComponentKind.Button&&origin.Enabled&&!origin.Waiting&&origin.Placement?.DragGroup==target.Placement!.DragGroup;
+                source.Components.TryGetValue(value,out var origin)&&
+                origin.Kind==ComponentKind.Button&&origin.Enabled&&!origin.Waiting&&((target.Placement?.DragGroup is {Length:>0} group&&origin.Placement?.DragGroup==group)||
+                    (target.ReorderGroup!=null&&target.ReorderGroup==origin.ReorderGroup));
             bool Inspect(ViewComponent target)=>value==InventoryCell.InspectAction&&target.Kind==ComponentKind.Button&&
                 target.Placement?.AllowInspect==true;
             if(!source.Components.TryGetValue(key,out var component)||!component.Enabled||component.Waiting||

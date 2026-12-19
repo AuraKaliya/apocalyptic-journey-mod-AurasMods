@@ -1,9 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/FrameStrip.cs" Link="GUI/Rendering/FrameStrip.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/InventoryLayout.cs" Link="GUI/Rendering/InventoryLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/CardDisplay.cs" Link="GUI/Rendering/CardDisplay.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioLayout.cs" Link="GUI/Rendering/StudioLayout.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioCollection.cs" Link="GUI/Rendering/StudioCollection.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioFinishing.cs" Link="GUI/Rendering/StudioFinishing.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DiagramPaletteStyle.cs" Link="GUI/Rendering/DiagramPaletteStyle.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/DiagramGlyph.cs" Link="GUI/Rendering/DiagramGlyph.cs" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameManagedDir)/UnityEngine.InputLegacyModule.dll" Private="false" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/ToolCardSurface.cs" Link="GUI/Rendering/ToolCardSurface.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailLayout.cs" Link="GUI/Rendering/DetailLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailSurface.cs" Link="GUI/Rendering/DetailSurface.cs" />

@@ -24,12 +24,12 @@ internal sealed partial class UnityViewHost
             {
                 try
                 {
-                    if(media.LayeredFrame(option))
                     {
-                        var back=media.FrameBackground(scope,option);
+                        var back=media.CardPaper(scope,subject,option);
                         if(!back.IsSuccess)continue;
                         if(back.Value!=null)paper=media.Resources.Sprite(back.Value.Path);
                     }
+                    if(option.PaperOnly)break;
                     frame=media.Resources.Sprite(option.Path);
                     if(frame.Value)break;
                     Clear();

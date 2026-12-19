@@ -11,8 +11,8 @@ internal sealed partial class MediaService
 {
     internal const string OriginalCardStyle="native:card";
     internal long CardVisualRevision=>content.CardVisualRevision;
-    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,Asset asset,UnityEngine.UI.Image target,UnityEngine.Sprite effect)=>
-        signals?.ApplyCardMaterial(scope,subject,asset,target,effect);
+    internal Action? ApplyCardMaterial(ScopeRef scope,string subject,Asset asset,UnityEngine.UI.Image target,UnityEngine.Sprite effect,CardTryOn? trial=null)=>
+        signals?.ApplyCardMaterial(scope,subject,asset,target,effect,trial);
     private static bool Pinned(PublishedResourceRef source)=>source.Version!=null&&Address(source.Id.ToString())&&
         source.Sha256?.Length==64&&source.Sha256.All(Uri.IsHexDigit);
     private static bool ValidMapping(CardVisualMapping? mapping)=>mapping==null||Id(mapping.ContentOwner)&&
@@ -22,6 +22,27 @@ internal sealed partial class MediaService
     private bool SuggestedFor(Declaration source,string subject)=>source.Spec.IsDefault&&
         ((source.Spec.CardFrame?.Suggested??source.Spec.CardMaterial?.Suggested) is not CardVisualMapping mapping||content.MatchesCardAppearance(subject,mapping));
     internal bool LayeredFrame(Asset option)=>definitions.TryGetValue(option.Id,out var d)&&d.Spec.CardFrame!=null;
+    internal Result<Asset?> CardPaper(ScopeRef scope,string subject,Asset? frame,CardTryOn? trial=null)
+    {
+        if(frame?.PaperOnly==true)return Result<Asset?>.Success(frame);
+        var paper=Choices(scope,PresentationSlot.CardFrame,VisualScope.Paper(subject),null,true,trial);
+        if(paper.IsSuccess&&paper.Value.Selection is {} choice)
+        {
+            if(choice.StartsWith(Workshop.PersonalPictureStore.Prefix,StringComparison.Ordinal))
+            {
+                var picture=Resolve(PresentationSlot.CardFrame,choice,choice,3,scope,VisualScope.Paper(subject));
+                if(picture.IsSuccess)return Result<Asset?>.Success(picture.Value);
+            }
+            if(choice==OriginalCardStyle)return Result<Asset?>.Success(null);
+            if(paper.Value.Options.Any(o=>o.Available&&o.Id==choice&&o.HasPaper)&&definitions.TryGetValue(choice,out var option))
+            {
+                var primary=Resolve(PresentationSlot.CardFrame,choice,option.Spec.Resource,option.Spec.Seconds,scope,VisualScope.Paper(subject));
+                if(primary.IsSuccess)return FrameBackground(scope,primary.Value);
+            }
+        }
+        return frame!=null&&LayeredFrame(frame)?FrameBackground(scope,frame):Result<Asset?>.Success(null);
+    }
+
     internal Result<Asset?> FrameBackground(ScopeRef scope,Asset primary)
     {
         if(!definitions.TryGetValue(primary.Id,out var source)||!source.Spec.CardFrame!.Background.HasValue)return Result<Asset?>.Success(null);

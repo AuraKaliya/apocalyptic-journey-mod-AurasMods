@@ -27,7 +27,7 @@ namespace Aura.Core.Workshop
             private IDisposable? picker;
 
             private Result<IDisposable> Pick<T>(string title, string filter, string directory, Func<Result<Unit>> validate,
-                Func<string, Result<T>> read, Action<Result<T>> completed)
+                Func<string, Result<T>> read, Action<Result<T>> completed,bool multiple=false)
             {
                 return Run(true, () =>
                 {
@@ -66,7 +66,7 @@ namespace Aura.Core.Workshop
                             Diag.For(owner.log, "work.picker-callback-failed")?.Write(("provider", access.Provider), ("reason", ex.GetBaseException()));
                         }
                     }
-                    var shown = NativeFileSelection.Show(native,title,filter,directory,Finish);
+                    var shown = NativeFileSelection.Show(native,title,filter,directory,Finish,multiple);
                     if (!shown.IsSuccess)
                     {
                         owner.authorChanged -= Cancel; access.RemoveCleanup(Cancel); picker = null; ticket.Dispose();
@@ -84,6 +84,8 @@ namespace Aura.Core.Workshop
             {
                 var guard = owner.CheckDraft(access, draft);
                 if (!guard.IsSuccess) return Result<string>.Failure(guard.Error);
+                var sharing=owner.Sharing(draft,false);
+                if(!sharing.IsSuccess)return Result<string>.Failure(sharing.Error);
                 var art = draft.Content.Art;
                 if (art == null) return Result<string>.Failure(CoreErrorCode.InvalidInput, "草稿没有可导出的画布。");
                 var validation = new WorkCompilation();

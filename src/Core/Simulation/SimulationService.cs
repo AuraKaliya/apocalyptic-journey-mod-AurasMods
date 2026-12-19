@@ -35,7 +35,7 @@ namespace Aura.Core.Simulation
                 Reactions = r.AfterAttack.Select(a => new { a.Source, a.Amount, a.IgnoreShield }) }; });
             return AtomicFileStore.Key(JsonConvert.SerializeObject(new { Actor, Playable, Energy, DrawCount, DiscardCount,
                 Rules.Strength, Rules.Perceive, Rules.FriendlyShieldFactor, Rules.WorkUseCount,
-                work=Rules.Work is BlueprintBattleFacts w ? new {w.MaxEnergy,w.TrueIgnoresShield,w.PlayerHealthGain,w.PlayerHeal,w.Enemies,w.Friends,w.BaseWorkPrices} : null,
+                work=Rules.Work is BlueprintBattleFacts w ? new {w.MaxEnergy,w.TrueIgnoresShield,w.PlayerHealthGain,w.PlayerHeal,w.Enemies,w.Friends,w.BaseWorkPrices,w.LateThrow,w.HasTransforms} : null,
                 cards, units }));
         }
     }

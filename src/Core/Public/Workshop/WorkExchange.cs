@@ -38,7 +38,7 @@ public sealed class WorkImportFile
     {Sha256=sha;Rows=rows;Original=original;}
 }
 
-/// <summary>Portable user-authored documents. Import creates a private saved draft from one row. Publishing remains an explicit action.</summary>
+/// <summary>Explicit import-and-save for programmatic exchange. The card editor uses ICardCollection.ImportCard to open an unsaved workspace.</summary>
 public interface IWorkshopExchangeApi
 {
     Result<IDisposable> ChooseWorkFile(Action<Result<WorkImportFile>> completed);

@@ -16,7 +16,7 @@ using XLua;
 
 namespace Aura.Core.Content.Catalog
 {
-    internal sealed partial class GameContentBoundary : INativeContentBoundary
+    internal sealed partial class GameContentBoundary : IGameContentBoundary
     {
         private static readonly (ContentKind Kind,DataType Table,string Folder)[] Tables =
         {
@@ -37,7 +37,7 @@ namespace Aura.Core.Content.Catalog
         private readonly Action<string> log;
         private readonly Action changed;
         private readonly NativeCardViews views;
-        internal IReadOnlyList<Api.Hosting.ViewInspection> Inspect(Api.Hosting.ScopeKind scope,long revision)=>views.Inspect(scope,revision);
+        public IReadOnlyList<Api.Hosting.ViewInspection> Inspect(Api.Hosting.ScopeKind scope,long revision)=>views.Inspect(scope,revision);
         private readonly Dictionary<string,(IReadOnlyDictionary<string,string>? Baseline,IReadOnlyDictionary<string,string>? Effective)> modified =
             new Dictionary<string,(IReadOnlyDictionary<string,string>?,IReadOnlyDictionary<string,string>?)>(StringComparer.Ordinal);
         private bool compiled;
@@ -128,7 +128,7 @@ namespace Aura.Core.Content.Catalog
             Admission(kind,id,fields,null);
         // Use the game's own pack filter once per list. Do not retain results
         // across queries: lobby membership and enabled packs may have changed.
-        internal HashSet<string> EligibleCards(IEnumerable<string> ids)
+        public HashSet<string> EligibleCards(IEnumerable<string> ids)
         {
             var table=game.GetTable(DataType.Card);
             var candidates=new List<Dictionary<string,string>>();
@@ -141,7 +141,7 @@ namespace Aura.Core.Content.Catalog
                     if(row.TryGetValue("Id",out string id))accepted.Add(id);
             return accepted;
         }
-        internal (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields,HashSet<string>? eligible)
+        public (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields,HashSet<string>? eligible)
         {
             if (!HostContentAccess.Allows(game.Dlc,id,fields)||kind == ContentKind.Card && historicalCards.Contains(id)) return (false,false);
             var profile = Singleton<GameRuntimeData>.Instance;
@@ -368,7 +368,7 @@ namespace Aura.Core.Content.Catalog
         }
         private readonly HashSet<string> historicalCards = new HashSet<string>(StringComparer.Ordinal);
         private Harmony? packFilter;
-        internal void SetHistorical(string id, bool historical)
+        public void SetHistorical(string id, bool historical)
         {
             if (!historical) { historicalCards.Remove(id); return; }
             if (packFilter == null)
@@ -379,7 +379,7 @@ namespace Aura.Core.Content.Catalog
             }
             historicalCards.Add(id);
         }
-        internal void RefreshWorkListing(string id, bool admitted)
+        public void RefreshWorkListing(string id, bool admitted)
         { if (compiled) views.UpdateMembership(id, admitted); }
         private static void FilterPack(List<Dictionary<string,string>> __result)
         {

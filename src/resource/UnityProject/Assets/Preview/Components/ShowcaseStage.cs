@@ -10,11 +10,11 @@ namespace Aura.Gui.Preview
     [ExecuteAlways, DisallowMultipleComponent]
     public sealed class ShowcaseStage : MonoBehaviour
     {
-        public enum Page { Settings, Components }
+        public enum Page { Settings, Components, Game }
         public Page start;
         public static Action<ShowcaseStage> Mount,Release;
         [NonSerialized] public Action<bool> Toggle;
-        [NonSerialized] public Action Back;
+        [NonSerialized] public Action Back,AfterInput;
         void OnEnable()
         {
             if(Application.isBatchMode)return;
@@ -26,20 +26,23 @@ namespace Aura.Gui.Preview
         {
             EditorApplication.delayCall-=Attach;
             Release?.Invoke(this);
-            Toggle=null;Back=null;
+            Toggle=null;Back=null;AfterInput=null;
         }
         bool editing;
         void Update()
         {
             if(!Application.isPlaying)return;
             var focus=EventSystem.current?.currentSelectedGameObject;
-            editing=focus&&focus.GetComponent<UnityEngine.UI.InputField>();
+            editing=focus&&(focus.GetComponent<UnityEngine.UI.InputField>()?.isFocused==true||
+                focus.GetComponent<TMPro.TMP_InputField>()?.isFocused==true);
             if(Input.GetKeyDown(KeyCode.F6))Toggle?.Invoke(false);
         }
         void LateUpdate()
         {
             // Let the EventSystem finish its input cancellation before navigating.
-            if(Application.isPlaying&&!editing&&Input.GetKeyDown(KeyCode.Escape))Back?.Invoke();
+            if(!Application.isPlaying)return;
+            AfterInput?.Invoke();
+            if(!editing&&Input.GetKeyDown(KeyCode.Escape))Back?.Invoke();
         }
     }
 }

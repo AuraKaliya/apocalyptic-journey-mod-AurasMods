@@ -19,7 +19,9 @@ internal sealed partial class WorkshopService
             var draft=seed.Value;
             var copy=snapshot.Draft.Content;
             const string suffix=" · 副本";
-            copy.Name=copy.Name.Substring(0,Math.Min(copy.Name.Length,128-suffix.Length)).TrimEnd()+suffix;
+            string title=string.IsNullOrWhiteSpace(copy.WorkTitle)?copy.Name:copy.WorkTitle;
+            copy.WorkTitle=title.Substring(0,Math.Min(title.Length,100-suffix.Length)).TrimEnd()+suffix;
+            copy.Origin="派生自 · "+title;
             return Start(new WorkDraft(draft.Kind,draft.LocalId,draft.Resource,draft.Revision,copy));
         });
 

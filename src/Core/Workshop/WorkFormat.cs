@@ -58,7 +58,7 @@ namespace Aura.Core.Workshop
             Version.TryParse(text, out var value) && value.Build >= 0 && value.ToString() == text ? value :
                 throw new InvalidDataException("作品版本须为完整版本号。");
 
-        internal static JObject WriteContent(WorkContent content, bool canonical = false,bool publication=false)
+        internal static JObject WriteContent(WorkContent content, bool canonical = false,bool publication=false,bool localEdit=true)
         {
             if (content.Nodes == null || content.Edges == null || content.Dependencies == null ||
                 content.Nodes.Any(n => n == null) || content.Edges.Any(e => e == null) ||
@@ -81,15 +81,47 @@ namespace Aura.Core.Workshop
                 ["edges"] = new JArray(edges.Select(e => new JObject { ["from"] = e.From, ["output"] = e.Output, ["to"] = e.To, ["input"] = e.Input })),
                 ["dependencies"] = new JArray(deps.Select(Reference))
             };
-            if (content.Art != null)result["art"]=WriteArt(content.Art);
+            if (content.Art != null)
+            {
+                var image=WriteArt(content.Art);
+                if(!publication)image["source"]=content.Art.Source;
+                result["art"]=image;
+            }
             if (content.Blueprint != null) result["blueprint"] = Graph.BlueprintFormat.Write(content.Blueprint, canonical);
             if(content.Burnout)result["burnout"]=true;
             if(content.Retain)result["retain"]=true;
             if(!string.IsNullOrEmpty(content.Note))result["note"]=content.Note;
-            if(publication)return result;
+            if(publication)
+            {
+                if(result["blueprint"] is JObject graph)
+                {
+                    graph.Remove("groups");
+                    var releaseNodes=(JArray)graph["nodes"]!;
+                    foreach(var node in releaseNodes.OfType<JObject>().ToArray())
+                    {
+                        if((string?)node["type"]=="node.Note"){node.Remove();continue;}
+                        node.Remove("label");node.Remove("group");node.Remove("width");node.Remove("height");
+                    }
+                }
+                return result;
+            }
+            if(!string.IsNullOrWhiteSpace(content.WorkTitle)) result["title"]=content.WorkTitle;
+            if(localEdit)
+            {
+                if(content.PersonalOnly)result["personalOnly"]=true;
+                if(!string.IsNullOrEmpty(content.PersonalNote))result["private"]=content.PersonalNote;
+                if(!string.IsNullOrEmpty(content.Origin))result["origin"]=content.Origin;
+            }
+            if (content.UseCustomDescription && string.IsNullOrWhiteSpace(content.Description)) result["editingDescription"] = true;
+            if (localEdit)
+            {
+                if (!content.UseCustomDescription && !string.IsNullOrEmpty(content.CustomDescription))
+                    result["inactiveDescription"] = content.CustomDescription;
+                if (!string.IsNullOrEmpty(content.ReviewedEffects)) result["reviewedEffects"] = content.ReviewedEffects;
+            }
             if(content.ImportReview==null||content.ImportReview.Count>2048||content.ImportReview.Any(s=>s==null||s.Length>4096))
                 throw new InvalidDataException("作品修订说明损坏或过长。");
-            if(content.ImportReview.Count>0)result["importReview"]=new JArray(content.ImportReview);
+            if(localEdit&&content.ImportReview.Count>0)result["importReview"]=new JArray(content.ImportReview);
             if(content.OriginalReferences==null||content.OriginalReferences.Count>2048||content.OriginalReferences.Any(r=>r==null))
                 throw new InvalidDataException("作品参考清单无效。");
             if(content.OriginalReferences.Count!=0)
@@ -138,7 +170,19 @@ namespace Aura.Core.Workshop
             var content = new WorkContent { Name = RequiredText(body, "name") };
             if (kind == WorkKind.Card)
             {
+                content.WorkTitle=OptionalText(body,"title","");
+                content.Origin=OptionalText(body,"origin","");
+                content.PersonalNote=OptionalText(body,"private","");
+                content.PersonalOnly=Flag(body,"personalOnly");
+                if(content.WorkTitle.Length>100||content.WorkTitle.Any(char.IsControl)||content.PersonalNote.Length>1024||content.Origin.Length>512)
+                    throw new InvalidDataException("作品名、来源或个人备注超出范围。");
                 content.Description = RequiredText(body, "description");
+                if (Flag(body, "editingDescription")) content.UseCustomDescription = true;
+                if (!content.UseCustomDescription) content.CustomDescription = OptionalText(body, "inactiveDescription", "");
+                content.ReviewedEffects = OptionalText(body, "reviewedEffects", "");
+                if (content.ReviewedEffects.Length != 0 &&
+                    (content.ReviewedEffects.Length != 64 || !content.ReviewedEffects.All(Uri.IsHexDigit)))
+                    throw new InvalidDataException("卡牌说明的复核记录损坏。");
                 content.GameIcon = RequiredText(body, "gameIcon");
                 content.Cost = Integer(body, "cost");
                 content.Burnout=Flag(body,"burnout");content.Retain=Flag(body,"retain");content.Note=OptionalText(body,"note","");
@@ -172,7 +216,7 @@ namespace Aura.Core.Workshop
         }
         private static PixelArt ReadArt(JToken art)=>new PixelArt
         {
-            Width=Integer(art,"width"),Height=Integer(art,"height"),PlayOnce=Flag(art,"playOnce"),
+            Source=OptionalText(art,"source","unknown"),Width=Integer(art,"width"),Height=Integer(art,"height"),PlayOnce=Flag(art,"playOnce"),
             Frames=Array(art,"frames").Select(f=>new PixelFrame
             {DurationMs=f["durationMs"]==null?150:Integer(f,"durationMs"),Rgba=Convert.FromBase64String(RequiredText(f,"rgba"))}).ToList()
         };

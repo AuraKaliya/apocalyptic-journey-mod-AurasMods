@@ -1,0 +1,682 @@
+{
+  "owner": "AuraTools",
+  "family": "CardStudio",
+  "stage": "FinishingArtReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "gameBuild": "27493125",
+  "typography": {
+    "family": "Noto Sans SC",
+    "role": "本机美术排样代字",
+    "document": 30,
+    "section": 22,
+    "body": 20,
+    "secondary": 17
+  },
+  "scope": "仅供卡牌工坊第三阶段 A 静态美术评审。所有数据为示例。游戏资源按矢量代样呈现。",
+  "license": "仅使用仓库现有授权范围内的母版和原件。无游戏解包件、字体文件、玩家数据或运行时资源声明。",
+  "references": [
+    {
+      "source": "../Workspace.svg",
+      "role": "窗框、作品栏、基础符号与切片",
+      "sha256": "4f687f71a24a2fc867bba4eccca826308109d90fef7655bebc18573022247ab0"
+    },
+    {
+      "source": "../../../../../Core/GUI/Masters/CardDisplay/Frames.svg",
+      "role": "二阶金框、阶级符号、无力感矢量代样",
+      "sha256": "265a341c67f3c80b30641796863e9c0a598c69d857a6a245ff5570608ddbebfb"
+    },
+    {
+      "source": "../../../../../../Core/Public/Workshop/WorkshopImageContracts.cs",
+      "role": "WorkshopPalette 颜色与透明色",
+      "sha256": "8116d3c13c86ca48e474a2c2832c7d5a7ba0eb16cbff92519ba88b3a6979512a"
+    },
+    {
+      "source": "../../../../../../Core/Workshop/WorkshopRaster.cs",
+      "role": "图片像素采样与限色参考",
+      "sha256": "e85c3d0a019816d6bf067bd953a9249b766b29118e019408c678821e5621b3d1"
+    },
+    {
+      "source": "../../../../../../Mods/AuraTools/Presentation/WorkshopArt.cs",
+      "role": "已有画布缩小取样参考",
+      "sha256": "a95c6a99b91cb3d1f6905ec058c02861cf241fb452793cd9c45ea8fc27b59acd"
+    },
+    {
+      "source": "../../../../../Terrias/Data/Card/cursecard.csv",
+      "role": "无力感与两张关联卡牌",
+      "sha256": "06202e7892e63077ddb0a5d2257a649ab195aae3355e7c2fe807e9f7b1c8a806"
+    }
+  ],
+  "samples": {
+    "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+    "palette": [
+      "#000000",
+      "#171820",
+      "#FFFFFF",
+      "#D9D6CF",
+      "#9B9A94",
+      "#606168",
+      "#B82E35",
+      "#E85A44",
+      "#F38B3B",
+      "#F2B544",
+      "#F6DD6A",
+      "#9B5A37",
+      "#6A3C2A",
+      "#D6A06F",
+      "#ECE0C5",
+      "#66762C",
+      "#8FAA45",
+      "#BBD273",
+      "#2F6A50",
+      "#47A878",
+      "#78CFB1",
+      "#28506F",
+      "#3579A8",
+      "#62A9D1",
+      "#9DD7E8",
+      "#313C87",
+      "#4D57B7",
+      "#777DDA",
+      "#59347C",
+      "#8652A1",
+      "#B879B4",
+      "#E7A9C5"
+    ],
+    "transparentSlot": 0,
+    "origin": "左上角",
+    "drawing": {
+      "size": 64,
+      "zoom": 10
+    },
+    "resize": {
+      "from": 128,
+      "to": 64,
+      "mode": "最近邻取左上"
+    },
+    "import": {
+      "source": "../../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+      "size": 128,
+      "fit": "Cover",
+      "zoomPercent": 115,
+      "offset": [
+        5,
+        0
+      ],
+      "note": "仅模拟玩家本地导入。"
+    },
+    "frames": [
+      "HeaderInk",
+      "GoldInk",
+      "FrameGold",
+      "Well",
+      "Rank2"
+    ],
+    "sourceStudy": "VoidStudy",
+    "sourceAssumption": "Terrias 卡图为允许再创作时的界面示意。来源筛选、DLC 资格与素材数量均非运行时查询。"
+  },
+  "sheets": [
+    {
+      "id": "Properties",
+      "title": "卡牌属性",
+      "caption": "编辑【护盾后攻击】。对照右侧二阶金框、费用、效果、焚毁与独立词条说明。",
+      "source": "Properties.svg",
+      "sha256": "c7e23b65dcef32aea0a9ead907bd3ee7be6f8c2a7e4cde10922ace1bab90b4f2",
+      "preview": "Properties.png",
+      "previewSha256": "8b4f7a74a7dd864016f15e779e3a85fd18a0a2bd97403d7482bfdad381f44935",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Triggers",
+      "title": "多触发说明",
+      "caption": "在同一设计中增加两个触发入口。左侧按时机分行，牌面按阅读顺序排出四行正文，底部保留词条。",
+      "source": "Triggers.svg",
+      "sha256": "c6a699cf5ac8e596fbe810734a61740561432368063b936452ec7efe17bbf565",
+      "preview": "Triggers.png",
+      "previewSha256": "191189ac32ce524d4cb110a6174b2f215f649e767c2a60efd9be228ca72f7105",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Compare",
+      "title": "说明对照",
+      "caption": "手写稿仍为 6 点，蓝图已改为 11 点。差异直接标在两份正文中。做出选择前，右侧保持手写说明。",
+      "source": "Compare.svg",
+      "sha256": "89a635f70d4c97711dbc6ae4dbc6ba2277597c00dd89ca67a988b8f64123224e",
+      "preview": "Compare.png",
+      "previewSha256": "d286e771bdb830df4614e2389e54215b387228338425a99a74fbe3388397256c",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Painting",
+      "title": "像素绘制",
+      "caption": "画布 64 × 64，每格放大为 10 × 10。当前画笔为浅黄，开启网格。卡牌使用同一份像素画，不含光标和网格。",
+      "source": "Painting.svg",
+      "sha256": "f301a32f0dffc8b911e268cba06352465d81a6cc5a8036cdd310d9b0daff9235",
+      "preview": "Painting.png",
+      "previewSha256": "67ec2e618acee2ead654f01b575c629cb7402c85ea3c1a45b83d2ba9ee8fd8a7",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Gallery",
+      "title": "选择素材",
+      "caption": "每页 5 列 3 行。选中【晨光壁垒】后，可以比较 256 × 256 原图和 64 × 64 像素画。此时尚未替换画布。",
+      "source": "Gallery.svg",
+      "sha256": "2bb9854a1904dd3e59656d3347e17aa5978c8dd4baf0df6923ca742de7dc7387",
+      "preview": "Gallery.png",
+      "previewSha256": "128e886441d9f4f45adee9981252899fedb757b60ffcae82297660a994b95140",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Crop",
+      "title": "导入与裁剪",
+      "caption": "横图模拟从本地选择的图片。左侧显示遮罩和构图线，右侧查看实际限色排样。保留取消和应用。",
+      "source": "Crop.svg",
+      "sha256": "957fceca15cb4096b6f40f2722371afc55439e599f34b49f541c10db7137c2c0",
+      "preview": "Crop.png",
+      "previewSha256": "ecefe3e498c3fdfdd8d979594a74f3730a01067583e73314a88687167fcf945a",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Preview",
+      "title": "成品预览",
+      "caption": "从【成品预览】进入，核对多触发版本的所有效果。可直接返回编辑，也可以继续进入制作确认。",
+      "source": "Preview.svg",
+      "sha256": "740a94fd82a00065d8d9e1a786a11279a12024e4bb7c482723ddf6f0daea2a40",
+      "preview": "Preview.png",
+      "previewSha256": "f991d345ae801425efe4ad89c63d33be749a7ccb5645980874a361e30228537b",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "Proof",
+      "title": "制作确认",
+      "caption": "从【制作到仓库】进入。保留三项触发效果，底部说明去向和数量。确认前不会制作。",
+      "source": "Proof.svg",
+      "sha256": "5acdac94b281bd1d4765fa4180dadbccde7c5cb8e001b2f1a57adeb41adddc64",
+      "preview": "Proof.png",
+      "previewSha256": "d9cd52ff3d24888068a5a55fefa2b17e115febe0d4920806c154e7b33939d3a8",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    },
+    {
+      "id": "LongTitle",
+      "title": "长名称",
+      "caption": "标题超出卡框空间时先降低字号并提示截略。名称框与作品栏都保留原文。",
+      "source": "LongTitle.svg",
+      "sha256": "f1ef6d9cbd1a04f38123a2715c0caded2788902ea5fd9e4f6ff799f99204d961",
+      "preview": "LongTitle.png",
+      "previewSha256": "754c25253121059ca5aff358fca7f22f3bc12839a375c320e0a17f35978cecde",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Target",
+      "title": "目标冲突",
+      "caption": "【无需目标】与原有目标引用冲突。保留修改、提供定位和撤销，制作操作暂时不可用。",
+      "source": "Target.svg",
+      "sha256": "07a648d2190f43a2f0402aeb143a8fd6bd0776212fde7e8844ec2c835c2445ec",
+      "preview": "Target.png",
+      "previewSha256": "4804c14ea013646898d7ea3eb50ad983ecdd9211bdc2b441f3e5f37090e9f9d4",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Aliases",
+      "title": "共用卡图",
+      "caption": "游戏主体的【无力感】素材只有一格。【亏空】与【生机窃取】两张关联卡牌都保留在右栏。",
+      "source": "Aliases.svg",
+      "sha256": "7eeb18d06ec55b33b63b4f39fd9da4c60b5853be83a62c93fae7bf32e9d669ba",
+      "preview": "Aliases.png",
+      "previewSha256": "e680c0c63d47496ebe0499266184b71ee2350ae663b97148e9f5af6f6cc2b13a",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+        "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+        "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+        "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Resize",
+      "title": "缩小画布",
+      "caption": "将已绘制的 128 像素画布缩小时，用相同显示面积比较两份画布。取消保留原稿。",
+      "source": "Resize.svg",
+      "sha256": "8daff706d3cfcd8d1146f15de7f32cb7dfa95556868725775331c065943c79e0",
+      "preview": "Resize.png",
+      "previewSha256": "155f6dc0127fd3a8e118fe635fc4e5aa4c2f79f8e7d78c899b5050ce44a029c0",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+        "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+        "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png"
+      ]
+    },
+    {
+      "id": "Transparent",
+      "title": "透明卡面",
+      "caption": "卡框保留原来的空白牌底。制作前可选返回绘制，或确认仍然制作一张。",
+      "source": "Transparent.svg",
+      "sha256": "1ca9ad65e2e7684e409d6b4a59b1d3fe65b894ae40ca2752c5ccca5c82fc3745",
+      "preview": "Transparent.png",
+      "previewSha256": "640cc8c38fc0cd5b3905c46c5b9e14fbb1138f4de29f697fcb9b9ffb3772fe11",
+      "images": [
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+        "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+        "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+        "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+        "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png"
+      ]
+    }
+  ],
+  "images": [
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png",
+      "sha256": "b50987a1831e7b700b9725b3d23ae28aee079030532fe4559c6f5f6dd63466bf"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png",
+      "sha256": "4975cfcec65dfc2cf41397645ebf37f9dcadd273f779fb52eb487caf4da65447"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/CloseFrame.png",
+      "sha256": "0d07900ce0287a4c9815ec03b3487e8ad58a58695e6b9afb1c27a1c01f5b4751"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFace.png",
+      "sha256": "9f7cb270426ba2a40f140a14da8ffc7d17eb8dad86f44003def7e80d045479bd"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryFloret.png",
+      "sha256": "ab1db534605ce9ba0f12c8db0ea57484ea3bfaa7a595ca430a262bbdc4fc3abc"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Buttons/PrimaryRim.png",
+      "sha256": "1d643c3633fa7eb837c842e2cb243e2fa28163c179ca294b2bc2f0baad1e0f6e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/SectionLozenge.png",
+      "sha256": "8ade0c187b16b0864fa57092df85adf2db3b59349455f234a317782f02734d97"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleCrest.png",
+      "sha256": "7f70c3c20cd566a8c9736a7bcdbed6c2e84be9b897de5baefabde34a1872a94e"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Decorations/TitleFillet.png",
+      "sha256": "d2c2f4214cb58b45684efde489570d90dd41c20357599c0b9b4be22d745851c7"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Close.png",
+      "sha256": "9e27cf1ad7571d8f371e9f63ee0a261d07a778cc65f1fa1dee7559f63a3a2f77"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Minus.png",
+      "sha256": "6c13f4305d7c42ad9bb99cfb51daddb6e64450dc1a95c03d88f4a7ad2fb52943"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/Plus.png",
+      "sha256": "445e166c064d40c76c47cbf82fd9d60e45d4a34ac2f2fae120d21a9b15bdcfe1"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Icons/SearchLens.png",
+      "sha256": "21da518ed01436dd42d4afa8d0d169bf24cb293bb2accb73b7d8adfe68c14cd5"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Indicators/SelectedLozenge.png",
+      "sha256": "d86c19469d840abc18ba2b83bb49353fecf21cab3d8054e6f8e93a60c87ed040"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckMark.png",
+      "sha256": "2a17bc939697694da6136a22876ff86e78b2fe6b4cfb14def0a0fb08e536b822"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/CheckSocket.png",
+      "sha256": "8d5ded0d2e39bf998e363266fca6ec002da9ec131caed0c7543d6a39d577525a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SearchWell.png",
+      "sha256": "1d7ce77ec5424d99833e3794e3ce7bea2ce95b0cfe38b178787c74dd68ed77e6"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentSelected.png",
+      "sha256": "76e61dc30ee71abf5df23330350134c7ba7a849d120289694cbf0309c33a18db"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/SegmentWell.png",
+      "sha256": "8f8bc73208527a557ceeceedc268aced6ec62c7ed6df893f286547188584f02a"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/StepLeft.png",
+      "sha256": "e1c03426cd8923d06f3b0306c6f81598cd0ce0f1189c73494cc5b78a8b63b955"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/StepRight.png",
+      "sha256": "221e434c93a854297624bec1f43720ed8c0a816742acb72a271f3f31709e871f"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/Common/Inputs/StepWell.png",
+      "sha256": "8795e21db828505fbe8fae7b9981f6db5bbe014de4498d5e9a85001a23e86d3f"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Decorations/SectionLine.png",
+      "sha256": "fb2159a36b9369d8462ec8e8c60f85bfd6b8c767993b2fd85a7564317a57b3f8"
+    },
+    {
+      "source": "../../../../../Core/GUI/Sources/DetailWindows/Marks/KeyCap.png",
+      "sha256": "0f536addf4479aed7d761905ab479ddaf934f22992664af096aa8a2bf523724c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Gold/鎏金蝴蝶.png",
+      "sha256": "dbbdb2e4e88729d88c56921a2828f09dedce920257d211a01d9a8fc02b54e03d"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/morning_star_stage.png",
+      "sha256": "9ddd793c75f31e5d93ba2a437cc5f23e5ad057d3adbe00fc7f88c0a0653d2fce"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/MorningStar/star_map.png",
+      "sha256": "a067a700c668428a83f4c3506fec67f77f5dab75f2447b8c0f35ec061818ac7a"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/afterglow_omen_card.png",
+      "sha256": "08697fe0474e4bb067ada85b3893c5ab682c252d70a4a58681e6eb9255b6fca8"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/burning_crown_oath.png",
+      "sha256": "79c22b08ff8cfffbcd86af0f222c89efa055f30f8e5156844ca3195ede51b1fd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/draw_flame.png",
+      "sha256": "8404c6798630760d7f990bff5f9b194161116f8d8135d65af9bafb7df802137b"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/ember_tower.png",
+      "sha256": "4259d35cb66fc56bb04d943415d04b5af72d4be24f51c788002b67f56981c4dd"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/gathered_flame_shield.png",
+      "sha256": "2afe8c75ce33ba042ab22e4f01dafe5779dac6b3e12267b3371e1671f8561a51"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/morning_light_bulwark.png",
+      "sha256": "f6b3532038ad276f13e8357a144012f69a00ce1ae689d672eb6419199d0b4812"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/radiant_flame_slash.png",
+      "sha256": "b7e17cc41d58294af0c35aefb11a4039f44f81a5cdef1b97a05d217e3a3f737c"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_coronation.png",
+      "sha256": "9e5f92b840162fcd43255ef657d8156f4f6209f7badeb75d52a7ef82f67b2a17"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_ignition.png",
+      "sha256": "c20e6c41e26b6081bf7e965211b0b57401c3762b65f0724612dcb62cc70989a0"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/solar_prayer.png",
+      "sha256": "d5af2df1a9d4d65e207e1e52a326189779d3681e7b526dcb16fa7ed4616b7605"
+    },
+    {
+      "source": "../../../../../Terrias/ModResource/Images/Card/Terrias/spark.png",
+      "sha256": "bbb2eba7ab16a236ec844b163dbfc96ac665b284cc562cc6949e0c0ebd84e390"
+    },
+    {
+      "source": "../../../../../Terrias/Resources/Media/Scenery/samsara_garden.png",
+      "sha256": "924599114b81f32d47fd097c00a4ca7d6680b9711e8cb2fabfa1a66591939555"
+    }
+  ]
+}

@@ -62,8 +62,8 @@ internal sealed partial class NativeMediaSignals
                 !scopes.IsLive(binding.Scope) || revision != media.SceneryResourceRevision ||
                 !bound.TryGetValue(binding.Key, out var active) || active != binding ||
                 !media.Registered(rule)) return false;
-            if (!handover || media.ResolveOutfit(binding.Scope, new CharacterAppearance(binding.Subject,
-                ResourceUse.CareerPortrait, AppearanceMotion.Live2D)).Choices
+            if (!handover || media.TryOn(binding.Scope, new CharacterAppearance(binding.Subject,
+                ResourceUse.CareerPortrait, AppearanceMotion.Live2D),binding.Trial).Choices
                 .FirstOrDefault()?.Id == (fallbackFrom ?? spec.Skin)) return true;
             RefreshBindings();
             return false;

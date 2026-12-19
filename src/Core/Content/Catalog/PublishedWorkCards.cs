@@ -33,7 +33,7 @@ namespace Aura.Core.Content.Catalog
             recorded.Provider==art.Reference.Id.Provider.Value&&recorded.File==art.Reference.Id.LocalId&&
             recorded.Version==art.Reference.Version.ToString()&&recorded.Digest==art.Reference.Sha256;
 
-        internal bool NativeGame => native is GameContentBoundary;
+        internal bool NativeGame => native is IGameContentBoundary;
         internal Version? ProductVersion(string provider) => packages.TryGetValue(provider, out var package) ? package.Version : null;
 
         internal Result<Unit> ProjectCard(WorkPublication publication, bool admitted)
@@ -70,7 +70,7 @@ namespace Aura.Core.Content.Catalog
                 return Result<Unit>.Failure(CoreErrorCode.Conflict, "当前卡牌不是私有成品。");
             var removed = Apply((ContentKind.Card, id), null, null, Array.Empty<CatalogDeclarations<CardTableOverride>.Entry>());
             if (!removed.IsSuccess) return removed;
-            (native as GameContentBoundary)?.SetHistorical(id, false);
+            (native as IGameContentBoundary)?.SetHistorical(id, false);
             workCards.Remove(id);
             string icon = current.Value.Fields["Icon"];
             if (workImages.TryGetValue(icon, out var artwork) && artwork.Reference.Equals(reference)) workImages.Remove(icon);
@@ -83,7 +83,7 @@ namespace Aura.Core.Content.Catalog
             workImages.Clear();
             foreach (var id in workCards.Keys.ToArray())
             {
-                (native as GameContentBoundary)?.SetHistorical(id, false);
+                (native as IGameContentBoundary)?.SetHistorical(id, false);
                 var removed = Apply((ContentKind.Card, id), null, null, Array.Empty<CatalogDeclarations<CardTableOverride>.Entry>());
                 if (!removed.IsSuccess) Diag.For(log, "work.card-withdraw-failed")?.Write(("id", id), ("reason", removed.Error.Message));
             }
@@ -108,7 +108,7 @@ namespace Aura.Core.Content.Catalog
         {
             bool existed = workCards.TryGetValue(id, out var prior);
             bool wasHistorical = existed && prior!.Value.Fields["PackBelong"] == WorkFormat.HistoryPack;
-            var game = native as GameContentBoundary;
+            var game = native as IGameContentBoundary;
             game?.SetHistorical(id, !admitted);
             var result = Apply((ContentKind.Card, id), null, next, overrides.Entries.Where(e => e.Value.NativeId == id));
             if (!result.IsSuccess) { game?.SetHistorical(id, wasHistorical); return result; }

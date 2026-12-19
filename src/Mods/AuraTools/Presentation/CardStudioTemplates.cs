@@ -32,8 +32,8 @@ internal sealed partial class WorkshopPanel
                 return new WorkBlueprintNode();
             }
             var node=created.Value;
-            node.X=column*276;
-            node.Y=row*216;
+            node.X=column*364;
+            node.Y=row*268;
             if (actor!=null)node.Actor=actor;
             if (amount.HasValue)node.Numbers["a"]=new WorkOperand {Filled=true,Value=amount.Value};
             graph.Nodes.Add(node);
@@ -109,7 +109,8 @@ internal sealed partial class WorkshopPanel
             case 12:
             {
                 bool enemy=preset==11;
-                var pick=Add(enemy?"node.PickEnemy":"node.PickFromSet",1,actor:enemy?"Enemies":"Friends");
+                // PickFromSet always reads its wired collection. Preserve the catalog's default for the unused literal.
+                var pick=Add(enemy?"node.PickEnemy":"node.PickFromSet",1);
                 pick.VariableName=enemy?"本次选中的敌人":"本次选中的友方";
                 Link(entry,pick);
                 if(!enemy)Link(Add("object.Friends",0,1),pick,"result","object");
@@ -134,6 +135,7 @@ internal sealed partial class WorkshopPanel
         var card=opened.Value.Content;
         card.Name=preset==0?"未命名卡牌":Templates[preset];
         card.Description="";
+        card.Origin=preset==0?"自建":"内置模板 · "+Templates[preset];
         card.Nodes.Clear();
         card.Edges.Clear();
         card.Blueprint=graph;

@@ -22,7 +22,7 @@ namespace Aura.Gui.Editor
         [Serializable] sealed class StudioSample { public StudioPart[] Items; }
         [Serializable] sealed class StudioPart
         {
-            public string Key,Kind,Role,Size,Resource,Text,AccessibleName;
+            public string Key,Kind,Role,Size,Resource,Text,AccessibleName,Illustration;
             public bool Selected,Enabled;
             public string Layout,DetailBackText;
             public int GridColumns,GridMinimum;
@@ -33,7 +33,17 @@ namespace Aura.Gui.Editor
             [NonSerialized] public string Example;
             [NonSerialized] public InventoryCell Placement;
             [NonSerialized] public Action<string,string> Dispatch;
+            public string Pose;
+            public BitmapExample Bitmap;
+            public PixelExample Pixels;
             public GraphSample Diagram;
+            public ProofSample Card;
+        }
+        [Serializable] sealed class ProofSample
+        {
+            public string Name,Description,Note,Rgba,Subject,Theme,Effect;
+            public int Cost,Rarity,Width,Height;
+            public bool Burnout,Retain,Targeted;
         }
         [Serializable] sealed class GraphSample
         {
@@ -43,18 +53,38 @@ namespace Aura.Gui.Editor
         }
         [Serializable] sealed class NodeSample
         {
-            public string Id,Title,Detail;
+            public string Id,Title,Detail,TypeId,Group;
             public double X,Y,Width,Height;
-            public bool Selected;
+            public bool Selected,Folded,Issue;
             public PortSample[] Ports;
         }
-        [Serializable] sealed class PortSample {public string Id,Label,Color,SignalType;public bool Output;}
+        [Serializable] sealed class PortSample {public string Id,Label,Color,SignalType;public bool Output;public int Row;}
         [Serializable] sealed class WireSample {public string From,Output,To,Input;}
 #pragma warning restore 649
 
+        static string WrapProof(string text)
+        {
+            if(string.IsNullOrEmpty(text)||text.Length<10||text.Length>40)return text;
+            var lines=new List<string>();
+            foreach(string part in text.Split('\n'))
+            {
+                var line=part;
+                while(line.Length>11)
+                {
+                    int at=line.LastIndexOfAny(new[]{'，','。','、','：'},9);
+                    int count=at>=4?at+1:Math.Min(10,(line.Length+1)/2);
+                    if("。，、：".Contains(line[count].ToString()))count++;
+                    lines.Add(line.Substring(0,count));line=line.Substring(count);
+                }
+                lines.Add(line);
+            }
+            return string.Join("\n",lines);
+        }
+
         // Build the same disposable uGUI elements in the interactive scene and in batch captures.
         static RectTransform DrawModel(Library library,Transform container,List<Object> temporary,string filename,
-            StudioPart root,Dictionary<string,StudioPart> map,Dictionary<string,RectTransform> nodes,out GraphSample canvasGraph)
+            StudioPart root,Dictionary<string,StudioPart> map,Dictionary<string,RectTransform> nodes,out GraphSample canvasGraph,
+            StudioPlayer author=null,Func<bool> active=null,Action<string,string> paint=null)
         {
             GraphSample graph=null;
             RectTransform Add(Transform parent,StudioPart data)
@@ -68,7 +98,7 @@ namespace Aura.Gui.Editor
                 {
                     "Button"=>data.Role switch {"Category"=>"Tab","Switch"=>"Switch","Segment"=>"Segment","CheckBox"=>"ToggleButton",_=>"TextButton"},
                     "Search"=>"SearchBox","Input" or "ConfirmedInput"=>"InputField","Text"=>heading?"Heading":section?"Section":"Label",
-                    "Diagram"=>null,_=>data.Kind
+                    "Diagram" or "CardPreview" or "PixelCanvas" or "Progress" or "Slider" or "Bitmap"=>null,_=>data.Kind
                 };
                 var go=id==null?Rect(data.Key,parent).gameObject:Object.Instantiate(library.Prefab(id),parent,false);
                 go.name="Studio."+data.Key;go.SetActive(true);
@@ -76,6 +106,35 @@ namespace Aura.Gui.Editor
                 var size=go.GetComponent<LayoutElement>()??go.AddComponent<LayoutElement>();
                 size.minWidth=size.preferredWidth=0;size.flexibleWidth=1;
                 if(data.Kind=="Hidden"){go.SetActive(false);return rect;}
+                if(data.Kind=="Slider"||data.Kind=="Bitmap")
+                {
+                    StudioMedia(rect,data,temporary,size);return rect;
+                }
+                if(data.Kind=="PixelCanvas")
+                {
+                    DrawPixels(rect,author!=null?author.Pixels(data.Key):Drawing(data.Pixels),data.Enabled,active,value=>paint?.Invoke(data.Key,value),temporary);
+                    return rect;
+                }
+                if(data.Kind=="CardPreview")
+                {
+                    var card=data.Card;
+                    bool small=data.Key.StartsWith("LibraryProof/",StringComparison.Ordinal);
+                    int w=small?194:data.Key.StartsWith("Mini/",StringComparison.Ordinal)?154:data.Key.StartsWith("Edition/",StringComparison.Ordinal)?226:
+                        data.Key.StartsWith("Spot/",StringComparison.Ordinal)?216:data.Key=="RemoteLarge"?450:data.Key=="ExpandedProof"?382:data.Key=="InkProof"?220:data.Key=="Proof"?326:294;
+                    int h=Mathf.RoundToInt(w*296f/196);
+                    var slot=Object.Instantiate(library.Prefab("Label"),rect,false);
+                    var display=(RectTransform)slot.transform;
+                    Anchor(display,.5f,.5f,.5f,.5f,-w*.5f,-h*.5f,w*.5f,h*.5f);
+                    InventoryLayout.Bind(display,new InventoryCell {Key=data.Key,Kind="Text",Style="Card",Text=card.Name,
+                        Cost=card.Cost.ToString(),Note=WrapProof(card.Description),Rank=card.Rarity,W=w,H=h,
+                        Tag=(card.Retain?"保留  ":"")+(card.Burnout?"焚毁":"")},Theme(library),null);
+                    if(!string.IsNullOrEmpty(card.Rgba))DisplayProof(display,card,temporary);
+                    if(!string.IsNullOrEmpty(card.Subject))StyleExample(display,card,temporary);
+                    go.AddComponent<StudioProofSlot>().Show(display);
+                    slot.SetActive(true);
+                    size.minHeight=size.preferredHeight=h;
+                    return rect;
+                }
                 if(data.Resource=="gui.inventory")
                 {
                     go.AddComponent<InventoryLayout>();
@@ -98,10 +157,14 @@ namespace Aura.Gui.Editor
                 }
                 if(data.Kind=="Image")
                 {
+                    if(!string.IsNullOrEmpty(data.Pose))
+                    {
+                        MotionExample(rect,data.Pose,temporary);return rect;
+                    }
                     // The isolated records contain addresses only. Use an editor-only
                     // marker, not a substitute registered as player artwork.
                     var plate=go.AddComponent<Image>();
-                    plate.color=new Color32(39,36,76,255);
+                    plate.color=MediaExample(filename)?Color.clear:new Color32(39,36,76,255);
                     if(detail)DetailSurface.Picture(go,Theme(library));
                     if(!string.IsNullOrEmpty(data.Example))
                     {
@@ -132,6 +195,18 @@ namespace Aura.Gui.Editor
                         panes.Gap=panes.Portrait?24:go.GetComponentInParent<DetailLayout>(true)?.Log==true?28:16;
                     }
                     foreach(var child in data.Children)Add(rect,child);
+                    return rect;
+                }
+                if(data.Kind=="Progress")
+                {
+                    var track=go.AddComponent<Image>();track.color=new Color32(24,20,50,255);track.raycastTarget=false;
+                    var value=Rect("Value",rect);Anchor(value,0,0,Mathf.Clamp01(data.Fraction),1);
+                    var bar=value.gameObject.AddComponent<Image>();bar.color=new Color32(104,82,63,255);bar.raycastTarget=false;
+                    var caption=Object.Instantiate(library.Prefab("Label"),rect,false);caption.SetActive(true);
+                    Anchor((RectTransform)caption.transform,0,0,1,1);
+                    var number=caption.GetComponentInChildren<TMP_Text>(true);number.text=data.Text;number.fontSize=20;
+                    number.alignment=TextAlignmentOptions.Center;number.color=Gold;
+                    size.minHeight=size.preferredHeight=44;
                     return rect;
                 }
                 if(data.Kind=="Diagram")
@@ -212,7 +287,7 @@ namespace Aura.Gui.Editor
                     var text=rect.Find(search?"Viewport/Hint":"Viewport/Value").GetComponent<TMP_Text>();
                     text.text=search?data.AccessibleName:data.Text;
                     if(!search)rect.Find("Viewport/Hint").GetComponent<TMP_Text>().text="";
-                    if(search&&data.Placement!=null)
+                    if(search&&(data.Placement!=null||root.Key=="CardStudio"))
                     {
                         bool filled=data.Text!="";
                         rect.Find("Clear").gameObject.SetActive(filled);
@@ -278,7 +353,7 @@ namespace Aura.Gui.Editor
                         selection.SetAsFirstSibling();
                     }
                     if(StudioLayout.IsCommand(parent)&&data.Role!="Segment"&&!data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
-                        StudioLayout.Command(go.GetComponent<Image>(),label,data.Role=="Primary",data.Role=="Danger");
+                        StudioLayout.Command(go.GetComponent<Image>(),label,data.Resource,data.Role=="Danger");
                     if(data.Role=="Danger")label.color=new Color32(244,163,155,255);
                     if(data.Resource.StartsWith("diagram.",StringComparison.Ordinal))
                         DiagramPaletteStyle.Apply(go,data.Resource.Split('/').Last(),data.Resource=="diagram.group",data.Selected);
@@ -291,41 +366,43 @@ namespace Aura.Gui.Editor
             {
                 if(pair.Value.TryGetComponent<Image>(out var surface))PreviewControl(theme,surface,map[pair.Key]);
                 var data=map[pair.Key];
+                if(!string.IsNullOrEmpty(data.Illustration)&&root.Key=="CardStudio"&&
+                    (data.Key=="ArtOriginal"||data.Key.StartsWith("ArtPick/",StringComparison.Ordinal)))
+                    IllustrateSample(pair.Value,data.Illustration,temporary);
+                if(data.Key.StartsWith("Card/",StringComparison.Ordinal)&&!string.IsNullOrEmpty(data.Illustration))
+                    ExampleThumbnail(pair.Value,data.Illustration,temporary);
                 if(data.Placement is not {} placement)continue;
                 InventoryLayout.Bind(pair.Value,placement,theme,data.Dispatch);
                 ApplyExampleFrame(placement,pair.Value,temporary);
                 if(!string.IsNullOrEmpty(placement.Art)&&OpeningIllustration(placement,temporary) is {} sprite)
                     InventoryLayout.Illustrate(pair.Value,sprite);
             }
+            if(root.Key=="CardStudio"||MediaExample(filename))
+            {
+                var themeRoot=library.Prefab("ControlTheme").transform;
+                StudioLayout.Skin(page,id=>themeRoot.Find(id)?.GetComponent<Image>()?.sprite);
+            }
             canvasGraph=graph;
             return page;
         }
 
-        public static void PreviewStudio()
+        public static void PreviewVisuals()=>PreviewStudioCore(true);
+        public static void PreviewStudio()=>PreviewStudioCore(false);
+        static void PreviewStudioCore(bool visualsOnly)
         {
             var library=Read();
             ValidateSources(library);
-            var args=Environment.GetCommandLineArgs();
-            int option=Array.IndexOf(args,"-auraConfiguration");
-            string configuration=option>=0&&args[option+1]=="Debug"?"Debug":"Release";
-            var folder=Path.GetFullPath(Path.Combine(Output,"../bin/Aura.Core",configuration,"netstandard2.1"));
-            Assembly Load(string name)=>Assembly.Load(File.ReadAllBytes(Path.Combine(folder,name+".dll")));
-            Load("Aura.Foundation");
-            var api=Load("Aura.Core.Api");
-            var core=Load("Aura.Core");
-            var type=core.GetType("Aura.Core.Presentation.DiagramCanvasView",true);
-            Type Contract(string name)=>api.GetType("Aura.Core.Api.Presentation."+name,true);
-            Array ConvertItems<T>(T[] items,string name,Func<T,object[]> convert)
-            {
-                var shape=Contract(name);
-                var array=Array.CreateInstance(shape,items.Length);
-                for(int i=0;i<items.Length;i++)array.SetValue(Activator.CreateInstance(shape,convert(items[i])),i);
-                return array;
-            }
-            RenderStudio("CardStudioWelcome");
-            RenderStudio("CardStudio");
+            var core=StudioRuntime.Core;
+            Type Contract(string name)=>StudioRuntime.Api.GetType("Aura.Core.Api.Presentation."+name,true);
+            foreach(var sample in MediaExamples)RenderStudio(sample.sample);
+            if(visualsOnly){ExportShowcases(true);return;}
+            foreach(var sample in TrialExamples)RenderStudio(sample.sample);
+            foreach(var sample in ShelfExamples.Concat(PublicationExamples))RenderStudio(sample.sample);
+            RenderStudio("CardStudioTemplate");
+            foreach(var sample in StudioExamples)RenderStudio(sample.sample);
+            foreach(var sample in FinishingExamples)RenderStudio(sample.sample);
             RenderStudio("ToolCards");
-            foreach(string sample in new[]{"RoleOverview","RoleSelection","MaterialOverview","MaterialPreview",
+            foreach(string sample in new[]{"RoleOverview","MaterialOverview","MaterialPreview",
                 "Settings-records","Settings-logs","Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session"})
                 RenderStudio(sample);
             foreach(var row in WindowSamples.Where(w=>OpeningSample(w.sample)))RenderStudio(row.sample);
@@ -340,7 +417,8 @@ namespace Aura.Gui.Editor
                     var session=ExampleSession();session.CompactCards=compact;
                     return ExampleEditor(session,filename).Render();
                 }
-                var map=OpeningSample(filename)
+                using var author=Finishing(filename)?new StudioPlayer(filename):null;
+                var map=author!=null?ParseModel(author.Snapshot(),out root):OpeningSample(filename)
                     ?OpeningModel(Opening(),null,out root)
                     :ReadModel(filename,out root);
                 PrepareExamples(filename,map);
@@ -373,7 +451,8 @@ namespace Aura.Gui.Editor
                         return;
                     }
                     var nodes=new Dictionary<string,RectTransform>();
-                    var screen=DrawModel(library,owner.transform,temporary,filename,root,map,nodes,out var graph);
+                    if(author!=null)foreach(var part in map.Values)part.Enabled&=StudioRuntime.Available(part.Key);
+                    var screen=DrawModel(library,owner.transform,temporary,filename,root,map,nodes,out var graph,author);
                     // Match ScaleWithScreenSize's 1920×1080 design rectangle before binding
                     // the production diagram. Batch camera dimensions change again on ReadPixels.
                     Anchor(screen,.5f,.5f,.5f,.5f,-946,-526,946,526);
@@ -381,7 +460,18 @@ namespace Aura.Gui.Editor
                     Canvas.ForceUpdateCanvases();
                     LayoutRebuilder.ForceRebuildLayoutImmediate(screen);
                     Canvas.ForceUpdateCanvases();
-                    if(!OpeningSample(filename))ApplyGuide(owner,temporary);
+                    if(MediaExample(filename))
+                    {
+                        Render(camera,canvas,filename);
+                        if(filename=="VisualCards"||filename=="RoleSelection"||filename=="EmojiCanvas")
+                        {
+                            canvas.scaleFactor=2f/3;
+                            Render(camera,canvas,filename+"-Small",1280,720);
+                            canvas.scaleFactor=1;
+                        }
+                        return;
+                    }
+                    if(!OpeningSample(filename)&&root.Key!="CardStudio")ApplyGuide(owner,temporary);
                     if(!string.IsNullOrEmpty(root.Layout))
                     {
                         CheckDetails(camera,canvas,filename,screen,nodes,compact);
@@ -389,17 +479,22 @@ namespace Aura.Gui.Editor
                             CheckOpeningFrames(camera,canvas,screen,nodes,temporary);
                         return;
                     }
+                    if(author!=null)
+                    {
+                        if(nodes.TryGetValue("Diagram",out var previewSurface))
+                        {
+                            var previewFont=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},36);
+                            temporary.Add(previewFont);
+                            StudioRuntime.Bind(previewSurface,author.Diagram(),false,previewFont,null,null);
+                        }
+                        RenderFinishing(filename,camera,canvas,nodes,screen);
+                        return;
+                    }
                     var surface=nodes["Diagram"];
                     if(graph.Nodes.Length<2||graph.Links.Length==0)throw new InvalidDataException("Expected a connected production graph");
-                    var model=Activator.CreateInstance(Contract("ViewDiagram"),
-                        ConvertItems(graph.Nodes,"DiagramNode",n=>new object[]{n.Id,n.Title,n.Detail,n.X,n.Y,n.Width,n.Height,n.Selected,
-                            ConvertItems(n.Ports,"DiagramPort",p=>new object[]{p.Id,p.Label,p.Output,p.Color,p.SignalType})}),
-                        ConvertItems(graph.Links,"DiagramLink",w=>new object[]{w.From,w.Output,w.To,w.Input}),
-                        graph.OriginX,graph.OriginY,graph.Scale,"");
-                    var target=surface.gameObject.AddComponent(type);
-                    type.GetMethod("Bind",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(target,
-                        new object[]{"Diagram",model,map["Diagram"].Enabled,null,new Color(.94f,.90f,.81f),Gold,null,null});
-                    PreviewText(surface.gameObject,temporary);
+                    var font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","SimHei","Arial"},36);
+                    temporary.Add(font);
+                    var canvasView=StudioRuntime.Bind(surface,StudioRuntime.ReadDiagram(filename),map["Diagram"].Enabled,font,null,null);
                     void CheckFrame(Texture2D frame)
                     {
                         if(surface.rect.width<520||surface.rect.height<300)
@@ -426,6 +521,26 @@ namespace Aura.Gui.Editor
                     Render(camera,canvas,filename,verify:CheckFrame);
                     if(filename=="CardStudio")
                     {
+                        // A group can have orders of magnitude more fields than an ordinary node.
+                        // Check the actual uGUI meshes, including the low-zoom overview and hidden pins.
+                        foreach(double zoom in new[]{1d,.5d,.03d})
+                        {
+                            var dense=StudioRuntime.Session.GetMethod("DenseDiagram").Invoke(null,new object[]{zoom});
+                            StudioRuntime.Rebind(canvasView,dense,true);
+                            Render(camera,canvas,null,verify:_=>
+                            {
+                                var layers=surface.Find("DiagramSpace").GetComponentsInChildren<CanvasRenderer>();
+                                int largest=layers.Max(layer=>layer.GetMesh()?.vertexCount??0);
+                                bool Visible(string name)=>layers.Any(layer=>layer.name==name&&!layer.cull&&
+                                    (layer.GetMesh()?.vertexCount??0)>0);
+                                if(largest>=65000||!Visible("Bodies")||!Visible("Grid")||Visible("Pins")!=(zoom>=.35))
+                                    throw new InvalidDataException("Invalid mesh for 630 fields at "+zoom+" max "+largest);
+                                if(zoom==1&&!surface.GetComponentsInChildren<Text>().Any(t=>t.text=="伤害值"))
+                                    throw new InvalidDataException("Missing exposed group fields at full size");
+                                Debug.Log("[CoreCommon] Studio 630 inputs at "+zoom+" max layer "+largest+" vertices.");
+                            });
+                        }
+                        StudioRuntime.Rebind(canvasView,StudioRuntime.ReadDiagram(filename),map["Diagram"].Enabled);
                         foreach(var pixels in new[]{new Vector2Int(1280,720),new Vector2Int(1600,900),new Vector2Int(2520,1080)})
                         {
                             // The live scaler interpolates the logarithms of width and height, at 0.5.
@@ -452,7 +567,7 @@ namespace Aura.Gui.Editor
                         var boardType=core.GetType("Aura.Core.Presentation.PixelCanvasView",true);
                         var control=board.gameObject.AddComponent(boardType);
                         boardType.GetMethod("Bind",BindingFlags.Instance|BindingFlags.NonPublic)
-                            .Invoke(control,new object[]{painting,true,null});
+                            .Invoke(control,new object[]{painting,true,null,null});
                         foreach(var image in board.GetComponentsInChildren<RawImage>())temporary.Add(image.texture);
                         Render(camera,canvas,null,600,600,pixels=>
                         {

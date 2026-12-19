@@ -37,7 +37,7 @@ internal sealed partial class MediaService
 
     internal Outfit ResolveOutfit(ScopeRef scope,CharacterAppearance request)
     {
-        var options=request.Use is ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.BattlePortrait
+        var options=!request.Original&&request.Use is ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.BattlePortrait
             ? PersonalAssets(scope,PresentationSlot.RoleSkin,request.Subject) : Array.Empty<Asset>();
         return new Outfit(this,request,options);
     }

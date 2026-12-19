@@ -31,6 +31,9 @@ public interface IWorkshopEditHistoryApi
 {
     Result<WorkEditSession> OpenEditor(WorkDraft original);
     Result<WorkEditSession?> ResumeLastEditor(WorkKind kind);
+    /// <summary>Expand the current card's simple chains for editing, keeping both history stacks and the saved original.
+    /// The editor supplies layout only. Core derives the executable graph from the accepted checkpoint.</summary>
+    Result<WorkEditSession> ConvertEditorChains(WorkEditSession original, IReadOnlyDictionary<string,(double X,double Y)> positions);
     Result<WorkEditSession> RecordEdit(WorkEditSession original,WorkContent current,WorkEditorView view);
     Result<WorkEditSession> MoveHistory(WorkEditSession original,bool redo,WorkEditorView view);
     Result<WorkEditSession> SaveEditor(WorkEditSession original,WorkEditorView view);

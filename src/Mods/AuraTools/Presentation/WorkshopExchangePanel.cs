@@ -27,7 +27,7 @@ internal sealed partial class WorkshopPanel
             {
                 var live=ResolveStatus(item.Id);
                 rows.Add(Label("ReviewSource."+i,live==null?"原状态已不可用":live.Name+"　"+StatusOwner(live)));
-                if(live!=null)rows.Add(Button("RebindStatus/"+slot+"/"+item.ObservedVersion,"采用「"+live.Name+"」的当前来源"));
+                if(live!=null)rows.Add(Button("RebindStatus/"+slot+"/"+item.ObservedVersion,"对照「"+live.Name+"」的当前来源"));
             }
             else rows.Add(Label("ReviewSource."+i,item.Name+"　"+item.OwnerName));
         }
@@ -64,7 +64,14 @@ internal sealed partial class WorkshopPanel
             if(r.Kind!="PublishedStatus"||r.ObservedVersion!=target[2])return Message("原引用已经变化。");
             var current=api.CurrentStatusSource(r.Id);if(!current.IsSuccess)return Fault(current.Error);
             if(current.Value==r.ObservedVersion)return Message("此状态仍使用原发布来源。");
-            r.ObservedVersion=current.Value;return Edited();
+            var graph=draft.Content.Blueprint;
+            var node=graph?.Nodes.FirstOrDefault(n=>n.StatusId==r.Id);
+            if(node==null||graph==null)return Message("当前蓝图没有使用此状态。");
+            page=editorTab=Page.Graph;SelectInDiagram(node.Id);
+            var list=OpenStates();
+            if(!list.IsSuccess||!statusMeta.TryGetValue(r.Id,out var found))return Message("来源已变化，请重新选择状态。");
+            statusChosen=found.Item;
+            return StatusAction("Compare",graph);
         }
         Result<Unit> PathResult(Result<string> result)=>result.IsSuccess?Message("已导出至 "+result.Value):Fault(result.Error);
         if(key=="ChooseWorkFile")

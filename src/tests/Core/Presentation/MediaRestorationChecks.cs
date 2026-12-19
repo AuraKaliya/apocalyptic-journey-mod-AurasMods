@@ -21,7 +21,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Content.Tests;
 
-internal static class MediaRestorationChecks
+internal static partial class MediaRestorationChecks
 {
     private static void Check(bool condition,string reason)
     {
@@ -405,20 +405,18 @@ internal static class MediaRestorationChecks
                 ("Sound",ResourceKind.Audio,ResourceUse.CardSound,"*","audio"),
                 ("CardMatTex",ResourceKind.Image,ResourceUse.CardMaterial,"*","mat"));
             // Like BundledRoleSkins, only the owning provider's complete skin is selectable.
-            InstallVisiblePackage(world,root,"AuraTools",ResourceVisibility.Creator,
-                ("Alternate",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroBeta","s3"),
-                ("OtherArt",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroBeta","s4"),
-                ("Sample",ResourceKind.Skin,ResourceUse.RoleSkin,"NoPortrait","s5"));
+
             var careers=new Aura.Tests.ContentTableFixture();
             careers.Careers.Add("HeroAlpha","阿米莉娅");
             careers.Careers.Add("HeroBeta","乌娜");
             careers.Careers.Add("HeroGamma","哥伦比娅");
             careers.CareerImages.Add("HeroBeta","CareerImage/HeroBeta");
+            VisualRows(careers);
             world.Content.AttachNative(careers);
             var media=Ok(aura.GetService<IPresentationApi>());
             Ok(media.RegisterPresentation(new PresentationDefinition("SkinA","夏日清凉",PresentationSlot.RoleSkin,"HeroAlpha","TestArt/SkinOne",true)));
             Ok(media.RegisterPresentation(new PresentationDefinition("SkinB","复原色彩",PresentationSlot.RoleSkin,"HeroGamma","TestArt/SkinTwo",true)));
-            var summer=new PresentationDefinition("Alt","夏日清凉",PresentationSlot.RoleSkin,"HeroBeta","AuraTools/Alternate");
+            var summer=VisualPackage(world,root,media);
             Ok(media.RegisterPresentation(summer));
             Ok(media.RegisterPresentation(new PresentationDefinition("CardMix","挥牌",PresentationSlot.CardSound,"*","TestArt/Sound",false)));
 
@@ -503,34 +501,39 @@ internal static class MediaRestorationChecks
             Ok(world.Views.Input(filtered,"Registered/HeroBeta"));
             var one=Current();
             CardStudioChecks.Capture(one.Root,"RoleInitial");
-            Check(one.Root.DetailBackKey=="Back"&&one.Components.ContainsKey("Close")&&
-                one.Components["Compare"].Fraction is >=.60 and <=.65&&!one.Components.ContainsKey("SubjectSearch")&&
-                Node("MediaTitle").Text=="角色皮肤 · 乌娜"&&Node("OriginalSkin").Kind==ComponentKind.Text&&
+            Check(one.Components.ContainsKey("Back")&&one.Components.ContainsKey("Close")&&
+                one.Components["Compare"].Resource.EndsWith("/-62,-38",StringComparison.Ordinal)&&!one.Components.ContainsKey("SubjectSearch")&&
+                Node("MediaTitle").Text.Contains("乌娜")&&Node("OriginalSkin").Kind==ComponentKind.Button&&
                 Node("SkinImage/Original").Resource==Node("PreviewImage").Resource&&Node("SkinSource/Original").Text=="游戏本体"&&
-                !one.Components.ContainsKey("Pick/AuraTools/SkinA")&&!Node("Save").Enabled&&!Node("Preview").Enabled,
+                !one.Components.ContainsKey("Pick/AuraTools/SkinA")&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United"),
                 "The role's own editor must keep the larger image and only applicable options.");
             Ok(world.Views.Input(one,"Pick/AuraTools/Alt"));
             var chosen=Current();
             CardStudioChecks.Capture(chosen.Root,"RoleSelection");
-            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&Node("Preview").Enabled&&
+            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Current().Components.ContainsKey("ShowOptions")&&
                 Node("SkinImage/AuraTools/Alt").Resource==Node("PreviewImage").Resource&&
-                Node("Candidate/AuraTools/Alt").Resource=="detail.candidate"&&Node("Pick/AuraTools/Alt").Selected&&
+                Node("Candidate/AuraTools/Alt").Resource.Contains("Picked")&&Node("Pick/AuraTools/Alt").Selected&&
                 Node("SkinSource/AuraTools/Alt").Text=="AuraTools"&&Node("Pick/AuraTools/Alt").Text=="夏日清凉"&&
                 Node("SkinStatus/Original").Resource=="detail.current"&&Node("SkinStatus/AuraTools/Alt").Resource=="detail.pending"&&
-                Node("SkinInspector").Children[1].Resource=="detail.actions"&&Node("SelectionActions").Children.Last().Key=="Save"&&
+                Node("SkinInspector").Children.Single().Key=="SkinChoices"&&Node("SelectionActions").Children.Last().Key=="Save"&&
                 !chosen.Components.Keys.Any(key=>key.StartsWith("Pick/resource:AuraTools/",StringComparison.Ordinal))&&
                 Node("Save").Enabled&&Ok(media.GetRecent(world.Scopes.Root)).Count==0&&Beta().Selection==null,
                 "Inspecting the still must not start playback or apply the pending choice.");
-            Press("ShowOptions");
+            Press("SkinTab/动作");
+            Check(Node("Motion").Pose is {State:"Idle",Playing:true}&&!Current().Components.ContainsKey("United"),"Motion is private.");
             CardStudioChecks.Capture(Current().Root,"RoleOptions");
-            Press("ShowOptions");
-            Press("Back");
+            Press("Play");Press("Step");
+            Check(Node("Motion").Pose is {Playing:false,Start:1},"Manual motion stepping failed.");
+            Press("SkinTab/战斗表现");CardStudioChecks.Capture(Current().Root,"RoleBattle");
+            Press("SkinTab/地图形象");CardStudioChecks.Capture(Current().Root,"RoleMap");
+            Press("Back");Check(Node("ApplyExit").Enabled&&Beta().Selection==null,"Dirty try-on must wait for confirmation.");
+            Press("Abandon");
             Check(Node("RoleOverview").Resource=="Registered/HeroBeta"&&Beta().Selection==null&&
                 !world.Views.Input(chosen,"Save").IsSuccess,"Back committed an unconfirmed skin or left a live action.");
             Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
             // Replacement before the next render disables both actions and discards the old still.
             Ok(media.UpdatePresentation("AuraTools/Alt",new PresentationDefinition("Alt","冬雪",PresentationSlot.RoleSkin,"HeroBeta","AuraTools/OtherArt")));
-            Check(!Node("Save").Enabled&&!Node("Preview").Enabled&&!Current().Components.ContainsKey("PreviewImage")&&
+            Check(!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("PreviewImage")&&
                 !world.Views.Input(Current(),"Save").IsSuccess&&Beta().Selection==null&&Node("ChangedSource").Text.Contains("重新选择")&&
                 Node("SkinImage/AuraTools/Alt").Resource=="AuraTools/OtherArt","A changed source stayed selected on the new page.");
             // A live action can also arrive between rendering an available item and publishing new bytes.
@@ -540,14 +543,14 @@ internal static class MediaRestorationChecks
                 "Re-selecting the updated skin did not arm it.");
             Ok(media.UpdatePresentation("AuraTools/Alt",summer));
             Ok(world.Views.Input(pinned,"Save"));
-            Check(!Node("Save").Enabled&&!Node("Preview").Enabled&&Beta().Selection==null&&Node("Notice").Text.Contains("重新选择")&&
+            Check(!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&Beta().Selection==null&&Node("Notice").Text.Contains("重新选择")&&
                 Node("SkinImage/AuraTools/Alt").Resource==summer.Resource,"A late click silently applied a different source.");
-            Press("Back");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Press("Back");Press("Abandon");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
             Check(Node("Save").Enabled,"The original release was not selectable after restoring its declaration.");
             Press("Save");
             Check(Beta().Selection=="AuraTools/Alt"&&!Current().Components.ContainsKey("NowSelected")&&
                 Node("SkinStatus/AuraTools/Alt").Resource=="detail.current"&&!Node("Save").Enabled&&
-                !Current().Components.ContainsKey("OriginalSkin")&&Node("Reset").Enabled,
+                Current().Components.ContainsKey("OriginalSkin")&&Node("Reset").Enabled,
                 "Apply failed to commit the specific subject.");
             CardStudioChecks.Capture(Current().Root,"RoleApplied");
             Ok(world.Views.Input(Current(),"Back"));
@@ -560,7 +563,7 @@ internal static class MediaRestorationChecks
             CardStudioChecks.Capture(Current().Root,"RoleGeneral");
             Ok(world.Views.Input(Current(),"Back"));
             Check(Node("RoleOverview").Resource=="Subject","The general appearance did not retain its own return target.");
-            Press("Registered/HeroBeta");Press("Reset");
+            Press("Registered/HeroBeta");Press("Reset");Check(Beta().Selection!=null,"Reset must be reversible until applied.");Press("Save");
             Check(Beta().Selection==null&&Node("SkinStatus/Original").Resource=="detail.current",
                 "Removing the override did not restore the original career reference.");
             Press("Back");Press("SubjectSearch","");
@@ -578,12 +581,10 @@ internal static class MediaRestorationChecks
             Ok(world.Views.Input(Current(),"Sync.Local"));
             Check(Ok(((IPresentationSyncApi)media).GetSyncState(world.Scopes.Root,PresentationSlot.RoleSkin)).EffectivePolicy==PresentationSlotSyncPolicy.Local,
                 "UI sync selector did not switch RoleSkin to Local.");
-            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");Press("ShowOptions");
-            Check(Node("United").Enabled&&Node("Backup").Enabled&&Node("Wait").Selected,
-                "The authority lost the explicit group playback controls.");
+            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Check(!Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("Backup"),"A skin must never start a group performance.");
             world.Scopes.Authority=()=>false;
-            Fail(world.Views.Input(Current(),"United"),CoreErrorCode.NotAuthorized);
-            Check(!Current().Components.ContainsKey("ShowOptions")&&Node("Save").Enabled&&
+            Check(!world.Views.Input(Current(),"United").IsSuccess&&!Current().Components.ContainsKey("ShowOptions")&&Node("Save").Enabled&&
                 Ok(media.GetRecent(world.Scopes.Root)).Count==0,"A former host kept group playback or lost personal settings.");
             world.Scopes.Authority=()=>true;
 
@@ -609,6 +610,7 @@ internal static class MediaRestorationChecks
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Frame")));
             Check(Current().Components.ContainsKey("SubSlot.CardMaterial")&&Current().Components.ContainsKey("SubSlot.CardArtwork"),
                 "Media.Frame did not expose CardMaterial and CardArtwork sub-tabs.");
+            CheckCardWindow(world,media,Current,Press);
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Scene")));
             Ok(world.Views.Input(Current(),"SubSlot.LowHealthScene"));
             var lowView=Current();
@@ -635,9 +637,9 @@ internal static class MediaRestorationChecks
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Skin")));
             Check(Ok(choices.Read(request)).Status==ChoiceStatus.Suspended&&!Node("ToggleEnabled").Enabled&&
                 !Node("Sync.Shareable").Enabled,"Inspecting skins did not preserve the pending choice or locked policy.");
-            Press("SubjectSearch","乌娜");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");Press("ShowOptions");
-            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Node("Save").Enabled&&!Node("Preview").Enabled&&
-                !Node("United").Enabled&&!Node("Backup").Enabled&&!world.Views.Input(Current(),"Save").IsSuccess&&
+            Press("SubjectSearch","乌娜");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&
+                !Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("Backup")&&!world.Views.Input(Current(),"Save").IsSuccess&&
                 !world.Views.Input(Current(),"United").IsSuccess&&Beta().Selection==null,
                 "A read-only inspection lost the still or gained personal or shared write access.");
             world.Scopes.CloseOwner(world.Scopes.LocalPlayer);

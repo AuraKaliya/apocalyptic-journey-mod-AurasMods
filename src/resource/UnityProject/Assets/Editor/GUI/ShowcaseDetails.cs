@@ -42,10 +42,12 @@ namespace Aura.Gui.Editor
                 {
                     StartRoute=>StartOverview,
                     "Open/tool:AuraTools/Media.Skin"=>"RoleOverview",
+                    "Open/tool:AuraTools/Media.Frame"=>"VisualCards",
+                    "Open/tool:AuraTools/PixelEmoji"=>"EmojiHome",
                     "Open/page:records"=>"Settings-records",
                     "Open/page:logs"=>LogEntry(),
                     "Open/page:sources"=>"SourceDirectory",
-                    "Open/tool:AuraTools/Workshop"=>"CardStudioWelcome",
+                    StudioRoute=>"CardStudioWelcome",
                     _=>""
                 };
                 if(file.Length==0)
@@ -61,10 +63,12 @@ namespace Aura.Gui.Editor
             void Launch(string file)
             {
                 if(OpeningSample(file))EnterOpening(file);
+                if(IsStudio(file))EnterStudio(file);
                 detail=file;Draw();
             }
             void ReturnDetail()
             {
+                if(IsStudio(detail)){ReturnStudio();return;}
                 if(OpeningSample(detail))
                 {
                     var escape=presenter.Render().Escape;
@@ -73,7 +77,7 @@ namespace Aura.Gui.Editor
                 if(detail=="RoleOverview"&&roleQuery.Length!=0){roleQuery="";Draw();return;}
                 if(detail=="SourceDirectory"&&sourceQuery.Length!=0){sourceQuery="";Draw();return;}
                 if(detail is "MaterialOverview" or "MaterialSecond"&&materialQuery.Length!=0){materialQuery="";Draw();return;}
-                detail=detail switch {"MaterialPreview"=>lastGrid,"CardStudio"=>"CardStudioWelcome",
+                detail=detail switch {"MaterialPreview"=>lastGrid,
                     "MaterialOverview" or "MaterialSecond" or "MaterialSounds" or "MaterialSoundChoice"=>"SourceDirectory",
                     _ when detail.StartsWith("Role",StringComparison.Ordinal)&&detail!="RoleOverview"=>"RoleOverview",_=>""};
                 Draw();
@@ -87,7 +91,8 @@ namespace Aura.Gui.Editor
                 var backdrop=Pic(content,"Window",null,new Color32(7,6,26,255));
                 Anchor(backdrop,0,0,1,1);
                 if(OpeningSample(detail)){DrawOpening(detail,content,true);return;}
-                if(detail is "CardStudioWelcome" or "CardStudio"||!Exists(detail))
+                if(IsStudio(detail)){DrawStudio(detail,content,true);return;}
+                if(!Exists(detail))
                 {
                     string path=Path.Combine(Output,detail+".png");
                     var area=Rect("StudioSample",backdrop);
@@ -97,11 +102,6 @@ namespace Aura.Gui.Editor
                     TextAt(Box(content,"Source",-590,-480,560,52),"编辑器样张    ·    只读",20,TextAnchor.MiddleLeft);
                     var back=Action(content,"Back","返回",ReturnDetail);
                     back.sizeDelta=new Vector2(180,54);back.anchoredPosition=new Vector2(720,-480);
-                    if(detail=="CardStudioWelcome")
-                    {
-                        var view=Action(content,"Example","查看蓝图样张",()=>Launch("CardStudio"));
-                        view.sizeDelta=new Vector2(260,54);view.anchoredPosition=new Vector2(460,-480);
-                    }
                     return;
                 }
                 DrawWindow(detail,content);
@@ -110,6 +110,7 @@ namespace Aura.Gui.Editor
             void DrawWindow(string name,RectTransform host)
             {
                 if(OpeningSample(name)){DrawOpening(name,host,false);return;}
+                if(IsStudio(name)){DrawStudio(name,host,false);return;}
                 var tree=Tree(name,host);
                 Anchor(tree,0,0,1,1,14,14,-14,-14);
                 void On(string key,Action open)
@@ -119,7 +120,7 @@ namespace Aura.Gui.Editor
                 On("Close",()=>{detail="";Draw();});
                 On("CloseMaterials",()=>{detail="";Draw();});
                 On("Back",ReturnDetail);
-                DetailState(name);
+                if(!MediaExample(name))DetailState(name);
                 if(name=="SourceDirectory")
                 {
                     On("BrowseMaterials",()=>Launch("MaterialOverview"));
@@ -153,12 +154,32 @@ namespace Aura.Gui.Editor
                     SearchField(nodes["SubjectSearch"],roleQuery,FilterRoles);
                     FilterRoles(roleQuery);
                 }
-                if(name is "RoleInitial" or "RoleSelection" or "RoleOptions")
+                if(name is "RoleInitial" or "RoleSelection" or "RoleOptions" or "RoleMap" or "RoleBattle")
                 {
                     On("Pick/AuraTools/Alt",()=>Launch("RoleSelection"));
-                    On("ShowOptions",()=>Launch(name=="RoleOptions"?"RoleSelection":"RoleOptions"));
+                    On("SkinTab/立绘",()=>Launch("RoleSelection"));
+                    On("SkinTab/动作",()=>Launch("RoleOptions"));
+                    On("SkinTab/地图形象",()=>Launch("RoleMap"));
+                    On("SkinTab/战斗表现",()=>Launch("RoleBattle"));
+                    On("CancelTry",()=>Launch("RoleInitial"));
                     if(sample["Save"].Enabled)
                         On("Save",()=>{currentOriginal=false;Launch("RoleApplied");});
+                }
+                if(name.StartsWith("Visual",StringComparison.Ordinal))
+                {
+                    On("View/场景",()=>Launch("VisualScale"));On("View/对照",()=>Launch("VisualCards"));
+                    On("SubSlot.CardMaterial",()=>Launch("VisualEffects"));On("SubSlot.CardFrame",()=>Launch("VisualCards"));
+                    On("Area/已应用外观",()=>Launch("VisualApplied"));On("Area/外观编辑",()=>Launch("VisualCards"));
+                    On("Area/个人素材",()=>Launch("VisualMaterials"));On("Mode/批量",()=>Launch("VisualBatch"));On("Mode/规则",()=>Launch("VisualRule"));
+                    On("Save",()=>Launch("VisualApplied"));On("Discard",()=>Launch("VisualCards"));
+                }
+                if(name.StartsWith("Emoji",StringComparison.Ordinal))
+                {
+                    foreach(var item in sample.Values.Where(x=>x.Key.StartsWith("Open/",StringComparison.Ordinal)))On(item.Key,()=>Launch("EmojiCanvas"));
+                    On("ResumeEmoji",()=>Launch("EmojiCanvas"));On("Library",()=>Launch("EmojiHome"));On("Releases",()=>Launch("EmojiFavorites"));
+                    On("Play",()=>Launch(name=="EmojiPlayback"?"EmojiCanvas":"EmojiPlayback"));
+                    On("Onion",()=>Launch(name=="EmojiOnion"?"EmojiCanvas":"EmojiOnion"));
+                    On("SaveFavorite",()=>Launch("EmojiUpdate"));On("ReplaceFavorite",()=>Launch("EmojiFavorites"));
                 }
                 if(name=="RoleApplied")
                     On("Reset",()=>{currentOriginal=true;Launch("RoleInitial");});

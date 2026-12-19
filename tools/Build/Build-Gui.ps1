@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','PreviewStudio','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia')][string]$Task='Build',
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
     [switch]$DesktopSession
 )
@@ -10,7 +10,7 @@ $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $project=(Resolve-Path -LiteralPath "$root/src/resource/UnityProject").Path
 # A running editor owns its Library. Batch checks may use a sibling copy of the editable
 # project with the same relative paths to source, generated bindings and preview exports.
-if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','PreviewStudio','VerifyShowcase','SettingsPreview'){
+if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview'){
     if($env:AURA_GUI_REVIEW -cnotmatch '^[0-9a-f]{12}$'){throw 'Expected a GUI review snapshot ID'}
     $review=Get-Item -LiteralPath "$root/src/resource/.GuiReview-$env:AURA_GUI_REVIEW" -Force
     if(!$review.PSIsContainer -or ($review.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected an isolated Unity project directory'}
@@ -32,6 +32,7 @@ $method=switch($Task){
     VerifyMedia {'MediaResourceChecks.Verify'}
     VerifyComponents {'CoreCommonBuilder.Verify'}
     PreviewStudio {'CoreCommonBuilder.PreviewStudio'}
+    PreviewVisuals {'CoreCommonBuilder.PreviewVisuals'}
     PreviewComponents {'CoreCommonBuilder.Preview'}
     default {"LibrarySearchBuilder.$Task"}
 }
@@ -48,10 +49,10 @@ if($interactive){
         if($LASTEXITCODE){throw 'Could not prepare Unity preview data. See build/TestReports.'}
     }
 }
-$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents','PreviewStudio'){'-force-d3d11'}else{'-nographics'}
+$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals'){'-force-d3d11'}else{'-nographics'}
 $mode=if($interactive){''}elseif($Task -eq 'VerifyShowcase'){'-batchmode -force-d3d11 '}else{'-batchmode '+$graphics+' -quit '}
 $cmdline=$mode+'-buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
-if($Task -in 'VerifyMedia','PreviewStudio'){$cmdline+=' -auraConfiguration '+$Configuration}
+if($Task -in 'VerifyMedia','PreviewStudio','PreviewVisuals','VerifyShowcase'){$cmdline+=' -auraConfiguration '+$Configuration}
 # Unity arbitrates project access. A previous failed batch can leave an unowned lock file.
 Write-Output "Unity $version / $Task / $log"
 if($DesktopSession){
@@ -96,6 +97,6 @@ if($Task -eq 'VerifyShowcase'){
     if(-not ($summary.Line -match '\[CoreCommon\] Play Mode passed') -or ($summary.Line -match 'Exception:|Essential Resources are missing|error CS|Aborting batchmode')){throw "Unity Play Mode failed. Inspect $log"}
     return
 }
-if($Task -in 'SettingsPreview','PreviewStudio' -and -not ($summary.Line -match 'Both editable showcase scenes passed')){throw "Missing Unity showcase renders. Inspect $log"}
+if($Task -in 'SettingsPreview','PreviewStudio','PreviewVisuals' -and -not ($summary.Line -match 'Editable showcase scene checks passed')){throw "Missing Unity showcase renders. Inspect $log"}
 if($Task -eq 'VerifyMedia' -and -not ($summary.Line -match "\[CoreMedia\] PASS $Configuration ")){throw "Unity $Task did not validate Core. Inspect $log"}
 if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon|CoreMedia)\]')){throw "Unity $Task failed. Inspect $log"}

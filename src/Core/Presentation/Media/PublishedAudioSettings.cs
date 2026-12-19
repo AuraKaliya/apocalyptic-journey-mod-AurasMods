@@ -130,7 +130,7 @@ internal sealed partial class MediaService
         var mode=ResolveSlotSyncPolicy(scope,slot,out var source,out _);
         if(mode==PresentationSlotSyncPolicy.Local)return false;
         if(optionId==null)return allowWildcardWhenNull;
-        if(optionId=="native"||optionId==OriginalCardStyle)return false;
+        if(optionId=="native"||optionId==OriginalCardStyle||optionId.StartsWith(Workshop.PersonalPictureStore.Prefix,StringComparison.Ordinal))return false;
         var declPolicy=definitions.TryGetValue(optionId,out var decl)?decl.Spec.SyncPolicy:PresentationSyncPolicy.Inherit;
         return mode switch
         {

@@ -13,12 +13,14 @@ namespace Aura.Gui.Editor
 {
     public static partial class CoreCommonBuilder
     {
-        public static void ExportShowcases()
+        public static void ExportShowcases()=>ExportShowcases(false);
+        static void ExportShowcases(bool visualsOnly)
         {
             if(!Showcase.HasData)throw new InvalidDataException("Generate isolated settings data with Test.ps1 -Case unity-studio first.");
             CreateStage(SettingsPath,ShowcaseStage.Page.Settings);
             CreateStage(GalleryPath,ShowcaseStage.Page.Components);
-            foreach(var path in new[]{SettingsPath,GalleryPath})
+            CreateStage(GamePath,ShowcaseStage.Page.Game);
+            foreach(var path in visualsOnly?new[]{GamePath}:new[]{SettingsPath,GalleryPath,GamePath})
             {
                 var scene=EditorSceneManager.OpenPreviewScene(path);
                 try
@@ -40,23 +42,32 @@ namespace Aura.Gui.Editor
                     scaler.enabled=false;
                     canvas.scaleFactor=1;
                     using var view=new Showcase(stage);
-                    view.Capture(canvas,camera,path==GalleryPath);
+                    if(path==GamePath)view.CaptureGame(canvas,camera);else view.Capture(canvas,camera,path==GalleryPath);
                 }
                 finally{EditorSceneManager.ClosePreviewScene(scene);}
             }
-            Debug.Log("[CoreCommon] Both editable showcase scenes passed.");
+            Debug.Log("[CoreCommon] Editable showcase scene checks passed.");
         }
 
         sealed partial class Showcase
         {
             public static bool HasData=>new[]{"SettingsFields","RoleOverview","RoleSelection","MaterialOverview","MaterialPreview","Settings-records","Settings-logs",
                 "Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session","Settings-form-data","Settings-logs-disabled",
-                "RoleInitial","RoleOptions","RoleHeroAlpha","RoleHeroGamma","RoleGeneral","RoleApplied","SourceDirectory","MaterialSecond","MaterialSounds","MaterialSoundChoice"}.All(Exists);
+                "RoleInitial","RoleOptions","RoleHeroAlpha","RoleHeroGamma","RoleGeneral","RoleApplied","SourceDirectory","MaterialSecond","MaterialSounds","MaterialSoundChoice",
+                "CardStudioWelcome","CardStudioTemplate"}.All(Exists)&&StudioExamples.All(item=>Exists(item.sample));
             public void Capture(Canvas canvas,Camera camera,bool isGallery)
             {
                 void Require(bool valid,string why)
                 {
                     if(!valid)throw new InvalidDataException(PageName+" / "+why);
+                }
+                void RequirePalette()
+                {
+                    var side=nodes["NodePalette"];
+                    var field=nodes["B/Filter"];
+                    var centre=side.InverseTransformPoint(field.TransformPoint(field.rect.center));
+                    Require(field.gameObject.activeInHierarchy&&side.rect.Contains(centre)&&side.rect.width>=220,
+                        "node palette lost its list after refresh "+side.rect+" / "+centre);
                 }
                 void Paint(string name)
                 {
@@ -98,7 +109,7 @@ namespace Aura.Gui.Editor
                     Require(controls.Find("State3/Focus").gameObject.activeInHierarchy,"focus corners");
                     Require(controls.Find("Action0").GetComponent<RectTransform>().rect.height==52,"visible button height");
                     CheckFit("ComponentShowcase");
-                    foreach(var step in new[]{1,2,3,4})
+                    foreach(var step in Enumerable.Range(1,Chapters.Length-1))
                     {
                         Choose(step);Paint("ComponentShowcase-"+step);
                         if(step==1)
@@ -126,6 +137,118 @@ namespace Aura.Gui.Editor
                             {
                                 content.Find("Sample-"+i).GetComponent<Button>().onClick.Invoke();
                                 Paint("ComponentShowcase-"+step+"-"+i);
+                            }
+                        }
+                        if(step==10)
+                        {
+                            Require(nodes.ContainsKey("TrialFace"),"Missing visual card comparison");
+                            for(int group=0;group<3;group++)
+                            {
+                                content.Find("MediaGroup-"+group).GetComponent<Button>().onClick.Invoke();
+                                var links=content.Cast<Transform>().Where(t=>t.name.StartsWith("Sample-",StringComparison.Ordinal)).ToArray();
+                                Require(links.Length>0&&links.Length<=9,"Missing or overflowing media samples");
+                                var open=(RectTransform)content.Find("Open");
+                                var last=(RectTransform)links.Last();
+                                Require(last.anchoredPosition.y-last.rect.height/2>open.anchoredPosition.y+open.rect.height/2,"Open occludes sample");
+                                if(group!=0)Paint("ComponentShowcase-"+(group==1?"Skins":"Emoji"));
+                            }
+                        }
+                        if(step>=6&&step<10)
+                        {
+                            for(int i=0;i<CreationExamples(step).Length;i++)
+                            {
+                                if(i>0)content.Find("Sample-"+i).GetComponent<Button>().onClick.Invoke();
+                                content.Find("Open").GetComponent<Button>().onClick.Invoke();
+                                string name=CreationExamples(step)[i].sample;
+                                Require(detail==name&&studio!=null&&studio!=settingsStudio,"isolated studio "+name);
+                                if(name=="CardStudioHome"||name=="CardStudioWelcome")
+                                    Require(sample["Close"].Text=="返回组件图鉴"&&sample["StudioBack"].Text.Contains("返回组件图鉴"),"wrong home exit");
+                                if(name=="CardStudioIncomplete")
+                                    Require(sample.ContainsKey("Warn/Check")&&!sample["ReleaseSelected"].Enabled,"unfinished work must stay editable only");
+                                if(name=="CardStudioMissing")
+                                    Require(sample["Warn/Repair"].Text.Contains("星蚀")&&sample["AcceptFile"].Enabled,"missing status import");
+                                if(name=="CardStudioCompare")
+                                    Require(sample["ManualVersion"].Text.Contains("6")&&sample["AutomaticVersion"].Text.Contains("11"),
+                                        "manual draft did not survive graph changes");
+                                if(name=="CardStudioTrace")Require(nodes.ContainsKey("T/Row/2")&&nodes.ContainsKey("Head/TrialResult"),"missing execution trace");
+                                if(name=="CardStudioChoice")Require(nodes.ContainsKey("T/Accept")&&sample["T/Accept"].Enabled,"choice not restored");
+                                if(name=="CardStudioDamage")Require(nodes.ContainsKey("RemoveDamage")&&!nodes.ContainsKey("ReleaseSelected"),"damaged work is not protected");
+                                if(name=="CardStudioUpdate")Require(nodes.ContainsKey("Proof/PriorFile")&&nodes.ContainsKey("Proof/Mine")&&nodes.ContainsKey("Proof/Arrival"),"missing import comparison");
+                                if(name=="CardStudioTarget")Require(sample.ContainsKey("LocateIssue")&&!sample["Craft"].Enabled,"target conflict");
+                                if(name=="CardStudioAliases")Require(sample["ArtAliases"].Text.Contains("亏空")&&
+                                    sample["ArtAliases"].Text.Contains("生机窃取"),"both aliases must identify a single illustration");
+                                if(name=="CardStudioTransparent")Require(sample.ContainsKey("ReturnToCanvas")&&!sample["ConfirmCraft"].Enabled,"transparent card warning");
+                                Paint("ComponentShowcase-"+name);
+                                if(name=="CardStudioGallery")
+                                {
+                                    Click("TrialArt");Require(nodes.ContainsKey("ArtTrialProof"),"missing trial");
+                                    Click("TrialArt");Click("Recreate");Require(nodes.ContainsKey("Paint"),"no editable result");
+                                }
+                                if(name=="CardStudioIncomplete")
+                                {
+                                    Click("Repair/sample7");
+                                    Require(nodes.ContainsKey("Issue.0")&&!sample["Craft"].Enabled,"editing must locate the unresolved effect");
+                                    Paint("ComponentShowcase-CardStudioRepair");
+                                }
+                                if(name=="CardStudioExport")
+                                {
+                                    Click("Unmark/sample2");
+                                    Require(sample["Head/Bulk"].Text.Contains("2 项")&&!nodes.ContainsKey("Unmark/sample2"),"export selection is stale");
+                                }
+                                if(name=="CardStudioAvailable")
+                                {
+                                    Click("EnlargeRemote");Require(nodes.ContainsKey("RemoteLarge")&&!sample.ContainsKey("CopyEdition"),"game-only enlarged card");
+                                    Click("CancelDialog");
+                                }
+                                if(name=="CardStudioResize")Click("CancelResize");
+                                for(int back=0;detail!=""&&back<5;back++)Back();
+                                Require(detail==""&&page==step&&sampleIndex==i&&studio==null,"lost sample "+name);
+                            }
+                        }
+                        if(step==5)
+                        {
+                            for(int i=0;i<StudioExamples.Length;i++)
+                            {
+                                if(i>0)content.Find("Sample-"+i).GetComponent<Button>().onClick.Invoke();
+                                Require(diagramView&&nodes["Diagram"].Find("DiagramSpace")&&content.Find("WindowSample").GetComponent<CanvasGroup>().blocksRaycasts==false,
+                                    "gallery blueprint missing or consumed clicks before opening");
+                                content.Find("Open").GetComponent<Button>().onClick.Invoke();
+                                string name=StudioExamples[i].sample;
+                                Require(detail==name&&studio!=null&&studio!=settingsStudio&&diagramView&&sample["Diagram"].Enabled,"could not edit "+name);
+                                if(name=="CardStudioTrial")
+                                    Require(nodes.ContainsKey("TrialChanges")&&nodes.ContainsKey("T/Trace")&&!nodes.ContainsKey("NodePalette"),"trial must expose results and replace the palette");
+                                else RequirePalette();
+                                Paint("ComponentShowcase-"+name);
+                                if(name=="CardStudioBranches")
+                                {
+                                    float width=nodes["Diagram"].rect.width;
+                                    Click("B/Palette");Click("B/Inspector");Click("D/Fit");
+                                    Require(!nodes.ContainsKey("NodePalette")&&sample["GraphStudio"].Children.Length==1&&
+                                        nodes["Diagram"].rect.width>width+500,"collapsed sidebars did not free the canvas");
+                                    Paint("ComponentShowcase-CardStudioWide");
+                                    Click("B/Palette");Click("B/Inspector");
+                                    RequirePalette();
+                                }
+                                if(name=="CardStudioFolded")
+                                {
+                                    Require(studio.Geometry().Nodes.Any(n=>n.Folded),"group did not start folded");
+                                    Click("D/Fold");
+                                    Require(!studio.Geometry().Nodes.Any(n=>n.Folded)&&studio.Geometry().Nodes.Length==4,"group did not expand");
+                                }
+                                if(name=="CardStudioOverview")
+                                {
+                                    Click("B/Extra/Go/discard");
+                                    Require(studio.Geometry().Nodes.Single(n=>n.Selected).Id=="discard","wrong entry selected");
+                                }
+                                if(name is "CardStudioIssues" or "CardStudioTrial")
+                                {
+                                    Require(nodes.ContainsKey("B/Back"),"missing inspector exit");
+                                    Back();
+                                    Require(detail==name&&!nodes.ContainsKey("B/Back"),"exiting the inspector closed the example");
+                                }
+                                Require(sample["StudioBack"].Text.Contains("返回组件图鉴"),"incorrect return destination");
+                                Back();
+                                Require(detail==""&&page==5&&sampleIndex==i&&studio==null,"did not return to gallery example "+i);
                             }
                         }
                     }
@@ -209,6 +332,66 @@ namespace Aura.Gui.Editor
                     Paint("SettingsShowcase-"+c.id);
                 }
                 CheckOpening(Click,Paint,Require);
+                Click("Category/gameplay");
+                Click(StudioRoute);
+                Require(nodes.ContainsKey("Welcome")&&nodes.ContainsKey("UseTemplate")&&nodes.ContainsKey("Import")&&nodes.ContainsKey("LibraryProof/2"),"missing workshop home");
+                Paint("SettingsShowcase-StudioWelcome");
+                Click("Category/2");Click("Example/3");Click("ShowGraph");
+                Require(studio.Geometry().Links.Length>=5&&!sample["Diagram"].Enabled,"selecting a template opened a document");
+                Click("HideGraph");Click("Category/0");Click("Example/2");
+                Click("UseTemplate");
+                Require(sample["Diagram"].Enabled&&studio.Geometry().Nodes.Length==3&&nodes["Craft"].GetComponent<Button>().interactable,
+                    "template not editable in isolated workshop");
+                Click("B/Nodes");Click("B/Node/n2");Click("D/Fit");
+                var amount=nodes["B/Number/a"].GetComponentInChildren<InputField>();
+                amount.text="11";amount.onEndEdit.Invoke("11");StudioFrame();
+                Require(sample["B/Number/a"].Text=="11"&&studio.Geometry().Nodes.Single(n=>n.Id=="n2").Detail.Contains("11"),
+                    "inspector edit did not reach the rendered graph");
+                RequirePalette();
+                Paint("SettingsShowcase-StudioEditor");
+                Click("Practice");Click("T/Scene");Click("T/Preset/2");
+                Paint("SettingsShowcase-StudioScene");Click("T/Apply");Click("PreviewExample");
+                Require(nodes.ContainsKey("T/Continue"),"settings trial did not complete");
+                Click("T/Trace");Paint("SettingsShowcase-StudioTrace");
+                Click("T/Prev");Click("T/Next");Click("B/Back");
+                Click("B/Nodes");Click("N/Up");Paint("SettingsShowcase-StudioFind");
+                Click("N/Clear");Click("B/Node/n2");
+                Click("WorkUndo");
+                Require(sample["B/Number/a"].Text=="6","workshop undo failed");
+                Click("WorkRedo");Require(sample["B/Number/a"].Text=="11","workshop redo failed");
+                Click("Validate");
+                Require(nodes.ContainsKey("CheckTitle")&&sample["StudioMessage"].Text.Contains("通过"),"workshop validation failed");
+                Paint("SettingsShowcase-StudioInspection");Click("B/Back");
+                Require(sample["B/Number/a"].Text=="11","inspector lost selected node");
+                Click("Card");Click("Rarity/2");Click("WorkBurnout");
+                Require(sample["Proof"].Card.Rarity==2&&sample["Proof"].Card.Burnout,"proof does not reflect attributes");
+                Click("Art");Click("GameArt");Click("ArtPick/morning_light_bulwark");
+                Paint("SettingsShowcase-StudioGallery");
+                Click("Recreate");Click("Card");
+                var note=nodes["WorkNote"].GetComponentInChildren<InputField>();
+                note.text="盾上余光未散，剑锋已至。";note.onEndEdit.Invoke(note.text);StudioFrame();
+                Require(sample["Proof"].Card.Width==64&&sample["WorkNote"].Text.Contains("剑锋"),"property edit did not keep the illustration");
+                Paint("SettingsShowcase-StudioProperties");
+                Click("Art");Paint("SettingsShowcase-StudioPainting");
+                Click("ImportImage");Click("Crop128");Click("ZoomIn");Paint("SettingsShowcase-StudioCrop");Click("CancelCrop");
+                Click("Preview");Paint("SettingsShowcase-StudioPreview");
+                Require(sample["ExpandedProof"].Card.Width==64,"cancelled crop replaced the drawing");
+                Click("Craft");
+                Require(!nodes["ConfirmCraft"].GetComponent<Button>().interactable,"preview could write to the warehouse");
+                Paint("SettingsShowcase-StudioProof");Click("ReturnEditor");Click("Graph");
+                Click("Close");
+                Require(detail==""&&category=="gameplay"&&nodes[StudioRoute].gameObject.activeInHierarchy,"lost workshop source");
+                Click(StudioRoute);
+                Require(sample["B/Number/a"].Text=="11","reopened preview lost the current workspace");
+                Click("Save");Click("Library");
+                Require(nodes.ContainsKey("LibraryProof/0")&&nodes.ContainsKey("ReleaseSelected"),"settings library");
+                Paint("SettingsShowcase-StudioLibrary");
+                Click("Import");Paint("SettingsShowcase-StudioImport");Click("CancelImport");
+                Click("ReleaseSelected");Paint("SettingsShowcase-StudioPublication");
+                Click("ConfirmPublish");Require(nodes.ContainsKey("Stop"),"settings publication did not complete");
+                Paint("SettingsShowcase-StudioVersions");
+                Click("Stop");Click("CancelDialog");Click("ReturnLibrary");Click("Close");
+                Back();
                 Click("Category/media");
                 Click("Open/tool:AuraTools/Media.Skin");
                 Paint("SettingsShowcase-Detail-Roles");
@@ -216,9 +399,9 @@ namespace Aura.Gui.Editor
                 Require(!nodes["Save"].GetComponent<Button>()||!nodes["Save"].GetComponent<Button>().interactable,"unselected skin was applicable");
                 Click("Pick/AuraTools/Alt");
                 Paint("SettingsShowcase-Detail-Portrait");
-                Click("ShowOptions");
-                Require(nodes.ContainsKey("Backup")&&nodes["ShowOptions"].GetComponent<CommonSkin>().Selected,"disclosure lost its State");
-                Click("ShowOptions");
+                Click("SkinTab/动作");
+                Require(nodes.ContainsKey("Motion")&&!nodes.ContainsKey("United"),"No personal pose");
+                Click("SkinTab/立绘");
                 Click("Save");Back();
                 Require(!currentOriginal,"preview selection was lost");
                 Click("Registered/HeroBeta");Click("Reset");Back();
@@ -226,6 +409,17 @@ namespace Aura.Gui.Editor
                 Click("Subject");Back();
                 Back();
                 Require(category=="media"&&Visible()==8,"detail return");
+                Click("Open/tool:AuraTools/Media.Frame");
+                Require(nodes.ContainsKey("TrialFace"),"visual comparison not available from settings");
+                Paint("SettingsShowcase-Detail-CardVisual");
+                Click("SubSlot.CardMaterial");Require(nodes.ContainsKey("Pause"),"material preview");
+                Click("Area/已应用外观");Require(nodes.ContainsKey("Wearing"),"saved appearances");Back();
+                Click("Open/tool:AuraTools/PixelEmoji");Click("ResumeEmoji");
+                Require(nodes.ContainsKey("Timeline"),"emoji timeline");
+                Paint("SettingsShowcase-Detail-Emoji");
+                Click("SaveFavorite");Require(nodes.ContainsKey("VersionProof"),"favorite compare");
+                Click("ReplaceFavorite");Require(nodes.ContainsKey("NativeList"),"favorite list");Back();
+                Require(category=="media"&&Visible()==8,"visual detail return");
                 Click("Category/records");
                 Click(sample["Actions/records/data"].Children[1].Key);
                 Click("Open/page:records");

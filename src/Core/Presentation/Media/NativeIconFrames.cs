@@ -45,7 +45,7 @@ internal sealed partial class NativeMediaSignals
         Hook(typeof(BlessItem),"$Rougamo_Init",null,nameof(BlessIcon));
         Hook(typeof(BlessItem),"$Rougamo_BindDictionaryDescription",null,nameof(BlessDetailIcon));
         InstallEnemyPortraitRead();
-        ModHookRegistry.AddAfter("DictionaryUI.MoveItem",EnemyPage);
+        ModHookRegistry.AddAfter("DictionaryUI.MoveItem",DictionaryPage);
         Hook(typeof(StatusUI),"$Rougamo_ShowBless",null,nameof(StatusBlessIcons));
         InstallBuffFrames();InstallChoiceFrames();
     }
@@ -71,11 +71,14 @@ internal sealed partial class NativeMediaSignals
     });
     // Init runs for the entire dictionary in UnShowList. MoveItem is the native
     // projection of the selected page, including search and filter changes.
-    private static void EnemyPage(ModHookContext context)
+    private static void DictionaryPage(ModHookContext context)
     {
         if(context.Target is DictionaryUI page&&page!=null&&context.Arguments is {Length:>1}&&
-            context.Arguments[1] is Transform list&&list!=null&&list==page.EnemyList)
-            Guard(h=>h.BindEnemyPage(list));
+            context.Arguments[1] is Transform list&&list!=null)
+        {
+            if(list==page.EnemyList)Guard(h=>h.BindEnemyPage(list));
+            else if(list==page.CardList)Guard(h=>h.BindCardPage(list));
+        }
     }
     private void BindEnemyPage(Transform list)
     {
@@ -210,6 +213,7 @@ internal sealed partial class NativeMediaSignals
         if(page!=null&&page.isActiveAndEnabled)
         {
             if(page.EnemyList!=null)BindEnemyPage(page.EnemyList);
+            if(page.CardList!=null)BindCardPage(page.CardList);
             var pane=page.transform.Find("Content/Window Manager/Windows/祝福/Content/Des");
             if(lastBlessing?.GetValue(page) is BlessItem currentItem&&pane!=null)BlessDetailIcon(currentItem,pane);
         }

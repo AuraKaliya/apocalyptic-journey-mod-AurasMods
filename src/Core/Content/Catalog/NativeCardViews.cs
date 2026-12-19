@@ -388,11 +388,11 @@ namespace Aura.Core.Content.Catalog
         }
 
         // DisplayCard.Init runs arbitrary InitScript. Render the native prefab from already computed values.
-        internal static void Preview(Transform face,KeywordDisplay tip,DataConfig data,int? cost,IReadOnlyList<string> tags,bool ownArt=false)
+        internal static void Preview(Transform face,KeywordDisplay tip,DataConfig data,int? cost,IReadOnlyList<string> tags,bool ownArt=false,bool isolated=false)
         {
             data=DisplayTags(data,tags);
             face.Find("Front/Icons/Ench")?.gameObject.SetActive(false);
-            PaintStyle(face,data,ownArt);
+            if(isolated)ImageStyle(face,data);else PaintStyle(face,data,ownArt);
             var message=new CardMessage(tip,data,NativeMediaSignals.OriginalCardIcon(face),cost);
             Write(face,"Front/字体/nameTxt",message.Name);
             Write(face,"Front/字体/msgTxt",message.Description);
