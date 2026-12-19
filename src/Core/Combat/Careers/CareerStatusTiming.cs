@@ -169,15 +169,23 @@ internal sealed partial class CareerRuleService
         catch(Exception error){Diag.For(log,"career.round-opening-failed")?.Write(("signal",signal),("reason",error.GetBaseException()));}
     }
 
-    // 定向触发和普通回合最终都进入同一原生执行器。终止已完全抵消的那一次调用。
+    // 生命先扣，死亡稍后才由主机裁定。此时原生灼烧读到负生命会把伤害算成治疗。
+    // 只拦截已登记的灼烧，其他状态（包括治疗和重生）仍按各自的规则处理。
+    internal static bool AllowRoundStatus(string status,int health,bool dead)=>
+        status!=DataId.buff_burn||health>0&&!dead;
+
+    // 定向触发和普通回合最终都进入同一原生执行器。逐个持有者判断，不结束整个行动。
     internal bool BeforeStatus(string signal,ScriptExecutor script)
     {
         if(script.Self is not StatusManager body||signal!="StartRound"+body.InstanceId||
-            FightManager.Instance is not {} fight||fight.IsFake||!Living(fight,body)||!IsLocalBuffOwner(body))return true;
-        var status=body.GetBuff(script.Id);
-        if(status==null||!ReferenceEquals(status.scriptExecutor,script))return true;
-        var rule=declarations.Values.FirstOrDefault(d=>d.Spec.OffsetStatus==script.Id);
-        if(rule?.Spec.OffsetResource is not string resource||body.GetBuff(resource)?.buffConfig is not {} counter)return true;
+            FightManager.Instance is not {} fight||fight.IsFake||
+            script.dataConfig?.Vars?.TryGetValue("Id",out var id)!=true||string.IsNullOrEmpty(id))return true;
+        var rule=declarations.Values.FirstOrDefault(d=>d.Spec.OffsetStatus==id);
+        if(rule?.Spec.OffsetResource is not string resource)return true;
+        if(!AllowRoundStatus(id,body.CurHp,body.state==IStatusManager.State.Dead))return false;
+        if(!Living(fight,body)||!IsLocalBuffOwner(body))return true;
+        var status=body.GetBuff(id);
+        if(status==null||!ReferenceEquals(status.scriptExecutor,script)||body.GetBuff(resource)?.buffConfig is not {} counter)return true;
         var original=status.buffConfig;
         int level=original.Level,prior=counter.Level,offset=Math.Min(level,prior);
         if(offset<=0)return true;
@@ -194,7 +202,9 @@ internal sealed partial class CareerRuleService
                 else NativeCompanions.RoundStatus(CareerMoment.EquipmentOffsetConsumed,resource,body,spent);
             }
         }
-        return original.Level>0&&ReferenceEquals(body.GetBuff(script.Id)?.scriptExecutor,script);
+        // 减层和消耗通知可以同步触发其他效果，继续原段前复核原持有者和原状态。
+        return original.Level>0&&ReferenceEquals(fight,FightManager.Instance)&&Living(fight,body)&&
+            ReferenceEquals(body.GetBuff(id)?.scriptExecutor,script);
     }
 
     private (StatusManager Body,string Status,int Initial,int Amount)? statusTransfer;

@@ -904,7 +904,7 @@ flowchart LR
 
 `RegisterNextTurnBuff` 按原状态脚本与目标实物订阅下一次原单位回合。回调可读当时的 `Stacks`、`MaximumHealth`，可对原目标结算伤害、跳过回合并清除对应状态。`RegisterAuthorityRules` 允许提供者声明随共享场地或真实出牌结算的业务规则。房主提供原身、敌方快照与代次、伤害和 Buff 结算、原操作计次抽取及本人收益投递。个人抽牌复用 0.1.15 的逐批原牌区回执。UI 可通过 `GetShieldClaims/ClaimShield` 查看与提交本人领取，回执保存实际受益和盾增量。[公开接口](../../src/Core/Public/Combat/Careers/CareerWorld.cs)
 
-回合开始时，Core 通过 `RoundOpening` 重置个人轮次，核对主机发出的当轮场地单与实值回执，再依次派发 `RoundAfterField`、`RoundSnapshot` 和 `RoundResources`。`WithStatusOffset` 指定生效状态、抵消资源和可选保护状态。来源效果在全场快照阶段读取主机固定的存活单位总量，普通或主动执行指定状态前逐次扣除资源，按实际扣除值通知持有者。`EnemyStatusIncreased` 表示敌方发生了实际增量，由观察者各自判断是否触发。投影使用主机托管的独立战斗身份。[开轮和状态处理](../../src/Core/Combat/Careers/CareerStatusTiming.cs)
+回合开始时，Core 通过 `RoundOpening` 重置个人轮次，核对主机发出的当轮场地单与实值回执，再依次派发 `RoundAfterField`、`RoundSnapshot` 和 `RoundResources`。`WithStatusOffset` 指定生效状态、抵消资源和可选保护状态。来源效果在全场快照阶段读取主机固定的存活单位总量，普通或主动执行指定状态前逐次扣除资源，按实际扣除值通知持有者。对已登记的原生灼烧，Core 在每次抵消前检查持有者。生命不高于零或处于死亡状态时，仅跳过该持有者本次灼烧的抵消和执行。死亡与重生由游戏裁定。`EnemyStatusIncreased` 表示敌方发生了实际增量，由观察者各自判断是否触发。投影使用主机托管的独立战斗身份。[开轮和状态处理](../../src/Core/Combat/Careers/CareerStatusTiming.cs)
 
 `CareerMoment.CardObtained` 表示实际取得。原意获得手牌且满手后成功进入本人牌堆时也会触发，普通抽牌被阻止和直接置入弃牌堆均不触发。
 

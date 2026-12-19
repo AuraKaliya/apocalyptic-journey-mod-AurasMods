@@ -60,7 +60,7 @@ internal sealed partial class PersonalMarketService
     private void ReleaseSales(ScopeRef scope)
     {
         if(scope.Kind!=ScopeKind.Adventure)return;
-        saleButtons.Clear();receivedSale=null;saleTicket=null;lastSaleKey=saleAttempt="";nextSale=DateTime.MinValue;
+        saleButtons.Clear();receivedSale=null;settledSale=null;saleTicket=null;lastSaleKey=saleAttempt="";nextSale=DateTime.MinValue;
     }
     private MarketBuyback? Buyback(string market)=>markets.TryGetValue(market,out var d)?d.Spec.Buyback:null;
     private static MarketSale? StoredSale(SaveInfo save,string player,string? requested=null)
@@ -82,19 +82,31 @@ internal sealed partial class PersonalMarketService
     {
         string key=MarketSale.OrderPrefix+o.Id,active=MarketSale.Pointer(o.Player);
         bool existed=save.GameVars.TryGetValue(key,out var old),hadPointer=save.GameVars.TryGetValue(active,out var prior);
+        var previousRole=role==null?null:save.roleTable[o.Player];
         string raw=JsonConvert.SerializeObject(o);
         try
         {
-            if(role!=null)GameSaveManager.UpdateRoles(role);
+            if(role!=null)
+            {
+                GameSaveManager.UpdateRoles(role);
+                if(!ReferenceEquals(save.roleTable[o.Player],role))throw new InvalidDataException("等待当前角色的原交易凭据同步。");
+            }
             save.GameVars[key]=raw;save.GameVars[active]=o.Id;NativeAdventureSave.Write(save);
         }
         catch
-        {if(existed)save.GameVars[key]=old;else save.GameVars.Remove(key);if(hadPointer)save.GameVars[active]=prior;else save.GameVars.Remove(active);throw;}
+        {
+            if(previousRole!=null)save.roleTable[o.Player]=previousRole;
+            if(existed)save.GameVars[key]=old;else save.GameVars.Remove(key);
+            if(hadPointer)save.GameVars[active]=prior;else save.GameVars.Remove(active);
+            throw;
+        }
         var disk=WalletNative.ReadAdventure(save).Data;
         if((string?)disk["GameVars"]?[key]!=raw||(string?)disk["GameVars"]?[active]!=o.Id)throw new InvalidDataException("出售原单尚未写入原档。");
         if(role!=null)
         {
-            var saved=NativeSaleRole(disk,o.Player);VerifySaleDisk(o,saved,o.State=="Completed");
+            var saved=NativeSaleRole(disk,o.Player);
+            if(o.State=="Authorized")o.DiskShape(saved,false);
+            else VerifySaleDisk(o,saved,o.State=="Completed");
             if(MarketSale.Money(saved)!=(int)role.Money)throw new InvalidDataException("等待原角色的当前金币写入原档。");
         }
     }
@@ -169,11 +181,13 @@ internal sealed partial class PersonalMarketService
                 var previous=o?.Id??"";o=MarketSale.Quote(role,found.c,found.loc,m.Kind,policy);o.Previous=previous;
                 if(o.QuoteSignature()!=m.Quote)throw new InvalidDataException("原物、附魔、倍率或报价已改变。");
                 o.Save=WalletNative.SaveId(save);o.Market=m.Market;o.Profile=m.PlayerProfile;o.Visit=m.Visit;o.Shelf=m.Shelf;o.Intent=m.Intent;o.Id=o.Terms();
-                var disk=WalletNative.ReadAdventure(save).Data;o.DiskShape(NativeSaleRole(disk,member),false);
+                var disk=WalletNative.ReadAdventure(save).Data;
+                bool syncLevel=o.NeedsHostLevelSync(NativeSaleRole(disk,member),
+                    member==host.LocalPlayer.Id&&ReferenceEquals(role,RoleTable.Instance));
                 if(commit)
                 {
                     save.GameVars[intentKey]=o.Id;
-                    try{SaveSale(save,o);}catch{if((string?)WalletNative.ReadAdventure(save).Data["GameVars"]?[intentKey]!=o.Id)save.GameVars.Remove(intentKey);throw;}
+                    try{SaveSale(save,o,syncLevel?role:null);}catch{if((string?)WalletNative.ReadAdventure(save).Data["GameVars"]?[intentKey]!=o.Id)save.GameVars.Remove(intentKey);throw;}
                 }
             }
             else

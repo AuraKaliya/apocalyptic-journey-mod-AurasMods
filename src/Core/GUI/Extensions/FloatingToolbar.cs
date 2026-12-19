@@ -160,7 +160,7 @@ internal sealed class FloatingToolbar : MonoBehaviour
             SetButtonIcon(main,launcher,launcherState,true);
         var prior=showing;bool was=expanded;
         int selectedIndex=-1;string? selectedKey=null;
-        if(active&&rebuild&&EventSystem.current?.currentSelectedGameObject is {} selected)
+        if(active&&rebuild&&UnityViewHost.SelectedObject is {} selected)
         {
             selectedIndex=buttons.FindIndex(pair=>pair.Button.gameObject==selected||selected.transform.IsChildOf(pair.Button.transform));
             if(selectedIndex>=0)selectedKey=buttons[selectedIndex].Route.Key;

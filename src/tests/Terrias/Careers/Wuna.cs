@@ -1,5 +1,7 @@
+using System;
 using System.Linq;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Combat.Careers;
 using static Aura.Careers.Tests.Program;
 using static Aura.Careers.Tests.Turn;
 
@@ -18,6 +20,7 @@ internal static class Wuna
         Opening(rules);
         Consumption(rules);
         Radiance(rules);
+        BurnAfterLethalHit(rules);
         Persistence(rules);
     }
 
@@ -93,7 +96,7 @@ internal static class Wuna
 
         var bath=new Turn(rules);
         bath.AddBuff(Burn,5);
-        bath.OnTrigger=()=>bath.RemoveBuff(Burn);
+        bath.OnTrigger=(unit,id)=>bath.RemoveUnitBuff(unit,id);
         bath.Send(CareerMoment.Card,Row+"solar_scorching_light");
         Equal((CareerTargets.Self,Burn+"/StartRound"),bath.Triggers.Single(),"浴火主动引燃本人");
         Equal(10,bath.Buff(Burn,CareerTargets.Enemies),"浴火按抵消前灼烧计算");
@@ -131,6 +134,63 @@ internal static class Wuna
         owner.Send(CareerMoment.BuffApplied,Sun);
         owner.AddBuff(Sun,40);
         Equal(15,owner.Buff(Sun),"日耀上限");
+    }
+
+    private static void BurnAfterLethalHit(Registration rules)
+    {
+        Turn Crowned(params string[] enemies)
+        {
+            var turn=new Turn(rules){Enemies=enemies,CardTags=new[]{"白曜"},NegativeStatuses=Array.Empty<string>()};
+            turn.AddBuff(Row+"solar_crown",2);
+            turn.AddBuff(Row+"solar_crown_tier",5);
+            return turn;
+        }
+
+        // 27493125 的灼烧读取本地生命，主机只对单次扣血增量设下限。
+        static int Delta(int hp,int stacks)=>(int)((-1-hp/100f)*stacks);
+        foreach(var (card,before,damage,stacks,healing) in new[]{
+            ("radiant_flame_slash",11,1666,10,233),("burning_star_hex",44,2247,22,567)})
+        foreach(var order in new[]{new[]{"foe","other"},new[]{"other","foe"}})
+        {
+            const int maximum=110;
+            int hp=before-damage,host=before-Math.Min(damage,maximum);
+            var turn=Crowned(order);
+            turn.AddBuff(Burn,stacks,CareerTargets.Selected);
+            int other=110;
+            turn.OnTrigger=(unit,id)=>
+            {
+                int count=turn.GetStacks(unit,id);
+                Equal(unit=="foe"?stacks+5:5,count,"五阶圣冕在原有层数上追加灼烧");
+                int current=unit=="foe"?hp:other;
+                if(!CareerRuleService.AllowRoundStatus(id,current,false))return;
+                int delta=Delta(current,count);
+                if(unit=="foe")host+=delta;else other+=delta;
+            };
+            turn.Send(CareerMoment.ActionResolved,Row+card);
+            Equal(healing,Delta(hp,turn.GetStacks("foe",Burn)),"负生命代入原生公式会产生治疗");
+            Equal(maximum,Math.Min(maximum,before-maximum+healing),"旧的同步结果会回满生命");
+            Equal((1,1),(turn.Drawn,turn.Energy),"不能吞掉圣冕的抽牌和回能");
+            Equal((CareerTargets.Enemies,Burn+"/StartRound"),turn.Triggers.Single(),"白曜仍然触发全体灼烧");
+            Equal(before-maximum,host,"正式死亡判定之前不产生额外治疗");
+            Equal(100,other,"同一批存活目标正常引燃");
+        }
+
+        var ignition=Crowned("foe");
+        ignition.AddBuff(Burn,32,CareerTargets.Enemies);
+        int victim=43;
+        ignition.OnTrigger=(unit,id)=>
+        {
+            if(CareerRuleService.AllowRoundStatus(id,victim,false))victim+=Delta(victim,ignition.GetStacks(unit,id));
+        };
+        ignition.Send(CareerMoment.Card,Row+"solar_ignition");
+        Equal((34,-5),(ignition.GetStacks("foe",Burn),victim),"日耀引燃的第一段仍能击杀");
+        ignition.Send(CareerMoment.ActionResolved,Row+"solar_ignition");
+        Equal((2,39,-5),(ignition.Triggers.Count,ignition.GetStacks("foe",Burn),victim),"圣冕保留加层，首段致死后不再追打");
+        Equal(false,CareerRuleService.AllowRoundStatus(Burn,0,false),"刚好零血也不再引燃");
+        Equal(false,CareerRuleService.AllowRoundStatus(Burn,12,true),"死亡状态尚未解除");
+        Equal(true,CareerRuleService.AllowRoundStatus(Burn,1,false),"合法复活后可再次引燃");
+        Equal(true,CareerRuleService.AllowRoundStatus("buff_rebirth",-1,true),"不能阻止原生重生");
+        Equal(true,CareerRuleService.AllowRoundStatus("buff_evergreen",0,false),"普通治疗不受影响");
     }
 
     private static void Persistence(Registration rules)

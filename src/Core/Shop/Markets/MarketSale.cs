@@ -29,6 +29,9 @@ internal sealed class MarketSale
     internal static string Hash(params object[] parts)=>AtomicFileStore.Key(JsonConvert.SerializeObject(parts));
     internal string Terms()=>Hash(Schema,Previous,Market,Save,Player,Profile,Visit,Shelf,Intent,Action,Physical,Definition,Location,ItemProof,ItemDataProof,EnchantProof,EnchantDataProof,BaseGold,QuotedMultiplier,QuotedGain);
     internal string Credit(int primary,int final)=>Hash(Id,PriceVersion,PriceBefore,Multiplier,primary,final);
+    internal bool OwnerSettled(IDictionary<string,string> marks)=>State=="Cancelled"||
+        State=="Completed"&&marks.TryGetValue(MovedField,out var moved)&&moved==Id&&
+        (Unequip||GoldProof.Length>0&&marks.TryGetValue(PaidField,out var paid)&&paid==GoldProof);
     internal static string Contents(IDictionary<string,string> vars)=>Hash(vars.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>new[]{p.Key,p.Value}).ToArray());
     private static Dictionary<string,string> Variables(JToken? item)
     {
@@ -189,7 +192,12 @@ internal sealed class MarketSale
         return role.Id==Player&&(Unequip?held.Length==1&&held[0].Location=="WithoutArmedRelicList"&&held[0].Item.Type==Type&&
             IsOriginal(held[0].Item)&&HasOriginalAttachment(role):held.Length==0&&Attachment(role,Physical)=="");
     }
-    internal void DiskShape(JToken role,bool moved)
+    internal void DiskShape(JToken role,bool moved)=>CheckDisk(role,moved,false);
+    internal bool NeedsHostLevelSync(JToken role,bool localHost)=>CheckDisk(role,false,localHost);
+
+    // CmdNextMap increments the host's equipped relics after the map save. Only the
+    // initial quote may request a synchronized write. All readbacks remain exact.
+    private bool CheckDisk(JToken role,bool moved,bool allowHostLevelStep)
     {
         if((string?)role["Id"]!=Player||role["enchasedDict"] is not JObject enchants)throw new InvalidDataException("保存的原玩家或附魔表不存在。");
         var found=new List<(string Name,JToken Item)>();
@@ -199,9 +207,20 @@ internal sealed class MarketSale
             foreach(var row in rows.Where(r=>(string?)r["Vars"]?["InstanceID"]==Physical))found.Add((name,row));
         }
         var attach=enchants[Physical];string actual=attach==null?"":Contents(attach);
-        if(moved&&!Unequip){if(found.Count==0&&actual=="")return;}
+        if(moved&&!Unequip){if(found.Count==0&&actual=="")return false;}
         else if(found.Count==1&&found[0].Name==(moved?"WithoutArmedRelicList":Location)&&
-            (string?)found[0].Item["Vars"]?["Id"]==Definition&&ItemContents(Variables(found[0].Item))==ItemProof&&actual==EnchantProof)return;
+            (string?)found[0].Item["Vars"]?["Id"]==Definition&&actual==EnchantProof)
+        {
+            var vars=Variables(found[0].Item);
+            if(ItemContents(vars)==ItemProof)return false;
+            if(allowHostLevelStep&&State=="Authorized"&&Location=="relicList"&&Type==DataType.Relic&&
+                vars.TryGetValue("layersExperienced",out var value)&&
+                int.TryParse(value,NumberStyles.None,CultureInfo.InvariantCulture,out int layers)&&layers<int.MaxValue)
+            {
+                vars["layersExperienced"]=(layers+1).ToString(CultureInfo.InvariantCulture);
+                if(Contents(vars)==ItemProof)return true;
+            }
+        }
         throw new InvalidDataException("原冒险保存的实物、位置或附魔尚未匹配。");
     }
     internal int ExpectedCredit(int before)

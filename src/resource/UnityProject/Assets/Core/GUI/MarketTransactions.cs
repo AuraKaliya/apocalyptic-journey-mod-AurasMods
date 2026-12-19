@@ -83,7 +83,7 @@ namespace Aura.Core.Presentation
             bool locate=page.Find(page.Received)!=null&&!page.Busy&&Cursor.Highlight!=page.Received;
             Place(reveal.Hit.transform,w-(narrow&&takeOff?280:144),97,142,49);
             reveal.Set(null,locate?"去查看":null);
-            string message=page.Status;
+            string message=!page.Busy&&lot!=null&&lot.Issue!=""?lot.Issue:page.Status;
             if(message==""&&lot?.Hint.Length>0)message=lot.Hint;
             if(message==""&&page.HasBackpack)
                 message=takeOff?"卸下后放入遗物仓库，保留原物":selected?"出售后将失去这件物品":
@@ -117,7 +117,7 @@ namespace Aura.Core.Presentation
             if(!Cursor.Menu||Cursor.Locked is not {} lot)return;
             bool equipped=lot.Unequip!=null;
             var target=rows.Concat(sockets).FirstOrDefault(r=>r.Item==lot);
-            float y=target==null?380:target.Socket?125:(narrow?377:272)+target.Index/Cols*79-scroll.content.anchoredPosition.y;
+            float y=target==null?380:target.Socket?125:(narrow?377:272)+target.Index/Cols*RowPitch-scroll.content.anchoredPosition.y;
             Place(menu,0,0,canvas.sizeDelta.x,canvas.sizeDelta.y);
             Place(drop,(narrow?962:1168)-273,Mathf.Clamp(y,95,741),271,equipped?236:179);
             menuTitle.text=lot.Label+(lot.Enchant==""?"":" · "+lot.Enchant);

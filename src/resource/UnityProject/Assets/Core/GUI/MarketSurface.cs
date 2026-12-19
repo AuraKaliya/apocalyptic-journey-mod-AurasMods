@@ -141,18 +141,21 @@ namespace Aura.Core.Presentation
             board=Box(canvas,"Content",0,0,1920,1080).gameObject.AddComponent<CanvasGroup>();
             var root=board.transform;
             ImageAt(root,"BackGround",0,0,1920,1080,Ink,skin.Native("BackGround"));
-            merchant=ImageAt(root,"Merchant",0,0,1920,1080,Color.clear,skin.Native("Merchant")).rectTransform;
+            // ShopUI uses the full sprite rectangles, including their transparent margins.
+            var portrait=ImageAt(root,"Merchant",0,0,1920,1080,Color.clear,skin.Native("Merchant"));
+            portrait.preserveAspect=true;
+            merchant=portrait.rectTransform;
             booth=Box(root,"Shelf",0,0,1920,1080);
-            ImageAt(booth,"Shelves",341,69,1048,995,Ink,skin.Native("Shelves"));
-            title=TextAt(booth,"Title",412,65,90,40,24,Gold,true);
+            ImageAt(booth,"Shelves",335,0,1057,1080,Ink,skin.Native("Shelves"));
+            title=TextAt(booth,"Title",421,74,74,30,21,Gold,true);
             for(int i=0;i<6;i++)offers.Add(new Offer(this,i));
-            var balance=Panel(booth,"Wallet",432,980,695,69,Kind.Tile);
-            crystal=ImageAt(balance,"Crystal",18,16,36,36,Color.clear);
-            truth=TextAt(balance,"Truth",64,7,192,55,26,Ivory);
-            quota=TextAt(balance,"Quota",257,8,228,53,21,Soft,true);
-            refresh=new ActionCell(this,balance,"Refresh",503,8,181,53);
-            prev=new ActionCell(this,booth,"Prev",430,931,102,46);
-            next=new ActionCell(this,booth,"Next",1013,931,102,46);
+            var balance=Panel(booth,"Wallet",StockX,StockTop+2*StockPitch,StockWidth,54,Kind.Tile);
+            crystal=ImageAt(balance,"Crystal",10,11,32,32,Color.clear);
+            truth=TextAt(balance,"Truth",48,3,182,48,24,Ivory);
+            quota=TextAt(balance,"Quota",230,5,260,44,21,Soft,true);
+            prev=new ActionCell(this,balance,"Prev",230,5,80,44);
+            next=new ActionCell(this,balance,"Next",410,5,80,44);
+            refresh=new ActionCell(this,balance,"Refresh",500,5,171,44);
             bag=Box(root,"Backpack",1172,110,604,852);
             ImageAt(bag,"Border",-33,-42,697,926,Ink,skin.Native("Backpack"));
             ImageAt(bag,"Liner",-20,-1,646,851,Ink);
@@ -176,7 +179,7 @@ namespace Aura.Core.Presentation
             canvas.sizeDelta=new Vector2(w,h);canvas.localScale=Vector3.one*scale;
             Place(board.transform,0,0,w,h);
             Place(board.transform.Find("BackGround"),0,0,w,h);
-            Place(merchant,compact?-55:Mathf.Min(0,(w-size.x/scale)/2),compact?17:13,compact?1136:999,compact?1213:1067);
+            Place(merchant,compact?-55:Mathf.Min(0,(w-size.x/scale)/2),0,h*16/9,h);
             Place(booth,compact?-39:0,compact?82:0,1920,1080);booth.localScale=Vector3.one*(compact?.86f:1);
             Place(bag,compact?966:1172,compact?184:110,compact?480:604,852);
             Place(bag.Find("Border"),compact?-25:-33,-42,compact?558:697,926);
@@ -203,13 +206,15 @@ namespace Aura.Core.Presentation
         }
         public void Bind(MarketSheet data)
         {
-            var selected=EventSystem.current?EventSystem.current.currentSelectedGameObject:null;
-            var selectedButton=selected?selected.GetComponent<MarketButton>():null;
+            var selected=SceneSurface.SelectedObject;
+            var selectedButton=selected?.GetComponent<MarketButton>();
             var focused=selectedButton?rows.Concat(sockets).FirstOrDefault(entry=>entry.Hit==selectedButton):null;
+            string hover=Cursor.Hover;
+            var offer=selectedButton!=null&&hover!=""?offers.FirstOrDefault(x=>x.Owns(selectedButton)):null;
             string focusKey=focused?.Item?.Identity??"";
             int focusIndex=focused?.Index??-1;
             bool previewed=focusKey!=""&&Cursor.Hover==focusKey;
-            bool outside=selected&&selected.transform.IsChildOf(ToolHost)&&!selectedButton;
+            bool outside=selected!=null&&selected.transform.IsChildOf(ToolHost)&&!selectedButton;
             var previous=Cursor.Locked;
             int index=previous!=null&&previous.Section==Cursor.Tab?Array.IndexOf(Cursor.List,previous):-1;
             bool wasAsking=page.Confirm!=null;
@@ -224,7 +229,9 @@ namespace Aura.Core.Presentation
                 skin.Paint(coin,data.Proceeds.Icon==""?"@coin":data.Proceeds.Icon);
                 truth.text=data.Payment.Name==""?"":data.Payment.Name+"   "+data.Payment.Amount;
                 gold.text=data.Proceeds.Name==""?"":data.Proceeds.Name+"   "+data.Proceeds.Amount;
-                quota.text=data.StockTotal>1?"货架  "+data.StockNumber+" / "+data.StockTotal:
+                bool paged=data.StockTotal>1;
+                Place(quota.transform,paged?310:230,5,paged?100:260,44);
+                quota.text=paged?"货架 "+data.StockNumber+"/"+data.StockTotal:
                     data.Short?"真理不足":data.StockTotal==0?"":"本局遗物 "+(data.RelicUsed?"1":"0")+" / 1";
                 quota.color=data.Short?Warn:Soft;
                 refresh.Set(data.Refresh,null,crystal.sprite,data.Short);
@@ -235,6 +242,8 @@ namespace Aura.Core.Presentation
             finally{binding=false;}
             if(page.Confirm!=null)Focus(cancel.Hit);
             else if(same&&outside){invalidate();return;}
+            else if(same&&offer!=null&&selectedButton!=null&&selectedButton.Ready&&SceneSurface.SelectedObject==selected)
+                offer.RestorePreview(hover);
             else if(same&&focused!=null&&!Cursor.Menu)
             {
                 var current=data.Find(focusKey);

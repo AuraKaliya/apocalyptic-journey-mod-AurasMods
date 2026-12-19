@@ -21,6 +21,7 @@ namespace Aura.Core.Presentation
         TMP_Text equipped=null!,empty=null!;
         ScrollRect scroll=null!;
         RectTransform handle=null!,track=null!,sectionRule=null!,slotLine=null!;
+        const int RowHeight=70,RowGap=9,RowPitch=RowHeight+RowGap;
         int Cols=>narrow?1:2;
         float ListWidth=>narrow?480:604;
         float RowWidth=>narrow?461:285;
@@ -102,24 +103,25 @@ namespace Aura.Core.Presentation
             empty.text=!page.HasBackpack?page.StockTotal==0?page.Status:"本店不收购物品":
                 Cursor.List.Length!=0?"":new[]{"主牌组为空","暂无备用牌","仓库中暂无遗物"}[Cursor.Tab];
             scroll.StopMovement();
-            float h=Mathf.Max(Height,((Cursor.List.Length+Cols-1)/Cols)*79-9);
+            float h=Mathf.Max(Height,((Cursor.List.Length+Cols-1)/Cols)*RowPitch-RowGap);
             Place(scroll.content,0,-Mathf.Clamp(Cursor.Offsets[Cursor.Tab],0,h-Height),ListWidth-15,h);
             PaintRange(force);
         }
         void PaintRange(bool force)
         {
             float offset=Mathf.Clamp(scroll.content.anchoredPosition.y,0,Overflow);
-            var range=CollectionRange.Rows(Cursor.List.Length,Cols,79,offset,Height);
+            var range=CollectionRange.Rows(Cursor.List.Length,Cols,RowPitch,offset,Height);
             track.gameObject.SetActive(Overflow>0);
             if(Overflow>0)
             {
                 float h=Mathf.Max(22,Height*Height/(Height+Overflow));
                 Place(handle,-1,(Height-h)*offset/Overflow,6,h);
             }
-            var visible=CollectionRange.Rows(Cursor.List.Length,Cols,79,offset,Height,0);
+            // The gap after a clipped row is still inside its pitch, but cannot receive input.
+            var visible=CollectionRange.Rows(Cursor.List.Length,Cols,RowPitch,offset+RowGap,Height-RowGap,0);
             if(!force&&range.First==first&&range.End==end&&visible.First==visibleFirst&&visible.End==visibleEnd)return;
             visibleFirst=visible.First;visibleEnd=visible.End;
-            var focus=EventSystem.current?EventSystem.current.currentSelectedGameObject?.GetComponent<MarketButton>():null;
+            var focus=SceneSurface.SelectedObject?.GetComponent<MarketButton>();
             string before=focus?focus.Key:"";
             first=range.First;end=range.End;
             for(int slot=0;slot<rows.Count;slot++)
@@ -148,8 +150,8 @@ namespace Aura.Core.Presentation
         void FocusIndex(int index)
         {
             if(index<0||index>=Cursor.List.Length)return;
-            float top=index/Cols*79;
-            float offset=Mathf.Clamp(scroll.content.anchoredPosition.y,top+70-Height,top);
+            float top=index/Cols*RowPitch;
+            float offset=Mathf.Clamp(scroll.content.anchoredPosition.y,top+RowHeight-Height,top);
             Cursor.Offsets[Cursor.Tab]=Mathf.Clamp(offset,0,Overflow);
             scroll.content.anchoredPosition=new Vector2(0,Cursor.Offsets[Cursor.Tab]);
             PaintRange(false);
@@ -196,7 +198,8 @@ namespace Aura.Core.Presentation
             internal Entry(MarketSurface s,Transform parent,int id,bool socket)
             {
                 this.s=s;Socket=socket;
-                Hit=s.ButtonAt(parent,(socket?"Socket":"Held")+id,0,0,socket?68:285,socket?68:70,()=>s.Pin(Item,false),socket?Kind.Tile:Kind.Row);
+                Hit=s.ButtonAt(parent,(socket?"Socket":"Held")+id,0,0,socket?68:285,socket?68:RowHeight,()=>s.Pin(Item,false),socket?Kind.Tile:Kind.Row);
+                Hit.HasEntryTrim=true;
                 Hit.Alternate=()=>s.Pin(Item,true);
                 Hit.Point=entered=>s.Point(Item,entered);
                 if(!socket)Hit.Move=direction=>s.Move(Index,direction);
@@ -229,7 +232,7 @@ namespace Aura.Core.Presentation
                     s.skin.Paint(enchant!,lot?.EnchantIcon??"");
                     if(lot==null)return;
                     float w=s.RowWidth;
-                    Place(Hit.transform,index%s.Cols*(w+15),index/s.Cols*79,w,70);
+                    Place(Hit.transform,index%s.Cols*(w+15),index/s.Cols*RowPitch,w,RowHeight);
                     bool card=lot.Section!=2;
                     feeWell!.enabled=card;fee!.text=card?lot.Cost:"";
                     Place(icon.transform,card?47:27,6,58,58);

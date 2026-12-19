@@ -49,6 +49,14 @@ internal static class MarketPageChecks
         Check(cursor.Locked==null&&!cursor.Reveal(),"Stale receipt selected adjacent equipment.");
         cursor.Bind(new MarketSheet{Visit="next"});
         Check(cursor.Tab==0&&cursor.Offsets.All(n=>n==0),"Another visit inherited local focus.");
+        var offline=new PersonalMarketService.Visit{Player="owner",Room="room",Membership=1,HiddenOffline=true};
+        var resumed=offline.Rebind(2);
+        Check(offline.Dismissed&&!resumed.Dismissed&&resumed.Membership==2&&resumed.Lease!=offline.Lease,
+            "Dismissing a disconnected panel prevented the unsubmitted visit from resuming.");
+        Check(!new PersonalMarketService.Visit().FinishCurtain(offline)&&resumed.FinishCurtain(offline)&&
+            !resumed.Rebind(3).FinishCurtain(offline),"The curtain was lost on a roster change, replayed or closed another map.");
+        resumed.Left=true;
+        Check(resumed.Rebind(3).Dismissed,"A roster change reopened an already submitted visit.");
         var vars=new Dictionary<string,string>{{"TotalExCost","1"},{"ExCost","-2"},{"OnceExCost","1"}};
         Check(PersonalMarketService.HeldCost("1",vars)=="1","Per-instance cost offsets.");
         vars["OnceExCost"]="-2";
@@ -78,6 +86,29 @@ internal static class MarketPageChecks
         // A past copy left the definition in relicGets. Only this instance
         // can establish acquisition, including a room save before auto-equip.
         var purchase=new MarketOrder{Id="again",Definition="relic",Kind="relic",Instance="new",State="Delivered"};
+        foreach(string kind in new[]{"card","relic"})
+        {
+            var receipt=new MarketOrder{Kind=kind,State="Delivered"};
+            Check(receipt.MayRestore(true,false)&&!receipt.MayRestore(false,false)&&!receipt.MayRestore(true,true),
+                "A delayed delivery could recreate a receipted item after transfer or sale.");
+            receipt.State="Observed";
+            Check(receipt.MayRestore(true,false)&&!receipt.MayRestore(true,true),"Restoration lost the original receipt boundary.");
+            receipt.State="Paid";
+            Check(!receipt.MayRestore(true,false),"Payment alone cannot restore an item.");
+        }
+        Check(!new MarketOrder{Kind="refresh",State="Delivered"}.MayRestore(true,false),"Refresh has no physical delivery.");
+        HostRelicLevel();
+        var settled=new MarketSale{Id="sold",Action="sell-relic",GoldProof="credited",State="Crediting"};
+        var stamps=new Dictionary<string,string>{{settled.MovedField,"sold"},{settled.PaidField,"credited"}};
+        Check(!settled.OwnerSettled(stamps),"Local payment hid the outstanding host acknowledgement.");
+        settled.State="Completed";
+        Check(settled.OwnerSettled(stamps),"A verified sale kept polling the native save.");
+        stamps[settled.PaidField]="another";
+        Check(!settled.OwnerSettled(stamps),"A mismatched credit skipped recovery.");
+        stamps.Remove(settled.PaidField);settled.Action="unequip";
+        Check(settled.OwnerSettled(stamps),"Unequipping incorrectly required a gold receipt.");
+        stamps.Clear();
+        Check(!settled.OwnerSettled(stamps),"A missing movement receipt skipped recovery.");
         var marks=new Dictionary<string,string>();
         bool Got()=>purchase.AcquiredOnDisk(disk);
         Check(!Got(),"A sold copy counted as the new acquisition.");
@@ -135,5 +166,40 @@ internal static class MarketPageChecks
             MapArtworkBounds.BuildingHeight(center,200,lowerExtent)==238,
             "The opaque building image covers the native title or exceeds the native card.");
         Console.WriteLine("market view: paged stock, physical copies, cost, comparison, equipment, receipts, snapshot identity, disabled prices, modal isolation, map ribbon clearance");
+    }
+
+    private static void HostRelicLevel()
+    {
+        var stored=JObject.Parse("{Id:'host',cardList:[],UnCardList:[],relicList:[{Vars:{Id:'sun',InstanceID:'one',layersExperienced:'4',other:'a'}}],WithoutArmedRelicList:[],enchasedDict:{}}");
+        var old=stored.DeepClone();
+        var live=new Dictionary<string,string>{{"Id","sun"},{"InstanceID","one"},{"layersExperienced","5"},{"other","a"}};
+        var sale=new MarketSale{Player="host",Location="relicList",Physical="one",Definition="sun",ItemProof=MarketSale.Contents(live)};
+        static void Reject(Action read)
+        {
+            try{read();}catch(InvalidDataException){return;}
+            throw new InvalidOperationException("An unrelated change passed the host relic level check.");
+        }
+        foreach(string kind in new[]{"sell-relic","unequip"})
+        {
+            sale.Action=kind;
+            if(!sale.NeedsHostLevelSync(stored,true)||!JToken.DeepEquals(stored,old))
+                throw new InvalidOperationException("A host's first equipped relic quote lost the native level step or mutated the snapshot.");
+            Reject(()=>sale.NeedsHostLevelSync(stored,false));
+            Reject(()=>sale.DiskShape(stored,false));
+            var copy=(JObject)stored.DeepClone();
+            var vars=copy["relicList"]![0]!["Vars"]!;
+            vars["layersExperienced"]="3";
+            Reject(()=>sale.NeedsHostLevelSync(copy,true));
+            vars["layersExperienced"]="4";vars["other"]="b";
+            Reject(()=>sale.NeedsHostLevelSync(copy,true));
+            vars["other"]="a";copy["enchasedDict"]!["one"]=JObject.Parse("{Vars:{Id:'rune'}}");
+            Reject(()=>sale.NeedsHostLevelSync(copy,true));
+            copy["enchasedDict"]=new JObject();vars["layersExperienced"]="5";
+            if(sale.NeedsHostLevelSync(copy,true))throw new InvalidOperationException("Exact relic requested another write.");
+            sale.DiskShape(copy,false);
+        }
+        sale.Action="sell-relic";sale.Location="WithoutArmedRelicList";
+        stored[sale.Location]=stored["relicList"]!.DeepClone();stored["relicList"]=new JArray();
+        Reject(()=>sale.NeedsHostLevelSync(stored,true));
     }
 }

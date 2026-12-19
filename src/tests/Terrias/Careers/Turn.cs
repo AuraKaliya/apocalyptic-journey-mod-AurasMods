@@ -26,7 +26,9 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
     internal readonly List<(CareerTargets,string)> Triggers=new();
     internal readonly List<string> Notices=new(),Skipped=new(),HealthChanges=new();
     internal readonly Queue<int> Rolls=new();
-    internal Action? OnTrigger;
+    internal Action<string,string>? OnTrigger;
+    internal string[] Enemies={"foe"};
+    internal IReadOnlyList<string>? NegativeStatuses;
     internal CombatCardView? Offering;
     internal bool CanBurn=true;
     internal int OfferedCost,Drawn,Shield,Bonus,Preview,Capacity,Repeats;
@@ -60,8 +62,9 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
     {
         CareerTargets.Self=>new[]{"self"},
         CareerTargets.Allies=>new[]{"self","ally"},
-        CareerTargets.All=>new[]{"self","ally","foe"},
-        CareerTargets.Selected or CareerTargets.Enemies=>new[]{"foe"},
+        CareerTargets.All=>new[]{"self","ally"}.Concat(Enemies).ToArray(),
+        CareerTargets.Selected=>new[]{"foe"},
+        CareerTargets.Enemies=>Enemies,
         _=>throw new NotSupportedException()
     };
     public int GetStacks(string unit,string buff)=>levels.GetValueOrDefault((unit,buff));
@@ -86,7 +89,10 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
     public int RemoveUnitBuffStacks(string unit,string definition)
     {int value=GetStacks(unit,definition);RemoveUnitBuff(unit,definition);return value;}
     public void TriggerBuff(string definition,string nativeEvent,CareerTargets targets)
-    {Triggers.Add((targets,definition+"/"+nativeEvent));OnTrigger?.Invoke();}
+    {
+        Triggers.Add((targets,definition+"/"+nativeEvent));
+        if(OnTrigger!=null)foreach(var unit in GetUnits(targets))OnTrigger(unit,definition);
+    }
     public void Heal(int amount){HealthChanges.Add("heal "+amount);Health=Math.Min(MaxHealth,Health+amount);}
     public void ChangeMaxHealth(int amount){HealthChanges.Add("max "+amount);MaxHealth+=amount;}
     public void IncreaseAdventureHealth(int amount,string step)=>ChangeMaxHealth(amount);
@@ -138,8 +144,8 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
         OfferedCost,Energy,Array.Empty<CardCostContribution>(),Array.Empty<string>());
     public bool Burn(string instance)=>CanBurn&&DiscardHandCard(instance);
 
+    public IReadOnlyList<string> NegativeBuffs()=>NegativeStatuses??throw new NotSupportedException();
     // Unused host calls fail immediately so an unexpected side effect is visible.
-    public IReadOnlyList<string> NegativeBuffs()=>throw new NotSupportedException();
     public void Damage(int amount,CareerTargets targets,string type)=>throw new NotSupportedException();
     internal readonly List<(string Definition,bool PartyTags)> Grants=new();
     internal Action<ICareerTurn>? PendingParty;

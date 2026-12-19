@@ -14,6 +14,7 @@ namespace Aura.Core.Presentation
         public string Key="";
         public bool InViewport=true;
         internal MarketSurface Surface=null!;
+        internal bool HasEntryTrim;
         long pressed=-1;
         string original="";
         MarketTrim? focus;
@@ -57,7 +58,8 @@ namespace Aura.Core.Presentation
         public override void OnSelect(BaseEventData e)
         {
             base.OnSelect(e);
-            FocusRing(!(e is PointerEventData)&&Point==null);
+            // Inspect and Buy preview the same offer but only one of them spends truth.
+            FocusRing(!(e is PointerEventData)&&!HasEntryTrim);
             if(Ready&&!(e is PointerEventData))Point?.Invoke(true);
         }
         public override void OnDeselect(BaseEventData e)

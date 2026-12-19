@@ -26,6 +26,8 @@ Assert-Runner ((Get-ProductionTargets @() $media.Selected) -contains 'src/Core/A
 $common=Select-TestCases $cases -Paths 'src/resource/UnityProject/Assets/Editor/GUI/PresetGuide.cs' -ByChange
 Assert-Runner ($common.Selected.Name -contains 'components' -and $common.Selected.Name -contains 'unity-components' -and
     $common.Selected.Name -notcontains 'unity') 'Component changes must select the correct Editor suite'
+$market=Select-TestCases $cases -Paths 'src/resource/UnityProject/Assets/Core/GUI/MarketInventory.cs' -ByChange
+Assert-Runner ($market.Selected.Name -contains 'shop' -and $market.Selected.Name -contains 'unity-studio') 'Market changes must include Play Mode selection and transaction checks'
 $offline=Select-TestCases $cases -Paths 'src/resource/Core/GUI/Manifests/Common.json' -ByChange -Offline
 Assert-Runner ($offline.Selected.Name -contains 'components' -and $offline.Selected.Name -notcontains 'unity-components') 'Offline component selection launched the Editor'
 $none=Select-TestCases $cases -Paths 'src/UnknownFuture.cs' -ByChange

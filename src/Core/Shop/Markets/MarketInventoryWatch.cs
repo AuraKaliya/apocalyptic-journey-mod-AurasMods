@@ -14,7 +14,9 @@ internal sealed partial class PersonalMarketService
 {
     private NetworkTicket? pendingReceipt;
     private RoleTable? watched;
-    private bool inventoryChanged;
+    private bool inventoryChanged,watching;
+    private RoleTable? InventoryOwner=>RoleTable.Instance is {} role&&role.Id==local?.Player&&
+        !string.IsNullOrEmpty(GameRuntimeData.Instance?.PlayerId)?role:null;
     private readonly INotifyCollectionChanged?[] collections=new INotifyCollectionChanged[4];
     private int lastRate,lastReserve,lastMinimum,lastTruth,lastEnchants;
     private void TrackCollections(RoleTable? role)
@@ -43,22 +45,24 @@ internal sealed partial class PersonalMarketService
     private void StopWatching()
     {
         if(watched!=null)watched.PropertyChanged-=InventoryChanged;
-        network.Ticked-=RefreshInventory;
+        if(watching)network.Ticked-=RefreshInventory;
+        watching=false;
         TrackCollections(null);
         watched=null;pendingReceipt=null;inventoryChanged=false;
         selectedSale="";
     }
     private void WatchInventory()
     {
-        if(ReferenceEquals(watched,RoleTable.Instance))return;
-        TrackCollections(RoleTable.Instance);
+        // The visit can outlive the role object during a reconnect.
+        if(!watching){network.Ticked+=RefreshInventory;watching=true;}
+        var next=InventoryOwner;
+        if(ReferenceEquals(watched,next))return;
+        TrackCollections(next);
         if(watched!=null)watched.PropertyChanged-=InventoryChanged;
-        network.Ticked-=RefreshInventory;
-        watched=RoleTable.Instance;
+        watched=next;inventoryChanged=false;
         if(watched==null)return;
-        ValuesChanged(watched);inventoryChanged=false;
+        ValuesChanged(watched);
         watched.PropertyChanged+=InventoryChanged;
-        network.Ticked+=RefreshInventory;
     }
     private void InventoryChanged(object? sender,PropertyChangedEventArgs args)
     {
@@ -69,9 +73,13 @@ internal sealed partial class PersonalMarketService
     // Never rebuild during a remove/add pair, or assume the reserve is the final location.
     private void RefreshInventory()
     {
-        if(watched==null)return;
-        TrackCollections(watched);
-        if(!ReferenceEquals(watched,RoleTable.Instance)||ValuesChanged(watched))inventoryChanged=true;
+        if(!watching)return;
+        if(!ReferenceEquals(watched,InventoryOwner))inventoryChanged=true;
+        else if(watched!=null)
+        {
+            TrackCollections(watched);
+            if(ValuesChanged(watched))inventoryChanged=true;
+        }
         if(pendingReceipt!=null)
         {
             var reply=tradeActions.GetNetworkResult(pendingReceipt);

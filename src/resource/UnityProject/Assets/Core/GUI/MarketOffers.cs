@@ -15,6 +15,10 @@ namespace Aura.Core.Presentation
 {
     public sealed partial class MarketSurface
     {
+        // The shelf interior spans x=419..1137 and y=105..965 in ShopUI.
+        const int StockX=438,StockTop=116,StockPitch=394,OfferWidth=217,ColumnPitch=231,
+            StockWidth=(MarketSheet.Columns-1)*ColumnPitch+OfferWidth;
+
         // A non-interactive card surface. No native inventory item or initialization script is created.
         sealed class Face
         {
@@ -59,12 +63,18 @@ namespace Aura.Core.Presentation
             readonly Image[] levels=Array.Empty<Image>();
             readonly ActionCell price;
             Lot? item;
+            internal bool Owns(MarketButton button)=>button==inspect||button==price.Hit;
+            internal void RestorePreview(string identity)
+            {
+                if(item!=null&&item.Identity==identity)s.Point(item,true);
+            }
             internal Offer(MarketSurface s,int index)
             {
                 this.s=s;
                 bool card=index<3;
-                rect=Box(s.booth,"Offer"+index,432+231*(index%3),card?118:539,217,398);
-                inspect=s.ButtonAt(rect,"Inspect",0,0,217,334,()=>s.Pin(item,false),Kind.Clear);
+                rect=Box(s.booth,"Offer"+index,StockX+ColumnPitch*(index%MarketSheet.Columns),
+                    card?StockTop:StockTop+StockPitch,OfferWidth,384);
+                inspect=s.ButtonAt(rect,"Inspect",0,0,OfferWidth,334,()=>s.Pin(item,false),Kind.Clear);
                 inspect.Point=enter=>s.Point(item,enter);
                 if(card)face=new Face(s,inspect.transform,0,3,217,328,false);
                 else
@@ -79,7 +89,7 @@ namespace Aura.Core.Presentation
                     description=s.TextAt(p,"Effect",12,263,193,61,18,Ivory,true);
                     description.richText=true;
                 }
-                price=new ActionCell(s,rect,"Buy",0,343,217,54,()=>s.Send(item?.Price),Kind.Row);
+                price=new ActionCell(s,rect,"Buy",0,340,OfferWidth,44,()=>s.Send(item?.Price),Kind.Row);
                 price.Hit.Point=enter=>s.Point(item,enter);
             }
             internal void Bind(Lot? value)
@@ -203,11 +213,12 @@ namespace Aura.Core.Presentation
             }
             bool card=lot.Card.Length>0;
             float w=card?601:574,h=card?491:Mathf.Clamp(184+skin.Height(relicText,lot.Description,390),254,508);
-            float y=selected.Section==MarketSheet.Equipment?100:198;
+            float top=-bag.anchoredPosition.y;
+            float y=selected.Section==MarketSheet.Equipment?top:198;
             if(selected.Section==Cursor.Tab&&selected.Section>=0)
             {
                 int index=Array.IndexOf(Cursor.List,selected);
-                y=Mathf.Clamp((narrow?377:272)+index/Cols*79-scroll.content.anchoredPosition.y-138,110,908-h);
+                y=Mathf.Clamp((narrow?377:272)+index/Cols*RowPitch-scroll.content.anchoredPosition.y-138,top,908-h);
             }
             float left=narrow?940:1136;
             Place(preview,selected.Section<0?left+12:left-w,y,w,h);

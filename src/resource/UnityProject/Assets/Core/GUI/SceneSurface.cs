@@ -12,6 +12,18 @@ namespace Aura.Core.Presentation
     /// <summary>Retained small-window surface. A data-only refresh keeps its current focus and pressed target.</summary>
     public sealed class SceneSurface : MonoBehaviour
     {
+        // The EventSystem may still hold a managed wrapper after the previous scene's
+        // selection was destroyed. Normalize it before any component or transform lookup.
+        internal static GameObject? SelectedObject
+        {
+            get
+            {
+                var events=EventSystem.current;
+                var selected=events!=null?events.currentSelectedGameObject:null;
+                return selected!=null?selected:null;
+            }
+        }
+
         readonly List<Cell> cells=new List<Cell>();
         Action<string>? dispatch;
         TMP_FontAsset? font;

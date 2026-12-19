@@ -52,6 +52,10 @@ internal sealed class MarketOrder
     internal string Field=>"Aura.Market.Receipt/1/"+Id;
     internal static string Active(string player)=>"Aura.Market.Active/1/"+AtomicFileStore.Key(player);
     internal bool HasAsset=>Kind=="card" || Kind=="relic";
+    // A delayed host projection can outlive a local sale or transfer to the safe.
+    // An existing receipt never authorizes manufacturing another copy.
+    internal bool MayRestore(bool ownsAsset,bool stamped)=>
+        HasAsset&&ownsAsset&&!stamped&&State is "Delivered" or "Observed";
     internal DataType Type=>Kind=="card"?DataType.Card:DataType.Relic;
     internal static string DefinitionSource(DataType type,string id,Func<DataType,string,string> resolve)
     {

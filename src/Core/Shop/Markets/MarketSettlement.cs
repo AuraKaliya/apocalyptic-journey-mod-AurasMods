@@ -397,7 +397,7 @@ internal sealed partial class PersonalMarketService
                 if(!pending&&stamped){arrival.Reset();return;}
                 if(!view.HolderReady)return;
                 bool added=false;
-                if(o.HasAsset&&view.OwnsAsset&&!o.Holds(role,ownershipOnly:true))
+                if(o.MayRestore(view.OwnsAsset,stamped)&&!o.Holds(role,ownershipOnly:true))
                 {
                     if(o.Kind=="relic")role.Listen();
                     added=o.Grant(role,true,marketSource)!=null;

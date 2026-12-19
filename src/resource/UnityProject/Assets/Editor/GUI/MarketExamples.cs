@@ -16,7 +16,8 @@ namespace Aura.Gui.Editor
     {
         sealed partial class Showcase
         {
-            // These crops are local references to build 27493125. Only the game loads ShopUI.
+            // Use the logical Sprite.rect from build 27493125, including transparent padding.
+            // The exported textureRect can be much smaller than the sprite used by ShopUI.
             sealed class ShopSkin : IMarketSkin
             {
                 readonly Showcase owner;
@@ -39,8 +40,8 @@ namespace Aura.Gui.Editor
                     }
                     return sprites[name]=name switch
                     {
-                        "Merchant"=>Slice(fresh+"商店可可",0,0,998.74f,1066.92f),
-                        "Shelves"=>Slice(fresh+"底面左",341.08f,16.08f,1047.84f,994.84f),
+                        "Merchant"=>Slice(fresh+"商店可可",0,0,1920,1080),
+                        "Shelves"=>Slice(fresh+"底面左",335,0,1057,1080),
                         "BackGround"=>Slice(Art+"局外商店/完整背景/Render 3_00000",0,0,1920,1080),
                         "Backpack"=>Slice(fresh+"遗物底",1138,84,697,926),
                         "@coin"=>Slice(shop+"商店&自由变换信息框",1171,1035,26,27),
@@ -74,12 +75,13 @@ namespace Aura.Gui.Editor
                 Text metric;
                 public void Adapt(MarketSurface view)
                 {
-                    // The clean editor has no host TMP font. Keep the original binding and
-                    // mirror each value and mask into a temporary local-font child.
+                    // A disabled TMP component still runs Awake when its parent opens.
+                    // Keep the data node inactive and mirror its layout under the same mask.
                     foreach(var data in view.GetComponentsInChildren<TMP_Text>(true))
                     {
-                        data.enabled=false;data.RecalculateClipping();
-                        var child=Rect("PreviewText",data.transform);Anchor(child,0,0,1,1);
+                        data.gameObject.SetActive(false);
+                        var child=Rect("PreviewText",data.transform.parent);
+                        child.SetSiblingIndex(data.transform.GetSiblingIndex()+1);
                         var t=child.gameObject.AddComponent<Text>();
                         t.font=owner.font;t.raycastTarget=false;
                         t.alignment=data.alignment==TextAlignmentOptions.TopLeft?TextAnchor.UpperLeft:
@@ -103,7 +105,14 @@ namespace Aura.Gui.Editor
                 void Sync()
                 {
                     foreach(var (data,label) in labels)
-                        if(label){label.text=data.text;label.color=data.color;}
+                    {
+                        if(!label||!data)continue;
+                        var original=data.rectTransform;var target=label.rectTransform;
+                        target.anchorMin=original.anchorMin;target.anchorMax=original.anchorMax;
+                        target.pivot=original.pivot;target.sizeDelta=original.sizeDelta;
+                        target.anchoredPosition=original.anchoredPosition;
+                        label.text=data.text;label.color=data.color;
+                    }
                 }
                 public void Dispose(){Canvas.preWillRenderCanvases-=Sync;labels.Clear();sprites.Clear();}
             }

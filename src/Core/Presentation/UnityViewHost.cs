@@ -242,17 +242,7 @@ namespace Aura.Core.Presentation
             return root.transform;
         }
 
-        // EventSystem can retain the managed wrapper of a button destroyed during a scene change.
-        // Use Unity's lifetime check before callers access the selection or its components.
-        internal static GameObject? SelectedObject
-        {
-            get
-            {
-                var events=EventSystem.current;
-                var selected=events!=null ? events.currentSelectedGameObject : null;
-                return selected!=null ? selected : null;
-            }
-        }
+        internal static GameObject? SelectedObject=>SceneSurface.SelectedObject;
 
         private void Reconcile(bool resourcesChanged)
         {
@@ -430,7 +420,7 @@ namespace Aura.Core.Presentation
                     }
                 }
             }
-            var current=EventSystem.current.currentSelectedGameObject;
+            var current=SelectedObject;
             if(current==null || !current.activeInHierarchy || !current.transform.IsChildOf(top.transform))
             {
                 var first=top.GetComponentsInChildren<Selectable>().FirstOrDefault(s=>s.isActiveAndEnabled && s.IsInteractable());

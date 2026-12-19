@@ -28,7 +28,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         internal long Revision;
         internal readonly HashSet<SessionAccess> Owners=new HashSet<SessionAccess>();
     }
-    private sealed class Visit
+    internal sealed class Visit
     {
         internal ScopeRef Scope;
         internal MapManager Map=null!;
@@ -37,10 +37,25 @@ internal sealed partial class PersonalMarketService : IDisposable
         internal long Membership;
         internal int Level;
         internal string Save="",Lease=Guid.NewGuid().ToString("N");
+        internal bool Left,HiddenOffline;
+        internal bool Dismissed=>Left||HiddenOffline;
+        // The curtain belongs to this map entry, independently of changes to the room roster.
+        private readonly object entry=new();
+        internal bool CurtainFinished {get;private set;}
+        internal bool EntryReady;
+        internal bool FinishCurtain(Visit origin)
+        {
+            if(CurtainFinished||!ReferenceEquals(entry,origin.entry))return false;
+            CurtainFinished=true;
+            return true;
+        }
         internal string Ticket(string save)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{save,Key,Node,Level}));
         internal Visit Rebind(long generation)
         {
-            var copy=(Visit)MemberwiseClone();copy.Membership=generation;copy.Lease=Guid.NewGuid().ToString("N");return copy;
+            var copy=(Visit)MemberwiseClone();copy.Membership=generation;copy.Lease=Guid.NewGuid().ToString("N");
+            // Hiding a disconnected panel never submitted ReadyToChangeMap.
+            copy.HiddenOffline=false;
+            return copy;
         }
     }
     private sealed class Offer
@@ -61,16 +76,17 @@ internal sealed partial class PersonalMarketService : IDisposable
     private readonly Func<DataType,string,string> marketSource;
     private readonly Action<string> log;
     private readonly IDisposable projection;
+    private const string ShelfChannel="Shop.PersonalMarket.v1";
     private NativeMarketRoute? route;
     private ViewRegistration? panel;
     private Visit? local,authority;
     private Offer? replica;
     private long revision;
-    private string detail="",dismissed="",receiptIntent="";
+    private string detail="",receiptIntent="";
     internal PersonalMarketService(ScopeCatalog scopes,NetworkActionService network,SessionAccess host,IViewApi views,IChoiceApi choices,Func<string> saveIdentity,Func<DataType,string,string> marketSource,OperationCoordinator operations,Action<string> log,string dataRoot)
     {
         this.scopes=scopes;this.network=network;this.host=host;this.views=views;this.choices=choices;this.saveIdentity=saveIdentity;this.marketSource=marketSource;this.log=log;
-        projection=network.RegisterMemberProjection("Shop.PersonalMarket.v1",Project,Receive);
+        projection=network.RegisterMemberProjection(ShelfChannel,Project,Receive);
         AttachTrades(operations);AttachSales(dataRoot,operations);
         scopes.Released+=Release;network.MembershipChanged+=Membership;network.Ticked+=PrepareArrivals;
     }
@@ -92,7 +108,7 @@ internal sealed partial class PersonalMarketService : IDisposable
             return visit.Rebind(room.Generation);
         }
         StopWatching();
-        displayed.Clear();saleButtons.Clear();replica=null;detail="";
+        displayed.Clear();saleButtons.Clear();replica=null;settledSale=null;detail="";
         arrival.Reset();
         if(!room.Connected)
         {
@@ -104,6 +120,9 @@ internal sealed partial class PersonalMarketService : IDisposable
         {
             authority=Rebind(authority);local=Rebind(local);
             if(local==null)receiptIntent="";
+            else CloseEntryMap();
+            // The membership directory is sent before this callback rebinds the host visit.
+            if(authority!=null)network.ProjectionChanged(ShelfChannel);
         }
         Changed();
     }
@@ -132,7 +151,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private void Changed(){if(panel!=null)views.Refresh(panel);}
     private void Release(ScopeRef scope)
     {
-        if(local?.Scope.Equals(scope)==true){StopWatching();local=null;replica=null;dismissed=detail="";Changed();}
+        if(local?.Scope.Equals(scope)==true){StopWatching();local=null;replica=null;detail="";Changed();}
         if(authority?.Scope.Equals(scope)==true){authority=null;network.ProjectionsChanged();}
         if(scope.Kind==ScopeKind.Adventure)placed.Clear();
     }
@@ -251,14 +270,8 @@ internal sealed partial class PersonalMarketService : IDisposable
         ReferenceEquals(MapManager.Instance,visit.Map)&&ReferenceEquals(visit.Map.ModeMapManager,visit.Manager)&&
         (visit.Map.Level==visit.Level||visit.Map.Level==visit.Level+1);
     private bool Interrupted=>!network.CurrentMembership.Connected&&SameScene(local);
-    private bool SameNode(Visit visit)
-    {
-        int level=visit.Map==null?-1:visit.Map.Level;
-        string save=saveIdentity();
-        return scopes.IsLive(visit.Scope) && ReferenceEquals(MapManager.Instance,visit.Map) &&
-            ReferenceEquals(visit.Map!.ModeMapManager,visit.Manager) && host.LocalPlayer.Id==visit.Player && Ordinary(visit.Map) &&
-            (level==visit.Level || level==visit.Level+1) && (visit.Save.Length==0 || visit.Save==save);
-    }
+    private bool SameNode(Visit visit)=>SameScene(visit)&&host.HasLocalPlayer&&host.LocalPlayer.Id==visit.Player&&
+        Ordinary(visit.Map)&&(visit.Save.Length==0||visit.Save==saveIdentity());
     // A sale or purchase can finish after leaving its node. Its projected order
     // still belongs to exactly one active room generation and adventure.
     private bool CurrentOrderView(string roomId,long generation,string adventureKey)
@@ -295,15 +308,22 @@ internal sealed partial class PersonalMarketService : IDisposable
     internal bool OpenLocal(NormalMapManager manager,string type,string node,Action<Action> curtain)
     {
         var next=NewVisit(manager,type,node);
-        if(next==null){StopWatching();local=null;dismissed="";replica=null;Changed();return false;}
+        if(next==null){StopWatching();local=null;replica=null;Changed();return false;}
         if(Current(local) && local!.Key==next.Key && local.Level==next.Level && local.Membership==next.Membership)return true;
         StopWatching();
-        local=next;dismissed=detail=selectedSale=receiptIntent="";stockPage=0;
+        local=next;detail=selectedSale=receiptIntent="";stockPage=0;
         curtain(()=>{
-            if(!ReferenceEquals(next,local) || !Current(next))return;
-            next.Map.CloseMapUI();Changed();
+            if(local==null||!local.FinishCurtain(next))return;
+            CloseEntryMap();Changed();
         });
         return true;
+    }
+    private void CloseEntryMap()
+    {
+        if(local is not {CurtainFinished:true,EntryReady:false,Left:false} visit||!Current(visit))return;
+        visit.EntryReady=true;
+        try{visit.Map.CloseMapUI();}
+        catch(Exception error){Log(error);} // Keep the shop's exit available even if map teardown failed.
     }
     private Offer? Own(Visit visit,string member)
     {
@@ -335,16 +355,16 @@ internal sealed partial class PersonalMarketService : IDisposable
         replica.Catalog.Key==visit.Key && replica.Room==visit.Room && replica.Membership==visit.Membership?replica:null;
     private ViewComponent Render(ViewContext context)
     {
-        if(local!=null&&dismissed.Length==0&&local.Scope.Equals(context.Scope)&&Interrupted)
+        if(local!=null&&!local.Dismissed&&local.Scope.Equals(context.Scope)&&Interrupted)
             return new MarketPage{Status="连接中断，重新连接后继续核对原单。",Busy=true}.Publish();
-        if(local==null || !local.Scope.Equals(context.Scope) || !Current(local) || dismissed.Length>0)
+        if(local==null || !local.EntryReady || !local.Scope.Equals(context.Scope) || !Current(local) || local.Dismissed)
             return new ViewComponent("Hidden",ComponentKind.Hidden);
         displayed.Clear();saleButtons.Clear();
         WatchInventory();
         var page=new MarketPage{Visit=local.Lease};
         try
         {
-            var offer=Visible(local);
+            var offer=watched==null?null:Visible(local);
             if(offer==null)page.Status="正在同步货架…";
             else
             {
@@ -435,15 +455,15 @@ internal sealed partial class PersonalMarketService : IDisposable
     {
         if(action.Key=="Close"&&local!=null&&local.Scope.Equals(context.Scope)&&Interrupted&&!choices.HasPendingInput)
         {
-            dismissed=local.Node;Changed();return Result<Unit>.Success(Unit.Value);
+            local.HiddenOffline=true;Changed();return Result<Unit>.Success(Unit.Value);
         }
-        if(local==null || !Current(local) || !local.Scope.Equals(context.Scope) || dismissed.Length!=0 || choices.HasPendingInput)
+        if(local==null || !Current(local) || !local.Scope.Equals(context.Scope) || local.Dismissed || choices.HasPendingInput)
             return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原玩家商店已经关闭。");
         if(action.Key=="Close")
         {
             if(selectedSale.Length>0){selectedSale="";Changed();return Result<Unit>.Success(Unit.Value);}
             StopWatching();
-            dismissed=local.Node;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
+            local.Left=true;local.Map.TryChange();Changed();return Result<Unit>.Success(Unit.Value);
         }
         if(selectedSale.Length>0&&!action.Key.StartsWith("SaleYes",StringComparison.Ordinal))
             return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先确认或取消当前交易。");
@@ -454,7 +474,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         }
         return action.Key.StartsWith("Sale",StringComparison.Ordinal)?ClickSale(local,action.Key):ClickTrade(local,action.Key);
     }
-    internal bool Waiting=>Current(local) && dismissed.Length==0;
+    internal bool Waiting=>local is {Dismissed:false} visit&&Current(visit);
     internal void Log(Exception error)=>Diag.For(log, "market.native-pending")?.Write(("reason", error.GetBaseException()));
     public void Dispose()
     {

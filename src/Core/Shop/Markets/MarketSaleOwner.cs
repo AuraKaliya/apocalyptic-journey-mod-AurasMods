@@ -42,6 +42,8 @@ internal sealed partial class PersonalMarketService
         if(NetworkServer.active)GameSaveManager.UpdateRoles(role);
         else if(NetworkClient.active&&PlayerManager.Instance!=null)PlayerManager.Instance.CmdSyncRoleTable(role);
     }
+    // Only skip idle recovery polling. New quotes and projections always verify the native save.
+    private (SaveInfo Save,RoleTable Owner,MarketSale Order,string Raw)? settledSale;
     private void PollSales()
     {
         if(DateTime.UtcNow<nextSale||!host.HasLocalPlayer||Adventure.Kind!=ScopeKind.Adventure)return;
@@ -49,11 +51,22 @@ internal sealed partial class PersonalMarketService
         try
         {
             string member=host.LocalPlayer.Id;
-            var view=NetworkServer.active&&WalletNative.CurrentSave() is SaveInfo save?LatestSale(save,member):receivedSale;
-            if(view==null||!CurrentSale(view)||
-                view.Sale.Player!=member||view.Sale.Profile!=GameRuntimeData.Instance?.PlayerId||
-                RoleTable.Instance is not RoleTable role||role.Id!=member)return;
-            var o=view.Sale;if(o.State=="Cancelled"||FightManager.Instance?.IsFake==true)return;
+            if(RoleTable.Instance is not RoleTable role||role.Id!=member||FightManager.Instance?.IsFake==true)return;
+            var save=WalletNative.CurrentSave();
+            if(save!=null&&settledSale is {} cached&&ReferenceEquals(cached.Save,save)&&ReferenceEquals(cached.Owner,role)&&
+                cached.Order.Player==member&&cached.Order.Profile==GameRuntimeData.Instance?.PlayerId&&
+                save.GameVars.TryGetValue(MarketSale.Pointer(member),out var id)&&id==cached.Order.Id&&
+                save.GameVars.TryGetValue(MarketSale.OrderPrefix+id,out var raw)&&raw==cached.Raw&&
+                cached.Order.OwnerSettled(role.SpecialVarMap))return;
+            settledSale=null;
+            var view=save!=null?LatestSale(save,member):receivedSale;
+            if(view==null||!CurrentSale(view)||view.Sale.Player!=member||view.Sale.Profile!=GameRuntimeData.Instance?.PlayerId)return;
+            var o=view.Sale;
+            if(o.OwnerSettled(role.SpecialVarMap))
+            {
+                if(save!=null)settledSale=(save,role,o,JsonConvert.SerializeObject(o));
+                return;
+            }
             string path=SaleFile(o);Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var writable=new FileStream(Path.ChangeExtension(path,".lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
             var journal=ReadLocal(o);
