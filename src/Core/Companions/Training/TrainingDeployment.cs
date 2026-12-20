@@ -56,13 +56,10 @@ internal sealed partial class CompanionProjectionService
         catch(Exception e){return Fail<Unit>(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
         if(s.Species!=row.Species||s.Profile!=row.Profile||s.IntentSource!=action.Source.ToString()||
             s.TrainingSource!=table.Original.Definition.Training.ToString()||s.ElementSource!=table.Original.Definition.Elements.ToString()||
-            !table.Passives.ContainsKey(s.Passive)||!table.Elements.Contains(s.Element)||s.Equipped.Any(i=>FindDeclaredAction(action,i) is not {Reserved:false,Wait:false}))
+            !table.Passives.ContainsKey(s.Passive)||s.Element!=row.Element||s.Equipped.Any(i=>FindDeclaredAction(action,i) is not {Reserved:false,Wait:false}))
             return Fail<Unit>(CoreErrorCode.Conflict,"出战资料无法复核原种族、元素、被动或每个实际技能。");
         int level=Math.Max(1,offer.GrowthLevel);
-        var eligibility=new TrainingState{Table=table,Row=row,Intent=action,Individual=s.Personal,Level=level};
-        GrowAbilities(eligibility.Learned,action.PveAttack.Concat(action.PveDefense).Concat(row.Defaults));
-        GrowAbilities(eligibility.Passives,new[]{row.Passive});GenerateTrainingPlan(eligibility);
-        foreach(var unlocked in eligibility.Plan.Where(n=>n.Level<=level))GrowAbilities(unlocked.Passive?eligibility.Passives:eligibility.Learned,new[]{unlocked.Id});
+        var eligibility=EligibleTraining(table,row,action,s.Personal,level);
         int speed=TrainingRoll(s.Personal+":"+row.Profile+":speed",80,120);
         if(s.Speed!=speed||!eligibility.Passives.Contains(s.Passive)||s.Equipped.Any(id=>!eligibility.Learned.Contains(id)))
             return Denied("当前原个体的速度、等级或固有/成长习得依据无法支持提交的装配。");

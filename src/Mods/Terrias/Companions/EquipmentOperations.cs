@@ -240,29 +240,4 @@ internal sealed partial class EquipmentBook
             return s;
         });
     }
-
-    internal void Browse(string target,string? slot=null)
-    {
-        var rules=Rules();
-        int page=0;string query="";
-        nav.Sheet(()=>{
-            var vault=Vault();var people=People();
-            var person=target.Length==0?null:people.FirstOrDefault(x=>x.Id==target)
-                ??throw new InvalidOperationException("原精灵已不在收藏中。");
-            var peopleNames=SpiritLabels(people);var dup=DuplicateOrder(vault.Items,rules);
-            var s=new ArchiveSheet(slot==null?"本局换装":"选择同部位装备",person==null?"仓库操作":peopleNames.GetValueOrDefault(person.Id,SpiritRawName(person)));
-            s.Left.Input(query,v=>query=v);s.Left.Button("查找装备",()=>{page=0;nav.Refresh();});
-            string needle=query.Trim();
-            var found=vault.Items.Where(x=>(slot==null||SlotKey(x.Equipment,rules)==slot)&&
-                (SpiritArchive.Match(FormatItem(x,rules,dup,peopleNames),needle)||SpiritArchive.Match(SetTitle(x.Equipment,rules),needle))).ToArray();
-            Pages(s.Left,found,ref page,n=>{page=n;nav.Refresh();},item=>s.Left.Button(
-                FormatItem(item,rules,dup,peopleNames)+(item.Locked?" · 锁":""),
-                ()=>Detail(item.Equipment.Id,target)));
-            if(slot!=null&&person?.Equipment.TryGetValue(slot,out string worn)==true)s.Right.Button("卸下当前部位",()=>Unequip(worn));
-            s.Right.Button("圣遗物祈愿",Wish);
-            s.Right.Button("批量分解",()=>Dismantle(null));
-            s.Right.Text("点击左侧装备可比较、换装或强化。默认编队、长期培养及预设请到图书馆管理。");
-            return s;
-        });
-    }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Aura.Core.Api.GUI;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,12 +13,6 @@ namespace Aura.Core.GUI;
 /// <summary>One verified bundle for books and embedded summaries. The host owns its lifetime.</summary>
 internal sealed class PrefabPool : IDisposable
 {
-    private static readonly HashSet<Type> PassiveTypes=new()
-    {
-        typeof(RectTransform),typeof(CanvasRenderer),typeof(TextMeshProUGUI),typeof(Image),typeof(CanvasGroup),
-        typeof(LayoutElement),typeof(HorizontalLayoutGroup),typeof(VerticalLayoutGroup),typeof(GridLayoutGroup),
-        typeof(ContentSizeFitter),typeof(AspectRatioFitter),typeof(RectMask2D),typeof(Mask)
-    };
     private readonly Func<string,string,byte[]> read;
     private readonly Action<string> log;
     private readonly Dictionary<(string Provider,string Bundle),AssetBundle> volumes=new();
@@ -41,6 +36,17 @@ internal sealed class PrefabPool : IDisposable
         Diag.For(log,"gui.template.loaded")?.Write(("provider",provider),("resource",bundle));
         return prefab;
     }
+    // Interactive templates are only mounted for their owner. The passive publication path below
+    // still rejects all input components, including Buttons with no persistent calls.
+    internal (GameObject Prefab,Dictionary<string,Sprite> Palette,TextAsset? Placements) Panel(string provider,PanelSheet sheet)
+    {
+        var prefab=Get(provider,sheet.Bundle,sheet.Prefab);
+        PanelSurface.ValidatePrefab(prefab);
+        var palette=new Dictionary<string,Sprite>(StringComparer.Ordinal);
+        foreach(var sprite in volumes[(provider,sheet.Bundle)].LoadAssetWithSubAssets<Sprite>(sheet.Palette))
+            palette.Add(sprite.name,sprite);
+        return (prefab,palette,volumes[(provider,sheet.Bundle)].LoadAsset<TextAsset>(System.IO.Path.ChangeExtension(sheet.Palette,".bytes")));
+    }
     internal bool Draw(Transform parent,ViewComponent node,LayoutElement size)
     {
         var template=node.Template!;
@@ -51,7 +57,7 @@ internal sealed class PrefabPool : IDisposable
             var prefab=Get(template.Registration.Provider,spec.Bundle,spec.Prefab);
             // Published summaries cannot bring their own listeners or scripts into a consumer's view.
             foreach(var component in prefab.GetComponentsInChildren<UnityEngine.Component>(true))
-                if(component==null||!PassiveTypes.Contains(component.GetType()))
+                if(!PanelSurface.Passive(component))
                     throw new InvalidOperationException("Unsupported component in passive prefab");
             var font=parent.GetComponentInParent<Canvas>()?.GetComponentInChildren<TMP_Text>(true)?.font;
             instance=Object.Instantiate(prefab,parent,false);

@@ -16,6 +16,9 @@ namespace Aura.Companions.Tests
                     case "collection":
                         CaptureCollectionChecks.Run(root);
                         break;
+                    case "spirit-bag":
+                        InitialRosterChecks.Run(root,args[2],args[3],bag:true);
+                        break;
                     case "initial-roster":
                         InitialRosterChecks.Run(root,args[2],args[3]);
                         break;

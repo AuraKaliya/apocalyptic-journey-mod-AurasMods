@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','PreviewSpiritBag','BuildSpiritBag','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle')][string]$Task='Build',
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
     [switch]$DesktopSession
 )
@@ -10,7 +10,7 @@ $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $project=(Resolve-Path -LiteralPath "$root/src/resource/UnityProject").Path
 # A running editor owns its Library. Batch checks may use a sibling copy of the editable
 # project with the same relative paths to source, generated bindings and preview exports.
-if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview'){
+if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview','PreviewSpiritBag','BuildSpiritBag','Verify'){
     if($env:AURA_GUI_REVIEW -cnotmatch '^[0-9a-f]{12}$'){throw 'Expected a GUI review snapshot ID'}
     $review=Get-Item -LiteralPath "$root/src/resource/.GuiReview-$env:AURA_GUI_REVIEW" -Force
     if(!$review.PSIsContainer -or ($review.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected an isolated Unity project directory'}
@@ -24,6 +24,7 @@ $log=Join-Path $work ("Unity-$Task-" + (Get-Date -Format 'yyyyMMdd-HHmmssfff') +
 $method=switch($Task){
     Import {'LibraryArtwork.Import'}
     Preview {'LibrarySearchBuilder.ExportLayout'}
+    PreviewSpiritBag {'LibrarySearchBuilder.ExportSpiritBag'}
     SettingsPreview {'LibrarySearchBuilder.PreviewGameSettings'}
     VerifyShowcase {'CoreCommonBuilder.CheckShowcasePlay'}
     OpenSettings {'CoreCommonBuilder.OpenSettingsShowcase'}
@@ -38,6 +39,10 @@ $method=switch($Task){
     default {"LibrarySearchBuilder.$Task"}
 }
 $interactive=$Task -in 'OpenSettings','OpenGallery'
+if($Task -eq 'PreviewSpiritBag'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case spirit-bag -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export the live spirit bag from the adventure test.'}
+}
 if($interactive){
     $required=@('SettingsFields.json','Settings-records.json','Settings-logs.json','Settings-engine.json','Settings-commands.json',
         'Settings-storage.json','Settings-trace.json','Settings-session.json','Settings-form-data.json','Settings-logs-disabled.json',
@@ -50,8 +55,9 @@ if($interactive){
         if($LASTEXITCODE){throw 'Could not prepare Unity preview data. See build/TestReports.'}
     }
 }
-$graphics=if($Task -in 'Preview','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle'){'-force-d3d11'}else{'-nographics'}
-$mode=if($interactive){''}elseif($Task -eq 'VerifyShowcase'){'-batchmode -force-d3d11 '}else{'-batchmode '+$graphics+' -quit '}
+$graphics=if($Task -in 'Preview','PreviewSpiritBag','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle'){'-force-d3d11'}else{'-nographics'}
+$playCheck=$Task -in 'VerifyShowcase','PreviewSpiritBag'
+$mode=if($interactive){''}elseif($playCheck){'-batchmode -force-d3d11 '}else{'-batchmode '+$graphics+' -quit '}
 $cmdline=$mode+'-buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
 if($Task -eq 'PreviewBattle'){$cmdline+=' -auraBattlePreview'}
 if($Task -in 'VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase'){$cmdline+=' -auraConfiguration '+$Configuration}
@@ -77,7 +83,7 @@ if($DesktopSession){
         Start-Sleep -Milliseconds 800
         if((Get-Date) -gt $until){throw "Unity did not terminate within six minutes. Inspect $log"}
         $tail=if(Test-Path -LiteralPath $log){(Get-Content -LiteralPath $log -Tail 10) -join [Environment]::NewLine}
-    } until(($Task -eq 'VerifyShowcase' -and $tail -match 'Cleanup mono|MemoryLeaks') -or $tail -match 'terminate with return code|Exiting batchmode|Aborting batchmode|Scripts have compiler errors|Fatal Error')
+    } until(($playCheck -and $tail -match 'Cleanup mono|MemoryLeaks') -or $tail -match 'terminate with return code|Exiting batchmode|Aborting batchmode|Scripts have compiler errors|Fatal Error')
 } else {
     $savedTemp=$env:TEMP; $savedTmp=$env:TMP
     try {
@@ -103,5 +109,9 @@ if($Task -eq 'VerifyShowcase'){
     return
 }
 if($Task -in 'SettingsPreview','PreviewStudio','PreviewVisuals' -and -not ($summary.Line -match 'Editable showcase scene checks passed')){throw "Missing Unity showcase renders. Inspect $log"}
+if($Task -eq 'PreviewSpiritBag'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] SpiritBag PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Spirit bag checks failed. Inspect $log"}
+    return
+}
 if($Task -in 'VerifyMedia','PreviewBattle' -and -not ($summary.Line -match "\[CoreMedia\] PASS $Configuration ")){throw "Unity $Task did not validate Core. Inspect $log"}
 if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon|CoreMedia)\]')){throw "Unity $Task failed. Inspect $log"}

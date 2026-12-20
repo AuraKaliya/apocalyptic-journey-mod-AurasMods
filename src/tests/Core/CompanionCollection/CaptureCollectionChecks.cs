@@ -113,10 +113,25 @@ namespace Aura.Companions.Tests
             Check(swap.After.Attributes.Health==18&&swap.SourceAfter!.Attributes.Health==12&&transfer.SourceAfter!.Attributes.Health==10&&
                 Take(gear.PreviewUnequipped(book,deploy,a)).Attributes.Health==10&&Take(dev.PreviewLoadout(book,a,deploy)).Attributes.Health==12,
                 "swap and transfer quote both wearers using deployment rules without writing");
+            var staleRemoval=Take(gear.PreviewRemoval(book,deploy,a,left));
+            Check(!gear.PreviewRemoval(book,deploy,b,left).IsSuccess&&staleRemoval.Removal&&
+                staleRemoval.After.Attributes.Health==10&&Take(dev.PreviewLoadout(book,a,deploy)).Equipment["flower"]==left,
+                "only the actual wearer can preview removing one piece and a cancelled preview does not write");
             var paid=Take(gear.AcceptEquipment(swap,"swap"));
             Check(Take(gear.AcceptEquipment(swap,"swap")).FileRevision.Equals(paid.FileRevision)&&!gear.AcceptEquipment(transfer,"stale").IsSuccess&&
                 Take(dev.PreviewLoadout(book,a,deploy)).Equipment["flower"]==right&&Take(dev.PreviewLoadout(book,b,deploy)).Equipment["flower"]==left,
                 "swap commits both wearers once and rejects stale transfer");
+            string plume=Take(dev.RegisterRule(new CompanionRule("Plume",book,"Plume",CompanionRuleKind.Equipment,
+                new CompanionAttributes(health:4),slot:"plume"))).Id;
+            string extra=Take(dev.GrantEquipment(book,plume,"grantPlume")).Item;
+            Take(dev.Equip(book,a,Take(collection.GetIndividual(book,a)).Revision,extra,"equipPlume"));
+            var remove=Take(gear.PreviewRemoval(book,deploy,a,right));
+            var removed=Take(gear.AcceptEquipment(remove,"remove"));
+            Check(!gear.AcceptEquipment(staleRemoval,"remove-old").IsSuccess&&remove.After.Attributes.Health==14&&
+                Take(gear.AcceptEquipment(remove,"remove")).FileRevision.Equals(removed.FileRevision)&&
+                Take(dev.PreviewLoadout(book,a,deploy)).Equipment["plume"]==extra&&
+                Take(dev.GetEquipment(book)).Single(x=>x.Id==right).EquippedBy==null,
+                "removing one piece keeps other slots, returns the exact instance once and rejects stale previews");
             Check(Take(file.ReadDevelopment(book,d=>{
                 var defaults=CompanionRosters.Roster(d.Body,6,null);
                 if(defaults.Any(x=>x.Type!=JTokenType.Null)||!CompanionRosters.CanDeploy(d,6,save,a)||

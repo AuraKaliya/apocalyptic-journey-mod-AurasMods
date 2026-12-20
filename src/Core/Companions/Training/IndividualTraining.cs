@@ -15,7 +15,8 @@ internal sealed partial class CompanionProjectionService
         internal TrainingTable Table=null!;
         internal TrainingRow Row=null!;
         internal CompanionIntentProfile Intent=null!;
-        internal string Individual="",Element="",ElementAssignment="",Passive="",IntentSource="",TrainingSource="",ElementSource="";
+        internal string Individual="",Passive="",IntentSource="",TrainingSource="",ElementSource="";
+        internal string Element=>Row.Element;
         internal long Revision;internal int Level,Speed;
         internal string Capture="";
         internal readonly List<string> Learned=new(),Passives=new(),Equipped=new(),New=new();
@@ -34,21 +35,6 @@ internal sealed partial class CompanionProjectionService
             ChooseTraining(collection,individual,expected,slot,ability,intent,false);
         public Result<CompanionDevelopmentReceipt> EquipPassive(string collection,string individual,Revision expected,string ability,string intent)=>
             ChooseTraining(collection,individual,expected,-1,ability,intent,true);
-        public Result<CompanionDevelopmentReceipt> SetElement(string collection,string individual,Revision expected,string element,string intent)=>
-            Edit(collection,intent,"set-element",new JArray(individual,expected.Value,element),doc=>
-            {
-                if(element==null||!ElementPrograms.Contains(element))return Fail<(string,long,long)>(CoreErrorCode.InvalidInput,"选择未登记的元素。");
-                var row=doc.Settled(individual,expected);if(!row.IsSuccess)return Result<(string,long,long)>.Failure(row.Error);
-                try
-                {
-                    var state=world.IndividualTraining(collection,row.Value,individual);
-                    if(!state.Table.Elements.Contains(element))return Fail<(string,long,long)>(CoreErrorCode.SourceUnavailable,"该收藏的原表未提供此元素。");
-                    if(state.Element==element)return Change(individual,expected.Value,expected.Value);
-                    state.Element=element;state.ElementAssignment="explicit-override";state.Revision=checked(expected.Value+1);
-                    row.Value["school"]=WriteTraining(state);row.Value["revision"]=state.Revision;return Change(individual,expected.Value,state.Revision);
-                }
-                catch(Exception e){return Fail<(string,long,long)>(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
-            });
         private Result<CompanionDevelopmentReceipt> ChooseTraining(string collection,string individual,Revision expected,int slot,string ability,string intent,bool passive)=>
             Edit(collection,intent,passive?"equip-passive":"equip-intent",new JArray(individual,expected.Value,slot,ability),doc=>
             {
@@ -93,6 +79,16 @@ internal sealed partial class CompanionProjectionService
     }
     private static void GrowAbilities(List<string> target,IEnumerable<string> input)
     {foreach(string id in input)if(!target.Contains(id))target.Add(id);}
+    private TrainingState EligibleTraining(TrainingTable table,TrainingRow row,CompanionIntentProfile profile,string id,int level)
+    {
+        var original=new TrainingState{Table=table,Row=row,Intent=profile,Individual=id,Level=level};
+        GrowAbilities(original.Learned,profile.PveAttack.Concat(profile.PveDefense).Concat(row.Defaults));
+        original.Passives.Add(row.Passive);
+        GenerateTrainingPlan(original);
+        foreach(var unlocked in original.Plan.Where(n=>n.Level<=level))
+            GrowAbilities(unlocked.Passive?original.Passives:original.Learned,new[]{unlocked.Id});
+        return original;
+    }
     private TrainingState IndividualTraining(string collection,JObject data,string id)
     {
         var birth=data["birth"] as JObject;var school=data["school"] as JObject;
@@ -110,14 +106,15 @@ internal sealed partial class CompanionProjectionService
         if(school!=null&&((int?)school["schema"]!=1||(string?)school["intentSource"]!=intentSource||
             (string?)school["trainingSource"]!=trainingSource||(string?)school["elementSource"]!=elementSource))
             throw new InvalidDataException("个体已选能力的旧版原表暂未就绪。");
-        string element=(string?)school?["element"]??(string?)birth?["element"]??row.Element;
-        if(!ElementPrograms.Contains(element))throw new InvalidDataException("该个体的元素身份不受支持 "+element);
+        // The original, version-pinned species/variant row owns the element. A past
+        // loadout override is not a birth record and must never affect a new battle.
+        if(birth?["element"]!=null&&(string?)birth["element"]!=row.Element)
+            throw new InvalidDataException("出生回执的固有元素与原种族、变体不符。");
         int level=1;
         if(data["growth"] is JObject growth)foreach(var entry in growth.Properties())
             if((string?)entry.Value["profile"]==row.Profile||(string?)entry.Value["profile"]==row.Species)
                 level=Math.Max(level,(int?)entry.Value["level"]??1);
         var s=new TrainingState{Individual=id,Table=table,Row=row,Intent=profile,Level=level,Revision=(long)data["revision"]!,
-            Element=element,ElementAssignment=(string?)school?["elementAssignment"]??"capture-default",
             IntentSource=intentSource,TrainingSource=trainingSource,ElementSource=elementSource};
         int speed=(int?)school?["speed"]??0;
         s.Speed=speed is >=80 and <=120?speed:TrainingRoll(id+":"+row.Profile+":speed",80,120);
@@ -125,7 +122,8 @@ internal sealed partial class CompanionProjectionService
         string[] defaults=birth==null?row.Defaults:StoredAbilities(birth["actions"]);
         string innate=(string?)birth?["passive"]??row.Passive;
         if(string.IsNullOrEmpty(innate))innate=row.Passive;
-        if(defaults.Length is <1 or >3||!table.Passives.ContainsKey(innate))throw new InvalidDataException("个体缺少原生初始技能或被动。");
+        if(innate!=row.Passive||!defaults.SequenceEqual(row.Defaults))
+            throw new InvalidDataException("出生回执的初始意图或被动与原种族、变体不符。");
         GrowAbilities(s.Learned,StoredAbilities(school?["learned"]));
         GrowAbilities(s.Learned,profile.PveAttack.Concat(profile.PveDefense));
         GrowAbilities(s.Learned,defaults);
@@ -157,14 +155,23 @@ internal sealed partial class CompanionProjectionService
             if(!list.Contains(n.Id)){list.Add(n.Id);GrowAbilities(s.New,new[]{n.Id});}
         }
         if(!s.Equipped.All(s.Learned.Contains)||!s.Passives.Contains(s.Passive))throw new InvalidDataException("当前装配包含尚未学习的能力，保留原件。");
+        // A saved list is a record of learning, not permission to equip another species' or a later tier's moves.
+        if(school!=null)
+        {
+            var eligible=EligibleTraining(table,row,profile,id,level);
+            if(!s.Learned.All(eligible.Learned.Contains)||!s.Passives.All(eligible.Passives.Contains))
+                throw new InvalidDataException("原始能力记录与种族或等级不符，已保留原件。");
+        }
         return s;
     }
-    private static JObject WriteTraining(TrainingState s)=>new(){["schema"]=1,["speed"]=s.Speed,["element"]=s.Element,["elementAssignment"]=s.ElementAssignment,["passive"]=s.Passive,
+    private static JObject WriteTraining(TrainingState s)=>new(){["schema"]=1,["speed"]=s.Speed,["passive"]=s.Passive,
         ["equipped"]=new JArray(s.Equipped),["learned"]=new JArray(s.Learned),["passives"]=new JArray(s.Passives),["new"]=new JArray(s.New),
         ["intentSource"]=s.IntentSource,["trainingSource"]=s.TrainingSource,["elementSource"]=s.ElementSource,
         ["plan"]=new JArray(s.Plan.Select(n=>new JObject{["id"]=n.Id,["stage"]=n.Stage,["level"]=n.Level,["kind"]=n.Passive?"Passive":"Intent"}))};
-    private static string Field(string id,string key,string fallback)
+    private string Field(string id,string key,string fallback)
     {
+        // The localized card cache belongs to the attached game, not the collection file.
+        if(native==null)return fallback;
         var cache=GameConfigManager.Instance?.DataConfigCache;
         if(cache==null||!cache.TryGetValue(id,out var row)||row==null||!row.data.ContainsKey(key))return fallback;
         string value=row.data.Localize(key);return string.IsNullOrEmpty(value)?fallback:value;
@@ -184,12 +191,12 @@ internal sealed partial class CompanionProjectionService
                 string name=string.IsNullOrWhiteSpace(ability.DisplayName)?Field(ability.Card,"Name","意图"):ability.DisplayName;
                 string description=string.IsNullOrWhiteSpace(ability.Description)?Field(ability.Card,"Description",""):ability.Description;
                 if(description.IndexOf('{')>=0)description="暂时无法预览该意图的效果。";
-                list.Add(new CompanionAbilityDescription(id,name,description,ability.Cost,ability.Cooldown,true));
+                list.Add(new CompanionAbilityDescription(id,name,description,ability.Cost,ability.Cooldown,true,ability.Type));
             }
             else list.Add(new CompanionAbilityDescription(id,"未知能力","该能力暂时不可用。",0,0,false));
         }
         return new CompanionTrainingView(s.Individual,s.Revision,s.Row.Species,s.Row.Profile,Field(s.Row.Enemy,"Name",s.Row.Species),s.Level,
-            s.Element,s.ElementAssignment,s.Passive,s.Speed,list,s.Table.Elements,s.Equipped,s.Learned,s.Passives,s.Plan.Select(n=>new CompanionAbilityNode(n.Stage,n.Level,n.Passive,n.Id,n.Level<=s.Level)),s.New);
+            s.Element,s.Passive,s.Speed,list,s.Equipped,s.Learned,s.Passives,s.Plan.Select(n=>new CompanionAbilityNode(n.Stage,n.Level,n.Passive,n.Id,n.Level<=s.Level)),s.New);
     }
     private void GenerateTrainingPlan(TrainingState s)
     {

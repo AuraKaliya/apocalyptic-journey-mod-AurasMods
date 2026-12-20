@@ -41,7 +41,7 @@ internal sealed partial class CompanionProjectionService
                     try
                     {
                         var state=world.IndividualTraining(collection,item,entry.Name);
-                        name=Field(state.Row.Enemy,"Name",name);
+                        name=world.Field(state.Row.Enemy,"Name",name);
                         level=state.Level;element=state.Element;
                         if(rule?.Rule.Growth!=null)
                         {

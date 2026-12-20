@@ -14,7 +14,7 @@ using Witch.Mod;
 
 namespace Aura.Companions.Tests;
 
-internal static class InitialRosterChecks
+internal static partial class InitialRosterChecks
 {
     private const string Collection="Terrias/Spirits",Setting="GrantAllSpiritsOnFirstLoad";
     private static T Read<T>(Result<T> result)=>result.IsSuccess?result.Value:throw new InvalidOperationException(result.Error.Message);
@@ -24,7 +24,7 @@ internal static class InitialRosterChecks
         Console.WriteLine("pass initial-roster "+message);
     }
 
-    internal static void Run(string root,string repository,string runtime)
+    internal static void Run(string root,string repository,string runtime,bool bag=false)
     {
         string package=Path.GetFullPath(Path.Combine(repository,"src","resource","Terrias"));
         string directory=Path.Combine(package,"Resources","Companions");
@@ -57,6 +57,13 @@ internal static class InitialRosterChecks
             tables.Add(DataType.Enemy,enemies);
             try
             {
+                if(bag)
+                {
+                    foreach(var (species,name) in new[]{("enemy_10001","普拉提黏黏"),("enemy_10054","使魔猫猫"),("enemy_10043","活性晶簇"),
+                        ("enemy_10041","天眷者"),("enemy_10042","吞金兽")})enemies.dataDic[species]["Name"]=name;
+                    Open(1,"bag-owner",(_,_,_,_)=>{});
+                    return;
+                }
                 CompanionCollectionSnapshot? prior=null;
                 Open(1,"owner",(collection,startup,training,carry)=>
                 {
@@ -81,10 +88,14 @@ internal static class InitialRosterChecks
                     foreach(string id in new[]{"enemy_10001",last})
                     {
                         var original=granted.Individuals.Single(x=>x.Definition==id);
-                        string replacement=(string?)elements[id]["element"]=="pyro"?"hydro":"pyro";
-                        var changed=Read(training.SetElement(Collection,original.Id,original.Revision,replacement,"change/"+id));
-                        Check(changed.Item==original.Id&&changed.After==original.Revision.Value+1,
-                            "native and Terrias starters accept training immediately: "+id);
+                        var before=Read(training.GetTraining(Collection,original.Id));
+                        Check(before.Element==(string?)elements[id]["element"]&&before.EquippedIntents.Count>=2,
+                            "birth element and starting intents match the registered original: "+id);
+                        var changed=Read(training.EquipIntent(Collection,original.Id,before.Revision,0,before.EquippedIntents[1],"change/"+id));
+                        var after=Read(training.GetTraining(Collection,original.Id));
+                        Check(changed.Item==original.Id&&changed.After==original.Revision.Value+1&&after.Element==before.Element&&
+                            after.EquippedIntents[0]==before.EquippedIntents[1]&&after.EquippedIntents[1]==before.EquippedIntents[0],
+                            "native and Terrias starters can change learned intents without changing their element: "+id);
                     }
                     prior=Read(collection.GetCollection(Collection));
                 });
@@ -97,8 +108,11 @@ internal static class InitialRosterChecks
                         prior.Individuals.Select(x=>x.Id).ToHashSet().SetEquals(reopened.Individuals.Select(x=>x.Id)),
                         "reopening the same profile preserves all IDs and the collection revision");
                     var native=reopened.Individuals.Single(x=>x.Definition=="enemy_10001");
-                    var restored=Read(training.SetElement(Collection,native.Id,native.Revision,(string)elements[native.Definition]["element"]!,"restore-native"));
-                    Check(restored.After==native.Revision.Value+1,"reopening preserves the starter's changed element");
+                    var restored=Read(training.GetTraining(Collection,native.Id));
+                    Check(restored.Element==(string?)elements[native.Definition]["element"]&&
+                        restored.EquippedIntents[0]==(string?)profiles[native.Definition]["defaultIntentIds"]![1]&&
+                        typeof(ICompanionTrainingApi).GetMethod("SetElement")==null&&typeof(CompanionTrainingView).GetProperty("AvailableElements")==null,
+                        "reopening preserves the learned loadout and the immutable birth element");
                 });
                 config.ExtensionData[Setting]=false;
                 Open(3,"second",(collection,startup,_,_)=>
@@ -133,7 +147,8 @@ internal static class InitialRosterChecks
                 var collection=Read(session.GetService<ICompanionCollectionApi>());
                 Read(collection.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue,6)));
                 Read(register(new BirthFixture(session,profiles,elements)));
-                verify(collection,Read(session.GetService<ICompanionRosterBootstrapApi>()),
+                if(bag)CheckBag(world,session,repository,collection);
+                else verify(collection,Read(session.GetService<ICompanionRosterBootstrapApi>()),
                     Read(session.GetService<ICompanionTrainingApi>()),Read(session.GetService<ICompanionCarryApi>()));
             }
             finally{profile.PlayerId=original;world.Close();}
@@ -176,9 +191,11 @@ internal static class InitialRosterChecks
         public Result<CompanionTrainingRegistration> UpdateTraining(CompanionTrainingRegistration original,CompanionTrainingCatalog next)=>throw new NotSupportedException();
         public Result<Unit> WithdrawTraining(CompanionTrainingRegistration original)=>throw new NotSupportedException();
         public Result<IReadOnlyList<string>> ListCollections()=>throw new NotSupportedException();
-        public Result<CompanionTrainingView> GetTraining(string collection,string individual)=>throw new NotSupportedException();
-        public Result<CompanionDevelopmentReceipt> EquipIntent(string c,string individual,Revision expected,int slot,string ability,string intent)=>throw new NotSupportedException();
-        public Result<CompanionDevelopmentReceipt> EquipPassive(string c,string individual,Revision expected,string ability,string intent)=>throw new NotSupportedException();
-        public Result<CompanionDevelopmentReceipt> SetElement(string c,string individual,Revision expected,string element,string intent)=>throw new NotSupportedException();
+        private ICompanionTrainingApi Training=>Read(session.GetService<ICompanionTrainingApi>());
+        public Result<CompanionTrainingView> GetTraining(string collection,string individual)=>Training.GetTraining(collection,individual);
+        public Result<CompanionDevelopmentReceipt> EquipIntent(string c,string individual,Revision expected,int slot,string ability,string intent)
+            =>Training.EquipIntent(c,individual,expected,slot,ability,intent);
+        public Result<CompanionDevelopmentReceipt> EquipPassive(string c,string individual,Revision expected,string ability,string intent)
+            =>Training.EquipPassive(c,individual,expected,ability,intent);
     }
 }

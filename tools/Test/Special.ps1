@@ -46,6 +46,7 @@ switch ($Name) {
         & ./tools/Build/Build-Gui.ps1 -Task VerifyShowcase -Configuration $Configuration -DesktopSession:$DesktopSession
     }
     'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
+    'unity-spirit-bag' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSpiritBag -DesktopSession:$DesktopSession}
     'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify -DesktopSession:$DesktopSession}
     default {throw "No special check $Name"}
 }

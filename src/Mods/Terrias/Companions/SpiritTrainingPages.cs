@@ -71,7 +71,7 @@ internal sealed partial class SpiritPages
                     nav.Finish(dev.Train(Collection,member.Id,member.Revision,key,Intent()),"训练已保存。"),true);
                 s.Right.Text(title+"训练　次数 "+count+" → "+(count+1)+(effect.Length==0?"":"　"+effect));
             }
-            s.Left.Button("调整意图、被动和元素",()=>Abilities(nav,training,row.Key,display,lockStatus));
+            s.Left.Button("调整意图和被动",()=>Abilities(nav,training,row.Key,display,lockStatus));
             s.Left.Button("分配本源",()=>Origins(row));
             s.Left.Text("捕获赠礼　每只精灵各领取一次（不占用训练次数）");
             foreach(var (key,label,part) in new[]{("TenacityFlower","勋绩之花","花"),("TenacityPlume","昭武翎羽","羽")})
@@ -91,7 +91,7 @@ internal sealed partial class SpiritPages
         int slot=0;string op=Intent();
         string ownerName=displayTitle??model.DisplayName;
         nav.Sheet(()=>{
-            var s=new ArchiveSheet(ownerName+" · 装配",slot<0?slot==-1?"选择被动（对比现值）":"选择元素（对比现值）":"选择第 "+(slot+1)+" 个意图（对比现值）");
+            var s=new ArchiveSheet(ownerName+" · 装配",slot<0?"选择被动（对比现值）":"选择第 "+(slot+1)+" 个意图（对比现值）");
             s.Left.Text("受影响对象　"+ownerName+" · Lv."+model.Level+(lockLabel==null?"":" · "+lockLabel));
             void Select(int i){slot=i;nav.Refresh();}
             for(int n=0;n<Math.Min(3,model.EquippedIntents.Count+1);n++)
@@ -100,29 +100,20 @@ internal sealed partial class SpiritPages
                 s.Left.Button("意图 "+(n+1)+"　"+(n<model.EquippedIntents.Count?Name(model.EquippedIntents[n]):"空位"),()=>Select(i));
             }
             s.Left.Button("被动　"+Name(model.Passive),()=>Select(-1));
-            s.Left.Button("元素　"+SpiritArchive.Element(model.Element),()=>Select(-2));
+            s.Left.Text("固有元素　"+SpiritArchive.Element(model.Element));
             s.Left.Text("修改用于下次符合条件的出战。");
-            if(slot==-2)
+            int position=slot;
+            string? currentKey=position<0?model.Passive:position<model.EquippedIntents.Count?model.EquippedIntents[position]:null;
+            if(!string.IsNullOrEmpty(currentKey)&&byId.TryGetValue(currentKey,out var current))
+                s.Right.Text("当前装配　"+current.Name+(position<0?"":"　魔能 "+current.Cost+"　冷却 "+current.Cooldown)+"\n"+current.Description);
+            else s.Right.Text("当前装配　空位");
+            foreach(string key in position<0?model.LearnedPassives:model.LearnedIntents)
             {
-                s.Right.Text("当前元素　"+SpiritArchive.Element(model.Element));
-                foreach(string e in model.AvailableElements)s.Right.Choice(e==model.Element,SpiritArchive.Element(e),()=>
-                    nav.Finish(training.SetElement(Collection,id,model.Revision,e,op),"元素已保存。"),true);
-            }
-            else
-            {
-                int position=slot;
-                string? currentKey=position<0?model.Passive:position<model.EquippedIntents.Count?model.EquippedIntents[position]:null;
-                if(!string.IsNullOrEmpty(currentKey)&&byId.TryGetValue(currentKey,out var current))
-                    s.Right.Text("当前装配　"+current.Name+(position<0?"":"　魔能 "+current.Cost+"　冷却 "+current.Cooldown)+"\n"+current.Description);
-                else s.Right.Text("当前装配　空位");
-                foreach(string key in position<0?model.LearnedPassives:model.LearnedIntents)
-                {
-                    if(!byId.TryGetValue(key,out var ability)||!ability.Available){s.Right.Text(Name(key)+"　来源不可用");continue;}
-                    s.Right.Choice(key==currentKey,ability.Name+(position<0?"":"　魔能 "+ability.Cost+"　冷却 "+ability.Cooldown),()=>
-                        nav.Finish(position<0?training.EquipPassive(Collection,id,model.Revision,key,op):
-                            training.EquipIntent(Collection,id,model.Revision,position,key,op),"装配已保存。"),true);
-                    s.Right.Text(ability.Description);
-                }
+                if(!byId.TryGetValue(key,out var ability)||!ability.Available){s.Right.Text(Name(key)+"　来源不可用");continue;}
+                s.Right.Choice(key==currentKey,ability.Name+(position<0?"":"　魔能 "+ability.Cost+"　冷却 "+ability.Cooldown),()=>
+                    nav.Finish(position<0?training.EquipPassive(Collection,id,model.Revision,key,op):
+                        training.EquipIntent(Collection,id,model.Revision,position,key,op),"装配已保存。"),true);
+                s.Right.Text(ability.Description);
             }
             return s;
         });

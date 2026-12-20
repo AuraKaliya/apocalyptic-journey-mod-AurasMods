@@ -61,6 +61,7 @@ namespace Aura.Core.Presentation
             internal Transform? Map,Bar;
             internal string? Member;
             internal SceneSurface? Scene;
+            internal PanelRenderer? Panel;
             internal readonly ViewDefinition Definition;
             internal Dictionary<string,Widget> Widgets=new(StringComparer.Ordinal);
             internal readonly GameObject Root;
@@ -155,6 +156,7 @@ namespace Aura.Core.Presentation
             if(!modalArmed && !UIHeld())modalArmed=true;
             SyncForcedVisibility();
             HandleBack();
+            PanelKeys();
             SettingsSearchShortcut();
             KeepFocus(modal!=null?modal:overlayFocus);
             UpdateGameplayInput(HasWindow);
@@ -282,9 +284,10 @@ namespace Aura.Core.Presentation
                         mounted.TryGetValue(key,out var old);
                         bool onMap=view.Definition.WindowKind==GuiWindowKind.MapWindow||
                             surface==ViewSurface.FloatingDetail&&views.Gui.Expanded?.Entry is GuiFloatingButtonSpec {Host:ViewSurface.Map};
-                        if(old!=null && (onMap&&(old.Map!=containers[ViewSurface.Map]||old.Bar!=containers[ViewSurface.MapTopBar]||old.Member!=RoleTable.Instance?.Id)||old.Container!=parent || old.Root==null ||
+                        bool mapChanged=old!=null&&onMap&&(old.Map!=containers[ViewSurface.Map]||old.Bar!=containers[ViewSurface.MapTopBar]||old.Member!=RoleTable.Instance?.Id);
+                        if(old!=null && (mapChanged||old.Container!=parent || old.Root==null ||
                             (resourcesChanged && (old.Illustrated||old.ResourceFiles.Any(file=>CurrentFile(old.Instance,file.Key)!=file.Value)))))
-                        {Remove(old);mounted.Remove(key);old=null;}
+                        {Remove(old,mapChanged);mounted.Remove(key);old=null;}
                         if(old!=null&&resourcesChanged&&surface==ViewSurface.Overlay)views.RefreshMarket(old.Instance);
                         var model=views.Mount(view,scope);
                         if(!model.IsSuccess||model.Value.Root.Kind==ComponentKind.Hidden)
@@ -309,7 +312,7 @@ namespace Aura.Core.Presentation
                                 mounted.Remove(key);RetireVisuals(old);old=null;
                             }
                         }
-                        var scrollPositions=old?.Root==null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
+                        var scrollPositions=old?.Root==null||old.Instance.Root.Panel!=null ? null : old.Root.GetComponentsInChildren<ScrollRect>()
                             .ToDictionary(s=>s.gameObject.name,s=>s.verticalNormalizedPosition,StringComparer.Ordinal);
                         var focused=old==null ? null : SelectedObject?.GetComponent<DiagramCanvasView>();
                         string? focusedDiagram=focused!=null&&old?.Root!=null&&ReferenceEquals(old.Instance.Owner,model.Value.Owner)&&
@@ -322,6 +325,11 @@ namespace Aura.Core.Presentation
                         if(surface==ViewSurface.MapTopBar)NativeMapTopBar.Reserve(item,parent);
                         mounted[key]=new Mounted(model.Value,item,parent);
                         if(onMap){mounted[key].Map=containers[ViewSurface.Map];mounted[key].Bar=containers[ViewSurface.MapTopBar];mounted[key].Member=RoleTable.Instance?.Id;}
+                        if(model.Value.Root.Panel!=null)
+                        {
+                            DrawPanel(mounted[key]);
+                            continue;
+                        }
                         if(model.Value.Root.Scene is {} sheet&&surface==ViewSurface.FloatingDetail)
                         {
                             var frame=mounted[key];
@@ -352,7 +360,7 @@ namespace Aura.Core.Presentation
                     }
                 }
             }
-            foreach(var key in mounted.Keys.Where(k=>!retain.Contains(k)).ToArray()){Remove(mounted[key]);mounted.Remove(key);}
+            foreach(var key in mounted.Keys.Where(k=>!retain.Contains(k)).ToArray()){Remove(mounted[key],true);mounted.Remove(key);}
             if(closedInline)views.Gui.LeaveTool(false);
             ReconcileWindows();
             SetSettingsFocus();
@@ -496,17 +504,18 @@ namespace Aura.Core.Presentation
         }
         private void RetireVisuals(Mounted old)
         {
+            old.Panel?.Dispose();
             old.Images?.Dispose();
             old.Tiles?.Dispose();
             foreach(var widget in old.Widgets.Values)RetireWidget(widget);
             if(old.Root!=null){old.Root.SetActive(false);Destroy(old.Root);}
             old.Portraits.Dispose();
         }
-        private void Remove(Mounted old)
+        private void Remove(Mounted old,bool sourceLost=false)
         {
             Diag.Owner(log)?.Measure("gui.disposed",old.Widgets.Count,0);
             RetireVisuals(old);
-            views.Unmount(old.Instance);
+            views.Unmount(old.Instance,sourceLost);
         }
         private void Result(Result<Unit> outcome)
         {

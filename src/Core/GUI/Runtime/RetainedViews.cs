@@ -85,6 +85,15 @@ internal sealed partial class UnityViewHost
 
     private bool TryPatch(Mounted tree,ViewHost.Instance next)
     {
+        if(tree.Instance.Root.Panel!=null||next.Root.Panel!=null)
+        {
+            if(tree.Panel==null||next.Root.Panel==null||tree.Instance.Owner!=next.Owner||
+                tree.Definition!=next.View.Definition||!tree.Panel.Matches(next.Root.Panel))return false;
+            tree.Instance=next;
+            tree.Panel.Bind();
+            navigationRoot=null;
+            return true;
+        }
         if(tree.Scene!=null&&next.Root.Scene is {} sheet&&tree.Instance.Owner==next.Owner&&tree.Definition==next.View.Definition)
         {
             tree.Instance=next;

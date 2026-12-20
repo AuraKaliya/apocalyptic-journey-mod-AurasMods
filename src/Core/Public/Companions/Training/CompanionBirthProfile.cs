@@ -57,5 +57,4 @@ public interface ICompanionTrainingApi
     Result<CompanionTrainingView> GetTraining(string collection,string individual);
     Result<CompanionDevelopmentReceipt> EquipIntent(string collection,string individual,Revision expected,int slot,string ability,string intent);
     Result<CompanionDevelopmentReceipt> EquipPassive(string collection,string individual,Revision expected,string ability,string intent);
-    Result<CompanionDevelopmentReceipt> SetElement(string collection,string individual,Revision expected,string element,string intent);
 }

@@ -17,21 +17,18 @@ public sealed class CompanionTrainingView
     public int Speed {get;}
     public int Level {get;}
     public string DisplayName {get;}
-    public string ElementAssignment {get;}
     public IReadOnlyList<CompanionAbilityDescription> Abilities {get;}
-    public IReadOnlyList<string> AvailableElements {get;}
     public IReadOnlyList<string> EquippedIntents {get;}
     public IReadOnlyList<string> LearnedIntents {get;}
     public IReadOnlyList<string> LearnedPassives {get;}
     public IReadOnlyList<CompanionAbilityNode> UnlockPlan {get;}
     public IReadOnlyList<string> NewAbilities {get;}
-    internal CompanionTrainingView(string individual,long revision,string species,string profile,string displayName,int level,string element,string assignment,string passive,int speed,
-        IEnumerable<CompanionAbilityDescription> abilities,IEnumerable<string> elements,
+    internal CompanionTrainingView(string individual,long revision,string species,string profile,string displayName,int level,string element,string passive,int speed,
+        IEnumerable<CompanionAbilityDescription> abilities,
         IEnumerable<string> equipped,IEnumerable<string> actions,IEnumerable<string> passives,IEnumerable<CompanionAbilityNode> plan,IEnumerable<string> unseen)
     {
         Individual=individual;Revision=new Revision(revision);Species=species;Profile=profile;DisplayName=displayName;Level=level;
-        Element=element;ElementAssignment=assignment;Passive=passive;Speed=speed;Abilities=Array.AsReadOnly(abilities.ToArray());
-        AvailableElements=Array.AsReadOnly(elements.OrderBy(i=>i,StringComparer.Ordinal).ToArray());
+        Element=element;Passive=passive;Speed=speed;Abilities=Array.AsReadOnly(abilities.ToArray());
         EquippedIntents=Array.AsReadOnly(equipped.ToArray());LearnedIntents=Array.AsReadOnly(actions.ToArray());LearnedPassives=Array.AsReadOnly(passives.ToArray());
         UnlockPlan=Array.AsReadOnly(plan.ToArray());NewAbilities=Array.AsReadOnly(unseen.ToArray());
     }
@@ -44,8 +41,9 @@ public sealed class CompanionAbilityDescription
     public int Cost {get;}
     public int Cooldown {get;}
     public bool Available {get;}
-    internal CompanionAbilityDescription(string id,string name,string description,int cost,int cooldown,bool available)
-    {Id=id;Name=name;Description=description;Cost=cost;Cooldown=cooldown;Available=available;}
+    public string IntentType {get;}
+    internal CompanionAbilityDescription(string id,string name,string description,int cost,int cooldown,bool available,string intentType="")
+    {Id=id;Name=name;Description=description;Cost=cost;Cooldown=cooldown;Available=available;IntentType=intentType;}
 }
 public sealed class CompanionAbilityNode
 {

@@ -3,6 +3,8 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/Market*.cs" Link="GUI/Rendering/%(Filename)%(Extension)" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneFrame.cs" Link="GUI/Rendering/SceneFrame.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneSurface.cs" Link="GUI/Rendering/SceneSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelSurface.cs" Link="GUI/Rendering/PanelSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelRadar.cs" Link="GUI/Rendering/PanelRadar.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneGlyphs.cs" Link="GUI/Rendering/SceneGlyphs.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/FrameStrip.cs" Link="GUI/Rendering/FrameStrip.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/InventoryLayout.cs" Link="GUI/Rendering/InventoryLayout.cs" />
@@ -39,6 +41,7 @@
     <Reference Include="Loxodon.Framework.Obfuscation" HintPath="$(GameManagedDir)/Loxodon.Framework.Obfuscation.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(GameManagedDir)/UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="UnityEngine.JSONSerializeModule" HintPath="$(GameManagedDir)/UnityEngine.JSONSerializeModule.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Core.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Universal.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Universal.2D.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.2D.Runtime.dll" Private="false" />

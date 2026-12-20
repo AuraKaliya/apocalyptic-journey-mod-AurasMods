@@ -144,7 +144,8 @@ namespace Aura.Core.Presentation
         internal bool Uses(ViewSurface surface)
         {
             foreach(var view in catalog.Values)
-                if(view.Definition.Mount.Surface==surface&&scopes.HasKind(view.Definition.Lifetime))return true;
+                if((view.Definition.Mount.Surface==surface||surface==ViewSurface.Map&&view.Definition.WindowKind==GuiWindowKind.MapWindow)
+                    &&scopes.HasKind(view.Definition.Lifetime))return true;
             return false;
         }
         internal IReadOnlyList<View> Visible(ViewSurface surface,Func<View,bool>? canMount=null)
@@ -209,6 +210,9 @@ namespace Aura.Core.Presentation
                 while(pending.Count>0)
                 {
                     var node=pending.Pop();
+                    if(node?.Panel!=null&&(node!=model||view.Definition.WindowKind!=Api.GUI.GuiWindowKind.MapWindow||
+                        node.Key!="PanelWindow"||selected.Value.Activate==null))
+                        return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Interactive prefab requires a map window.");
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.SplitColumns&&node.Children.Count!=2||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
                         node.Kind==ComponentKind.Prefab && (node.Template==null||!Gui.Valid(selected.Key,node.Template)||node.Values.Count!=node.Template.Spec.Slots.Count) ||
@@ -218,6 +222,8 @@ namespace Aura.Core.Presentation
                     if(node.Template is {} template)(templates??=new()).Add((template.Registration.Provider,template.Registration.Id));
                     foreach(var child in node.Children)pending.Push(child);
                 }
+                if(model.Panel!=null&&(!components.TryGetValue("Close",out var close)||close.Kind!=ComponentKind.Button||!close.Enabled))
+                    return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Panel requires a close action.");
                 // A provider may supply just a read-only panel. Once its owner's rail is hidden
                 // the host must provide the missing return path for both pointer and keyboard.
                 ViewComponent? exit=null;
@@ -257,7 +263,7 @@ namespace Aura.Core.Presentation
             catch(Exception ex){Diag.For(log, "view.render-failed")?.Write(("provider", view.Id.Provider), ("view", view.Id.LocalId), ("reason", ex.GetBaseException()));
                 return Result<Instance>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
         }
-        internal void Unmount(Instance instance)
+        internal void Unmount(Instance instance,bool sourceLost=false)
         {
             var key=(instance.View.Id,instance.Context.Scope);
             if(mounted.TryGetValue(key,out var actual))
@@ -266,6 +272,11 @@ namespace Aura.Core.Presentation
                 mounted.Remove(key);
             }
             if(visibleBindings.TryGetValue(key,out long generation)&&generation==instance.Context.Generation)Closed(key);
+            if(sourceLost&&instance.Root.PanelDismissed is {} dismiss)
+            {
+                try{using(ExecutionGuard.Restrict(instance.Owner))dismiss();}
+                catch(Exception ex){instance.Owner.ReportCallback("gui.panel.dismiss",ex);}
+            }
         }
         private void Closed((ViewId Id,ScopeRef Scope) key)
         {

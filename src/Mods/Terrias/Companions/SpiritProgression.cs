@@ -44,7 +44,6 @@ internal static partial class SpiritProgression
         }
         var wishes=SpiritArtifactWishes.Register(session,dev.Value,gear.Value);if(!wishes.IsSuccess)return Result<Unit>.Failure(wishes.Error);
         var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
-        var growth=session.GetService<ICompanionGrowthApi>();if(!growth.IsSuccess)return Result<Unit>.Failure(growth.Error);
         var startup=session.GetService<ICompanionRosterBootstrapApi>();if(!startup.IsSuccess)return Result<Unit>.Failure(startup.Error);
         var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
         var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad",
@@ -52,41 +51,7 @@ internal static partial class SpiritProgression
         if(!list.IsSuccess)return list;
         var archive=SpiritArchive.Register(session,dev.Value,gear.Value,wishes.Value);
         if(!archive.IsSuccess)return archive;
-        var school=new SpiritSchool(dev.Value,owners.Value,scope.Value,choices.Value,views.Value,runtime.Value,gear.Value,carry.Value,growth.Value,wishes.Value,startup.Value,training.Value);
+        var school=new SpiritSchool(dev.Value,owners.Value,scope.Value,choices.Value,views.Value,gear.Value,carry.Value,wishes.Value,training.Value);
         return school.Register();
-    }
-
-    private sealed partial class SpiritSchool
-    {
-        private readonly ICompanionDevelopmentApi dev;private readonly ICompanionCollectionApi collections;
-        private readonly IScopeLifecycle scopes;
-        private readonly IChoiceApi choices;private readonly IViewApi views;private readonly ScopeRef runtime;
-        private readonly Dictionary<string,Func<Result<Unit>>> buttons=new Dictionary<string,Func<Result<Unit>>>();
-        private string? selected;private ScopeRef? visible;private string message="";
-        private ViewRegistration? window;
-        private readonly ArtifactInventoryPanel artifacts;
-        private readonly ICompanionCarryApi carry;
-        private readonly ICompanionGrowthApi growth;
-        private readonly ICompanionRosterBootstrapApi startup;
-        private readonly ICompanionTrainingApi training;
-        internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi collections,
-            IScopeLifecycle scopes,IChoiceApi choices,IViewApi views,ScopeRef runtime,ICompanionEquipmentApi gear,ICompanionCarryApi carry,ICompanionGrowthApi growth,SpiritArtifactWishes wishes,ICompanionRosterBootstrapApi startup,ICompanionTrainingApi training)
-        {this.dev=dev;this.collections=collections;this.scopes=scopes;this.choices=choices;this.views=views;this.runtime=runtime;
-         this.carry=carry;this.growth=growth;this.startup=startup;this.training=training;artifacts=new ArtifactInventoryPanel(gear,dev,collections,wishes,text=>message=text);}
-        internal Result<Unit> Register()
-        {
-            var panel=views.RegisterView(new ViewDefinition("SpiritSchool","1",ScopeKind.Adventure,new MountSpec(ViewSurface.Overlay,new ViewRect(.12f,.09f,.88f,.91f)),GuiControls.MapTheme,GuiWindowKind.MapWindow),Render,Click);
-            if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);window=panel.Value;
-            var open=((IGuiSource)views).Gui.Register(new GuiMapEntry("OpenSpiritSchool","精灵","Terrias/Map.spirit",10,
-                _=>new GuiEntryState("精灵 · 本局携带与出战")),ctx=>OpenSchool(ctx.Scope),_=>scopes.HasLocalPlayer);
-            if(!open.IsSuccess)return Result<Unit>.Failure(open.Error);
-            return Result<Unit>.Success(Unit.Value);
-        }
-        private Result<Unit> OpenSchool(ScopeRef adventure)
-        {
-            if(choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
-            BeginSchool(adventure);visible=adventure;return views.Refresh(window!);
-        }
-        private static Result<Unit> AsUnit<T>(Result<T> source)=>source.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(source.Error);
     }
 }

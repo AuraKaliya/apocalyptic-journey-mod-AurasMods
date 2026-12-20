@@ -29,7 +29,6 @@ internal sealed partial class CompanionProjectionService
         internal CompanionTrainingRegistration Original=null!;
         internal ElementRules? Reactions;
         internal readonly HashSet<SessionAccess> Holders=new();
-        internal readonly HashSet<string> Elements=new(StringComparer.Ordinal);
         internal readonly Dictionary<string,PassiveRule> Passives=new(StringComparer.Ordinal);
         internal readonly Dictionary<(string Enemy,string Variant),TrainingRow> Rows=new();
     }
@@ -113,7 +112,6 @@ internal sealed partial class CompanionProjectionService
         }
         var validElements=new HashSet<string>(IntentIds(elements,"elements"),StringComparer.Ordinal);
         if(validElements.Count==0||validElements.Any(v=>!ElementPrograms.Contains(v)))throw new InvalidDataException("培养的元素处理来源欠缺。");
-        table.Elements.UnionWith(validElements);
         var assignments=new Dictionary<(string Kind,string Variant),(string Species,string Element)>();
         foreach(var node in IntentArray(elements,"profiles",4096))
         {

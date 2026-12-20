@@ -1045,12 +1045,12 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 0.1.146 在已有服务对象上增加以下可选契约。调用方应先判断接口是否可用，缺失时停用对应动作。个人资产由本人维护，联机战斗继续按主机接纳的出战资料执行。
 
 - 收藏索引可转为 `ICompanionProfileIndexApi`，一次读取个体、培养与默认携带位，缺少成长时保留空值。
-- 出战培养服务可转为 [IEquipmentChangeApi](../../src/Core/Public/Companions/Projection/EquipmentChanges.cs)。无装备预览及换装预览只改读取副本。交换要求两人同部位都有装备。受理时同号同输入返回原回执，过期预览须重新比较。祈愿状态的 `LastCompleted` 是最近完成的原单号，缺省为空。
+- 出战培养服务可转为 [IEquipmentChangeApi](../../src/Core/Public/Companions/Projection/EquipmentChanges.cs)。`PreviewUnequipped` 计算全身无装备基准，`PreviewRemoval` 只预览指定部位的卸下效果，`PreviewEquipment` 预览穿戴或交换。三者只改读取副本。单件卸下与换装共用 `AcceptEquipment`，按原个体、装备和修订复核。交换要求两人同部位都有装备。受理时同号同输入返回原回执，过期预览须重新比较。祈愿状态的 `LastCompleted` 是最近完成的原单号，缺省为空。
 - 使魔培养服务可转为 [IFamiliarHistoryApi](../../src/Core/Public/Companions/Familiars/FamiliarHistory.cs)。按本人、计划与伙伴查询图鉴及往轮。缺少历程时返回空集合。候选来源缺失时 `PendingUnavailable` 给出原因并禁止该项选择。`FamiliarSpecies.WithArchive` 可补充本提供者计划的名录及缺省名，两项均参与登记等价判断。省略时沿用培养表与已有本体。
 
 精灵个人资源另有 `Companions.Ascension`。出战成长声明用 `WithAscension` 提供星级和分配规则，`ICompanionAscensionApi` 提供本人材料预览、逐单确认与复核、锁定和本源分配。消费、归还装备和材料的原捕获终态同存；原已受理出战沿用自己的完整配置。[归元契约](../../src/Core/Public/Companions/Training/CompanionAscension.cs) · [规则与算例](../Terrias内容/精灵归元与本源分配.md)
 
-同属个人收藏的培养能力 `Companions.Training` 提供 `ICompanionTrainingApi`。提供者用 `CompanionTrainingCatalog` 登记两份按版本与摘要核实的种族培养、元素原表。前端用 `ListCollections`、`GetTraining` 读取本人的个体和可用配置，`EquipIntent`、`EquipPassive`、`SetElement` 需要个体修订及意图号。各次出战的真实身体、已学习来源、原行动和受益人另有房主核对。批量首发使用 `GetBirthProfile` 核对原种族、原初始技能、被动和实战元素处理器是否齐备，缺项返回具体原因。[精灵个人培养与实战被动](../Terrias内容/精灵个人培养与实战被动.md)
+同属个人收藏的培养能力 `Companions.Training` 提供 `ICompanionTrainingApi`。提供者用 `CompanionTrainingCatalog` 登记两份按版本与摘要核实的种族培养、元素原表。前端用 `ListCollections`、`GetTraining` 读取本人的个体和可用配置，`EquipIntent`、`EquipPassive` 需要个体修订及意图号。`Element` 是原种族、变体和原表版本确定的只读值。房主拒绝与原表不符的出战元素。各次出战的真实身体、已学习来源、原行动和受益人另有房主核对。批量首发使用 `GetBirthProfile` 核对原种族、原初始技能、被动和实战元素处理器是否齐备，缺项返回具体原因。[精灵个人培养与实战被动](../Terrias内容/精灵个人培养与实战被动.md)
 
 `IBoundedShieldClaimTurn` 可从实际受理的 `ICareerAuthorityTurn` 获取。提供者以具名渠道、作用域和上限登记领取项。超过上限时，最早的候选进入 `ShieldClaimStatus.Settling`，其原超时受益人回读实值后封单。未设上限的原调用沿用既有行为。
 
@@ -1313,6 +1313,10 @@ Core 负责裁切、绘制、命中、拖动预览、键盘焦点与菜单。节
 `NotationLayout` 与 `HoverTable` 由提供者声明，未提供新布局的调用与历史记录沿用原布局和签名。普通文字、图片或按钮可调用 `ViewComponent.WithHoverTable(table)` 获得带只读提示的新声明。沿用原控件键刷新即可替换悬停中的表格。技能附加说明随字段变化更新。限时图标用 `ViewComponent.TimedPickup`，本机倒计时只负责显示。详见[组件库](../GUI/业务/组件库.md#战斗组件)。
 
 ## GUI 组件与入口
+
+[ViewComponent.PanelWindow](../../src/Core/Public/Presentation/ViewContracts.cs) 用作冒险地图覆盖窗的根节点。提供者用 [PanelSheet](../../src/resource/UnityProject/Assets/Core/GUI/PanelSheet.cs) 声明自己 GUI 包中的非激活预制体、图标集、控件路径和命令，再按键提供原生精灵形象请求。发布后绑定只读。按钮和快捷键共用窗口的输入检查，装饰图、雷达和只读信息不取得焦点。
+
+Core 校验预制体和控件，解析字体、图片及待机帧。同一窗口复用可见槽位，换绑后旧按压失效。正文按页面身份保留滚动位置，退出比较可返回原控件。地图来源消失时由 `dismissed` 释放该窗口的临时选择，资源重绑不丢弃选择。
 
 [开局候选](../../src/Core/Public/Adventure/Modes/OpeningPreparation.cs)提供当前语言的 `Description` 全文、可选的 `Summary` 简述、`Explanation` 词条解释、`Emphasis` 强调词、`OtherFace` 另一面和 `Curse` 框体标记。简体中文简述取 `Summary`，其他语言取 `Summary_<语言>`。未提供时展示当前语言的原文，保留完整阅读入口。数值取原生缓存及同一初始化脚本对应的原生预览快照。打开列表和读牌均不执行卡牌脚本。
 

@@ -29,264 +29,177 @@ internal static partial class SpiritProgression
 {
     private sealed partial class SpiritSchool
     {
-        private ScopeRef? schoolScope;
-        private OwnerRef? schoolPlayer;
-        private string query="";
-        private bool warehouseOnly,placing,showGear,browsing;
-        private int destination=-1;
-        private string? returnMember;
-        private void LeaveStorage(bool restore)
-        {
-            if(restore&&browsing)selected=returnMember;
-            destination=-1;returnMember=null;browsing=placing=showGear=false;
-        }
-        private int page;
-        private const int PageSize=10;
-        private static Result<Unit> Done()=>Result<Unit>.Success(Unit.Value);
+        private readonly ICompanionDevelopmentApi dev;
+        private readonly ICompanionCollectionApi owners;
+        private readonly IScopeLifecycle scopes;
+        private readonly IChoiceApi choices;
+        private readonly IViewApi views;
+        private readonly ICompanionEquipmentApi gear;
+        private readonly ICompanionCarryApi carry;
+        private readonly SpiritArtifactWishes wishes;
+        private readonly ICompanionTrainingApi training;
+        private readonly Dictionary<string,Action> commands=new(StringComparer.Ordinal);
+        private ViewRegistration window=null!;
+        private ScopeRef? visible;
+        private OwnerRef player;
+        private string? selected,scheduled;
+        private bool lostSelection;
+        private string message="",returnPath="",expanded="";
+        private int tab,stat=-1,slot,page;
+        private int? edit;
+        private string? candidate;
+        private EquipmentChange? quote;
+        private CompanionCarryRoster? roster;
+        private readonly Dictionary<string,CapturedIndividual> people=new(StringComparer.Ordinal);
+        private readonly Dictionary<string,CompanionLoadout> profiles=new(StringComparer.Ordinal);
+        private readonly Dictionary<string,string> names=new(StringComparer.Ordinal);
+        private readonly Dictionary<string,CompanionLoadout> bases=new(StringComparer.Ordinal);
+        private EquipmentInventory? inventory;
+        private Dictionary<string,CompanionRule>? rules;
+        private bool Comparing=>edit.HasValue||quote!=null;
+        private bool Details=>Comparing||stat>=0||expanded.Length!=0;
+        private IEquipmentChangeApi Changes=>dev as IEquipmentChangeApi??throw new InvalidOperationException("当前版本不支持换装预览。");
         private static string Intent()=>Guid.NewGuid().ToString("N");
-        private static string Name(CapturedIndividual c)=>c.OriginalForm is {} form&&!string.IsNullOrWhiteSpace(form.Name)&&form.Name!=c.Definition?form.Name:"未命名精灵";
-        private void BeginSchool(ScopeRef scope)
+        private static T Read<T>(Result<T> value)=>value.IsSuccess?value.Value:throw new InvalidOperationException(value.Error.Message);
+
+        internal SpiritSchool(ICompanionDevelopmentApi dev,ICompanionCollectionApi owners,IScopeLifecycle scopes,
+            IChoiceApi choices,IViewApi views,ICompanionEquipmentApi gear,ICompanionCarryApi carry,
+            SpiritArtifactWishes wishes,ICompanionTrainingApi training)
         {
-            if(!schoolScope.Equals(scope)||!schoolPlayer.Equals(scopes.LocalPlayer))
-            {selected=null;query="";page=0;warehouseOnly=false;}
-            schoolScope=scope;schoolPlayer=scopes.LocalPlayer;
-            message="";artifacts.Close();buttons.Clear();LeaveStorage(false);
+            this.dev=dev;this.owners=owners;this.scopes=scopes;this.choices=choices;this.views=views;
+            this.gear=gear;this.carry=carry;this.wishes=wishes;this.training=training;
         }
-        private bool Owns(ScopeRef scope)=>schoolScope.Equals(scope)&&scopes.HasLocalPlayer&&schoolPlayer.Equals(scopes.LocalPlayer);
-        private ViewComponent Render(ViewContext ctx)=>visible.Equals(ctx.Scope)&&Owns(ctx.Scope)?
-            RenderSchool(ctx.Scope):new ViewComponent("Hidden",ComponentKind.Hidden);
-        private Result<Unit> Click(ViewContext ctx,ViewAction action)=>SchoolClick(ctx.Scope,action);
-        private Result<Unit> SchoolClick(ScopeRef scope,ViewAction action)
+
+        internal Result<Unit> Register()
         {
-            if(!Owns(scope)||!visible.Equals(scope)||choices.HasPendingInput)
-                return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"当前精灵窗口或选择已经改变。");
-            message="";
+            var panel=views.RegisterView(new ViewDefinition("SpiritSchool","2",ScopeKind.Adventure,
+                new MountSpec(ViewSurface.Overlay,ViewRect.Fill),GuiControls.MapTheme,GuiWindowKind.MapWindow,"Back"),Render,Click);
+            if(!panel.IsSuccess)return Result<Unit>.Failure(panel.Error);
+            window=panel.Value;
+            var entry=((IGuiSource)views).Gui.Register(new GuiMapEntry("OpenSpiritSchool","精灵背包","Terrias/Map.spirit",10,
+                _=>new GuiEntryState("精灵背包 · 本局携带与出战")),ctx=>Open(ctx.Scope),_=>scopes.HasLocalPlayer);
+            if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
+            var observed=scopes.Observe(change=>{
+                if(change.Kind==ScopeChangeKind.Closed&&visible.Equals(change.Scope))Close();
+                if(change.Kind==ScopeChangeKind.Opened&&change.Scope.Kind==ScopeKind.Battle&&visible.HasValue)
+                {Close();views.Refresh(window);}
+            });
+            return observed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(observed.Error);
+        }
+        private Result<Unit> Open(ScopeRef scope)
+        {
+            if(!scopes.HasLocalPlayer||choices.HasPendingInput)return Result<Unit>.Failure(CoreErrorCode.Conflict,"请先完成当前选择。");
+            Close();
+            visible=scope;player=scopes.LocalPlayer;
+            return views.Refresh(window);
+        }
+        private bool Owns(ScopeRef scope)=>visible.Equals(scope)&&scopes.HasLocalPlayer&&player.Equals(scopes.LocalPlayer);
+        private void Cancel()
+        {
+            candidate=null;quote=null;edit=null;stat=-1;expanded="";
+        }
+        private void ClearData()
+        {
+            roster=null;people.Clear();profiles.Clear();bases.Clear();names.Clear();inventory=null;rules=null;
+            scheduled=null;lostSelection=false;jumpToSection=false;Cancel();
+        }
+        private void Close()
+        {
+            ClearData();visible=null;selected=null;commands.Clear();tab=slot=page=0;message=returnPath="";
+        }
+        private void Back()
+        {
+            if(!Details){Close();return;}
+            Cancel();
+        }
+        private void Switch(string id,int target)
+        {
+            Cancel();selected=id;tab=target;page=0;returnPath="";
+        }
+        private void Commit(Func<Result<CompanionDevelopmentReceipt>> change,string success)
+        {
+            // An item can leave this adventure while the personal collection still owns it.
+            var current=Read(carry.GetRoster(Collection,visible));
+            if(roster==null||!current.Revision.Equals(roster.Revision)||selected==null||
+                !current.Slots.SequenceEqual(roster.Slots)||!current.Slots.Contains(selected))
+                throw new InvalidOperationException("本局携带或收藏已变化，请重新查看。");
+            var live=Read(dev.PreviewLoadout(Collection,selected,Deployment));
+            if(!profiles.TryGetValue(selected,out var original)||live.Fingerprint!=original.Fingerprint)
+                throw new InvalidOperationException("出战资料已变化，请重新比较。");
+            Read(change());
+            ClearData();message=success;
+        }
+        private void Deselect(ScopeRef scope,string intent)
+        {
+            var current=Read(carry.GetRoster(Collection,scope));
+            var actual=dev.GetSelected(scope,Collection);
+            if(roster==null||!current.Revision.Equals(roster.Revision)||
+                (lostSelection?actual.IsSuccess||actual.Error.Code!=CoreErrorCode.NeedsReconciliation:
+                    !actual.IsSuccess||scheduled==null||actual.Value!=scheduled))
+                throw new InvalidOperationException("原出战选择已变化，请刷新。");
+            Read(dev.SelectDeployment(scope,Collection,null,intent));
+            ClearData();message="已取消下次出战";
+        }
+        private Result<Unit> Click(ViewContext context,ViewAction action)
+        {
+            if(!Owns(context.Scope)||choices.HasPendingInput||!commands.TryGetValue(action.Key,out var run))
+                return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"精灵背包已变化，请重新选择。");
+            commands.Clear();message="";
+            try{run();}
+            catch(InvalidOperationException e){message=e.Message;ClearData();}
+            return views.Refresh(window);
+        }
+
+        // Keep only this adventure's settled members. A roster revision covers equipment, training and deployment too.
+        private void Load(ScopeRef scope)
+        {
+            var current=Read(carry.GetRoster(Collection,scope));
+            if(roster!=null&&roster.Revision.Equals(current.Revision)&&current.Slots.SequenceEqual(roster.Slots))return;
+            if(Details)message="收藏已更新，请重新查看。";
+            ClearData();
+            var chosen=dev.GetSelected(scope,Collection);
+            if(chosen.IsSuccess)scheduled=chosen.Value;
+            else{lostSelection=chosen.Error.Code==CoreErrorCode.NeedsReconciliation;message=chosen.Error.Message;}
+            if(current.Slots.Any(id=>id!=null))
+            {
+                var personal=Read(owners.GetCollection(Collection));
+                if(!personal.Owner.Equals(player)||!personal.Revision.Equals(current.Revision))
+                    throw new InvalidOperationException("个人收藏已变化，请刷新。");
+                foreach(var c in personal.Individuals.Where(c=>c.IsSettled&&current.Slots.Contains(c.Id)))
+                {
+                    people.Add(c.Id,c);
+                    var view=dev.PreviewLoadout(Collection,c.Id,Deployment);
+                    if(view.IsSuccess&&view.Value.Abilities!=null&&view.Value.Growth!=null&&view.Value.IndividualRevision.Equals(c.Revision))
+                        profiles.Add(c.Id,view.Value);
+                    else message=view.IsSuccess?"部分精灵的成长资料暂不可用。":view.Error.Message;
+                    var name=c.OriginalForm?.Name;
+                    if(string.IsNullOrWhiteSpace(name)||name==c.Definition)name=view.IsSuccess?view.Value.Abilities?.DisplayName:null;
+                    names[c.Id]=string.IsNullOrWhiteSpace(name)||name==c.Definition||view.IsSuccess&&name==view.Value.Abilities?.Species?"未命名精灵":name!;
+                }
+                foreach(var group in names.GroupBy(p=>p.Value).Where(g=>g.Count()>1).ToArray())
+                {
+                    int ordinal=0;
+                    foreach(var item in group.OrderBy(p=>p.Key,StringComparer.Ordinal))names[item.Key]=group.Key+"（"+(++ordinal)+"）";
+                }
+            }
+            if(selected==null||!profiles.ContainsKey(selected))
+                selected=scheduled!=null&&profiles.ContainsKey(scheduled)?scheduled:current.Slots.FirstOrDefault(id=>id!=null&&profiles.ContainsKey(id));
+            roster=current;
+        }
+        private ViewComponent Render(ViewContext ctx)
+        {
+            commands.Clear();
+            if(!Owns(ctx.Scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
             try
             {
-            if(artifacts.Visible){if(!artifacts.Activate(action))return Result<Unit>.Success(Unit.Value);}
-            else if(action.Key=="Close")
+                Load(ctx.Scope);
+                return Draw(ctx.Scope,selected==null?null:profiles[selected]);
+            }
+            catch(InvalidOperationException e)
             {
-                if(placing)placing=false;
-                else if(browsing)LeaveStorage(true);
-                else{visible=null;artifacts.Close();buttons.Clear();}
+                commands.Clear();ClearData();message=e.Message;
+                return Draw(ctx.Scope,null);
             }
-            else if(action.Key=="Search"){query=(action.Value??"").Trim();page=0;}
-            else if(buttons.TryGetValue(action.Key,out var run))
-            {
-                var result=run();if(!result.IsSuccess)message=result.Error.Message;
-            }
-            else return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"请重新选择精灵。");
-            }
-            catch(Exception error){message=error.GetBaseException().Message;artifacts.Close();}
-            return views.Refresh(window!);
-        }
-
-        private ViewComponent RenderSchool(ScopeRef scope)
-        {
-            if(!Owns(scope))return new ViewComponent("Hidden",ComponentKind.Hidden);
-            buttons.Clear();
-            if(artifacts.Visible)return artifacts.Render();
-            var left=new List<ViewComponent>();var entries=new List<ViewComponent>();
-            var commands=new List<ViewComponent>();var right=new List<ViewComponent>();int labels=0;
-            ViewComponent Label(string value)=>new("Text"+labels++,ComponentKind.Text,value);
-            ViewComponent Button(string key,string title,Func<Result<Unit>> run,bool allowed=true)
-            {
-                buttons.Add(key,run);
-                return GuiControls.Action(key,title,allowed).WithAction(GuiActionRole.Standard,size:GuiControlSize.Compact);
-            }
-            ViewComponent Row(string key,IEnumerable<ViewComponent> children)=>new(key,ComponentKind.Row,children:children);
-            Result<Unit> Pick(string id){selected=id;placing=false;showGear=false;return Done();}
-            ScopeRef? rosterScope=scope;
-            var roster=carry.GetRoster(Collection,rosterScope);
-            var owned=collections.GetCollection(Collection);
-            var deployment=dev.GetSelected(scope,Collection);
-            var index=owned.IsSuccess?owned.Value.Individuals.Where(i=>i.IsSettled).ToDictionary(i=>i.Id,StringComparer.Ordinal):
-                new Dictionary<string,CapturedIndividual>(StringComparer.Ordinal);
-            var slots=roster.IsSuccess?roster.Value.Slots.ToArray():Array.Empty<string?>();
-            string? next=deployment.IsSuccess?deployment.Value:null;
-            if(selected==null||!index.ContainsKey(selected))
-                selected=next!=null&&index.ContainsKey(next)?next:slots.FirstOrDefault(id=>id!=null&&index.ContainsKey(id))??(browsing?index.Keys.FirstOrDefault():null);
-            var names=new Dictionary<string,string>(StringComparer.Ordinal);
-            foreach(var group in index.Values.GroupBy(Name,StringComparer.CurrentCulture))
-            {
-                int ordinal=0;bool duplicate=group.Skip(1).Any();
-                foreach(var member in group.OrderBy(c=>c.Id,StringComparer.Ordinal))
-                    names[member.Id]=duplicate?group.Key+"（"+(++ordinal)+"）":group.Key;
-            }
-            Result<Unit> Browse(int position)
-            {
-                if(!browsing)returnMember=selected;
-                destination=position;browsing=true;placing=showGear=false;
-                return Done();
-            }
-            Result<Unit> Place(string source,int position)
-            {
-                // A selection never writes the roster. Only commit the exact revision offered on screen.
-                if(!roster.IsSuccess||!index.ContainsKey(source)||(uint)position>=(uint)slots.Length)
-                    return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"携带队伍已变化。");
-                var change=slots.ToArray();
-                int from=Array.IndexOf(change,source);
-                if(from>=0)change[from]=change[position];
-                change[position]=source;
-                var saved=AsUnit(carry.SetRoster(Collection,rosterScope,roster.Value.Revision,change,Intent()));
-                if(saved.IsSuccess){LeaveStorage(false);selected=source;}
-                return saved;
-            }
-
-            var carriedIds=slots.OfType<string>().Where(index.ContainsKey).ToArray();
-            if(!roster.IsSuccess){right.Add(Label(roster.Error.Message));right.Add(Button("RetryRoster","重新读取本局携带队",Done));}
-            if(!owned.IsSuccess)right.Add(Label(owned.Error.Message));
-            var first=startup.GetStatus(Collection);if(!first.IsSuccess)right.Add(Label(first.Error.Message));
-            if(!browsing&&selected!=null&&!carriedIds.Contains(selected))selected=carriedIds.FirstOrDefault();
-            if(selected==null)placing=false;
-            if(destination>=slots.Length||destination>=0&&slots[destination]!=null)destination=-1;
-            var cells=new List<ViewComponent>();
-            for(int i=0;i<slots.Length;i++)
-            {
-                int position=i;var id=slots[i];var source=selected;
-                string name=id==null?"空位":names.TryGetValue(id,out var display)?display:"资料不可用";
-                string marker=id!=null&&id==next?"出战":(i+1).ToString();
-                cells.Add(Button("Slot"+i,marker+"\n"+name,()=>{
-                    if(placing&&source!=null)return Place(source,position);
-                    if(id==null)return Browse(position);
-                    LeaveStorage(false);return Pick(id);
-                },placing?source!=null&&source!=id:id==null||index.ContainsKey(id))
-                    .WithAction(GuiActionRole.Choice,id==null?position==destination:id==selected));
-            }
-            if(browsing)
-            {
-                ViewComponent Filter(string key,string title,bool onlyWarehouse)=>
-                    Button(key,title,()=>{warehouseOnly=onlyWarehouse;page=0;return Done();})
-                        .WithAction(GuiActionRole.Choice,warehouseOnly==onlyWarehouse);
-                left.Add(GuiControls.Search("Search",query,"搜索精灵名称"));
-                left.Add(GuiControls.Segments("Filter",Filter("AllSpirits","全部",false),Filter("Warehouse","仅仓库",true)));
-                var matches=index.Values.Where(c=>(!warehouseOnly||!slots.Contains(c.Id))&&SpiritArchive.Match(names[c.Id],query))
-                    .OrderByDescending(c=>c.Id==next).ThenBy(c=>Name(c),StringComparer.CurrentCulture).ThenBy(c=>c.Id,StringComparer.Ordinal).ToArray();
-                int last=Math.Max(0,(matches.Length-1)/PageSize);page=Math.Clamp(page,0,last);
-                foreach(var c in matches.Skip(page*PageSize).Take(PageSize))
-                    entries.Add(Button("Pick"+c.Id,(c.Id==next?"出战　":slots.Contains(c.Id)?"携带　":"仓库　")+names[c.Id],()=>Pick(c.Id))
-                        .WithAction(GuiActionRole.Choice,selected==c.Id,size:GuiControlSize.Compact));
-                if(matches.Length==0)entries.Add(Label("没有符合条件的精灵。"));
-                if(owned.IsSuccess&&owned.Value.Individuals.Any(c=>!c.IsSettled))entries.Add(Label("正在结算的精灵将在结算后开放操作。"));
-                left.Add(GuiControls.List("List",entries));
-                if(last>0)left.Add(Row("Pages",new[]{Button("Previous","上一页",()=>{page--;return Done();},page>0),
-                    Label((page+1)+" / "+(last+1)),Button("Next","下一页",()=>{page++;return Done();},page<last)}));
-            }
-            else
-            {
-                int at=Array.IndexOf(carriedIds,selected);
-                Result<Unit> Step(int delta)=>Pick(carriedIds[(at+delta+carriedIds.Length)%carriedIds.Length]);
-                left.Add(GuiControls.Section("CarriedCount","本局携带　"+carriedIds.Length+" / "+slots.Length));
-                if(selected!=null&&index[selected].OriginalForm is {} hero)
-                    left.Add(ViewComponent.NativePortrait("Portrait",new CharacterAppearance(index[selected].Definition,
-                        ResourceUse.SpiritPortrait,form:hero.Variant,animation:hero.Animation),"暂无立绘",names[selected]));
-                else left.Add(Label(carriedIds.Length==0?"从精灵仓库选择本局伙伴。":"暂无立绘"));
-                if(carriedIds.Length>1)left.Add(Row("Cycle",new[]{
-                    Button("PrevMember","上一只",()=>Step(-1)),Button("NextMember","下一只",()=>Step(1))}));
-                commands.Add(Button("Browse","精灵仓库",()=>Browse(-1)));
-            }
-            commands.Add(Button("Artifacts","圣遗物与祈愿",()=>{artifacts.Open(selected??"");return Done();}));
-            if(message.Length!=0)right.Add(Label(message));
-            if(!deployment.IsSuccess)right.Add(Label(deployment.Error.Message));
-            if(selected!=null&&index.TryGetValue(selected,out var active))
-            {
-                bool carried=slots.Contains(active.Id);
-                right.Add(GuiControls.Heading("ProfileTitle",names[active.Id]+"　·　"+(next==active.Id?"下次出战":carried?"已携带":"仓库")));
-                right.Add(Row("Tabs",new[]{
-                    Button("Summary","出战详情",()=>{showGear=false;return Done();},showGear),
-                    Button("Equipment","更换圣遗物",()=>{showGear=true;return Done();},!showGear),
-                    Button("Abilities","意图与被动",()=>{SpiritPages.Abilities(artifacts,training,active.Id);return Done();})}));
-                if(!showGear)
-                {
-                    if(browsing&&active.OriginalForm is {} form)
-                        right.Add(ViewComponent.NativePortrait("Portrait",new CharacterAppearance(active.Definition,
-                            ResourceUse.SpiritPortrait,form:form.Variant,animation:form.Animation),"暂无立绘",names[active.Id]));
-                    var preview=dev.PreviewLoadout(Collection,active.Id,Deployment);
-                    var progress=preview.IsSuccess?preview.Value.Growth:null;
-                    bool baseOnly=progress==null;
-                    if(baseOnly)
-                    {
-                        var original=growth.GetGrowth(Collection,active.Id,Deployment);
-                        if(original.IsSuccess)progress=original.Value;else right.Add(Label(original.Error.Message));
-                    }
-                    if(progress!=null)
-                    {
-                        var g=progress;var o=g.Origins;
-                        right.Add(Label("等级 "+g.Level+"　经验 "+(g.NextLevelExperience==0?"已满":g.Experience+" / "+g.NextLevelExperience)+"　资质 "+g.Aptitude));
-                        right.Add(Label((baseOnly?"基础值　":"")+"魔力 "+o.Magic+"　精神 "+o.Spirit+"　幸运 "+o.Luck+"　感知 "+o.Perception));
-                    }
-                    if(preview.IsSuccess)
-                    {
-                        var loadout=preview.Value;var effects=loadout.EquipmentStats;
-                        right.Add(GuiControls.Section("BattleStats","出战属性"));
-                        right.Add(Label("生命 "+loadout.Attributes.Health+"　攻击 "+loadout.Attributes.Attack+"　护甲 "+loadout.Attributes.Defense));
-                        right.Add(Label("意图能量 "+((loadout.Growth?.IntentEnergy??0)+(effects?.IntentEnergy??0))+"　速度 "+((loadout.Abilities?.Speed??100)+(effects?.Initiative??0))));
-                        if(loadout.Abilities is CompanionTrainingView skills)
-                        {
-                            right.Add(Label("元素　"+SpiritArchive.Element(skills.Element)));
-                            foreach(var ability in skills.Abilities.Where(a=>a.Id==skills.Passive||skills.EquippedIntents.Contains(a.Id)))
-                            {
-                                string suffix=ability.Id==skills.Passive?"被动":"能量 "+ability.Cost+(ability.Cooldown>0?"　冷却 "+ability.Cooldown+" 回合":"");
-                                right.Add(GuiControls.Section("Skill"+labels++,ability.Name+"　·　"+suffix));
-                                string description=SpiritPanelText.Description(ability.Description);
-                                if(description.Length!=0)right.Add(Label(description));
-                            }
-                        }
-                        if(effects!=null)
-                        {
-                            if(effects.OpeningStatuses.Count>0||effects.AppliedSets.Count>0)
-                                right.Add(Label("开场状态 "+effects.OpeningStatuses.Count+" 种　套装效果 "+effects.AppliedSets.Count+" 项"));
-                        }
-                    }
-                    else right.Add(Label(preview.Error.Message));
-                    string lore=SpiritPanelText.Description(active.OriginalForm?.Description);
-                    if(lore.Length!=0){right.Add(GuiControls.Section("Lore","精灵介绍"));right.Add(Label(lore));}
-                }
-                else
-                {
-                    right.Add(GuiControls.Section("GearTitle","选择部位更换圣遗物"));
-                    var gear=dev.GetEquipment(Collection);var rules=dev.GetRules(Collection);
-                    if(!gear.IsSuccess)right.Add(Label(gear.Error.Message));
-                    if(!rules.IsSuccess)right.Add(Label(rules.Error.Message));
-                    for(int i=0;i<SpiritArchive.Slots.Length;i++)
-                    {
-                        string slot=SpiritArchive.Slots[i],name="未装备";
-                        if(active.Equipment.TryGetValue(slot,out var id))
-                        {
-                            var piece=gear.IsSuccess?gear.Value.FirstOrDefault(g=>g.Id==id):null;
-                            name=piece==null?"装备资料不可用":(rules.IsSuccess?rules.Value.FirstOrDefault(r=>r.Id==piece.Rule)?.Rule.Name??"圣遗物":"圣遗物")+"　+"+piece.Level;
-                        }
-                        right.Add(Button("Gear"+i,SpiritArchive.Parts[i]+"　"+name,()=>{artifacts.Change(active,slot);return Done();}));
-                    }
-                }
-                if(carried)
-                {
-                    commands.Add(Button("Remove","移出队伍",()=>{
-                        var change=slots.Select(id=>id==active.Id?null:id).ToArray();
-                        var saved=AsUnit(carry.SetRoster(Collection,rosterScope,roster.Value.Revision,change,Intent()));
-                        if(saved.IsSuccess){placing=false;selected=null;}
-                        return saved;
-                    },roster.IsSuccess&&!placing));
-                    commands.Add(next==active.Id
-                        ?Button("Deselect","取消出战",()=>AsUnit(dev.SelectDeployment(scope,Collection,null,Intent())),deployment.IsSuccess&&!placing)
-                        :Button("Select","设为出战",()=>AsUnit(dev.SelectDeployment(scope,Collection,active.Id,Intent())),deployment.IsSuccess&&roster.IsSuccess&&!placing));
-                }
-                if(destination>=0&&!carried)
-                    commands.Add(Button("Assign","加入 "+(destination+1)+" 号位",()=>Place(active.Id,destination)));
-                else
-                    commands.Add(Button("Place",placing?"取消换位":carried?"调整位置":"加入队伍",()=>{placing=!placing;return Done();},roster.IsSuccess));
-            }
-            else if(browsing)right.Add(Label("选择精灵查看出战属性、意图和圣遗物。"));
-            else right.Add(GuiControls.Section("NoTeam","本局尚未携带精灵"));
-            commands.Add(Button("Close",browsing||placing?"返回":"关闭",Done));
-            var footer=new List<ViewComponent>();
-            if(cells.Count!=0)footer.Add(GuiControls.TableRow("CarriedSlots",cells.ToArray()));
-            footer.Add(Row("Commands",commands));
-            string title=placing?"选择目标位置　·　已有成员会交换或回到仓库":browsing?
-                destination>=0?"精灵仓库　·　第 "+(destination+1)+" 位":"精灵仓库":"精灵伙伴";
-            return GuiControls.Workspace("SpiritWindow",GuiControls.Heading("RosterTitle",title),
-                GuiControls.SplitColumns("SpiritPanes",new ViewComponent(browsing?"Storage":"Roster",ComponentKind.Column,children:left),
-                    GuiControls.List("Details",right)),new ViewComponent("Team",ComponentKind.Column,children:footer));
         }
     }
 }

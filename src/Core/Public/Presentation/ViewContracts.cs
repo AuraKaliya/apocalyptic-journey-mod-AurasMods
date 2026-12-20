@@ -78,6 +78,23 @@ namespace Aura.Core.Api.Presentation
     /// <summary>Stable keys identify controls through a redraw. A button dispatches its own key with its binding generation.</summary>
     public sealed class ViewComponent
     {
+        public PanelSheet? Panel {get;private set;}
+        public IReadOnlyDictionary<string,CharacterAppearance>? PanelPortraits {get;private set;}
+        internal Action? PanelDismissed {get;private set;}
+        public static ViewComponent PanelWindow(PanelSheet sheet,IReadOnlyDictionary<string,CharacterAppearance> portraits,Action? dismissed=null)
+        {
+            var poses=portraits.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
+            if(poses.Values.Any(p=>p==null||p.Motion is not (AppearanceMotion.Still or AppearanceMotion.Frames)||
+                p.Published!=null||p.Use is not (Content.ResourceUse.SpiritAvatar or Content.ResourceUse.SpiritPortrait))||
+                sheet.Parts.Any(p=>p.Type==PanelSheet.Kind.Portrait&&!poses.ContainsKey(p.Key)))
+                throw new ArgumentException("Panel portraits require a native still or frame sequence.",nameof(portraits));
+            sheet.Seal();
+            var buttons=sheet.Parts.Where(p=>p.Type is PanelSheet.Kind.Button or PanelSheet.Kind.Shortcut)
+                .Select(p=>new ViewComponent(p.Key,ComponentKind.Button,p.Value,enabled:p.Enabled));
+            return new ViewComponent("PanelWindow",ComponentKind.Column,children:buttons)
+                {Panel=sheet,PanelPortraits=new System.Collections.ObjectModel.ReadOnlyDictionary<string,CharacterAppearance>(poses),
+                    PanelDismissed=dismissed};
+        }
         public SceneSheet? Scene {get;private set;}
         public static ViewComponent SceneWindow(SceneSheet sheet)
         {

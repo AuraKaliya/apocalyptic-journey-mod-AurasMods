@@ -12,6 +12,7 @@ public sealed class EquipmentChange
     public string Item {get;}
     public string Slot {get;}
     public bool Swap {get;}
+    public bool Removal {get;}
     public Revision Revision {get;}
     public CompanionLoadout Before {get;}
     public CompanionLoadout After {get;}
@@ -19,9 +20,9 @@ public sealed class EquipmentChange
     public CompanionLoadout? SourceAfter {get;}
     internal string Signature {get;}
     internal EquipmentChange(string collection,string item,string slot,bool swap,long revision,CompanionLoadout before,
-        CompanionLoadout after,CompanionLoadout? source,CompanionLoadout? remaining,string signature)
+        CompanionLoadout after,CompanionLoadout? source,CompanionLoadout? remaining,string signature,bool removal=false)
     {Collection=collection;Item=item;Slot=slot;Swap=swap;Revision=new Revision(revision);Before=before;After=after;
-        SourceBefore=source;SourceAfter=remaining;Signature=signature;}
+        SourceBefore=source;SourceAfter=remaining;Signature=signature;Removal=removal;}
 }
 
 /// <summary>Optional on ICompanionDevelopmentApi. Preview never writes. Accept checks the same owner, collection,
@@ -29,6 +30,8 @@ public sealed class EquipmentChange
 public interface IEquipmentChangeApi
 {
     Result<CompanionLoadout> PreviewUnequipped(string collection,string deployment,string individual);
+    /// <summary>Preview removing one worn instance, keeping all other slots and recalculating sets.</summary>
+    Result<EquipmentChange> PreviewRemoval(string collection,string deployment,string individual,string item);
     Result<EquipmentChange> PreviewEquipment(string collection,string deployment,string individual,string item,bool swap=false);
     Result<CompanionDevelopmentReceipt> AcceptEquipment(EquipmentChange quote,string intent);
 }
