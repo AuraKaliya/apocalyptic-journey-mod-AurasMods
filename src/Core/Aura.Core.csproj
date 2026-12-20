@@ -5,6 +5,8 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneSurface.cs" Link="GUI/Rendering/SceneSurface.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/HouseEntranceView.cs" Link="GUI/Rendering/HouseEntranceView.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelSurface.cs" Link="GUI/Rendering/PanelSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelPortraits.cs" Link="GUI/Rendering/PanelPortraits.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/HolyJudgement.cs" Link="GUI/Rendering/HolyJudgement.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelEffects.cs" Link="GUI/Rendering/PanelEffects.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelRadar.cs" Link="GUI/Rendering/PanelRadar.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneGlyphs.cs" Link="GUI/Rendering/SceneGlyphs.cs" />
@@ -43,7 +45,6 @@
     <Reference Include="Loxodon.Framework.Obfuscation" HintPath="$(GameManagedDir)/Loxodon.Framework.Obfuscation.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(GameManagedDir)/UnityEngine.AssetBundleModule.dll" Private="false" />
-    <Reference Include="UnityEngine.JSONSerializeModule" HintPath="$(GameManagedDir)/UnityEngine.JSONSerializeModule.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Core.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Core.Runtime.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Universal.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.Runtime.dll" Private="false" />
     <Reference Include="Unity.RenderPipelines.Universal.2D.Runtime" HintPath="$(GameManagedDir)/Unity.RenderPipelines.Universal.2D.Runtime.dll" Private="false" />

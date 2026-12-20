@@ -21,13 +21,13 @@ internal static partial class SpiritProgression
         }
         private string NameOf(string? id)=>id==null?"空位":names.GetValueOrDefault(id,"资料暂缺");
         private int TeamIndex(string id)=>roster!.Slots.ToList().IndexOf(id);
-        private void Portrait(string path,string? id,int w,int h,bool motion=false)
+        private void Portrait(string path,string? id,int w,int h,bool motion=false,int cornerWidth=0,int cornerHeight=0)
         {
             if(id==null||!records.TryGetValue(id,out var row)){panel.Image(path,"");return;}
             string key="Pose"+portraits.Count;
             portraits.Add(key,new CharacterAppearance(row.Species,ResourceUse.SpiritPortrait,
                 motion?AppearanceMotion.Frames:AppearanceMotion.Still,row.Variant,row.Animation));
-            panel.Portrait(path,key,w,h);
+            panel.Portrait(path,key,w,h,cornerWidth,cornerHeight);
         }
         private void Lookup(string path,string key,string text,string hint,Action<string> changed)
         {
@@ -100,7 +100,7 @@ internal static partial class SpiritProgression
                 int n=current*12+i;string path=root+"Item"+i;
                 panel.Visible(path,n<shown.Length);if(n>=shown.Length)continue;
                 string who=shown[n];var row=records[who];
-                Choose(path,who==selected);Portrait(path+"/Portrait",who,105,84);
+                Choose(path,who==selected);Portrait(path+"/Portrait",who,105,84,cornerWidth:22,cornerHeight:24);
                 Element(path+"/Element",row.Element);panel.Image(path+"/Lock",row.Locked?"Mark4":"");
                 string name=NameOf(who);int number=name.LastIndexOf(" #",StringComparison.Ordinal);
                 panel.Text(path+"/Name",number<0?name:name.Substring(0,number),who==selected?Gold:Ivory);
@@ -113,7 +113,7 @@ internal static partial class SpiritProgression
             for(int i=0;i<6;i++)
             {
                 int target=i;string? id=roster.Slots.ElementAtOrDefault(i);string path=team+"Slot"+i;
-                Portrait(path+"/Portrait",id,56,60);Choose(path,id!=null&&id==selected&&shown.Length>0);panel.Visible(path+"/Empty",id==null);
+                Portrait(path+"/Portrait",id,56,60,cornerWidth:12,cornerHeight:11);Choose(path,id!=null&&id==selected&&shown.Length>0);panel.Visible(path+"/Empty",id==null);
                 Button(path,"Mate"+i,NameOf(id),()=>{
                     if(id!=null)SelectMember(id);
                     else{if(shown.Length==0)SelectMember(records.Keys.First());Navigate(3);seat=target;}
@@ -165,7 +165,7 @@ internal static partial class SpiritProgression
             for(int i=0;i<6;i++)
             {
                 int n=i;string path="Formation/Seat"+i,key="Seat"+i;string? who=team.ElementAtOrDefault(i);
-                Choose(path,seat==i);panel.Text(path+"/Badge/Number",(i+1).ToString());Portrait(path+"/Portrait",who,150,107);
+                Choose(path,seat==i);panel.Text(path+"/Badge/Number",(i+1).ToString());Portrait(path+"/Portrait",who,150,107,cornerWidth:13,cornerHeight:10);
                 panel.Text(path+"/Name",NameOf(who));panel.Visible(path+"/Empty",who==null);
                 panel.Text(path+"/Level",who!=null&&records.TryGetValue(who,out var member)?"Lv. "+member.Level+"　"+member.Rank+" 星":"");
                 panel.Reorder(path,key,NameOf(who),"DefaultTeam",i<team.Length);

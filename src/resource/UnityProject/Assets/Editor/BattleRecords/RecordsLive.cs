@@ -55,7 +55,7 @@ namespace Aura.Gui.Editor
                     bool playing=frame.name is "Replay" or "Review";
                     string keyPressed="";
                     int sought=-1;
-                    void Bind()=>surface.Bind(frame.parts,id=>art[id],demo.Asset,Portrait,
+                    void Bind()=>surface.Bind(frame.parts,id=>art[id],demo.Asset,key=>new PanelPose(Portrait(key)),
                         (_,id)=>keyPressed=id,(_,n)=>sought=n,playing?"active":"");
                     void Capture()
                     {

@@ -39,7 +39,7 @@ namespace Aura.Gui.Editor
                 string value="";int edits=0,notifications=0;
                 var surface=Open("Search");
                 void Bind(string name,bool missing=false)=>surface.Bind(Frame(name).parts,k=>palette[k],_=>null,
-                    _=>Array.Empty<Sprite>(),(_,_)=>{},change:(k,v)=>{value=k+"/"+v;edits++;},
+                    _=>default,(_,_)=>{},change:(k,v)=>{value=k+"/"+v;edits++;},
                     movieFile:k=>missing?null:Path.Combine(BagSource,"GUI/Sources/SpiritWarehouse/WishOpening.mp4"),
                     finished:k=>{if(k!="FilmEnded")throw new InvalidDataException(k);notifications++;return true;});
                 Bind("Search");
@@ -104,11 +104,11 @@ namespace Aura.Gui.Editor
                         surface=view.AddComponent<PanelSurface>();
                         surface.Initialize(null,_=>{},bounds,true);
                     }
-                    var poses=frame.poses.ToDictionary(p=>p.key,p=>p.subject);
-                    Sprite[] PoseOf(string key)
+                    var poses=frame.poses.ToDictionary(p=>p.key);
+                    PanelPose PoseOf(string key)
                     {
-                        var frames=demo.LocalPose(poses[key]);
-                        return frames.Length>0?frames:new[]{palette["Glyph8"]};
+                        var pose=demo.LocalPose(poses[key].subject,poses[key].animated);
+                        return pose.Frames!=null?pose:new PanelPose(new[]{palette["Glyph8"]});
                     }
                     void Capture(int w,int h,bool bottom=false)
                     {
@@ -165,6 +165,7 @@ namespace Aura.Gui.Editor
                     if(frame.name is "Vault" or "Equipment" or "Wishes")Capture(1600,900,true);
                     if(frame.name is "Growth" or "Collection" or "Equipment")Capture(1262,704);
                     if(frame.name=="Formation")Capture(2520,1080);
+                    if(frame.name=="Collection")CheckPortraitSlots(surface,"Collection/Item0/Portrait");
                     if(frame.name=="Vault")Capture(1024,768);
                 }
                 Debug.Log("[LibraryGUI] SpiritWarehouse released bundle and "+frames.Length+" runtime view states passed.");

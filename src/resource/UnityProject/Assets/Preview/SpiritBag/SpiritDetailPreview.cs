@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Aura.Core.Presentation;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
@@ -232,10 +233,10 @@ namespace Aura.Gui.Preview
             }
             return result;
         }
-        public Sprite[] LocalPose(string subject)
+        public PanelPose LocalPose(string subject,bool animated)
         {
             var actor=data.spirits.FirstOrDefault(s=>s.nativeEnemyId==subject);
-            if(actor==null)return Array.Empty<Sprite>();
+            if(actor==null)return default;
             string key="Raw/"+subject;
             if(!images.TryGetValue(key,out var sprite))
             {
@@ -244,7 +245,9 @@ namespace Aura.Gui.Preview
                     Vector2.one*.5f,100,0,SpriteMeshType.FullRect));
                 sprite.name=Idle(actor,1).name;
             }
-            return new[]{sprite};
+            string folder=string.IsNullOrEmpty(actor.prefix)?"AnimationLib/"+actor.name+"/Idle":
+                Path.GetDirectoryName(actor.prefix).Replace('\\','/');
+            return new PanelPose(new[]{sprite},folder,animated);
         }
         public Sprite LocalIcon(string key)
         {

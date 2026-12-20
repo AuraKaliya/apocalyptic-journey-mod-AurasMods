@@ -129,11 +129,13 @@ internal sealed partial class UnityViewHost
             var panel=Instantiate(assets.Prefab,frame.Root.transform,false);
             Surface=panel.AddComponent<PanelSurface>();
             Surface.Initialize(font,b=>ControlFeedback.Mount(b,log:host.log).Refresh(),assets.Placements,
-                frame.Definition.Mount.Surface==ViewSurface.Overlay);
+                frame.Definition.Mount.Surface==ViewSurface.Overlay,ReportPortrait);
             foreach(var scroll in panel.GetComponentsInChildren<ScrollRect>(true))AdaptiveSettingsRow.TrackFocus(scroll);
         }
         internal bool Matches(PanelSheet other)=>Surface!=null&&other.Bundle==original.Bundle&&
             other.Prefab==original.Prefab&&other.Palette==original.Palette;
+        void ReportPortrait(string reason)=>Diag.For(host.log,"gui.panel.portrait-unavailable")?.Write(
+            ("provider",frame.Instance.Owner.Provider),("bundle",original.Bundle),("reason",reason));
         internal void Bind()
         {
             var source=frame.Instance;
@@ -156,40 +158,49 @@ internal sealed partial class UnityViewHost
                     return null;
                 }
             }
-            Sprite[] Frames(string key)
+            PanelPose Frames(string key)
             {
                 try
                 {
                     var frames=ResolveFrames(key);
-                    if(frames.Length>0)return frames;
+                    if(frames.Frames?.Length>0)return frames;
                 }
                 catch(Exception e)
                 {
                     Diag.For(host.log,"gui.panel.portrait-unavailable")?.Write(("provider",source.Owner.Provider),("key",key),("reason",e.GetBaseException()));
                 }
                 return palette.TryGetValue("Glyph8",out var fallback)||palette.TryGetValue("TitleCrest",out fallback)?
-                    new[]{fallback}:Array.Empty<Sprite>();
+                    new PanelPose(new[]{fallback}):default;
             }
-            Sprite[] ResolveFrames(string key)
+            PanelPose ResolveFrames(string key)
             {
-                if(!source.Root.PanelPortraits!.TryGetValue(key,out var request))return Array.Empty<Sprite>();
+                if(!source.Root.PanelPortraits!.TryGetValue(key,out var request))return default;
                 var view=host.appearances.ResolveAppearance(source.Owner,source.Context.Scope,request);
-                if(!view.IsSuccess)return Array.Empty<Sprite>();
+                if(!view.IsSuccess)return default;
                 if(view.Value.Image is string image)
                 {
                     if(GameMedia.TryResolveAddress(image,out _,out var name)&&NativeMediaSource.Canonical(name))
                     {
-                        if(icons.Get(image,host.appearances.Resources.Sprite) is Sprite native)return new[]{native};
+                        if(icons.Get(image,host.appearances.Resources.Sprite) is Sprite native)return new PanelPose(new[]{native});
                     }
-                    else if(Resource(image) is Sprite still)return new[]{still};
+                    else if(Resource(image) is Sprite still)return new PanelPose(new[]{still});
                 }
                 foreach(string folder in view.Value.FrameFolders)
                 {
                     bool animate=request.Motion==AppearanceMotion.Frames&&folder.EndsWith("/Idle",StringComparison.Ordinal);
-                    var frames=frame.Portraits.Borrow(host.appearances,folder,host.resourceRevision(),host.log,still:!animate);
-                    if(frames.Length>0)return animate?frames:new[]{frames[0]};
+                    long revision=host.resourceRevision();
+                    Sprite[] Read(string path)=>frame.Portraits.Borrow(host.appearances,path,revision,host.log,still:!animate);
+                    if(request.Use==ResourceUse.SpiritPortrait && folder.EndsWith("/Idle",StringComparison.Ordinal))
+                    {
+                        var pose=PanelPose.Spirit(folder,animate,Read);
+                        if(pose.Frames!=null)return pose;
+                        ReportPortrait("Missing spirit pose or layer "+folder);
+                        continue;
+                    }
+                    var frames=Read(folder);
+                    if(frames.Length>0)return new PanelPose(frames,animated:animate);
                 }
-                return Array.Empty<Sprite>();
+                return default;
             }
             icons.Rebind(()=>Surface.Bind(source.Root.Panel!.Parts,name=>palette[name],
                 key=>Resource(key)??palette.GetValueOrDefault("Glyph7")??palette.GetValueOrDefault("TitleCrest"),Frames,(button,key)=>

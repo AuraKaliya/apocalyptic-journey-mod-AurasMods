@@ -21,8 +21,7 @@ namespace Aura.Gui.Editor
         static string BagPackage=>Path.Combine(BagSource,"GUI/Bundles",BagBundle);
         static readonly string[] BagElements={"Anemo","Cryo","Dendro","Electro","Geo","Hydro","Pyro"};
 
-        // Native textures need not be CPU-readable in the player. Bound the entire idle cycle
-        // here, and apply it only when both the sprite name and original dimensions match.
+        // Keep the poster and the full loop separate. Native textures need not be CPU-readable in the player.
         static string IdleBounds()
         {
             var root=Path.GetFullPath(Path.Combine(Application.dataPath,
@@ -31,34 +30,41 @@ namespace Aura.Gui.Editor
             var texture=new Texture2D(2,2,TextureFormat.RGBA32,false);
             try
             {
-                foreach(string folder in Directory.GetDirectories(root,"Idle",SearchOption.AllDirectories))
+                var native=Directory.GetDirectories(root,"Idle",SearchOption.AllDirectories)
+                    .Select(path=>(path,key:"AnimationLib/"+Path.GetRelativePath(root,path).Replace('\\','/')));
+                var packaged=Path.Combine(BagSource,"ModResource/AnimationLib");
+                var own=Directory.GetDirectories(packaged,"Idle",SearchOption.AllDirectories)
+                    .Select(path=>(path,key:"Mods/Terrias/ModResource/AnimationLib/"+Path.GetRelativePath(packaged,path).Replace('\\','/')));
+                foreach(var (folder,key) in native.Concat(own))
                 {
                     var files=Directory.GetFiles(folder,"*.png").OrderBy(f=>f.Length).ThenBy(f=>f,StringComparer.Ordinal).ToArray();
                     if(files.Length==0)continue;
                     int left=int.MaxValue,right=0,bottom=int.MaxValue,top=0,w=0,h=0;
                     bool uniform=true;
+                    Rect still=default;
+                    Rect Bounds()=>UnityEngine.Rect.MinMaxRect((float)left/w,(float)bottom/h,(float)right/w,(float)top/h);
                     foreach(string file in files)
                     {
                         if(!texture.LoadImage(File.ReadAllBytes(file)))throw new InvalidDataException(file);
                         if(w!=0&&(w!=texture.width||h!=texture.height)){uniform=false;break;}
                         w=texture.width;h=texture.height;
-                        var pixels=texture.GetPixelData<Color32>(0);
+                        // LoadImage can change the storage to ARGB32. GetPixelData<Color32>().a then reads blue.
+                        var pixels=texture.GetPixels32();
                         for(int y=0;y<h;y++)for(int x=0;x<w;x++)
                         {
                             if(pixels[y*w+x].a<8)continue;
                             left=Math.Min(left,x);right=Math.Max(right,x+1);
                             bottom=Math.Min(bottom,y);top=Math.Max(top,y+1);
                         }
+                        if(file==files[0] && left<right && bottom<top)still=Bounds();
                     }
-                    if(!uniform||left>=right||bottom>=top)continue;
-                    var box=UnityEngine.Rect.MinMaxRect((float)left/w,(float)bottom/h,(float)right/w,(float)top/h);
-                    entries.Add(new PanelSurface.FrameBounds{name=Path.GetFileNameWithoutExtension(files[0]),width=w,height=h,visible=box});
+                    if(!uniform||still.width<=0)continue;
+                    entries.Add(new PanelSurface.FrameBounds{folder=key,name=Path.GetFileNameWithoutExtension(files[0]),
+                        width=w,height=h,still=still,visible=Bounds()});
                 }
             }
             finally{Object.DestroyImmediate(texture);}
-            // Several variants use the same idle frame name on different sized sheets.
-            var table=new PanelSurface.BoundsTable{entries=entries.GroupBy(e=>(e.name,e.width,e.height)).Where(g=>g.Count()==1)
-                .Select(g=>g.First()).OrderBy(e=>e.name,StringComparer.Ordinal).ThenBy(e=>e.width).ThenBy(e=>e.height).ToArray()};
+            var table=new PanelSurface.BoundsTable{entries=entries.OrderBy(e=>e.folder,StringComparer.Ordinal).ToArray()};
             if(table.entries.Length==0)throw new InvalidDataException("No idle bounds found.");
             return JsonUtility.ToJson(table);
         }
@@ -149,6 +155,15 @@ namespace Aura.Gui.Editor
                 if(!pack.LoadAsset<TextAsset>(bounds)||pack.GetAllAssetNames().Length!=(warehouse?4:3)||sprites.Count!=(warehouse?39:25)||
                    sprites.Values.Any(s=>!s.texture)||BagElements.Any(n=>sprites[n.ToLowerInvariant()].border!=Vector4.one*2))
                     throw new InvalidDataException("Invalid released panel or sprite palette "+sprites.Count);
+                var poses=PanelSurface.ReadBounds(pack.LoadAsset<TextAsset>(bounds).text).entries.ToDictionary(p=>p.folder);
+                // Build 27493125. The invisible colour bleed on this sheet extends 31 pixels beyond the alpha.
+                var witch=poses["AnimationLib/失心魔女/Idle"];
+                if(witch.still!=new Rect(158/512f,194/512f,188/512f,262/512f) ||
+                    witch.visible!=new Rect(158/512f,194/512f,188/512f,269/512f) ||
+                    poses["AnimationLib/卡洛琳/Idle"].width==poses["AnimationLib/卡洛琳一阶段/Idle"].width ||
+                    poses["Mods/Terrias/ModResource/AnimationLib/WuNa_e/Idle"].still.width<=0 ||
+                    poses["Mods/Terrias/ModResource/AnimationLib/SecondSunWeel_e/Idle"].still.width<=0)
+                    throw new InvalidDataException("Invalid spirit alpha bounds in "+bounds);
             }
             finally{pack.Unload(true);}
         }

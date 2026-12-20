@@ -88,7 +88,8 @@ internal static partial class InitialRosterChecks
                 !panel.Parts.Any(p=>p.Value.Contains("捕获赠礼")||p.Value.Contains("能力训练")||
                     p.Type==PanelSheet.Kind.Button&&p.Path.Contains("Element")),"warehouse "+name+" "+panel.Parts.Count);
             frames.Add(new JObject{["name"]=name,["prefab"]=panel.Prefab,["parts"]=JArray.FromObject(panel.Parts),
-                ["poses"]=JArray.FromObject(screen.Root.PanelPortraits!.Select(p=>new{key=p.Key,subject=p.Value.Subject}))});
+                ["poses"]=JArray.FromObject(screen.Root.PanelPortraits!.Select(p=>new{key=p.Key,subject=p.Value.Subject,
+                    animated=p.Value.Motion==AppearanceMotion.Frames}))});
         }
         Read(book.OpenPanel!());Capture("Collection");
         Check(book.PanelVisible!()&&Text("Stage/Name").StartsWith("普拉提黏黏")&&Text("Collection/Index/Count")=="59 只","keeper opens personal warehouse");

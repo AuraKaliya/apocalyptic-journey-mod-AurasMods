@@ -42,20 +42,10 @@ namespace Aura.Core.Presentation
                 throw new InvalidOperationException("Unsupported panel component "+item?.GetType().Name);
             }
         }
-        // Only normalized placement data ships. All poses still resolve from their original source.
-        [Serializable] public sealed class BoundsTable { public FrameBounds[] entries=Array.Empty<FrameBounds>(); }
-        [Serializable] public sealed class FrameBounds
-        {
-            public string name="";
-            public int width,height;
-            public Rect visible;
-        }
-        readonly Dictionary<(string Name,int Width,int Height),FrameBounds> bounds=new();
         readonly Dictionary<string,RectTransform> slots=new(StringComparer.Ordinal);
         readonly Dictionary<string,float> positions=new(StringComparer.Ordinal);
         readonly List<RectTransform> repeats=new();
         readonly List<Image> borders=new();
-        readonly List<(Image Image,Sprite[] Frames)> actors=new();
         readonly HashSet<Button> bound=new();
         RectTransform root=null!;
         Canvas canvas=null!;
@@ -72,14 +62,13 @@ namespace Aura.Core.Presentation
         readonly List<PanelDrop> drops=new();
         float density;
         bool fitWindow;
-        int tick=-1;
         Action<Button> decorate=null!;
-        public void Initialize(TMP_FontAsset? font,Action<Button> feedback,TextAsset? placements=null,bool fitWindow=false)
+        public void Initialize(TMP_FontAsset? font,Action<Button> feedback,TextAsset? placements=null,bool fitWindow=false,
+            Action<string>? report=null)
         {
             this.fitWindow=fitWindow;
-            if(placements!=null)
-                foreach(var item in JsonUtility.FromJson<BoundsTable>(placements.text).entries)
-                    bounds.Add((item.name,item.width,item.height),item);
+            placementSource=placements;
+            reportPortrait=report;
             root=(RectTransform)transform;
             root.anchorMin=root.anchorMax=root.pivot=Vector2.one*.5f;
             root.anchoredPosition=Vector2.zero;
@@ -122,10 +111,7 @@ namespace Aura.Core.Presentation
             FlushEdit();
             Resize();
             TickEffects();
-            int frame=(int)(Time.unscaledTime*9);
-            if(frame==tick)return;
-            tick=frame;
-            foreach(var a in actors)if(a.Frames.Length>1)a.Image.sprite=a.Frames[frame%a.Frames.Length];
+            TickPortraits(Time.unscaledTime);
         }
         // TMP emits one notification per pasted character. Submit the final value once per binding.
         internal void FlushEdit()
@@ -136,31 +122,6 @@ namespace Aura.Core.Presentation
         static void Show(Image image,Sprite? sprite)
         {
             image.sprite=sprite;image.enabled=sprite!=null;
-        }
-        void Portrait(RectTransform area,Sprite[] frames,Part part)
-        {
-            var box=area.GetComponent<Image>();
-            box.enabled=false;
-            var child=area.Find("BoundPortrait") as RectTransform;
-            if(child==null)
-            {
-                child=SceneSurface.Child(area,"BoundPortrait");
-                child.anchorMin=child.anchorMax=child.pivot=new Vector2(.5f,0);
-                child.gameObject.AddComponent<Image>().raycastTarget=false;
-                if(!area.TryGetComponent<RectMask2D>(out _))area.gameObject.AddComponent<RectMask2D>();
-            }
-            var image=child.GetComponent<Image>();
-            var first=frames.FirstOrDefault();
-            Show(image,first);
-            if(first==null)return;
-            var rect=first.rect;var visible=new Rect(0,0,1,1);
-            if(bounds.TryGetValue((first.name,(int)rect.width,(int)rect.height),out var item))visible=item.visible;
-            float w=Mathf.Min(area.rect.width,part.Width),h=Mathf.Min(area.rect.height,part.Height);
-            float scale=Mathf.Min(w/(rect.width*visible.width),h/(rect.height*visible.height));
-            child.sizeDelta=rect.size*scale;
-            child.anchoredPosition=new Vector2((.5f-visible.center.x)*child.sizeDelta.x,-visible.y*child.sizeDelta.y);
-            image.preserveAspect=true;
-            actors.Add((image,frames));
         }
         void Hook(Button button,Action run,bool enabled,string binding="")
         {
@@ -176,7 +137,7 @@ namespace Aura.Core.Presentation
         }
         static Color Tint(string value)=>ColorUtility.TryParseHtmlString("#"+value,out var c)?c:Color.white;
         public void Bind(IReadOnlyList<Part> parts,Func<string,Sprite?> palette,Func<string,Sprite?> resource,
-            Func<string,Sprite[]> portraits,Action<Button,string> input,Action<string,int>? seek=null,string stream="",
+            Func<string,PanelPose> portraits,Action<Button,string> input,Action<string,int>? seek=null,string stream="",
             Action<string,string>? change=null,Func<string,string?>? movieFile=null,Func<string,bool>? finished=null)
         {
             ++generation;
@@ -207,22 +168,25 @@ namespace Aura.Core.Presentation
             foreach(var b in previous)b.onClick.RemoveAllListeners();
             bound.Clear();
             foreach(var r in repeats)r.gameObject.SetActive(false);
-            foreach(var a in actors)Show(a.Image,null);
-            borders.Clear();actors.Clear();density=0;
+            ClearPortraits();
+            borders.Clear();density=0;
+            // Material rows can repeat a slot that also receives a pose in this binding.
+            // Clone before any template image or input handler is populated.
+            foreach(var p in parts)
+            {
+                if(p.Type!=Kind.Repeat||slots.ContainsKey(p.Path))continue;
+                var source=At(p.Value);
+                int separator=p.Path.LastIndexOf('/');
+                var parent=separator<0?root:At(p.Path.Substring(0,separator));
+                var copy=Instantiate(source,parent,false);
+                copy.name=p.Path.Substring(separator+1);
+                slots.Add(p.Path,copy);repeats.Add(copy);
+            }
             Part? view=null;
             foreach(var p in parts)
             {
                 if(p.Type==Kind.Shortcut)continue;
                 if(p.Type==Kind.Scroll){view=p;continue;}
-                if(p.Type==Kind.Repeat&&!slots.ContainsKey(p.Path))
-                {
-                    var source=At(p.Value);
-                    int separator=p.Path.LastIndexOf('/');
-                    var parent=separator<0?root:At(p.Path.Substring(0,separator));
-                    var copy=Instantiate(source,parent,false);
-                    copy.name=p.Path.Substring(separator+1);
-                    slots.Add(p.Path,copy);repeats.Add(copy);
-                }
                 var r=At(p.Path);
                 switch(p.Type)
                 {

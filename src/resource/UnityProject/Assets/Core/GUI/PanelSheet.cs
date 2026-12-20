@@ -60,6 +60,13 @@ namespace Aura.Core.Api.GUI
         public void Resource(string path,string resource)=>Add(Kind.Resource,path,resource);
         public void Portrait(string path,string appearanceKey,int maxWidth,int maxHeight)
             =>Add(Kind.Portrait,path,key:appearanceKey,w:maxWidth,h:maxHeight);
+        /// <summary>Reserve the top corners inside a portrait for overlapping badges, in template units.</summary>
+        public void Portrait(string path,string appearanceKey,int maxWidth,int maxHeight,int cornerWidth,int cornerHeight)
+        {
+            if(cornerWidth<0||cornerWidth>=maxWidth*.5f)throw new ArgumentOutOfRangeException(nameof(cornerWidth));
+            if(cornerHeight<0||cornerHeight>=maxHeight)throw new ArgumentOutOfRangeException(nameof(cornerHeight));
+            Add(Kind.Portrait,path,key:appearanceKey,w:maxWidth,h:maxHeight,x:cornerWidth,y:cornerHeight);
+        }
         public void Button(string path,string key,string label,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled);
         public void Reorder(string path,string key,string label,string group,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled,returnPath:group);
         public void Field(string path,string key,string value,string hint,int limit)=>Add(Kind.Field,path,value,key:key,w:Math.Clamp(limit,1,128),returnPath:hint);

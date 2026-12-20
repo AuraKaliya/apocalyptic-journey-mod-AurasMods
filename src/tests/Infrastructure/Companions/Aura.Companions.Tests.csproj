@@ -3,6 +3,7 @@
   <ItemGroup>
     <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Compile Include="../../Core/CompanionProjection/*.cs;../../Core/CompanionCollection/*.cs" Link="Contracts/%(Filename)%(Extension)" />
     <ProjectReference Include="../../../Core/Aura.Core.csproj" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />

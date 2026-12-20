@@ -21,6 +21,12 @@ internal static partial class InitialRosterChecks
     private static void CheckBag(RoundServices world,ICoreSession session,string repository,ICompanionCollectionApi collection,WarehouseDraw? warehouse)
     {
         const string deployment="Terrias/SpiritForm";
+        // Both panels use the externally built Core assembly here, not editor script serialization.
+        var placement=PanelSurface.ReadBounds("{\"entries\":[{\"folder\":\"AnimationLib/失心魔女/Idle\",\"name\":\"失心魔女1\","+
+            "\"width\":512,\"height\":512,\"still\":{\"x\":0.25,\"y\":0.125,\"width\":0.375,\"height\":0.5},"+
+            "\"visible\":{\"x\":0.25,\"y\":0.125,\"width\":0.375,\"height\":0.625}}]}").entries.Single();
+        Check(placement.folder=="AnimationLib/失心魔女/Idle"&&placement.still.x==.25f&&placement.still.height==.5f&&
+            placement.visible.height==.625f,"the released reader preserves separate still and animated rectangles");
         Read(Read(session.GetService<ICompanionRosterBootstrapApi>()).GetStatus(Collection));
         var dev=Read(session.GetService<ICompanionDevelopmentApi>());
         var training=Read(session.GetService<ICompanionTrainingApi>());
@@ -99,7 +105,7 @@ internal static partial class InitialRosterChecks
                 name+" uses only the map bag actions");
             frames.Add(new JObject{["name"]=name,["parts"]=JArray.FromObject(sheet.Parts),
                 ["poses"]=JArray.FromObject(screen.Root.PanelPortraits!
-                    .Select(p=>new{key=p.Key,subject=p.Value.Subject}))});
+                    .Select(p=>new{key=p.Key,subject=p.Value.Subject,animated=p.Value.Motion==AppearanceMotion.Frames}))});
         }
         long Revision()=>Read(carry.GetRoster(Collection,adventure)).Revision.Value;
         Check(world.Views.Uses(ViewSurface.Map),"the Terrias-only map window acquires the native map host");

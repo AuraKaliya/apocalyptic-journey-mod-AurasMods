@@ -22,7 +22,7 @@ namespace Aura.Gui.Editor
             public PanelSheet.Part[] parts=Array.Empty<PanelSheet.Part>();
             public Pose[] poses=Array.Empty<Pose>();
         }
-        [Serializable] sealed class Pose {public string key="",subject="";}
+        [Serializable] sealed class Pose {public string key="",subject="";public bool animated=false;}
         // Pointer ownership requires the running EventSystem. Edit-mode captures exercise the same released template separately.
         static void CheckBagInput(Canvas canvas,SpiritBagPreview demo)
         {
@@ -38,9 +38,9 @@ namespace Aura.Gui.Editor
                 var surface=instance.AddComponent<PanelSurface>();
                 foreach(var t in instance.GetComponentsInChildren<TMP_Text>(true))t.enabled=false;
                 surface.Initialize(null,_=>{},bundle.LoadAsset<TextAsset>(BagBounds));
-                var poses=frame.poses.ToDictionary(p=>p.key,p=>p.subject);
+                var poses=frame.poses.ToDictionary(p=>p.key);
                 string clicked=null;
-                void Bind()=>surface.Bind(frame.parts,id=>palette[id],demo.LocalIcon,key=>demo.LocalPose(poses[key]),(_,key)=>clicked=key);
+                void Bind()=>surface.Bind(frame.parts,id=>palette[id],demo.LocalIcon,key=>demo.LocalPose(poses[key].subject,poses[key].animated),(_,key)=>clicked=key);
                 Bind();
                 var slot=instance.transform.Find("Stage/Equipment/Slot1");
                 EventSystem.current.SetSelectedGameObject(slot.gameObject);
@@ -80,9 +80,9 @@ namespace Aura.Gui.Editor
                 string clicked=null;
                 foreach(var frame in views)
                 {
-                    var poses=frame.poses.ToDictionary(p=>p.key,p=>p.subject);
+                    var poses=frame.poses.ToDictionary(p=>p.key);
                     Sprite Icon(string key)=>demo.LocalIcon(key)??throw new InvalidDataException(key);
-                    void Bind()=>surface.Bind(frame.parts,id=>palette[id],Icon,key=>demo.LocalPose(poses[key]),(_,key)=>clicked=key);
+                    void Bind()=>surface.Bind(frame.parts,id=>palette[id],Icon,key=>demo.LocalPose(poses[key].subject,poses[key].animated),(_,key)=>clicked=key);
                     void Capture(int w,int h,bool below=false)
                     {
                         string name=frame.name+(below?"-Scroll":"")+(w==1600?"":"-"+w+"x"+h);
@@ -128,6 +128,7 @@ namespace Aura.Gui.Editor
                     Capture(1600,900);
                     if(frame.name is "CatAbilities" or "Compare" or "Equipment" or "Attributes")Capture(1262,704);
                     if(frame.name=="CatAbilities")Capture(2520,1080);
+                    if(frame.name=="Attributes")CheckPortraitSlots(surface,"Team/Slot0/Portrait");
                     if(frame.name is "Compare" or "Sources" or "Intent" or "Equipment" or "Passive")Capture(1600,900,true);
                 }
                 Debug.Log("[LibraryGUI] SpiritBag released bundle and "+views.Length+" real view states passed.");
