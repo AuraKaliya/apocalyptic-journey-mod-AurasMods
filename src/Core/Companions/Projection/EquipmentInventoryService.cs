@@ -11,7 +11,7 @@ namespace Aura.Core.Companions
 {
     internal sealed partial class CompanionProjectionService
     {
-        private sealed partial class DevelopmentApi
+        private sealed partial class DevelopmentApi:IEquipmentPresetPreviewApi
         {
             private static Dictionary<string,IReadOnlyList<string>> Presets(CompanionCollectionFile.Development d)
             {
@@ -75,27 +75,35 @@ namespace Aura.Core.Companions
                 });
             }
             public Result<CompanionDevelopmentReceipt> ApplyPreset(string collection,string name,string individual,Revision expected,string intent)=>
-                Edit(collection,intent,"apply-preset",new JArray(name,individual,expected.Value),d=>{
-                    if(!Named(name,100)||!Presets(d).TryGetValue(name,out var list))return Fail<(string,long,long)>(CoreErrorCode.SourceUnavailable,"装备预设不存在。");
-                    if(d.Revision!=expected.Value)return Fail<(string,long,long)>(CoreErrorCode.StaleRevision,"仓库已变更，请重新查看。");
-                    var creature=d.Settled(individual);if(!creature.IsSuccess)return Result<(string,long,long)>.Failure(creature.Error);
-                    var slots=new Dictionary<string,string>(StringComparer.Ordinal);
-                    foreach(string id in list)
-                    {
-                        var piece=(JObject)d.Items[id]!;var source=world.Rule(collection,(string)piece["rule"]!,CompanionRuleKind.Equipment);
-                        if(!source.IsSuccess)return Result<(string,long,long)>.Failure(source.Error);
-                        if((string?)piece["wearer"] is string wearer&&wearer!=individual)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"预设中的装备正由另一只精灵穿戴。");
-                        if(!slots.TryAdd(source.Value.Rule.Slot!,id))return Fail<(string,long,long)>(CoreErrorCode.Conflict,"当前规则把两件预设装备分配到了同一位置。");
-                    }
-                    var worn=(JObject)creature.Value["equipment"]!;long old=(long)creature.Value["revision"]!;bool changed=false;
-                    foreach(var slot in worn.Properties().ToArray())
-                        if(!slots.TryGetValue(slot.Name,out var desired)||desired!=(string)slot.Value!)
-                        {Detach((JObject)d.Items[(string)slot.Value!]!);slot.Remove();changed=true;}
-                    foreach(var slot in slots)
-                        if((string?)worn[slot.Key]!=slot.Value)
-                        {var piece=(JObject)d.Items[slot.Value]!;piece["wearer"]=individual;piece["revision"]=checked((long)piece["revision"]!+1);worn[slot.Key]=slot.Value;changed=true;}
-                    long next=changed?checked(old+1):old;creature.Value["revision"]=next;return Change(individual,old,next);
+                Edit(collection,intent,"apply-preset",new JArray(name,individual,expected.Value),d=>ApplyKit(collection,name,individual,expected,d));
+            public Result<CompanionLoadout> PreviewPreset(string collection,string deployment,string individual,string name,Revision expected)
+                =>Read(collection,doc=>{
+                    var copy=new CompanionCollectionFile.Development((JObject)doc.Body.DeepClone(),doc.Revision);
+                    var change=ApplyKit(collection,name,individual,expected,copy);
+                    return change.IsSuccess?world.Loadout(collection,actor.LocalPlayer,individual,deployment,copy):Result<CompanionLoadout>.Failure(change.Error);
                 });
+            private Result<(string,long,long)> ApplyKit(string collection,string name,string individual,Revision expected,CompanionCollectionFile.Development d)
+            {
+                if(!Named(name,100)||!Presets(d).TryGetValue(name,out var list))return Fail<(string,long,long)>(CoreErrorCode.SourceUnavailable,"装备预设不存在。");
+                if(d.Revision!=expected.Value)return Fail<(string,long,long)>(CoreErrorCode.StaleRevision,"仓库已变更，请重新查看。");
+                var creature=d.Settled(individual);if(!creature.IsSuccess)return Result<(string,long,long)>.Failure(creature.Error);
+                var slots=new Dictionary<string,string>(StringComparer.Ordinal);
+                foreach(string id in list)
+                {
+                    var piece=(JObject)d.Items[id]!;var source=world.Rule(collection,(string)piece["rule"]!,CompanionRuleKind.Equipment);
+                    if(!source.IsSuccess)return Result<(string,long,long)>.Failure(source.Error);
+                    if((string?)piece["wearer"] is string wearer&&wearer!=individual)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"预设中的装备正由另一只精灵穿戴。");
+                    if(!slots.TryAdd(source.Value.Rule.Slot!,id))return Fail<(string,long,long)>(CoreErrorCode.Conflict,"当前规则把两件预设装备分配到了同一位置。");
+                }
+                var worn=(JObject)creature.Value["equipment"]!;long old=(long)creature.Value["revision"]!;bool changed=false;
+                foreach(var slot in worn.Properties().ToArray())
+                    if(!slots.TryGetValue(slot.Name,out var desired)||desired!=(string)slot.Value!)
+                    {Detach((JObject)d.Items[(string)slot.Value!]!);slot.Remove();changed=true;}
+                foreach(var slot in slots)
+                    if((string?)worn[slot.Key]!=slot.Value)
+                    {var piece=(JObject)d.Items[slot.Value]!;piece["wearer"]=individual;piece["revision"]=checked((long)piece["revision"]!+1);worn[slot.Key]=slot.Value;changed=true;}
+                long next=changed?checked(old+1):old;creature.Value["revision"]=next;return Change(individual,old,next);
+            }
             private Result<EquipmentBatch> Quote(string collection,IReadOnlyList<string> equipment,CompanionCollectionFile.Development d)
             {
                 if(equipment==null||equipment.Count==0||equipment.Any(id=>!Digest(id))||equipment.Count!=equipment.Distinct(StringComparer.Ordinal).Count())

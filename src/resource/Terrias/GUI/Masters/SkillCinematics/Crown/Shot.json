@@ -1,5 +1,5 @@
 {
-  "revision": 1,
+  "revision": 2,
   "status": "review",
   "id": "Crown",
   "name": "炽冕崩落",
@@ -10,7 +10,7 @@
   "input": {
     "pack": "日耀：烬冠天幕",
     "card": "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
-    "movie": "src/resource/Terrias/Resources/Media/Scenes/BlazingCrown.webm",
+    "movie": "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Reference/Original.webm",
     "description": "重击敌方全体，未显化时承受最高伤害的反噬。结束显化，耗尽聚焰并对自己施加聚焰层数一半向下取整的灼烧。",
     "receipt": "PlayId+EffectCompleted",
     "motifs": [
@@ -19,7 +19,7 @@
       "赤石与金冠",
       "坠落碎晶"
     ],
-    "actionReference": "原两秒视频的落点和碎晶，用慢摄爆裂的先后关系设计外圈抛射轨迹。"
+    "actionReference": "以原片中金冠下落、向前倾倒与碎晶掠镜的连续动作作为参照。"
   },
   "references": [
     [
@@ -40,12 +40,6 @@
     "action": "shatter",
     "vfx": "negative"
   },
-  "branch": {
-    "key": "hadCrown",
-    "yes": "outward",
-    "no": "recoil",
-    "missing": "neutral"
-  },
   "focus": [
     [
       0.5,
@@ -59,7 +53,7 @@
   "timeline": [
     [
       0,
-      "圣光托起冠冕"
+      "金冠向下坠落"
     ],
     [
       0.4,
@@ -71,7 +65,7 @@
     ],
     [
       0.98,
-      "碎晶扩散，未显化时红光逆流"
+      "赤核从碎晶间掠过"
     ],
     [
       1.62,
@@ -81,9 +75,7 @@
   "duration": 2,
   "poster": 11,
   "delivery": [
-    "layers",
     "film",
-    "still",
     "skip"
   ]
 }

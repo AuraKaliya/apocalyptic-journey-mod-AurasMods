@@ -155,8 +155,12 @@ namespace Aura.Core.Presentation
             }
             if(!modalArmed && !UIHeld())modalArmed=true;
             SyncForcedVisibility();
-            HandleBack();
-            PanelKeys();
+            library.TickHouse(modal==null&&!overlayOwnsInput);
+            // A playback notification can invalidate the previous controls earlier in this frame.
+            // Dispatch keys once, after reconciling, if the same session still owns the overlay.
+            var rebinding=overlayFocus==null?null:mounted.Values.FirstOrDefault(m=>m.Root==overlayFocus&&
+                m.Instance.Root.PanelPlayback!=null&&!views.IsCurrent(m.Instance))?.Instance.Root.PanelPlayback;
+            if(rebinding==null){HandleBack();PanelKeys();}
             SettingsSearchShortcut();
             KeepFocus(modal!=null?modal:overlayFocus);
             UpdateGameplayInput(HasWindow);
@@ -187,7 +191,12 @@ namespace Aura.Core.Presentation
             long catalogRevision=resourceRevision();
             bool resourcesChanged=catalogRevision!=lastResources||visuals;lastResources=catalogRevision;
             lastCardVisual=appearances.CardVisualRevision;
-            try{Reconcile(resourcesChanged);}
+            try
+            {
+                Reconcile(resourcesChanged);
+                if(rebinding!=null&&mounted.Values.Any(m=>m.Root==overlayFocus&&m.Instance.Root.PanelPlayback==rebinding))
+                {HandleBack();PanelKeys();}
+            }
             catch(Exception ex){Diag.For(log, "view.native-failed")?.Write(("reason", ex.GetBaseException()));}
         }
 
@@ -429,7 +438,8 @@ namespace Aura.Core.Presentation
                 }
             }
             var current=SelectedObject;
-            if(current==null || !current.activeInHierarchy || !current.transform.IsChildOf(top.transform))
+            if(current==null || !current.activeInHierarchy || !current.transform.IsChildOf(top.transform) ||
+                current.TryGetComponent<Selectable>(out var selected)&&!selected.IsInteractable())
             {
                 var first=top.GetComponentsInChildren<Selectable>().FirstOrDefault(s=>s.isActiveAndEnabled && s.IsInteractable());
                 EventSystem.current.SetSelectedGameObject(first==null?null:first.gameObject);

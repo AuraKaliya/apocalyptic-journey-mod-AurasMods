@@ -1,0 +1,31 @@
+{
+  "Amilia": {
+    "notes": "看左肩的交叉绑带、星纹袖口和拇指。棱晶在同一只手中收紧，再随翻掌离开。五张装饰牌背、其中一张亮起金边及归入手牌的表现均为合成预留。",
+    "beats": {"Cast":"翻掌释晶","Select":"展掌停留","Settle":"垂眸收势"},
+    "cuts": [
+      ["GestureHD", "Amilia-Watch-Grasp", [0,2,[4,13],15,17,19,21,23,25,30,38]],
+      ["MotionHD", "Amilia-Grasp-Heart", [0,6,10,12,14,16,18,20,24,36]],
+      ["MotionHD", "Amilia-Heart-Cast", [0,4,6,8,9,10,11,12,13,14,15,17,18,19,20,21,22,24,27,37]],
+      ["GestureHD", "Amilia-Select-Settle", [[0,5],7,9,11,13,15,18,21,24,27,30,34,38]]
+    ]
+  },
+  "Crown": {
+    "notes": "沿日蚀中轴看冠体落下。第 23 帧触地，完整停留三帧后赤核先裂，冠带断开，大块碎片向两侧飞离。尾段有较亮的金光，可暂停逐帧查看。负片和分支特效留到合成阶段。",
+    "cuts": [
+      ["MotionHD", "Crown", [[0,25]]],
+      ["ImpactHD", "Crown-Contact-Fracture", [1,2]],
+      ["ContinuityHD", "Crown-Fracture-Break", [0,2,4,5,6,9,11,14,18,28]],
+      ["LandingHD", "Crown-Break-Embers", [9,10,11,13,14,15,16,19,23,28]]
+    ]
+  },
+  "Prayer": {
+    "notes": "注意从指尖相触到合掌、松手的过程。双腕托起同一颗晨星，视线随星光抬高。腕饰随手垂落。",
+    "cuts": [
+      ["ContinuityHD", "Prayer-Whisper-Vigil", [[0,9],14,15,16,18,20,22,25,28,31,34,36,38]],
+      ["MotionHD", "Prayer", [[22,33]]],
+      ["MotionHD", "Prayer-Nascent-Lift", [3,8,11,15,19,22,25,28,32,36]],
+      ["AscentHD", "Prayer-Lift-Matins", [0,4,8,12,16,20,24,28,32,38]],
+      ["ContinuityHD", "Prayer-Matins-Dawn", [3,5,7,9,11,13,15,18,21,26,38]]
+    ]
+  }
+}

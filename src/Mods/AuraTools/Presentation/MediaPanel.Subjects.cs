@@ -104,6 +104,12 @@ internal sealed partial class MediaPanel
     private ViewComponent? OptionImage(string key,ScopeRef scope,PresentationSlot section,string id,PresentationOption? option)
     {
         if(option is not {Available:true}||section==PresentationSlot.CardMaterial||IsSound(section))return null;
+        if(section==PresentationSlot.SkillScene&&option.PreviewStill is {} poster)
+        {
+            var image=resources.ResolveResource(poster.Id,scope);
+            return image.IsSuccess&&image.Value.Identity.Equals(poster)&&image.Value.Descriptor.Kind==ResourceKind.Image
+                ?Picture(key,poster.Id.ToString(),Caption(option)):null;
+        }
         var target=ResourceTarget.ForSlot(section,id);
         if(GameMedia.TryResolveAddress(option.Resource,out var native,out _))
             return native==ResourceKind.Image&&target.Accepts(native)?Picture(key,option.Resource,Caption(option)):null;

@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>乌娜 · 冒险动作审片</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#282436,#110f19 76%);color:#f0e7d3;font:15px/1.6 "Microsoft YaHei",sans-serif;min-height:100vh}
+main{width:min(1180px,96vw);margin:auto;padding:20px 0}
+header,nav,.tools,.line,.group,.panel{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.tools{justify-content:space-between}header{margin:0 0 20px}
+small,.muted{letter-spacing:.09em;color:#c5babe;font-size:13px}
+h1{font:normal 29px/1.4 KaiTi,serif;margin:3px 0;color:#ffe1ae}
+button,select,a{font:inherit;font-size:14px;background:#272537;border:1px solid #514556;color:#e9decc;border-radius:5px;padding:7px 13px;cursor:pointer;text-decoration:none}
+button:hover,select:hover,a:hover{border-color:#ffdea3}
+button[aria-pressed=true],#play{background:#f6d9a6;color:#2d2020;border-color:#ffecb6}
+button:disabled{opacity:.42;cursor:default}
+nav button{font-size:16px;min-width:80px}
+#studio{display:grid;grid-template-columns:1.8fr 1fr;border:1px solid #645039;border-radius:9px;overflow:hidden;background:#161623}
+.scene{position:relative;overflow:hidden;display:grid;place-items:center;isolation:isolate;background:radial-gradient(ellipse at 50% 58%,#564655 0%,#2f2b41 35%,#181828 75%);height:clamp(360px,55vh,620px)}
+.scene+div{border-left:1px solid #645039}
+.scene:before{content:"";position:absolute;inset:0;z-index:-1;background-image:linear-gradient(transparent 81%,#b18c632d 81.3%,#221f3244 81.8%,transparent),radial-gradient(ellipse 30% 3% at 50% 81%,#0e0b17bb,transparent)}
+#studio[data-bg="雾白"] .scene{background:#e6ddce}
+#studio[data-bg="网格"] .scene{background:repeating-conic-gradient(#898791 0 25%,#aaa8b2 0 50%) 0 / 26px 26px}
+#studio[data-bg="纯黑"] .scene{background:black}
+.scene img{position:absolute;left:50%;top:81.3%;transform:translate(-50%,-81.51%);image-rendering:pixelated;pointer-events:none}
+#studio.flip img{transform:translate(-50%,-81.51%) scaleX(-1)}
+.tag{position:absolute;left:16px;top:14px;padding:4px 11px;background:#161524db;color:#f2d8a7;border-radius:3px;font-size:13px;z-index:2}
+.guide .scene:after{content:"";position:absolute;left:0;right:0;top:81.3%;border-top:1px dashed #6dddc4}
+#stamp{position:absolute;bottom:14px;left:18px;background:#100e18bb;padding:3px 10px;font:15px/1.4 Consolas,monospace;color:#ffecc5;border-radius:3px}
+.line{margin-top:14px;flex-wrap:nowrap}.line input{flex:1;min-width:30px;accent-color:#fdcf84}.line button{white-space:nowrap}
+#ticker{font:15px Consolas;min-width:75px;text-align:right}
+.tools{padding:12px 0 4px}#thumbs{display:flex;height:100px;gap:7px;margin:12px 0;overflow:auto;scrollbar-color:#a4825a #171421}
+#thumbs button{min-width:95px;padding:0;position:relative;background:linear-gradient(135deg,#353044,#191828);height:86px}
+#thumbs button[aria-pressed=true]{border:2px solid #ffda88;background:#433545}
+#thumbs img{width:90px;position:absolute;inset:-4px auto auto 50%;transform:translateX(-50%)}
+#thumbs span{position:absolute;left:4px;bottom:1px;color:#e6d9be;font:12px Consolas}
+footer{border-top:1px solid #413849;padding-top:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+:focus-visible{outline:3px solid #87cec3;outline-offset:2px}
+@media(max-width:740px){#studio{grid-template-columns:1fr 1fr}.scene{height:310px}.scene .tag{left:3px;top:6px;font-size:11px}nav button{min-width:auto;padding:5px 10px}.tools{gap:12px}.line button{padding:7px}.group{gap:5px}#ticker{font-size:13px;min-width:55px}#stamp{font-size:11px;left:4px}}
+</style>
+<main>
+<header><div><small>WUNA　✦　MOTION STUDY</small><h1>乌娜 · 冒险动作</h1></div><nav id="tabs" aria-label="动作"></nav></header>
+<section id="studio"><div class="scene"><div id="leftTitle" class="tag"></div><img id="left" alt="当前动作帧"><span id="stamp"></span></div>
+<div class="scene"><div id="rightTitle" class="tag"></div><img id="right" alt="对照帧"></div></section>
+<div class="line">
+<button id="play">暂停</button><button id="back" aria-label="上一帧">◀</button>
+<input id="time" type="range" min="0" max="5" value="0" step="1" aria-label="动作帧">
+<button id="next" aria-label="下一帧">▶</button><output id="ticker"></output>
+</div>
+<div class="tools">
+<div class="group">
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value="0.5">半速</option><option selected value="0.25">四分之一速</option></select>
+<select id="pair" aria-label="右窗对照"><option value="pose">对照定姿</option><option value="body">对照本体</option><option value="size">同步原尺寸</option><option value="idle">对照待机</option></select>
+<button id="fx" aria-pressed="true">附加特效</button>
+<button id="link" aria-pressed="true">接待机</button>
+</div>
+<div class="group">
+<select id="bg" aria-label="背景"><option>暮色</option><option>雾白</option><option>网格</option><option>纯黑</option></select>
+<button id="flip" aria-pressed="false">镜像</button>
+<button id="guide" aria-pressed="false">落脚线</button>
+</div></div>
+<div id="thumbs" aria-label="逐帧选择"></div>
+<footer><div class="muted" id="note"></div><div class="group"><a href="Wuna.mp4">连播短片</a><a href="Wuna.png">五姿势图</a><a href="Board.png">本体分帧</a></div></footer>
+<p class="muted">空格播放或暂停　← → 逐帧　1 至 5 切换动作　·　接待机时会停留在最后一帧再切回，未模拟游戏镜头、位移与加速。</p>
+</main>
+<script>
+const shots=/*PLAN*/
+const $=id=>document.getElementById(id), on=id=>$(id).getAttribute('aria-pressed')==='true'
+let shot=shots[1], frame=0, playing=!matchMedia('(prefers-reduced-motion: reduce)').matches, cursor=0, last=0
+function src(s,n,body=false){return (body?'body/':'sprites/')+s.state+'/frame_'+String(n+1).padStart(4,'0')+'.png'}
+function show(el,url){if(el.getAttribute('src')!==url)el.src=url}
+function scale(){
+  for(const id of ['left','right']){
+    const parent=$(id).parentElement
+    $(id).width=Math.floor(Math.min(parent.clientWidth, parent.clientHeight*1.06,id==='right'&&$('pair').value==='size'?384:768))
+  }
+}
+function draw(idle=-1){
+  const s=idle<0?shot:shots[0], n=idle<0?frame:idle, body=!on('fx')
+  const url=src(s,n,body), pair=$('pair').value
+  show($('left'),url)
+  let other=url, label='同步 · '+$('right').width+' px'
+  if(pair==='pose'){other=src(shot,shot.pose-1,body);label='单帧定姿 · 第 '+shot.pose+' 帧'}
+  if(pair==='body'){other=src(s,n,true);label='本体 · 同帧'}
+  if(pair==='idle'){other=src(shots[0],0);label='P02 · 待机起点'}
+  show($('right'),other)
+  $('leftTitle').textContent=(idle<0?shot.cue:'衔接待机')+(body?'　/　本体':'')
+  $('rightTitle').textContent=label
+  $('stamp').textContent=s.state.toUpperCase()+'   '+Math.round(n*s.step/60*1000)+' ms'
+  $('time').value=frame
+  $('ticker').value=(frame+1)+' / '+shot.frames
+  const active=$('thumbs').children[frame]
+  if(active&&active.getAttribute('aria-pressed')!=='true'){
+    $('thumbs').querySelector('[aria-pressed=true]')?.setAttribute('aria-pressed','false')
+    active.setAttribute('aria-pressed','true')
+    const list=$('thumbs'), a=active.getBoundingClientRect(), b=list.getBoundingClientRect()
+    if(a.left<b.left||a.right>b.right)list.scrollLeft+=a.left-b.left-b.width*.4
+  }
+  $('play').textContent=playing?'暂停':'播放'
+}
+function seek(n){
+  playing=false;frame=(n+shot.frames)%shot.frames;cursor=frame*shot.step;draw()
+}
+function selectShot(s){
+  shot=s;cursor=0;frame=0
+  $('time').max=s.frames-1;$('link').disabled=s===shots[0];$('fx').disabled=s===shots[0]
+  $('note').textContent=s.frames+' 帧　·　'+60/s.step+' FPS　·　'+(s.frames*s.step/60).toFixed(2)+' 秒　·　'+(s===shots[0]?'循环':'单次动作')
+  for(const [i,b] of Array.from($('tabs').children).entries())b.setAttribute('aria-pressed',String(shots[i]===s))
+  const strip=$('thumbs')
+  strip.replaceChildren()
+  for(let i=0;i<s.frames;i++){
+    const button=document.createElement('button')
+    const im=new Image();im.src=src(s,i,!on('fx'));im.alt=''
+    const num=document.createElement('span');num.textContent=String(i+1).padStart(2,'0')
+    button.setAttribute('aria-label','查看第 '+(i+1)+' 帧')
+    button.append(im,num);button.onclick=()=>seek(i);strip.append(button)
+  }
+  strip.scrollLeft=0;draw()
+}
+function play(){playing=!playing;last=performance.now();if(!playing)seek(frame);else draw()}
+$('play').onclick=play
+$('back').onclick=()=>seek(frame-1);$('next').onclick=()=>seek(frame+1)
+$('time').oninput=()=>seek(+$('time').value)
+$('bg').onchange=()=>{$('studio').dataset.bg=$('bg').value}
+$('pair').onchange=()=>{scale();draw()}
+for(const id of ['fx','link','flip','guide'])$(id).onclick=()=>{
+  $(id).setAttribute('aria-pressed',String(!on(id)))
+  if(id==='fx')Array.from($('thumbs').children).forEach((b,i)=>show(b.firstChild,src(shot,i,!on('fx'))))
+  if(id==='flip'||id==='guide')$('studio').classList.toggle(id,on(id))
+  draw()
+}
+for(const s of shots){
+  const b=document.createElement('button');b.textContent=s.cue.split(' · ')[1]
+  b.onclick=()=>selectShot(s);$('tabs').append(b)
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.key===' ')play()
+  else if(e.key==='ArrowLeft')seek(frame-1)
+  else if(e.key==='ArrowRight')seek(frame+1)
+  else if(/^[1-5]$/.test(e.key))selectShot(shots[+e.key-1])
+  else return
+  e.preventDefault()
+})
+function advance(t){
+  if(playing&&!document.hidden){
+    const total=shot.frames*shot.step, link=on('link')&&shot!==shots[0]
+    const hold=link?10:0, rest=link?19:0
+    cursor=(cursor+Math.max(0,Math.min(100,t-(last||t)))*.06*Number($('speed').value))%(total+hold+rest)
+    frame=Math.min(shot.frames-1,Math.floor(cursor/shot.step))
+    draw(cursor>=total+hold?Math.floor((cursor-total-hold)/shots[0].step):-1)
+  }
+  last=t;requestAnimationFrame(advance)
+}
+const cache=[]
+for(const s of shots)for(let n=0;n<s.frames;n++)for(const b of [false,true]){
+  const img=new Image();img.src=src(s,n,b);cache.push(img)
+}
+selectShot(shot);scale()
+addEventListener('resize',()=>{scale();draw()})
+Promise.all(cache.map(i=>i.decode())).then(()=>{document.body.dataset.ready='true';requestAnimationFrame(advance)}).catch(()=>{$('note').textContent='缺少帧文件，请保持审片目录完整。'})
+</script></html>

@@ -36,6 +36,7 @@ namespace Aura.Core.Presentation.Media
             public double Seconds;
             [JsonIgnore] internal string Path="";
             [JsonIgnore] internal bool OrderedFallbacks;
+            [JsonIgnore] internal bool SkillFilm;
             [JsonIgnore] internal bool PaperOnly;
             [JsonIgnore] internal Workshop.PersonalPictureStore.Entry? Picture;
             private (string,string,string,string) inputs;
@@ -63,7 +64,7 @@ namespace Aura.Core.Presentation.Media
             internal readonly Dictionary<string,double> LastPosition=new Dictionary<string,double>(StringComparer.Ordinal);
             internal PresentationStatus Status=PresentationStatus.Checking;
             internal int Selected=-1;
-            internal bool Released,LocalFinished,Chosen,Running,Replica,Persistent;
+            internal bool Released,LocalFinished,Chosen,Running,Replica,Persistent,AutomaticCardScene;
             internal readonly HashSet<string> TerminalAcks=new HashSet<string>(StringComparer.Ordinal);
             internal string Reason="",Room="",Player="",LocalResult="";internal long Deadline,RoomGeneration,NextPulse,Order;internal string Coordinator="";
             internal DateTime? LocalStartedUtc,ReleasedUtc;
@@ -167,11 +168,15 @@ namespace Aura.Core.Presentation.Media
         internal void Actual(ScopeRef scope,PresentationSlot slot,string subject,string value)
         {if(owner.HasLocalPlayer)lastActual[(scope,slot,subject,owner.LocalPlayer.Id)]=value;}
         internal void ProfileChanged(){ForgetSelections();ClearRemoteSyncState();GuiIconsChanged();lastActual.Clear();lastDefault.Clear();optionsCache.Clear();}
-        internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject,CardTryOn? trial=null)
+        internal Asset[] PersonalAssets(ScopeRef scope,PresentationSlot slot,string subject,CardTryOn? trial=null,bool roleParts=false)
         {
             if(!owner.HasLocalPlayer||closed||!scopes.IsLive(scope)||!PersonalSlotEnabled(scope,slot))return Array.Empty<Asset>();
             var choice=Choices(scope,slot,subject,null,runtimeOnly:true,trial:trial);if(!choice.IsSuccess)return Array.Empty<Asset>();
             if(choice.Value.Selection==OriginalCardStyle)return PaperOnly();
+            // Missing career art does not revoke separately published status images and animation tracks.
+            if(roleParts&&slot==PresentationSlot.RoleSkin&&choice.Value.Selection is {} outfit&&
+                choice.Value.Options.Any(o=>o.Id==outfit)&&definitions.TryGetValue(outfit,out var local)&&
+                CostumeIdentity(local,subject) is {} costume)return new[]{costume};
             subject=AssetSubject(slot,subject);
             var options=choice.Value.Options.Where(o=>o.Available).ToDictionary(o=>o.Id,StringComparer.Ordinal);
             var ids=new List<string>();if(choice.Value.Selection!=null&&choice.Value.Selection!=VisualScope.Recommended&&options.ContainsKey(choice.Value.Selection))ids.Add(choice.Value.Selection);
@@ -181,7 +186,7 @@ namespace Aura.Core.Presentation.Media
             {
                 if(definitions.TryGetValue(id,out var declaration))
                 {
-                    foreach(var resource in new[]{declaration.Spec.Resource}.Concat(declaration.Spec.AlternativeResources))
+                    foreach(var resource in new[]{FirstResource(declaration.Spec,scope)}.Concat(declaration.Spec.AlternativeResources))
                     {
                         var option=Resolve(slot,id,resource,declaration.Spec.Seconds,scope,subject);
                         if(option.IsSuccess)list.Add(option.Value);
@@ -267,14 +272,41 @@ namespace Aura.Core.Presentation.Media
         private static string AssetSubject(PresentationSlot slot,string subject)=>
             slot==PresentationSlot.CardArtwork&&subject!=null&&VisualScope.IsBackArt(subject)?subject.Substring(6):subject!;
         private static bool Subject(string? value)=>Name(value)&&(value=="*"||!value!.Contains("*"));
+        // Inspect the whole option without reading preferences. Its revision is independent of which cut is active.
+        private string? SkillFilmRevision(ScopeRef scope,string subject,Declaration film,out PublishedResourceRef? still)
+        {
+            still=null;
+            var spec=film.Spec;
+            if(spec.ReducedMotionResource is not {} soft||spec.Subject!="*"&&spec.Subject!=subject)return null;
+            var stamps=new List<string>{subject,film.Id,film.Signature};
+            bool playable=false;
+            string poster=spec.AlternativeResources[0];
+            foreach(string resource in new[]{spec.Resource,soft,poster})
+            {
+                var asset=Resolve(spec.Slot,film.Id,resource,spec.Seconds,scope,subject);
+                stamps.Add(Key(resource,asset.IsSuccess?asset.Value.Identity:""));
+                if(!asset.IsSuccess)continue;
+                playable=true;
+                if(resource==poster)still=content.GetPublishedResource(owner,poster,scope)?.Identity;
+            }
+            return playable?Key(stamps.ToArray()):null;
+        }
         private string? SelectionRevision(ScopeRef scope,PresentationSlot slot,bool perSubject,string? previous,string json)
         {
             var stamps=new List<string>();
             bool Freeze(string subject,string? choice)
             {
                 if(string.IsNullOrEmpty(choice))return true;
+                if(slot==PresentationSlot.SkillScene&&definitions.TryGetValue(choice!,out var film)&&film.Spec.ReducedMotionResource!=null)
+                {
+                    var revision=SkillFilmRevision(scope,subject,film,out _);
+                    if(revision==null)return false;
+                    stamps.Add(revision);
+                    return true;
+                }
                 var picked=OptionsFor(scope,slot,subject,choice,true,true,out _).FirstOrDefault(o=>o.Id==choice&&o.Available);
                 if(picked==null)return false;
+                if(picked.PortraitRevision is {} portrait)stamps.Add(Key(picked.Id,portrait.ToString()));
                 stamps.Add(Key(subject,picked.Id,picked.Resource,picked.Version??"",picked.Sha256??"",
                     definitions.TryGetValue(picked.Id,out var source)?source.Signature:""));
                 return true;
@@ -341,12 +373,23 @@ namespace Aura.Core.Presentation.Media
                     Path=resource,Seconds=seconds});
             }
             var item=content.GetPublishedResource(owner,resource,scope);
+            if(slot==PresentationSlot.RoleSkin&&definitions.TryGetValue(id,out var skin)&&skin.Spec.LocalCostume)
+            {
+                // The preview is part of the named portrait, never a general-purpose replacement sprite.
+                var rule=PortraitFor(skin.Spec.Subject,id);
+                if(rule==null||item==null||!rule.Spec.Poster.Equals(item.Identity)||
+                    !item.Descriptor.HasUsage(ResourceUse.RoleSkin,skin.Spec.Subject))
+                    return Fail<Asset>(CoreErrorCode.SourceUnavailable,"此皮肤的备战立绘暂不可用。");
+            }
             // Internal parts are private to the declaring provider. A foreign wrapper cannot turn them into a player option.
             bool own=!raw&&item!=null&&ResourceId.TryParse(id,out var declared)&&declared.Provider.Equals(item.Identity.Id.Provider);
             if(item==null||!Matches(slot,item.Descriptor.Kind)||!own&&
                 (!Subject(subject)||!item.Descriptor.Supports(ResourceTarget.ForSlot(slot,subject!))))return Fail<Asset>(CoreErrorCode.SourceUnavailable,"当前没有类型匹配的已发布原件。");
             var file=content.ResourceStore.PresentationFile(item);if(!file.IsSuccess)return Result<Asset>.Failure(file.Error);
-            return Result<Asset>.Success(new Asset{Id=id,Resource=resource,Version=item.Identity.Version.ToString(),Digest=item.Identity.Sha256,Kind=item.Descriptor.Kind.ToString(),Seconds=seconds,Path=file.Value});
+            bool skillFilm=definitions.TryGetValue(id,out var definition)&&slot==PresentationSlot.SkillScene&&definition.Spec.ReducedMotionResource!=null;
+            if(skillFilm&&item.Descriptor.Kind!=(definition!.Spec.AlternativeResources.Contains(resource)?ResourceKind.Image:ResourceKind.Video))
+                return Fail<Asset>(CoreErrorCode.SourceUnavailable,"技能演出与声明的素材类型不匹配。");
+            return Result<Asset>.Success(new Asset{Id=id,Resource=resource,Version=item.Identity.Version.ToString(),Digest=item.Identity.Sha256,Kind=item.Descriptor.Kind.ToString(),Seconds=seconds,Path=file.Value,SkillFilm=skillFilm});
         }
         private IEnumerable<Declaration> Entries(PresentationSlot slot,string subject)=>definitions.Values.Where(d=>d.Spec.Slot==slot&&(d.Spec.Subject=="*"||d.Spec.Subject==subject));
         private IEnumerable<string> DefaultIds(PresentationSlot slot,string subject,IEnumerable<string> available)
@@ -370,7 +413,7 @@ namespace Aura.Core.Presentation.Media
             var declared=Entries(slot,subject).OrderByDescending(d=>d.Spec.Subject==subject).ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).ToArray();
             if(content.Pictures is {} library&&pictureRevision!=library.Revision){optionsCache.Clear();pictureRevision=library.Revision;}
             if(optionsRevision!=content.ResourceRevision.Value){optionsCache.Clear();optionsRevision=content.ResourceRevision.Value;}
-            if(checking||!optionsCache.TryGetValue((scope,slot,subject),out var options))
+            if(checking||slot==PresentationSlot.SkillScene||!optionsCache.TryGetValue((scope,slot,subject),out var options))
             {
                 var prepared=new List<PresentationOption>();
                 if(IsCardLayer(slot)||slot==PresentationSlot.RoleSkin&&subject!="*")
@@ -383,7 +426,7 @@ namespace Aura.Core.Presentation.Media
                 foreach(var d in declared)
                 {
                     if(runtimeOnly&&d.Id!=selected&&(checking||!SuggestedFor(d,subject)))continue;
-                    var found=Resolve(slot,d.Id,d.Spec.Resource,d.Spec.Seconds,scope,subject);
+                    var found=Resolve(slot,d.Id,checking?d.Spec.Resource:FirstResource(d.Spec,scope),d.Spec.Seconds,scope,subject);
                     if(found.IsSuccess&&d.Spec.CardMaterial!=null)
                     {
                         var bundle=CardMaterialFile(scope,found.Value,d.Spec.CardMaterial);
@@ -404,8 +447,28 @@ namespace Aura.Core.Presentation.Media
                         if(found.IsSuccess)break;
                         found=Resolve(slot,d.Id,alternate,d.Spec.Seconds,scope,subject);
                     }
+                    PublishedResourceRef? still=null;
+                    string? filmRevision=!runtimeOnly&&found.IsSuccess&&d.Spec.ReducedMotionResource!=null?
+                        SkillFilmRevision(scope,subject,d,out still):null;
+                    bool live=false;
+                    var portrait=found.IsSuccess&&slot==PresentationSlot.RoleSkin?PortraitFor(subject,d.Id,out live):null;
+                    var tracks=d.Spec.RoleAnimations;
+                    var artwork=d.Spec.LocalArtwork;
+                    // Only the full catalogue needs counts for all tracks. A map actor resolves Idle alone.
+                    if(!runtimeOnly&&artwork!=null)
+                    {
+                        var identity=CostumeIdentity(d,subject);
+                        var visible=identity==null?null:LocalRoleFrames(scope,identity,d,null);
+                        tracks=visible?.IsSuccess==true?visible.Value.Tracks:Array.Empty<RoleAnimationTrack>();
+                        if(identity==null||(!found.IsSuccess&&tracks.Count==0&&
+                            LocalImage(scope,identity,subject,ResourceUse.CharacterPortrait,artwork.Status)==null&&
+                            LocalImage(scope,identity,subject,ResourceUse.Avatar,artwork.Avatar)==null&&
+                            LocalImage(scope,identity,subject,ResourceUse.ChoiceIcon,artwork.ChoiceIcon)==null))artwork=null;
+                    }
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
-                        found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message,d.Spec.SyncPolicy,d.Spec.CardFrame?.Background!=null,d.Spec.RoleAnimations));
+                        found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message,
+                        d.Spec.SyncPolicy,d.Spec.CardFrame?.Background!=null,tracks,still,filmRevision,d.Spec.CareerPortraitOnly,live,portrait?.Revision,
+                        artwork,artwork==null?null:d.Signature));
                 }
                 if(slot!=PresentationSlot.CardMaterial&&(!runtimeOnly||selected?.StartsWith(RawPrefix,StringComparison.Ordinal)==true))
                 {
@@ -436,7 +499,7 @@ namespace Aura.Core.Presentation.Media
                     }
                 }
                 if(slot==PresentationSlot.CardFrame&&VisualScope.IsPaper(subject))prepared.RemoveAll(o=>o.Id!=OriginalCardStyle&&!o.HasPaper);
-                options=prepared.AsReadOnly();if(!runtimeOnly&&options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
+                options=prepared.AsReadOnly();if(!runtimeOnly&&slot!=PresentationSlot.SkillScene&&options.All(o=>o.Available))optionsCache[(scope,slot,subject)]=options;
             }
             applicable=declared;
             return options;

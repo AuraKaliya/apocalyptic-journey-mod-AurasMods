@@ -548,13 +548,17 @@ internal sealed class ReplayBattleHudProjection : IDisposable
     {
         var resource = state.Resources.FirstOrDefault(item =>
             string.Equals(item.ResourceId, "Power", StringComparison.OrdinalIgnoreCase));
+        root.transform.Find("Left/Time").gameObject.SetActive(resource!=null);
         power.text = resource == null
-            ? "0/0"
+            ? ""
             : string.IsNullOrWhiteSpace(resource.DisplayText)
                 ? resource.Value + "/" + resource.Maximum
                 : resource.DisplayText;
-        drawCount.text = Zone(state, "Draw").ToString();
-        discardCount.text = Zone(state, "Discard").ToString();
+        var draw=Zone(state,"Draw");var discarded=Zone(state,"Discard");
+        drawCount.transform.parent.gameObject.SetActive(draw.HasValue);
+        discardCount.transform.parent.gameObject.SetActive(discarded.HasValue);
+        drawCount.text=draw.ToString();
+        discardCount.text=discarded.ToString();
         var skillOne = state.Resources.FirstOrDefault(item =>
             string.Equals(item.ResourceId, "Skill1", StringComparison.OrdinalIgnoreCase));
         var skillTwo = state.Resources.FirstOrDefault(item =>
@@ -619,10 +623,9 @@ internal sealed class ReplayBattleHudProjection : IDisposable
         foreach (var selectable in value.GetComponentsInChildren<Selectable>(true)) selectable.interactable = false;
     }
 
-    private static int Zone(ReplayVisibleState state, string zone) => state.ZoneCounts
+    private static int? Zone(ReplayVisibleState state, string zone) => state.ZoneCounts
         .Where(item => string.Equals(item.Zone, zone, StringComparison.OrdinalIgnoreCase))
-        .Select(item => item.Count)
-        .DefaultIfEmpty(0)
+        .Select(item => (int?)item.Count)
         .Max();
 
     private static void BindSkill(Transform? root, ReplayVisibleResourceState? value)

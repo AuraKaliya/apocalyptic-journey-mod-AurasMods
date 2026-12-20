@@ -11,8 +11,20 @@ namespace Aura.Core.Presentation.Media;
 
 internal sealed partial class MediaService
 {
-    private static bool ValidRoleAnimations(PresentationDefinition spec)
+    private static bool ValidRoleAnimations(PresentationDefinition spec,string provider)
     {
+        if(spec.LocalArtwork is {} art)
+        {
+            bool Owned(PublishedResourceRef image)=>Pinned(image)&&image.Id.Provider.Value==provider;
+            if(spec.Slot!=PresentationSlot.RoleSkin||spec.Subject=="*"||spec.CareerPortraitOnly||
+                spec.SyncPolicy!=PresentationSyncPolicy.Local||spec.AlternativeResources.Count!=0||
+                !ResourceId.TryParse(spec.Resource,out var cover)||cover.Provider.Value!=provider||
+                !Owned(art.Status)||!Owned(art.Avatar)||!Owned(art.ChoiceIcon)||
+                spec.RoleAnimations.Any(t=>t==null||!t.Frames.All(Owned)))return false;
+        }
+        if(spec.CareerPortraitOnly)return spec.Slot==PresentationSlot.RoleSkin&&spec.Subject!="*"&&
+            spec.SyncPolicy==PresentationSyncPolicy.Local&&spec.RoleAnimations.Count==0&&
+            spec.AlternativeResources.Count==0&&ResourceId.TryParse(spec.Resource,out _);
         var tracks=spec.RoleAnimations;if(tracks.Count==0)return true;
         return spec.Slot==PresentationSlot.RoleSkin&&tracks.Count<=32&&spec.AlternativeResources.Count==0&&
             tracks.All(t=>t!=null&&Id(t.State)&&t.Frames.Count is >0 and <=128&&t.FrameSeconds>=.025&&t.FrameSeconds<=10&&
@@ -27,7 +39,33 @@ internal sealed partial class MediaService
         internal readonly Dictionary<PublishedResourceRef,Asset> Frames=new();
         internal readonly Dictionary<string,Sprite[]> Sprites=new(StringComparer.Ordinal);
     }
-    internal Result<RoleSet> RoleFrames(ScopeRef scope,Asset primary)
+    // Only a complete track may replace that native state. Keep independent states usable on partial installs.
+    private Result<RoleSet> LocalRoleFrames(ScopeRef scope,Asset primary,Declaration decl,string? state)
+    {
+        var spec=decl.Spec;
+        if(CostumeIdentity(decl,spec.Subject) is not {} current||current.Identity!=primary.Identity)
+            return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"这套本地皮肤的声明已变化。");
+        var tracks=new List<RoleAnimationTrack>();
+        var plan=new RoleSet{Portrait=primary,Tracks=tracks.AsReadOnly()};
+        foreach(var track in spec.RoleAnimations)
+        {
+            if(state!=null&&track.State!=state)continue;
+            var frames=new Dictionary<PublishedResourceRef,Asset>();
+            foreach(var id in track.Frames.Distinct())
+            {
+                if(plan.Frames.ContainsKey(id))continue;
+                var frame=LocalImage(scope,primary,spec.Subject,ResourceUse.RoleAnimationFrame,id);
+                if(frame==null)break;
+                frames[id]=frame;
+            }
+            if(!track.Frames.All(id=>plan.Frames.ContainsKey(id)||frames.ContainsKey(id)))continue;
+            foreach(var item in frames)plan.Frames.Add(item.Key,item.Value);
+            tracks.Add(track);
+        }
+        return tracks.Count==0?Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"缺少指定的本地角色动作帧。"):Result<RoleSet>.Success(plan);
+    }
+
+    internal Result<RoleSet> RoleFrames(ScopeRef scope,Asset primary,string? state=null)
     {
         if(primary.Picture is {} entry&&entry.Actions.Count>0&&content.Pictures is {} library&&owner.HasLocalPlayer&&
             library.List(owner.LocalPlayer.Id).Contains(entry)&&library.Available(owner.LocalPlayer.Id,entry))
@@ -39,6 +77,7 @@ internal sealed partial class MediaService
             return Result<RoleSet>.Success(set);
         }
         if(!definitions.TryGetValue(primary.Id,out var decl)||decl.Spec.RoleAnimations.Count==0)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"缺少该角色的动作帧声明。");
+        if(decl.Spec.LocalArtwork!=null)return LocalRoleFrames(scope,primary,decl,state);
         var root=content.GetPublishedResource(owner,primary.Resource,scope);
         if(root==null||root.Identity.Sha256!=primary.Digest||root.Identity.Version.ToString()!=primary.Version)return Fail<RoleSet>(CoreErrorCode.SourceUnavailable,"角色皮肤预览原件已换版。");
         var refs=new HashSet<PublishedResourceRef>(root.Descriptor.Dependencies);

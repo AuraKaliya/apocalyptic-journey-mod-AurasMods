@@ -8,21 +8,22 @@ using UnityEngine.UI;
 
 namespace Aura.Gui.Preview
 {
-    public sealed partial class SpiritBagPreview
+    public abstract partial class SpiritDetailPreview
     {
-        sealed class Values
+        protected sealed class Values
         {
             public int[] combat,origins;
             public int opening;
             public readonly Dictionary<int,int> counts=new();
         }
-        Gear Item(int id)=>data.gear.FirstOrDefault(x=>x.id==id);
+        protected Gear Item(int id)=>data.gear.FirstOrDefault(x=>x.id==id);
         // Illustration of the sample species' growth and permanent attributes, not battle simulation.
-        Values Evaluate(int[] equipment)
+        protected Values Evaluate(int[] equipment,Spirit subject=null)
         {
             var v=new Values();
-            int[] acc=new int[9];
-            Array.Copy(Current.attributes,acc,4);
+            subject??=Current;
+            int[] acc=new int[10];
+            Array.Copy(subject.attributes,acc,4);
             void Add(int[] entries)
             {
                 for(int i=0;i<entries.Length;i+=2)acc[entries[i]]+=entries[i+1];
@@ -37,7 +38,8 @@ namespace Aura.Gui.Preview
             }
             static int Stat(double n)=>(int)Math.Round(.9*Math.Round(n,MidpointRounding.AwayFromZero),MidpointRounding.AwayFromZero);
             int m=acc[0],s=acc[1],l=acc[2],p=acc[3];
-            v.combat=new[]{Stat(20+s*2.4+l*.8)+acc[4],Stat(3+.8*m+.15*l+.25*p),Stat(1+.2*s+.1*l+.55*p)+acc[8],
+            int Ranked(double n)=>(int)Math.Round(Stat(n)*(100+20*subject.rank)/100m,MidpointRounding.AwayFromZero);
+            v.combat=new[]{Ranked(20+s*2.4+l*.8)+acc[4]+subject.healthBonus,Ranked(3+.8*m+.15*l+.25*p)+acc[9]+subject.attackBonus,Ranked(1+.2*s+.1*l+.55*p)+acc[8],
                 Stat(3+.15*m+.1*p)+acc[6],100+acc[5]};
             v.origins=acc.Take(4).ToArray();
             v.opening=acc[7];
@@ -66,7 +68,7 @@ namespace Aura.Gui.Preview
                 });
             }
             Active(body,"Origins",stat<0);Active(body,"Details",stat>=0);
-            var related=stat<0?null:new[]{new[]{1,2,4},new[]{0,2,3},new[]{1,2,3,8},new[]{0,3,6},new[]{5}}[stat];
+            var related=stat<0?null:new[]{new[]{1,2,4},new[]{0,2,3,9},new[]{1,2,3,8},new[]{0,3,6},new[]{5}}[stat];
             string Sum(int j)=>b.origins[j]+"  +"+(a.origins[j]-b.origins[j])+"  =  "+a.origins[j];
             var sources=At(body,"Sources");
             if(stat<0)
@@ -124,7 +126,7 @@ namespace Aura.Gui.Preview
         {
             "攻击"=>Hue("FFB28C"),"干扰"=>Hue("DEB1FF"),"支援"=>Green,"防御"=>Hue("9DD7FF"),_=>Gold
         };
-        Sprite Symbol(Skill skill)=>skill==null?null:string.IsNullOrEmpty(skill.icon)?Glyph(8):
+        protected Sprite Symbol(Skill skill)=>skill==null?null:string.IsNullOrEmpty(skill.icon)?Glyph(8):
             ImageFile(Path.Combine(Game,"Icon/ActionIcon/"+skill.icon+".png"));
         static string Cost(Skill s)=>string.IsNullOrEmpty(s?.kind)?"":"魔能 "+s.cost+"　 冷却 "+s.delay;
         void Abilities(RectTransform head,RectTransform body,RectTransform actions)
@@ -168,7 +170,7 @@ namespace Aura.Gui.Preview
             bool intent=mode=="Intent";
             int previous=intent?Current.skills[edit]:Current.passive;
             var label=intent?"意图 "+(edit+1):"被动";
-            int[] ids=(intent?Current.learned.Where(i=>!Current.skills.Contains(i)):
+            int[] ids=(intent?Current.learned.Where(i=>i!=previous&&((SwapIntents&&previous>=0)||!Current.skills.Contains(i))):
                 Current.learnedPassives.Where(i=>i!=previous)).Distinct().ToArray();
             bool noChoices=ids.Length==0;
             if(noChoices)
@@ -206,7 +208,8 @@ namespace Aura.Gui.Preview
                 int id=ids[n];var s=Get(id);var tile=At(body,key);
                 Select(body,key,pick==id);Active(tile,"Check",id==pick);
                 Show(tile,"Seal/Icon",Symbol(s));Write(tile,"Name",s.name,Tone(id));
-                Write(tile,"Cost",Cost(s));
+                int occupied=intent?Array.IndexOf(Current.skills,id):-1;
+                Write(tile,"Cost",occupied<0?Cost(s):"与意图 "+(occupied+1)+" 互换");
                 Click(body,key,()=>{pick=id;Paint(Position);});
             }
             int start=intent?54+104*((ids.Length+1)/2):54+175*((ids.Length+2)/3);
@@ -223,10 +226,16 @@ namespace Aura.Gui.Preview
             Write(actions,"Note",noChoices?"":!intent?"可装备 1 项":
                 after==null?"尚未选择":old==null?"装配到空位":old.cost==after.cost&&old.delay==after.delay?"魔能与冷却不变":
                 $"魔能 {old.cost} → {after.cost}\n冷却 {old.delay} → {after.delay}");
-            Write(actions,"Apply/Label",previous<0?"确认装配":"确认更换");
+            Write(actions,"Apply/Label",previous<0?"确认装配":intent&&pick>=0&&Current.skills.Contains(pick)?"确认互换":"确认更换");
             Click(actions,"Apply",()=>{
                 if(!ids.Contains(pick))return;
-                if(intent)Current.skills[edit]=pick;else Current.passive=pick;
+                if(intent)
+                {
+                    int occupied=Array.IndexOf(Current.skills,pick);
+                    if(occupied>=0)Current.skills[occupied]=previous;
+                    Current.skills[edit]=pick;
+                }
+                else Current.passive=pick;
                 Back();
             },pick>=0);
         }

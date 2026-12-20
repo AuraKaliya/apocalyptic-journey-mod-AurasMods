@@ -79,12 +79,10 @@ namespace Aura.Gui.Editor
                 Label(r,"Label",title,7,1,w-14,h-2,h>55?25:21,Honey,false,true);
                 return r;
             }
-            static RectTransform Pane(string id,out RectTransform head,out RectTransform actions)
+            static RectTransform Viewport(RectTransform pane,int y,int width,int height)
             {
-                var pane=Root(id,614,629);
-                head=Box(pane,"Header",0,0,614,117);
-                var scroll=Place(pane,"Scroll",AssetDatabase.LoadAssetAtPath<GameObject>(Core+"Layout/Prefabs/Scroll.prefab"),0,127);
-                scroll.sizeDelta=new Vector2(593,436);
+                var scroll=Place(pane,"Scroll",AssetDatabase.LoadAssetAtPath<GameObject>(Core+"Layout/Prefabs/Scroll.prefab"),0,y);
+                scroll.sizeDelta=new Vector2(width-21,height);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(scroll);
                 var view=scroll.GetComponent<ScrollRect>();
                 var body=view.content;
@@ -94,9 +92,9 @@ namespace Aura.Gui.Editor
                     PrefabUtility.RecordPrefabInstancePropertyModifications(component);
                 }
                 body.pivot=Vector2.up;
-                body.sizeDelta=new Vector2(0,440);
+                body.sizeDelta=new Vector2(0,height+4);
                 PrefabUtility.RecordPrefabInstancePropertyModifications(body);
-                var track=Box(pane,"ScrollBar",602,127,11,436);
+                var track=Box(pane,"ScrollBar",width-12,y,11,height);
                 Fill(track,Panel).raycastTarget=true;
                 var handle=Box(track,"Handle",0,0,0,0);
                 handle.pivot=Vector2.one*.5f;
@@ -109,6 +107,13 @@ namespace Aura.Gui.Editor
                 view.verticalScrollbarVisibility=ScrollRect.ScrollbarVisibility.AutoHide;
                 view.scrollSensitivity=58;
                 PrefabUtility.RecordPrefabInstancePropertyModifications(view);
+                return body;
+            }
+            static RectTransform Pane(string id,out RectTransform head,out RectTransform actions)
+            {
+                var pane=Root(id,614,629);
+                head=Box(pane,"Header",0,0,614,117);
+                Viewport(pane,127,614,436);
                 actions=Box(pane,"Actions",0,573,614,56);
                 Fill(Box(actions,"Rule",0,0,614,1),C("6C5B77"));
                 var jump=Box(actions,"Jump",0,4,200,52);

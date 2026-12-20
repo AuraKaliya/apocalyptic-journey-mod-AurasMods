@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>角色技能 · 终末旅途</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f0ebf8;background:radial-gradient(ellipse at 18% -50%,#352941,transparent 62%),#0c0c15;font:14px/1.55 "Microsoft YaHei UI",sans-serif;--gold:#f1d9ad;--violet:#cdb3e7;--edge:#393647;--secondary:#b9b6ca}
+main,header{width:min(96vw,1510px);margin:auto}header,nav,.line,.controls,.option{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header{padding:14px 0;justify-content:space-between;border-bottom:1px solid var(--edge);color:var(--secondary)}
+b,h1{font-family:"Noto Serif SC","SimSun",serif;letter-spacing:.1em;color:var(--gold)}b{font-size:19px}header span{margin-left:15px;letter-spacing:.15em}
+button,select,a{color:inherit;font:inherit}button,select{cursor:pointer;background:#191825;border:1px solid var(--edge);padding:6px 14px;border-radius:5px}
+button:hover,select:hover{border-color:#9380af}button:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+button[aria-pressed=true],#play{background:#362b41;color:#ffe4b3;border-color:#b3997f}
+nav button{min-width:105px}main{padding:20px 0 32px;display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:24px}
+#well{height:min(63vh,calc((min(96vw,1510px) - 304px)*.5625));display:grid;place-items:center;background:#07070d}
+#stage{display:grid;place-items:center;position:relative;overflow:hidden;background:#121124;isolation:isolate}
+#stage:fullscreen{height:100vh!important;width:100vw!important;cursor:pointer}
+canvas{position:absolute;inset:-3%;width:106%;height:106%;filter:blur(15px) brightness(.76);z-index:-1}
+#stage[data-fill=wide] canvas{mask-image:linear-gradient(to right,#0004,#000 17%,#000 83%,#0004)}
+#stage[data-fill=tall] canvas{mask-image:linear-gradient(to bottom,#0005,#000 16%,#000 84%,#0005)}
+video{display:block;cursor:pointer;object-fit:contain}#stage[data-fill=wide] video{mask-image:linear-gradient(to right,transparent,#000 4%,#000 96%,transparent)}
+#stage[data-fill=tall] video{mask-image:linear-gradient(to bottom,transparent,#000 5%,#000 95%,transparent)}
+#time{display:block;width:100%;accent-color:#e1c28c;margin:10px 0;cursor:pointer}
+.controls{gap:6px}.controls button,.controls select{padding:5px 10px}.controls output{margin-right:auto;font:13px Consolas,monospace;color:var(--gold)}
+aside{padding:4px 2px}.kicker{font-size:12px;color:var(--violet);letter-spacing:.18em}
+h1{font-size:31px;line-height:1.2;margin:8px 0 18px}p{line-height:1.85;margin:10px 0 16px}
+aside section{border-top:1px solid var(--edge);padding:16px 0 0;margin-top:17px}
+label,.label{color:var(--secondary);font-size:13px}.option{margin:9px 0}.option button{padding:6px 10px;flex:1;white-space:nowrap}
+#beats{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:17px}
+#beats button{padding:0;overflow:hidden;text-align:left;font-size:13px;color:#dedbec;background:transparent}
+#beats img{display:block;width:100%;aspect-ratio:16/9}#beats span{display:block;padding:5px 8px}
+#beats small{font:12px Consolas,monospace;color:var(--gold);margin-right:9px}
+#description,footer{font-size:13px;color:var(--secondary)}a{color:var(--gold);text-underline-offset:4px}
+footer{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#failure{position:absolute;background:#161522;padding:12px}
+@media(max-width:1060px){main{grid-template-columns:1fr;gap:14px}#well{height:min(64vh,54vw)}aside{display:grid;grid-template-columns:1fr 1fr;gap:20px}aside section{margin:0}aside footer{grid-column:1/-1}h1{font-size:25px}}
+@media(max-width:650px){aside{display:block}aside section{margin:12px 0}#beats{gap:3px}#beats span{font-size:11px;padding:4px}#beats small{display:none}.controls output{min-width:90px}.controls button,.controls select{padding:3px 7px}header{justify-content:center}main{padding-top:10px}.option button{padding:6px}#stage{max-width:100vw}}
+</style>
+<header><div><b>✧ 终末旅途</b><span>角色技能 · 演出审片</span></div><nav aria-label="选择角色技能"></nav></header>
+<main>
+<section>
+<div id="well"><div id="stage">
+<canvas width="128" height="72" aria-hidden="true"></canvas>
+<video playsinline muted preload="auto" aria-label="点击播放或暂停"></video>
+<div id="failure" hidden>视频载入失败，请检查本地影片。</div>
+</div></div>
+<input id="time" aria-label="逐帧浏览" type="range" min="0" max="47" step="1" value="0">
+<div class="controls"><button id="play">▶ 播放</button>
+<button id="prev" aria-label="上一帧">‹</button><button id="next" aria-label="下一帧">›</button><output></output>
+<button id="loop" aria-pressed="false">循环</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">¼ 倍速</option></select>
+<select id="ratio" aria-label="窗口比例"><option>16:9</option><option>16:10</option><option>4:3</option><option>21:9</option></select>
+<button id="full">全屏</button></div>
+<div id="beats" aria-label="完整演出关键帧"></div>
+</section>
+<aside>
+<div><div class="kicker"></div><h1></h1><p id="story"></p>
+<div class="label">2.00 秒　·　24 帧 / 秒　·　静音</div></div>
+<section>
+<div class="label">同一帧对照</div>
+<div class="option" id="mode"><button data-mode="Final">完整演出</button><button data-mode="Soft">减弱动效</button><button data-mode="Action">仅动作</button></div>
+<div class="option" id="before"><button data-mode="Previous">上版演出</button><button data-mode="Plate">精修前动作</button></div>
+<p id="description"></p></section>
+<footer><a id="direct" href="#">打开当前影片 ↗</a><span id="size"></span></footer>
+</aside>
+</main>
+<script>
+'use strict'
+const shots=/*SHOTS*/,q=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s))
+const stage=q('#stage'),v=q('video'),canvas=q('canvas'),timer=q('#time'),btn=q('#play'),beats=q('#beats')
+let frame=0,mode=matchMedia('(prefers-reduced-motion: reduce)').matches?'Soft':'Final',shot,waiting=false
+const paths={Final:'',Soft:'-Soft',Action:'-Action',Previous:'',Plate:'-Action'}
+function layout(){
+  const box=q('#well').getBoundingClientRect(),[a,b]=q('#ratio').value.split(':').map(Number)
+  const w=Math.min(box.width,box.height*a/b)
+  stage.style.width=w+'px';stage.style.height=w*b/a+'px'
+  const {width,height}=stage.getBoundingClientRect()
+  const vw=Math.min(width,height*16/9)
+  v.style.width=vw+'px';v.style.height=vw*9/16+'px'
+  stage.dataset.fill=width-vw>1?'wide':height-vw*9/16>1?'tall':'none'
+  ambient()
+}
+function ambient(){
+  if(v.readyState<2||stage.dataset.fill==='none')return
+  // Extend only the outermost strips. An enlarged copy of the whole frame duplicates faces and sparks.
+  const c=canvas.getContext('2d'),w=v.videoWidth,h=v.videoHeight
+  if(stage.dataset.fill==='tall'){
+    c.drawImage(v,0,0,w,h*.042,0,0,128,36)
+    c.drawImage(v,0,h*.958,w,h*.042,0,36,128,36)
+  }else{
+    c.drawImage(v,0,0,w*.032,h,0,0,64,72)
+    c.drawImage(v,w*.968,0,w*.032,h,64,0,64,72)
+  }
+}
+function mark(f){
+  frame=Math.min(47,Math.max(0,f))
+  timer.value=frame
+  q('output').value=String(frame+1).padStart(2,'0')+' / 48  ·  '+(frame/24).toFixed(2)+' s'
+  const active=shot.poses.findLastIndex(p=>p.start<=frame)
+  Array.from(beats.children).forEach((node,i)=>node.setAttribute('aria-pressed',active===i))
+}
+function seek(n){
+  v.pause();mark(n)
+  if(v.readyState>=1){waiting=false;v.currentTime=(frame+.1)/24}
+}
+function syncFrame(){
+  if(!waiting&&!v.seeking&&v.readyState>=2)mark(Math.floor(24*v.currentTime+1e-5))
+}
+function load(m,reset=false){
+  if(!reset)syncFrame()
+  v.pause();waiting=true;mode=m;q('#failure').hidden=true
+  const prior=m==='Previous'||m==='Plate'
+  const url=(prior?'../Performance/':'')+shot.id+paths[m]+'.mp4'
+  q('#description').textContent={
+    Final:'保留原动作节奏，单独叠加光影与特效。切换版本可对照当前帧。',
+    Soft:shot.reduced,
+    Action:'精修后的动作底片，移除单独叠加的特效。'+(shot.id==='Prayer'?'掌间的晨星在原片中已经出现。':''),
+    Previous:'上轮确认过的两秒演出，可直接比较完整画面。',
+    Plate:'精修前的 H3 动作底片，可比较指尖、眼神与衣饰。'}[m]
+  q('#size').textContent=prior?'1024 × 576':'1536 × 864'
+  all('[data-mode]').forEach(el=>el.setAttribute('aria-pressed',el.dataset.mode===m))
+  q('#direct').href=url
+  canvas.getContext('2d').clearRect(0,0,128,72)
+  v.src=url;v.defaultPlaybackRate=+q('#speed').value;v.playbackRate=v.defaultPlaybackRate
+}
+function select(s){
+  shot=s;q('h1').textContent=shot.title;q('.kicker').textContent=shot.role;q('#story').textContent=shot.story
+  all('nav button').forEach(el=>el.setAttribute('aria-pressed',el.textContent===shot.title))
+  beats.replaceChildren()
+  for(const p of shot.poses){
+    const b=document.createElement('button'),img=document.createElement('img'),span=document.createElement('span'),n=document.createElement('small')
+    img.src=s.id+'-'+p.id+'.jpg';img.alt='';n.textContent=(p.time/24).toFixed(2)+'s';span.append(n,p.beat)
+    b.append(img,span);b.onclick=()=>seek(p.time);beats.append(b)
+  }
+  mark(0);load(mode,true)
+}
+function toggle(){
+  if(!v.paused){v.pause();return}
+  if(frame===47||v.ended)seek(0)
+  v.play().catch(err=>{if(err.name!=='AbortError')q('#failure').hidden=false})
+}
+for(const s of shots){
+  const b=document.createElement('button');b.textContent=s.title;b.onclick=()=>select(s);q('nav').append(b)
+}
+for(const el of all('[data-mode]'))el.onclick=()=>{if(mode!==el.dataset.mode)load(el.dataset.mode)}
+v.onloadedmetadata=()=>{if(waiting){waiting=false;v.currentTime=(frame+.1)/24}v.playbackRate=+q('#speed').value;layout()}
+v.onloadeddata=v.onseeked=ambient
+v.onerror=()=>q('#failure').hidden=false
+v.onplay=()=>btn.textContent='Ⅱ 暂停'
+v.onpause=()=>{if(v.paused){syncFrame();ambient();btn.textContent='▶ 播放'}}
+v.onended=()=>{mark(47);btn.textContent='↻ 重播'}
+function tick(_,data){
+  if(!waiting&&!v.seeking&&!v.paused){mark(Math.round(24*data.mediaTime));ambient()}
+  v.requestVideoFrameCallback(tick)
+}
+if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(tick)
+else v.ontimeupdate=()=>{if(!waiting&&!v.paused){mark(Math.floor(24*v.currentTime));ambient()}}
+timer.oninput=()=>seek(+timer.value)
+btn.onclick=v.onclick=toggle
+q('#next').onclick=()=>seek(frame+1);q('#prev').onclick=()=>seek(frame-1)
+q('#loop').onclick=()=>{v.loop=!v.loop;q('#loop').setAttribute('aria-pressed',v.loop)}
+q('#speed').onchange=e=>v.playbackRate=+e.target.value
+q('#ratio').onchange=layout
+q('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():stage.requestFullscreen()
+document.onfullscreenchange=layout
+document.onkeydown=e=>{
+  if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();seek(frame+(e.key==='ArrowRight'?1:-1))}
+  if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+}
+new ResizeObserver(layout).observe(q('#well'))
+select(shots.find(s=>'#'+s.id===location.hash)||shots[0]);layout()
+</script>
+</html>

@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace Aura.Gui.Preview
 {
-    public sealed partial class SpiritBagPreview
+    public abstract partial class SpiritDetailPreview
     {
         int[] Available()
         {
@@ -47,7 +47,7 @@ namespace Aura.Gui.Preview
                 Write(panel,"Caption",(n==0?"当前":pick<0?"卸下":"候选")+" · "+Parts[slot]);
                 Write(panel,"Name",item?.name??(n==0?"未穿戴":"卸下后留空"));
                 Write(panel,"Set",item!=null?data.sets[item.set].name:n==0?"点选装备格预览":"装备仍会保留");
-                Write(panel,"Primary",item==null?"":(comparing?"":"主属性  ")+Keys[item.rolls[0]]+" +"+item.rolls[1]);
+                Write(panel,"Primary",item==null?"":(comparing?"":item.fixedStat?"固定  ":"主属性  ")+Keys[item.rolls[0]]+" +"+item.rolls[1]);
                 Show(panel,"Art",Relic(item));
                 Write(panel,"Grade",item==null?"":new string('★',item.grade)+"  +"+item.level);
             }
@@ -88,7 +88,7 @@ namespace Aura.Gui.Preview
                 var item=n==0?old:change;
                 var col=At(rolls,"Group"+n);
                 col.gameObject.SetActive(n==0||comparing);
-                int count=(item?.level??1)-1;
+                int count=Math.Max(0,(item?.rolls.Length??0)/2-1);
                 if(n==0||comparing)rows=Math.Max(rows,count);
                 Write(col,"Heading/Note",count+" 条");
                 At(col,"Heading/Rule").sizeDelta=new Vector2(30,1);
@@ -99,7 +99,7 @@ namespace Aura.Gui.Preview
                     line.gameObject.SetActive(j<Math.Max(1,count));
                     if(j>=count)
                     {
-                        Write(line,"Key",item==null?"未穿戴":"暂无副属性");Write(line,"Value","");continue;
+                        Write(line,"Key",item==null?"未穿戴":item.fixedStat?"仅固定属性":"暂无副属性");Write(line,"Value","");continue;
                     }
                     int k=item.rolls[2*j+2],v=item.rolls[2*j+3];
                     var stats=item.rolls.Skip(2).ToArray();
@@ -155,7 +155,7 @@ namespace Aura.Gui.Preview
                 var set=data.sets[i];
                 if(!comparing&&b>0)
                 {
-                    string note=expanded==i?"2 件　"+set.effects[0]+"\n4 件　"+set.effects[1]:
+                    string note=expanded==i&&!string.IsNullOrEmpty(set.effects[1])?"2 件　"+set.effects[0]+"\n4 件　"+set.effects[1]:
                         (b>=4?"4 件　":"2 件　")+set.effects[b>=4?1:0];
                     Entry(i,set.name+"　"+b+" 件　"+(expanded==i?"收起":"详情"),note,b>=2?Green:Muted);
                 }

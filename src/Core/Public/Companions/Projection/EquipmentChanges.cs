@@ -25,6 +25,12 @@ public sealed class EquipmentChange
         SourceBefore=source;SourceAfter=remaining;Signature=signature;Removal=removal;}
 }
 
+/// <summary>Preview the same preset replacement as ApplyPreset, including unequipping omitted slots.</summary>
+public interface IEquipmentPresetPreviewApi
+{
+    Result<CompanionLoadout> PreviewPreset(string collection,string deployment,string individual,string name,Revision expected);
+}
+
 /// <summary>Optional on ICompanionDevelopmentApi. Preview never writes. Accept checks the same owner, collection,
 /// item, occupants and rule fingerprints in one receipt-backed change. A stale quote requires another preview.</summary>
 public interface IEquipmentChangeApi

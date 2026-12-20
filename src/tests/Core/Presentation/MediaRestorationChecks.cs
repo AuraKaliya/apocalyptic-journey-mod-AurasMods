@@ -23,6 +23,26 @@ namespace Aura.Content.Tests;
 
 internal static partial class MediaRestorationChecks
 {
+    private static void CheckPaidCardScenes()
+    {
+        Check(CardSceneHistory.Active(FightType.Player)&&CardSceneHistory.Active(FightType.OtherTurn)&&
+            !new[]{FightType.None,FightType.Win,FightType.Loss,FightType.Escape}.Any(CardSceneHistory.Active),
+            "A late card CG started while the fight was settling.");
+        var history=new CardSceneHistory();
+        var self=new OwnerRef(OwnerKind.Player,"a");
+        var other=new OwnerRef(OwnerKind.Player,"b");
+        Check(!history.Observe(self,"charge",0,true,self)&&!history.Observe(self,"charge",0,true,self),
+            "Payment or failed effects must not start or consume a card scene.");
+        Check(history.Observe(self,"charge",1,true,self)&&!history.Observe(self,"charge",2,true,self)&&
+            !history.Observe(self,"charge",1,true,self),"Only the first successful step of the same play may trigger.");
+        Check(!history.Observe(self,"past",1,false,null)&&!history.Observe(self,"past",1,true,self),
+            "A historical snapshot replayed.");
+        Check(!history.Observe(other,"peer",1,true,self),"A peer payment was also played locally.");
+        Check(history.Observe(other,"charge",1,true,null),"Play ids must be scoped to their owners.");
+        history.Clear();
+        Check(history.Observe(self,"past",1,true,self),"A new battle inherited the old scene history.");
+    }
+
     private static void Check(bool condition,string reason)
     {
         if(!condition)throw new InvalidOperationException(reason);
@@ -178,6 +198,9 @@ internal static partial class MediaRestorationChecks
                 ("Frame",ResourceKind.Image,ResourceUse.CardFrame,"card_1","frame"),
                 ("Art",ResourceKind.Image,ResourceUse.CardArtwork,"card_1","art"),
                 ("SkillImg",ResourceKind.Image,ResourceUse.SkillScene,"skill_1","skill"),
+                ("FilmFull",ResourceKind.Video,ResourceUse.SkillScene,"film","regular"),
+                ("FilmSoft",ResourceKind.Video,ResourceUse.SkillScene,"film","quiet"),
+                ("FilmStill",ResourceKind.Image,ResourceUse.SkillScene,"film","poster"),
                 ("MealImg",ResourceKind.Image,ResourceUse.MealScene,PresentationSubjects.Meal("Hero"),"meal"),
                 ("DyingImg",ResourceKind.Image,ResourceUse.LowHealthScene,PresentationSubjects.LowHealthScene("Hero"),"dying"),
                 ("LowVoice",ResourceKind.Audio,ResourceUse.Voice,PresentationSubjects.LowHealth("Hero"),"voice"));
@@ -206,6 +229,7 @@ internal static partial class MediaRestorationChecks
             Check(world.MediaSignals.PersonalAssets(scope,PresentationSlot.CardArtwork,"card_1").Length==1,
                 "Re-enabling CardFrame did not restore card visual consumers.");
 
+            CheckSkillFilms(world,scope,settings,ops,media);
             // SkillScene is master for Role CG, while SkillScene/MealScene/LowHealthScene keep independent triggers.
             SetBoolean(settings,ops,scope,world.Scopes.LocalPlayer,"Core/Media.SkillScene.Enabled",false);
             Check(world.MediaSignals.PersonalAssets(scope,PresentationSlot.SkillScene,"skill_1").Length==0&&
@@ -261,7 +285,7 @@ internal static partial class MediaRestorationChecks
                     ("CardSnd",ResourceKind.Audio,ResourceUse.CardSound,"*","card-snd"),
                     ("VoiceShare",ResourceKind.Audio,ResourceUse.Voice,PresentationSubjects.SkillVoice("skill_a"),"voice-share"),
                     ("VoiceLocal",ResourceKind.Audio,ResourceUse.Voice,PresentationSubjects.Selection("HeroA"),"voice-local"),
-                    ("CardCgShare",ResourceKind.Image,ResourceUse.CardScene,"card_a","card-cg-share"),
+                    ("CardCgShare",ResourceKind.Video,ResourceUse.CardScene,"card_a","card-cg-share"),
                     ("CardCgDefault",ResourceKind.Image,ResourceUse.CardScene,"card_b","card-cg-default"));
                 var m=Ok(w.Bind("SyncMod","Defs").GetService<IPresentationApi>());
                 Ok(m.RegisterPresentation(new PresentationDefinition("SkinA","皮肤A",PresentationSlot.RoleSkin,"HeroA","SyncMod/SkinA",true)));
@@ -274,7 +298,7 @@ internal static partial class MediaRestorationChecks
                     .WithSyncPolicy(PresentationSyncPolicy.Shareable)));
                 Ok(m.RegisterPresentation(new PresentationDefinition("VoiceLocal","选角语音",PresentationSlot.Voice,PresentationSubjects.Selection("HeroA"),"SyncMod/VoiceLocal",true)
                     .WithSyncPolicy(PresentationSyncPolicy.Local)));
-                Ok(m.RegisterPresentation(new PresentationDefinition("CardCgShare","卡牌CG共享",PresentationSlot.CardScene,"card_a","SyncMod/CardCgShare",true)
+                Ok(m.RegisterPresentation(new PresentationDefinition("CardCgShare","卡牌CG共享",PresentationSlot.CardScene,"card_a","SyncMod/CardCgShare",true,30,2)
                     .WithSyncPolicy(PresentationSyncPolicy.Shareable)));
                 Ok(m.RegisterPresentation(new PresentationDefinition("CardCgDefault","卡牌CG未声明",PresentationSlot.CardScene,"card_b","SyncMod/CardCgDefault",true)));
             }
@@ -301,6 +325,9 @@ internal static partial class MediaRestorationChecks
             var hBat=host.Scopes.Open(ScopeKind.Battle,hAdv,OwnerRef.System,"h-bat");
             var gAdv=guest.Scopes.Open(ScopeKind.Adventure,guest.Scopes.Root,OwnerRef.System,"g-adv");
             var gBat=guest.Scopes.Open(ScopeKind.Battle,gAdv,OwnerRef.System,"g-bat");
+            guest.NetworkActions.Hello();
+            Check(host.NetworkActions.CurrentBattleToken(hBat).Length>0&&host.NetworkActions.CurrentBattleToken(hBat)==guest.NetworkActions.CurrentBattleToken(gBat),
+                "The two players must bind the same battle before sharing a skill.");
             var gMedia=Ok(gMod.GetService<IPresentationApi>());
             var hAuraSettings=Ok(hAura.GetService<ISettingsApi>());
             var hOps=Ok(hMod.GetService<IOperationApi>());
@@ -351,6 +378,46 @@ internal static partial class MediaRestorationChecks
             host.MediaSignals.NativeSignal(hBat,PresentationSlot.CardSound,"card_1","op-cs-2","paid-card-sound");
             Check(RemoteCount(PresentationSlot.CardSound,"paid-card-sound")==1,
                 "Overridden Shareable CardSound failed to sync.");
+
+            const PresentationSlot card=PresentationSlot.CardScene;
+            string token=host.NetworkActions.CurrentBattleToken(hBat);
+            foreach(var signal in new[]{card,PresentationSlot.CardSound,PresentationSlot.SkillScene})
+                Check(guest.MediaSignals.CurrentSignal(gBat,signal,token)&&!guest.MediaSignals.CurrentSignal(gBat,signal,"")&&
+                    !guest.MediaSignals.CurrentSignal(gBat,signal,token+"-old")&&!guest.MediaSignals.CurrentSignal(gAdv,signal,token),
+                    "Combat audio and cinematics require the live receiving battle.");
+            var single=host.MediaSignals.PersonalAssets(hBat,card,"card_a").Single();
+            bool AcceptCard(string subject)=>guest.MediaSignals.VerifyRemoteCandidates(gBat,card,subject,new[]{single}).Length==1;
+            Check(single.Kind=="Video"&&single.Seconds==2&&!single.SkillFilm&&AcceptCard("card_a")&&!AcceptCard("card_b"),
+                "The published movie must be bound to the declared card.");
+            single.Seconds=3;
+            Check(!AcceptCard("card_a"),"Wrong card duration was accepted.");
+            single.Seconds=2;
+            var current=single.Digest;
+            single.Digest=new string('0',64);
+            Check(!AcceptCard("card_a"),"Old card revision was accepted.");
+            single.Digest=current;
+            var offer=Ok(gMedia.GetPresentationChoices(gBat,card,"card_a"));
+            var cardTx=BeginTx(gOps,guest.Scopes.Root,guest.Scopes.LocalPlayer);
+            Ok(gMedia.SetPreference(cardTx,Ok(gMedia.GetPresentationChoices(guest.Scopes.Root,card,"card_a")),single.Id));
+            Check(Ok(gOps.Commit(cardTx)).Status==OperationStatus.Committed,"Card scene preference failed.");
+            SetBoolean(gSettings,gOps,guest.Scopes.Root,guest.Scopes.LocalPlayer,"Core/Media.SkillScene.ReducedMotion",true);
+            var chosen=guest.MediaSignals.PersonalAssets(gBat,card,"card_a").Single();
+            Check(chosen.Identity==single.Identity&&Ok(gMedia.GetPresentationChoices(gBat,card,"card_a")).Selection==single.Id&&
+                offer.Options.Single(o=>o.Id==single.Id).Resource==chosen.Resource,"Skill preferences changed the card scene.");
+            SetBoolean(gSettings,gOps,guest.Scopes.Root,guest.Scopes.LocalPlayer,"Core/Media.CardScene.Enabled",false);
+            Check(!AcceptCard("card_a")&&guest.MediaSignals.NativeSignal(gBat,card,"card_a","muted","card-cg")==null,
+                "Disabling card scenes did not suppress live triggers.");
+            var preview=Ok(gMedia.RequestPresentation(new PresentationRequest(gBat,card,"card_a","preview","card-preview",
+                candidates:new[]{single.Id},preview:true)));
+            // No Unity decoder in this host. A valid preview reaches device preflight, an invalid one stops earlier.
+            var missingPreview=Ok(gMedia.RequestPresentation(new PresentationRequest(gBat,card,"card_b","wrong","card-preview",
+                candidates:new[]{single.Id},preview:true)));
+            Check(preview.Status==PresentationStatus.Skipped&&preview.Reason.Contains("播放设备")&&preview.StoryReleased&&
+                missingPreview.Status==PresentationStatus.Skipped&&missingPreview.Reason.Contains("候选素材")&&
+                !Ok(Ok(hMod.GetService<IPresentationApi>()).GetRecent(hBat)).Any(r=>r.Step=="card-preview"),
+                "Preview must check the selected source, release immediately and never broadcast.");
+            SetBoolean(gSettings,gOps,guest.Scopes.Root,guest.Scopes.LocalPlayer,"Core/Media.CardScene.Enabled",true);
+            SetBoolean(gSettings,gOps,guest.Scopes.Root,guest.Scopes.LocalPlayer,"Core/Media.SkillScene.ReducedMotion",false);
 
             // Voice & CardScene follow declaration (Shareable syncs; Local or Inherit does not sync).
             host.MediaSignals.NativeSignal(hBat,PresentationSlot.Voice,PresentationSubjects.SkillVoice("skill_a"),"op-v1","vocal","HeroA");
@@ -403,6 +470,10 @@ internal static partial class MediaRestorationChecks
                 ("SkinTwo",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroGamma","s2"),
                 ("Score",ResourceKind.Audio,ResourceUse.BattleMusic,"*","music"),
                 ("Sound",ResourceKind.Audio,ResourceUse.CardSound,"*","audio"),
+                ("CardFilm",ResourceKind.Video,ResourceUse.CardScene,"Sun8","impact"),
+                ("SkillMain",ResourceKind.Video,ResourceUse.SkillScene,"*","skill"),
+                ("SkillSoft",ResourceKind.Video,ResourceUse.SkillScene,"*","soft"),
+                ("SkillStill",ResourceKind.Image,ResourceUse.SkillScene,"*","still"),
                 ("CardMatTex",ResourceKind.Image,ResourceUse.CardMaterial,"*","mat"));
             // Like BundledRoleSkins, only the owning provider's complete skin is selectable.
 
@@ -418,6 +489,11 @@ internal static partial class MediaRestorationChecks
             Ok(media.RegisterPresentation(new PresentationDefinition("SkinB","复原色彩",PresentationSlot.RoleSkin,"HeroGamma","TestArt/SkinTwo",true)));
             var summer=VisualPackage(world,root,media);
             Ok(media.RegisterPresentation(summer));
+            Ok(media.RegisterPresentation(new PresentationDefinition("SkillMovie","技能演出",PresentationSlot.SkillScene,"*","TestArt/SkillMain",true,10,2)
+                .WithReducedMotion("TestArt/SkillSoft").WithFallbacks("TestArt/SkillStill")));
+            Ok(media.RegisterPresentation(new PresentationDefinition("NoPoster","无静帧技能",PresentationSlot.SkillScene,"*","TestArt/SkillMain",false,0,2)
+                .WithReducedMotion("TestArt/SkillSoft").WithFallbacks("TestArt/Absent")));
+            Ok(media.RegisterPresentation(new PresentationDefinition("Collapse","王冠破碎",PresentationSlot.CardScene,"Sun8","TestArt/CardFilm",true,30,2)));
             Ok(media.RegisterPresentation(new PresentationDefinition("CardMix","挥牌",PresentationSlot.CardSound,"*","TestArt/Sound",false)));
 
             using var panel=(IDisposable)Activator.CreateInstance(panelType,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{aura},null)!;
@@ -595,6 +671,27 @@ internal static partial class MediaRestorationChecks
                 Check(detail.Root.DetailLayout==GuiDetailLayout.Resources&&!detail.Components.ContainsKey("Back")&&
                     detail.Components.ContainsKey("Objects")&&detail.Components.ContainsKey("Candidates")&&
                     detail.Components.ContainsKey("PreviewPane"),"Missing independent resource panes in "+id);
+                if(id=="Media.CardScene")
+                {
+                    Press("Registered/Sun8");
+                    Press("Pick/AuraTools/Collapse");
+                    Check(Node("Preview").Text=="预览"&&!Current().Components.ContainsKey("PreviewImage")&&
+                        !Current().Components.ContainsKey("ToggleSkillMotion")&&Ok(media.GetRecent(world.Scopes.Root)).Count==0,
+                        "Selecting one card film must not autoplay, create an image or show a skill switch.");
+                    Press("ShowOptions");
+                    Check(!Current().Components.ContainsKey("Backup")&&Node("United").Text=="试演已选素材",
+                        "A single movie must not offer itself as its own backup.");
+                    Press("Save");
+                    Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.CardScene,"Sun8")).Selection=="AuraTools/Collapse",
+                        "Applying the card CG did not persist the card-specific choice.");
+                    Press("ToggleEnabled");
+                    Press("Pick/AuraTools/Collapse");
+                    Press("Preview");
+                    Check(Ok(media.GetRecent(world.Scopes.Root)).Any(p=>p.Slot==PresentationSlot.CardScene&&p.Subject=="Sun8"&&
+                        p.Audience==PresentationAudience.Personal&&p.StoryReleased&&p.Reason.Contains("播放设备")),
+                        "Disabling battle playback should still allow explicitly previewing the card.");
+                    Press("ToggleEnabled");
+                }
                 if(id=="Media.CardSound")
                 {
                     Ok(world.Views.Input(detail,"Pick/AuraTools/CardMix"));
@@ -612,7 +709,20 @@ internal static partial class MediaRestorationChecks
                 "Media.Frame did not expose CardMaterial and CardArtwork sub-tabs.");
             CheckCardWindow(world,media,Current,Press);
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Scene")));
+            Check(Current().Components.ContainsKey("ToggleSkillMotion"),"Missing skill motion preference");
+            Ok(world.Views.Input(Current(),"Pick/AuraTools/SkillMovie"));
+            Check(Node("PreviewImage").Resource=="TestArt/SkillStill","missing validated skill poster");
+            bool reduced=Current().Components["ToggleSkillMotion"].Selected;
+            Ok(world.Views.Input(Current(),"ToggleSkillMotion"));
+            Check(Current().Components["ToggleSkillMotion"].Selected!=reduced&&Current().Components.ContainsKey("Preview")&&
+                Node("PreviewImage").Resource=="TestArt/SkillStill"&&!Current().Components.ContainsKey("ChangedSource"),
+                "Skill motion preference did not preserve the selected poster and preview");
+            Ok(world.Views.Input(Current(),"Pick/AuraTools/NoPoster"));
+            Ok(world.Views.Input(Current(),"ToggleSkillMotion"));
+            Check(Current().Components.ContainsKey("Preview")&&!Current().Components.ContainsKey("ChangedSource")&&
+                !Current().Components.ContainsKey("PreviewImage"),"a missing still prevented switching two valid videos");
             Ok(world.Views.Input(Current(),"SubSlot.LowHealthScene"));
+            Check(!Current().Components.ContainsKey("ToggleSkillMotion"),"Skill control leaked to low health");
             var lowView=Current();
             Check(lowView.Components.ContainsKey("ToggleEnabled")&&lowView.Components.ContainsKey("ToggleTriggerEnabled"),
                 "Media.Scene LowHealthScene sub-tab missed master or independent trigger switch.");
@@ -656,6 +766,8 @@ internal static partial class MediaRestorationChecks
         string isolated=Path.Combine(root,"MediaRestoration-"+Guid.NewGuid().ToString("N").Substring(0,6));
         Directory.CreateDirectory(isolated);
         CheckBattlePresentation(isolated);
+        CheckSkillCompletionOrder();
+        CheckPaidCardScenes();
         CheckSettingsAndDeprecation(Path.Combine(isolated,"settings"));
         CheckSwitchesAndRoleCgBoundaries(Path.Combine(isolated,"switches"));
         CheckMultiplayerSyncAndFallback(Path.Combine(isolated,"sync"));

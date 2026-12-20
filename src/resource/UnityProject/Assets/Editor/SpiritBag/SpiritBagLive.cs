@@ -18,6 +18,7 @@ namespace Aura.Gui.Editor
         [Serializable] sealed class BoundBag
         {
             public string name="";
+            public string prefab="";
             public PanelSheet.Part[] parts=Array.Empty<PanelSheet.Part>();
             public Pose[] poses=Array.Empty<Pose>();
         }

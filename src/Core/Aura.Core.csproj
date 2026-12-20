@@ -3,7 +3,9 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/Market*.cs" Link="GUI/Rendering/%(Filename)%(Extension)" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneFrame.cs" Link="GUI/Rendering/SceneFrame.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneSurface.cs" Link="GUI/Rendering/SceneSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/HouseEntranceView.cs" Link="GUI/Rendering/HouseEntranceView.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelSurface.cs" Link="GUI/Rendering/PanelSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelEffects.cs" Link="GUI/Rendering/PanelEffects.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelRadar.cs" Link="GUI/Rendering/PanelRadar.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneGlyphs.cs" Link="GUI/Rendering/SceneGlyphs.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/FrameStrip.cs" Link="GUI/Rendering/FrameStrip.cs" />

@@ -23,8 +23,21 @@ internal sealed partial class MediaService
         internal readonly Asset[] Choices;
         private readonly MediaService media;
         private readonly CharacterAppearance request;
-        internal Outfit(MediaService media,CharacterAppearance request,Asset[] choices)
-        { this.media=media; this.request=request; Choices=choices; }
+        internal Outfit(MediaService media,ScopeRef scope,CharacterAppearance request,Asset[] choices)
+        {
+            this.media=media;
+            this.request=request;
+            if(request.Use==ResourceUse.CareerPortrait||choices.Length==0){Choices=choices;return;}
+            // A local outfit owns each use separately. Never paint its wide cover into a sprite slot.
+            if(media.LocalCostume(choices[0]))
+            {
+                var image=media.ProjectCostume(scope,request,choices[0]);
+                Choices=image==null?Array.Empty<Asset>():new[]{image};
+                return;
+            }
+            Choices=request.Use is ResourceUse.Avatar or ResourceUse.ChoiceIcon?Array.Empty<Asset>():
+                choices.Any(media.LocalCostume)?choices.Where(a=>!media.LocalCostume(a)).ToArray():choices;
+        }
         internal PortraitRule? Portrait(int index,out bool animated)
         {
             animated=false;
@@ -35,11 +48,51 @@ internal sealed partial class MediaService
         }
     }
 
+    internal bool LocalCostume(Asset asset)=>definitions.TryGetValue(asset.Id,out var skin)&&skin.Spec.LocalCostume;
+
+    // This is an identity for resolving parts, never a drawable asset. Only LocalImage obtains the file.
+    private Asset? CostumeIdentity(Declaration declaration,string subject)
+    {
+        var spec=declaration.Spec;
+        if(spec.LocalArtwork==null||spec.Subject!=subject||
+            !portraits.TryGetValue((subject,declaration.Id),out var rule)||!rule.Owner.IsActive||
+            rule.Spec.Mode!=PortraitMode.Live2D||rule.Spec.Poster.Id.ToString()!=spec.Resource)return null;
+        var poster=rule.Spec.Poster;
+        return new Asset{Id=declaration.Id,Resource=spec.Resource,Digest=poster.Sha256,
+            Version=poster.Version.ToString(),Seconds=spec.Seconds,Kind=nameof(ResourceKind.Image)};
+    }
+
+    private Asset? LocalImage(ScopeRef scope,Asset cover,string subject,ResourceUse use,PublishedResourceRef reference)
+    {
+        var item=content.GetPublishedResource(owner,reference.Id.ToString(),scope);
+        if(item==null||!item.Identity.Equals(reference)||item.Descriptor.Kind!=ResourceKind.Image||
+            !item.Descriptor.Usages.Any(u=>u.Use==use&&u.Subject==subject&&u.Visibility==ResourceVisibility.Internal))return null;
+        var file=content.ResourceStore.PresentationFile(item);
+        return file.IsSuccess?new Asset{Id=cover.Id,Resource=reference.Id.ToString(),Kind=nameof(ResourceKind.Image),
+            Version=reference.Version.ToString(),Digest=reference.Sha256,Path=file.Value,Seconds=cover.Seconds}:null;
+    }
+
+    private static bool UsesTracks(CharacterAppearance request)=>request.Use==ResourceUse.BattlePortrait||
+        request.Use==ResourceUse.CharacterPortrait&&request.Motion==AppearanceMotion.Frames;
+
+    private Asset? ProjectCostume(ScopeRef scope,CharacterAppearance request,Asset cover)
+    {
+        if(!definitions.TryGetValue(cover.Id,out var skin)||skin.Spec.LocalArtwork is not {} art||
+            request.Subject!=skin.Spec.Subject)return null;
+        if(UsesTracks(request))return HasRoleAnimations(cover)?cover:null;
+        var reference=request.Use switch
+        {
+            ResourceUse.Avatar=>art.Avatar, ResourceUse.ChoiceIcon=>art.ChoiceIcon,
+            ResourceUse.CharacterPortrait=>art.Status, _=>(PublishedResourceRef?)null
+        };
+        return reference is {} source?LocalImage(scope,cover,request.Subject,request.Use,source):null;
+    }
+
     internal Outfit ResolveOutfit(ScopeRef scope,CharacterAppearance request)
     {
-        var options=!request.Original&&request.Use is ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.BattlePortrait
-            ? PersonalAssets(scope,PresentationSlot.RoleSkin,request.Subject) : Array.Empty<Asset>();
-        return new Outfit(this,request,options);
+        var options=!request.Original&&request.Use is ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.BattlePortrait or ResourceUse.Avatar or ResourceUse.ChoiceIcon
+            ? PersonalAssets(scope,PresentationSlot.RoleSkin,request.Subject,roleParts:request.Use!=ResourceUse.CareerPortrait) : Array.Empty<Asset>();
+        return new Outfit(this,scope,request,options);
     }
 
     private static string[] SpiritFrames(string root,ResourceUse use)=>use==ResourceUse.SpiritAvatar
@@ -101,6 +154,11 @@ internal sealed partial class MediaService
 
         var outfit=ResolveOutfit(scope,request);
         var preferred=outfit.Choices.FirstOrDefault();
+        if(preferred!=null&&LocalCostume(preferred)&&UsesTracks(request))
+        {
+            var frames=RoleFrames(scope,preferred,"Idle");
+            preferred=frames.IsSuccess?frames.Value.Frames[frames.Value.Tracks.First(t=>t.State=="Idle").Frames[0]]:null;
+        }
         var portrait=outfit.Portrait(0,out var animated);
         if(portrait!=null || preferred!=null)
             return Result<ResolvedAppearance>.Success(new ResolvedAppearance(request,

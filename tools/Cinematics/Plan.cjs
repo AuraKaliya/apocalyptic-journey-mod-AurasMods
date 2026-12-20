@@ -54,32 +54,30 @@ function validate(shots) {
     assert(s.status==='review' && Number.isInteger(s.revision) && s.revision>0,'Review-only declaration')
     assert.deepEqual([slot,p.paint,p.focus,p.layers,p.sky,p.vfx],profiles[p.action],'Unsupported strategy combination')
     assert(input.description && input.receipt && input.motifs.length>=2 && s.name)
-    if (slot==='SkillScene') assert(input.portrait && input.actor && !s.branch)
+    assert(!('branch' in s),'A shot has a single film')
+    if (slot==='SkillScene') assert(input.portrait && input.actor)
     else {
       assert(input.pack && input.card && input.movie && input.actionReference)
-      assert.deepEqual(s.branch,{key:'hadCrown',yes:'outward',no:'recoil',missing:'neutral'})
     }
     assert(s.references.length && s.references.every(([url,study])=>/^https:\/\//.test(url) && study))
     assert(s.focus.length>=(p.action==='oneShot'?3:2) && s.focus.every(a=>a.length===2 && a.every(n=>Number.isFinite(n)&&n>0&&n<1)))
     assert(p.action==='oneShot' ? art.motion && art.animation : art.plate && art.prompt)
     if (p.action==='shatter') assert(id==='Crown' && art.animation==='Regalia.blend' && s.duration===2 && s.poster<16)
     if (p.action==='oneShot') assert(id==='Prayer' && art.animation==='Prayer.psd2live' && art.motion==='DawnAnswer' && s.duration===2.5)
-    assert(!['CrownQuiet','CrownNeutral','CrownRecoil','Reel','Battle'].includes(id),'Reserved output')
+    assert(!['Reel','Battle'].includes(id),'Reserved output')
     assert(s.references.every(pair=>pair.length===2))
-    assert.deepEqual(delivery,[p.action==='oneShot'?'motion':'layers','film','still','skip'])
+    assert.deepEqual(delivery,slot==='CardScene'?['film','skip']:[p.action==='oneShot'?'motion':'layers','film','still','skip'])
     assert(s.duration>0 && Number.isInteger(s.duration*30) && s.poster>=0 && s.poster<s.duration*30 && Number.isInteger(s.poster))
     assert(s.timeline.length===(p.action==='fan'?4:5) && s.timeline[0][0]===0 && s.timeline.every(([t,v],i)=>
       Number.isFinite(t) && t<s.duration && (!i || t>s.timeline[i-1][0]) && v), 'Invalid cue sequence')
   }
 }
 // A review can simulate public, confirmed facts only. The player never runs this code.
-function take(s,receipt,lessMotion=false) {
+function take(s,receipt) {
   if (receipt?.confirmed!==true || receipt.subject!==s.subject || receipt.evidence!==s.input.receipt ||
       !receipt.operation || receipt.operation!==receipt.completedOperation ||
       !receipt.actor || receipt.actor!==receipt.beneficiary || receipt.origin!==s.slot) return null
-  const fact = s.branch && receipt[s.branch.key]
-  return {shot:s.id, variation:!s.branch?'main':typeof fact!=='boolean'?s.branch.missing:fact?s.branch.yes:s.branch.no,
-    lessMotion}
+  return {shot:s.id}
 }
 function choose(s,eligible,visible=false) {
   return visible?'end':s.delivery.find(item=>item==='skip'||eligible.includes(item))
@@ -101,7 +99,7 @@ function plan(s) {
   node('layers',p.layers,['focus'],source('movie'))
   node('background',p.sky,['focus'],[media('plate'),media('prompt')])
   node('action',p.action,['layers'],[actionInputs(s),art.motion])
-  node('effects',p.vfx,['layers'],s.branch)
+  node('effects',p.vfx,['layers'],s.id)
   node('timeline','oneShot',['effects','action'],[s.duration,s.timeline])
   node('compose','fullWindow',['background','timeline'],[s.delivery,s.poster,fileHash(path.join(__dirname,'Render.cjs')),fileHash(__filename)])
   node('adapt','protectedFocus',['compose'],targets)

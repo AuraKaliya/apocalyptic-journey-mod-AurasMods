@@ -16,9 +16,24 @@ internal static partial class SpiritProgression
         private string ItemName(CompanionEquipment item)=>wishes.Piece(item.Rule)?.Name??Rule(item)?.Name??"资料不可用";
         private string SetId(CompanionEquipment item)=>wishes.Piece(item.Rule)?.Set??Rule(item)?.Set??"";
         private string SetName(string id)=>id=="Terrias/Tenacity"?"千岩牢固":wishes.SetName(id);
+        private List<(int Required,string Description)> SetBonuses(string id)
+        {
+            var tiers=wishes.Table.Thresholds.Where(s=>s.Set==id).Select(s=>(s.Required,s.Description)).OrderBy(t=>t.Required).ToList();
+            if(id=="Terrias/Tenacity"&&rules!.TryGetValue("Terrias/TenacityPair",out var pair))
+                tiers.Add((pair.Pieces,SpiritArchive.FixedStats(pair,1)));
+            return tiers;
+        }
+        private static int Opening(CompanionLoadout v)=>v.EquipmentStats?.OpeningStatuses.GetValueOrDefault("buff_extraordinary")??0;
+        private string? PieceIcon(CompanionEquipment item)
+        {
+            var piece=wishes.Piece(item.Rule);
+            if(piece==null&&Rule(item) is {ExistingOnly:true,Set:"Terrias/Tenacity"} legacy)
+                piece=wishes.Table.Pieces.FirstOrDefault(p=>p.Set=="terrias.artifact.set.tenacity-of-the-millelith"&&p.Slot==legacy.Slot);
+            return piece?.IconPath;
+        }
         private void Art(string path,CompanionEquipment? item)
         {
-            string? icon=item==null?null:wishes.Piece(item.Rule)?.IconPath;
+            string? icon=item==null?null:PieceIcon(item);
             if(!string.IsNullOrEmpty(icon))panel.Resource(path,icon!);
             else panel.Image(path,item==null?"":"Glyph7");
         }
@@ -143,7 +158,7 @@ internal static partial class SpiritProgression
                 panel.Rect(path,x,y);
                 if(i>=stats.Length)
                 {
-                    panel.Text(path+"/Key",entry==null?"未穿戴":"暂无副属性");panel.Text(path+"/Value","");
+                    panel.Text(path+"/Key",entry==null?"未穿戴":Rule(entry.Equipment)?.ExistingOnly==true?"仅固定属性":"暂无副属性");panel.Text(path+"/Value","");
                     continue;
                 }
                 var roll=stats[i];
@@ -168,7 +183,6 @@ internal static partial class SpiritProgression
                 panel.Text(path+"/Change",quote==null?Signed(b-a):a+" → "+b,a>b?Red:Green);
             }
             foreach(var (label,a,b) in EquipmentBook.Compare(before,after))Stat(label=="能量"?"意图能量":label,a,b);
-            int Opening(CompanionLoadout v)=>v.EquipmentStats?.OpeningStatuses.GetValueOrDefault("buff_extraordinary")??0;
             Stat("开场超凡",Opening(before),Opening(after));
             for(int i=0;i<10;i++)panel.Visible(report+"/Stat"+i,i<cells);
             panel.Text(report+"/Heading/Note",cells==0?"出战数值保持不变":quote==null?"含已生效的套装":"下次出战生效");
@@ -191,9 +205,7 @@ internal static partial class SpiritProgression
             foreach(string id in before.WornInstances.Concat(after.WornInstances).Select(SetId).Where(s=>s.Length!=0).Distinct())
             {
                 int a=Count(before,id),b=Count(after,id);
-                var tiers=wishes.Table.Thresholds.Where(s=>s.Set==id).Select(s=>(s.Required,s.Description)).OrderBy(t=>t.Required).ToList();
-                if(id=="Terrias/Tenacity"&&rules!.TryGetValue("Terrias/TenacityPair",out var pair))
-                    tiers.Add((pair.Pieces,SpiritArchive.FixedStats(pair,1)));
+                var tiers=SetBonuses(id);
                 if(tiers.Count==0)continue;
                 if(quote==null)
                 {

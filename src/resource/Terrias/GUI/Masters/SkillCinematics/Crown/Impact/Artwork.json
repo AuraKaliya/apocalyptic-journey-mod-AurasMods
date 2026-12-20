@@ -1,0 +1,219 @@
+{
+  "revision": 1,
+  "purpose": "artReview",
+  "released": false,
+  "card": {
+    "id": "Terrias_terrias_blazing_crown_collapse",
+    "title": "炽冕崩落",
+    "file": "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+    "sha256": "13a45760892a01a113a53c1eaadedc25b62e642d0ec1ea07b49bc24db1f90f64"
+  },
+  "slot": "CardScene",
+  "definition": "Scene.BlazingCrown",
+  "receipt": "PlayId+EffectCompleted",
+  "shot": "../Shot.json",
+  "stage": "D2",
+  "source": "image_gen",
+  "images": {
+    "Descent": {
+      "file": "Descent.png",
+      "sha256": "965dbec4f7a3dcd83e261686d8844f5c8658529a9b83e22e341bd6f07f1ba0de",
+      "references": [
+        "card"
+      ],
+      "transparent": false,
+      "prompt": "Edit this project's own tiny card art into an exquisite full-screen 16:9 wide, single anime fantasy game ultimate key visual of its SAME crown a split second BEFORE it breaks. This is the intact hero design and falling pose, not an icon. Reveal what this object looks like at breathtaking close range. No human, text or UI. Use the reference for the graphic silhouette and color vocabulary but completely redraw the full-size object. Front view, looking just slightly down into its curved band, no roll, five clearly countable tall blade-like main gold teeth (highest center, two flanking pairs bending outward). A heavy ancient relic. Very sculptural round thick lower circlet curves back into a single dark ellipse behind the points. Broad spearpoint planes like thick sheets of beaten pale sun gold laminated over translucent citrine crystal. Knife sharp warm ivory gold glints alternate with deep wine-black enamel shadows and rough, broken hammered texture, fine restrained hand-engraved sunray grooves in the gold only. Slim obsidian fault lines, a few gold edge nicks. Readable large bold shapes, no baroque decorations. Set ONE elongated, downward-pointing, cut pomegranate ruby into the front center, a piercing incandescent gold glint deep inside the ruby. Its point hangs BELOW the circlet like a blade. The gem is integrated into the gold, separate from the topmost tooth. No cross, star icon or other jewels. Perfectly intact structure, no loose parts yet.\nFull bleed cinematic frame. The huge whole crown occupies about 64% of image WIDTH, topmost tip y=9%, lowest ruby point y=76%. Keep all tips inside frame. It has enormous downward momentum, a handful of expressive vertical gold glints and ribbon-thin torn carmine flames trail UPWARD from behind, three or four cut-paper slashes of crimson in black. Absolutely empty, almost ink-black ground fading to very dark oxblood BEHIND the crown, NO floor, horizon, sunset, eclipse, scenery, landscape, shockwave or rings. Lots of pure dark breathing room on both sides and below point. No unrelated sparkles. Let the crown itself do the talking. Prestigious Japanese fantasy RPG card CG hand-painted by a master key animator, sharp angular inky dry-brush, faceted mineral fracture details, bold graphic shadow shapes, nuanced luminous caustics, a few bright lost edges. Dramatically lit, high contrast, rich and intricate yet iconic and readable at small size, not a photoreal product, not a vector logo, no border, no watermark. Deliver one horizontal 16:9 masterpiece."
+    },
+    "Relic": {
+      "file": "Relic.png",
+      "sha256": "c0a88d3ce07690101f650341b4c0814e1e04189d1c4e4ac54ab68388ecbe62d9",
+      "references": [
+        "Descent"
+      ],
+      "transparent": true,
+      "prompt": "Production extraction of this game's crown painting. Isolate only the intact crown onto TRUE TRANSPARENCY. Remove the surroundings including upward streamers of fire, red marks outside the crown, vertical trails, dark background and loose sparks. Preserve every part of the metal and the ruby, including the very dark inner return of the band. Empty space through and around the crown (between the teeth, at the sides, below it) must have genuine zero alpha. Exact same straight-on low camera, silhouette of the five principal gold spikes, delicate engraved sunray strokes, dark oxblood beveled undersides, the ONE long central ruby hanging below the metal and the sharp ivory highlights. NO new design, no floating chip, effect glow, shadow, watermark, floor, stroke, text, display stand or checkerboard. Isolated full natural cutout, all tips visible with clean padding around them, horizontal format, object fills most of frame."
+    },
+    "Contact": {
+      "file": "Contact.png",
+      "sha256": "4811675365b940f1fcb60d74320306dd512d0d6b5ac88d74810b9abba5811233",
+      "references": [
+        "Descent",
+        "card"
+      ],
+      "transparent": false,
+      "prompt": "Edit the source crown painting into the next key visual from the same game cinematic, the precise instant the falling red tip contacts an invisible resistance. Widescreen 16:9 landscape. Preserve EXACT design in reference 1, straight-on upright without rotation, same number and relative sizes of the five tall teeth, same central red faceted spearhead crystal, faceted hand-painted antique sun gold with the same carved lines. Keep the band and ruby entirely connected, still a single whole. This is the last intact instant before the main blast. Reference 2 is the game's tiny source card, use it only for the inked, jagged vermilion fire language.\nUse an EXTREME dramatic low-in-frame close pass like an anime ultimate. Move the entire crown vertically UP in this composition so that the BOTTOM POINT of the central red gem is at (50%,68% of frame height). Allow the topmost gold spires and glowing shafts of light to be cropped by the TOP FRAME EDGE. The crown is about 76% of frame width. A tightly compressed WHITE GOLD four-point pin of light exactly touching the very lowest red tip, on the centerline. From this contact a single narrow white-yellow elliptical pressure wave bursts laterally to both frame edges, a perspective ellipse with a near edge in foreground well below the red point. Broken tapering brush marks on this ring, pressure streaks along it, subtle reflected orange rim-light on the underside of the band. No literal plane or ground. Luminous hot hairline cracks creep a short way into the metal from the ruby setting. Add a few sharp triangular hot flakes lifting off from the contact point only. Crimson fire rips upward behind the gold. Near-black void, cinematic large black negative shapes, heat. Save the major explosion for the NEXT frame. No falling debris rain, separate crystals, magic glyphs, clock, rocks, landscape, words, numbers, logo or UI. Preserve reference's ornate painterly shading, dynamic drybrush edge work and intimate scale. Top of crown MUST bleed off top edge. Let the pinpoint and the one fast thin pressure ring be the brightest accents."
+    },
+    "Fracture": {
+      "file": "Fracture.png",
+      "sha256": "1d8370816d0049e26498cbb64df0c4dac5f3fbd2f9d15067dfbb31911d6da21f",
+      "references": [
+        "Contact",
+        "Descent",
+        "card"
+      ],
+      "transparent": false,
+      "prompt": "Create a single new illustration of the next DESTRUCTIVE pose of the relic in reference 1. Ref 2 shows the whole design, ref 3 the intended graphic breaking pattern. Same 16:9 landscape black field with the identity and painted detail of ref 1. This is the PHYSICAL FRACTURE STUDY, before VFX. The object must visibly be STAGGERED, coming apart in 3D. The crown has violently failed from the CENTER OUT. It must NEVER look intact, cracked-but-standing, mirrored or like two new whole crowns. Have actual dark air between shards. Subject fills the shot in an explosive radial arrangement. No glow blast yet. Camera stays level and exactly centered where the original tip was, low angle. \nAt x 50% y 69% the long red jewel's lowest point has stuck into empty darkness, and it has SPLIT along a sharp zig-zag fault into TWO deep-red pomegranate blade pieces with visible fresh glass fracture planes: the bottom third is still vertical; the top has broken and is kicking diagonally to the right leaving a black sliver of space. The gold setting rips open. The thick curved front band has snapped into two giant uneven crescent sections flung laterally away from the core, the left section twisting toward us, right section exposing black-red metal inside, raw luminous amber crystal strata under its beveled hammered gold skin. Five blade-like engraved crown teeth are breaking loose from their roots along different natural faults: one broad hero tooth near camera rotated blowing off left, central spear tooth sheared and tilting back, two thin receding teeth to upper right, remaining tooth breaking through right edge. Different scales, sharply drawn reflective edges, on certain large shards continue the recognizable sun-ray engraving of source 2. Include perhaps 12 medium angular pieces, sparse grit and near-camera massive cropped sharp chunks on the frame extremes. A readable opening through the center of a ruined crown. Build depth through overlapping layers and different shard thicknesses. NO floating complete crown in background, no duplicated jewels, no single ring left, no particle confetti, no rocks, no rectangular blocks, no horizon, no shockwave, no light ring, no fire plume, no blast or bloom. Only warm molten glints on torn faces and dark wine-colored shadows. Sparse thin ruby tears. Clean almost-black negative space between fragments makes them easy to track. High-end anime collectible card illustration, near-black ink, sun-gold impasto, raw sharp facets and decisive brushwork, no text, no layout, no people. A wide single moment of dramatic catastrophic breakage."
+    },
+    "Burst": {
+      "file": "Burst.png",
+      "sha256": "ce697309da0ea58a3201ae575faa5d2272ad5c3c2d06ef8819a821c937e8ef31",
+      "references": [
+        "Fracture",
+        "card",
+        "Contact"
+      ],
+      "transparent": false,
+      "prompt": "Make a precise effects pass on this keyframe, keeping the actual painted object layout from source 1. Wide landscape cinematic 16:9. Source 1 is the GEOMETRY to be kept, same crop, same number and PLACEMENT of prominent split crown pieces, same two halves of the tipped red gem and the tipped-back engraved tooth at top center. Source 2 is the original card art for the brutal rough black and crimson flame silhouette. Source 3 is the moment before impact for color continuity only. Single final image. This is the most explosive painted impact frame in an exceptional Japanese fantasy ultimate sequence. The sun has just burst inside the broken crown. We must feel the wave striking us.\nKeep every large shard from source 1 unambiguously visible against the flare. Fill the NEGATIVE SHAPES BEHIND the existing shards with a stunning detonation of incandescent ivory / pale gold, especially the middle 50% of the image and stretching sideways to both edges. The epicenter, a white-hot wound at the tear between the two red pieces, punches a brilliant gold-white VERTICAL spear of ENERGY completely through the split in the ruby, passing out the top AND bottom. ONE enormous expanding fast elliptical SOLAR shock front painted as broken ragged white-hot gold arcs ripping to the left and right edges. Some large near-gold shards turn to graphic dark burgundy BLACK silhouettes against the vast white-yellow backlight, hot bevels and original sun-ray lines still visible. Rim-light remaining amber crystal shards. Dramatic red and black jagged vermilion fire brush lashes bloom OUT along the four diagonals between shards on both sides like the original tiny source card, with a few racing razor-thin hot perspective lines throwing us back. Deep blacks near corners give strong contrast; luminous hot peak, no gray smoke. Sparse bright tiny splinters with a clear direction and only a few foreground pieces defocused. This is hand-painted anime 2D FX, premium bold abstract ink and gouache strokes woven into faceted crystalline surfaces. The open split shape of the heavy ruby must stay fiercely RED. No seamless perfect decorative circles, magic rings, letters, text, border, landscape, horizon, floor, enemies, UI, human or whole crown. Let impact FILL the ENTIRE screen."
+    },
+    "Fall": {
+      "file": "Fall.png",
+      "sha256": "4b39de3a60b49b71d4e3c6820e8ea37e7f8a6b9fefdad8515f3856ba97fd0051",
+      "references": [
+        "Descent"
+      ],
+      "transparent": false,
+      "prompt": "Reframe the supplied full-scale fantasy game crown as a DIFFERENT SHOT of the same artwork, 16:9 widescreen. Pull the camera BACK substantially. This is the starting moment of its unstoppable vertical FALL from a great height. The crown should occupy ONLY the UPPER HALF of the image. The fully visible object is small enough for all five spikes to fit, about 39 percent of the frame's width, with the TOP of the crown at y=7% and the very lowest point of its downward pomegranate ruby at y=52%, halfway down the shot. Direct axial camera x=50%, unrotated, unchanged exact shape engraved sun gold and dark crimson bevels from the source, still pristine, solid, very sharp, the same one long narrow red cut jewel embedded in the front. Make the metal feel burning hot with bright pale gold and white highlights above.\nFrom behind this crown, powerful straight closely spaced white-gold vertical shafts stream UP and straight off the top edge of the picture. Rough thin trailing brushstrokes of torn red and black flames clearly trail UP from the sides toward the two upper corners. Keep the bottom half EMPTY, deep ink-black and dark wine void for the imminent fall. Just a few very faint thin downward light streaks through charcoal darkness to make you feel alarming speed. No sky, object below it, characters, magic circle, ground, sparks all over, architecture or ground plane. No impact, no additional object, no lettering or frame. Hand-painted spectacular Japanese RPG card CG, the same brushwork as the source. One cinematic horizontal image."
+    },
+    "Rift": {
+      "file": "Rift.png",
+      "sha256": "f00039a71954b5981fc47243c1733a774dc7b6b4ca7517d5c3f547f7fbdc6171",
+      "references": [
+        "Contact",
+        "Fracture"
+      ],
+      "transparent": false,
+      "prompt": "Draw the one high-impact graphic INVERSION key pose for this precise crown drop in a beautifully directed hand-painted Japanese game cut-in. Source ONE is the object in the exact correct camera, position, scale, flare center and cropping. Source TWO shows where the shards will be later, only for the pattern of breakage. This key pose is about one instant AFTER source 1 and BEFORE source 2. Keep the low ruby tip PINNED at 50% x, 72% y, same perspective, same shape with top cropped, no zoom. Widescreen 16:9 landscape. Still recognizable as a SINGLE ancient crown.\nThe contact wave starts to sever it. An ominous STYLIZED PHOTOGRAPHIC NEGATIVE of ONLY the warm metal: almost-black angular charcoal/blue-black graphic silhouettes of the same golden facets, incandescent PALE ICE WHITE with faint cold cyan fracture planes, ripped ivory edges. Inky blue white only on metal! The single long downward ruby is the one vivid deep RED object with one white zigzag fault beginning to SPLIT it into two pieces. Narrow, branching, brilliant white fault light climbs INTO the crown from the point and follows the band laterally. The two halves of the band just begin to lift like a snapped bridge, hairline gaps through metal, still held in shape. A few jet shards kicked free. Ragged BLACK ink speed lines, deliberately thick asymmetric brushwork and white chisel texture. A violently bright, angular, torn fan of white energy behind and at the bottom of the dark relic cuts across the canvas sideways through the exact tip contact and opens a wedge between the tooth silhouettes. The shock wave grazes the extreme left and right edges. Preserve black negative space at corners. High end anime impact cel, 2D screen print, explosive black-white value grouping, razor detail, gestural. Only one sharp graphic instant. No orange/gold on this pose. Do not invert the entire canvas or make it a flat white background. No purple ribbons, atmosphere, floor, horizon, text, letters, border, human or UI."
+    },
+    "Scatter": {
+      "file": "Scatter.png",
+      "sha256": "fab91b866d3ba58e66a9c3df1a5baf202d68e853f6e68b83ad3e66322303dd64",
+      "references": [
+        "Fracture",
+        "Burst"
+      ],
+      "transparent": false,
+      "prompt": "Paint the LAST aftermath illustration from a fantasy game card ultimate in the exact same premium hand-painted style, horizontal 16:9. Reference 1 is the earlier pose of the broken crown, reference 2 is the explosive collision at peak light. In this much LATER pose the blast has ALREADY PASSED: the visual subject is the last few fast moving heavy fragments of the crown and some residual molten embers. The image must be MORE THAN HALF deep open near-black negative space, especially a dark EMPTY center that one can look through. Keep the same materials as the references. The physical pieces have flown PAST THE CAMERA. No complete or recognizable crown shape left. Strong perspective, genuinely asymmetrical composition. One gigantic, almost-black, out-of-focus ragged gold crown tooth with three engraved fine sunray grooves cuts out of the frame in the extreme upper LEFT foreground. One sharp broad partial strip of the curved thick hammered gold band with a molten crystalline amber cross-section and very deep oxblood interior cuts closely by the right edge in three-quarter view. A single twisting half of the slender red ruby exits the BOTTOM edge, its torn broken glass facet bright ruby red. A loose spray of small amber-gold shards, tapering little hot orange embers and only a few dark carmine fire brush lashes are still traveling obliquely away from the empty center with short trails. Dynamic sense of depth, not a decorative frame, not bilateral symmetry, avoid evenly spaced debris. NO light bloom in center, NO blast, NO intact crown or jewel, NO shock rings. No cloudy nebula, architecture, ground, sky, character, horizon line, text or UI. Foreground black and hot gold edge glints rake against deep wine-black. Kinetic cinematic key art that feels like sudden silence after devastation."
+    },
+    "Surfaces": {
+      "file": "Surfaces.png",
+      "sha256": "8021a99caf64bdb2536d32569d5570ed86a19658ce62128479ce89e4033d7e58",
+      "references": [
+        "Descent",
+        "Fracture"
+      ],
+      "transparent": false,
+      "prompt": "A wide 16:9 material study edited directly from the painted crown in the first and second references. One masterful single horizontal strip of THREE details of this exact relic viewed up close like a cabinet of curiosities, on PURE VELVET BLACK with a hint of wine red. NO labels, letters, frames, panels, border lines, floor, ground or props. With NO fire or environmental VFX, focus on spectacular material and tangible edge thickness. Isolate THREE physically separate full objects in a single line with air spaces between, all fit entirely within the picture. Make them LARGE, precisely drawn, floating in the void in characteristically different orientations. Identical sharp luxurious anime painterly rendering as originals, fine close-up craft, inky gouache edge, gold leaf fracture pattern. NOT game icons. Deliberate beauty, like a dark fantasy art book.\nLEFT (x=18%): isolate the long tapered sun-gold TOOTH from the left of the actual crown. It has three long hand-cut radiating engraved lines in a broad burnished face and a torn irregular root. The brilliant glint of ivory, fine HAMMERED champagne-gold flecks above a very dark razor-edged wine seam. Tilted about 15 degrees. \nMIDDLE (x=50%): one single stunning translucent blood-red garnet from the exact center of the original crown, the same slender, asymmetric spear-like double-ended faceted jewel, long downward point, with the remarkable hot molten vertical sliver seen INSIDE the original stone. Pure pomegranate ruby tones from almost-black claret to incandescent scarlet and peach-caustic glints under the surface, hard physical facet planes, no frame around the stone. Tallest piece.\nRIGHT (x=81%): one close thick section of the CURVED crown band from reference 2, short tilted strip of ancient metallic gold torn through, angled in 3/4 view so its JAGGED fractured cross section faces us clearly. Emphasize LAYERS and thickness: thin golden worked shell, thick amber crystalline interior like brittle honey, underside of near-black oxblood obsidian, thin orange lines like magma glints in the break. Do not make it a flat square. This is the close-up where we can see how the object breaks. Keep the whole image extremely minimal, no other elements."
+    },
+    "Afterlight": {
+      "file": "Afterlight.png",
+      "sha256": "52b231b161cf767a30ac0dd1ddc2905a07a037c3c9c69b169da84041e6581fb9",
+      "references": [
+        "Fracture",
+        "Burst"
+      ],
+      "transparent": false,
+      "prompt": "Using image 1 as an exact locked composition, lay a RESTRAINED amber backlight and controlled ink flame pass onto the broken crown for this game's LOW INTENSITY impact concept. Keep all the spaces between pieces, key shard silhouettes, all positions and scale IDENTICAL to image 1. The central red double-fragment ruby, the two curved gold halves and the broken upper teeth must be instantly recognizable. Image 2 is only a map of the direction of energy, never copy its brightness. High end 16:9 Japanese fantasy RPG painted key art.\nA dark bloody-red asymmetric brush stroke of energy seeps out from the gap between the two fractured red pieces & fans diagonally out BEHIND the fragments. A delicate cluster of copper embers, a single BROKEN dim ORANGE ellipse seen in very steep perspective in the middle ground, low and wide at the two sides of the screen. Show a rich luminous carmine-crimson aura on the torn inner surfaces and on the CORRESPONDING edges of the nearest gold shards. The two red blade halves have a thin molten golden red edge light just inside them. Glossy warm engraved gold stays the exact same value and the focus. Keep a deep velvet nearly black ground and plenty of negative space. It is essential that there is NO large white area or light blast, NO white sparks, no inversion, no white streaks, no negative filter, no flare, no radial speed lines, no shock fan of white light, no bright high-frequency clutter, no additional shards. Just the artful low warm tide of embers under the physical pieces. Do not add letters, floor, landscape, symbols or characters."
+    }
+  },
+  "geometry": {
+    "file": "CrownStudy.blend",
+    "sha256": "235f28f88519f71d61e9899ae5a11cc6bc37b74c8254755110630c86bb637c06",
+    "software": "Blender 5.2.5 LTS / Cycles",
+    "source": "tools/Cinematics/CrownMaterials.py",
+    "still": {
+      "file": "Alloys.png",
+      "sha256": "912f55705a4cc7c3d6976a53bfa511249cb79aaf3605f7c0274745835bf4194a"
+    }
+  },
+  "direction": {
+    "status": "concept",
+    "durationMs": 2000,
+    "grade": "S",
+    "motion": "shatter",
+    "subject": "impactObject",
+    "notes": "五齿金冠直落。已分离的冠带、赤核和两侧的金晶碎片沿各自的方向离场。高光在中央穿透，左大齿、右侧冠带、红宝石各自保留颜色或雕纹。",
+    "state": {
+      "source": "在本次效果清除圣冕显化前保存原值，确认该次效果生效后再取用。",
+      "yes": "outward",
+      "no": "recoil",
+      "unknown": "neutral",
+      "composed": false
+    },
+    "poses": [
+      {
+        "image": "Fall",
+        "name": "金冠坠落",
+        "startMs": 0,
+        "untilMs": 250,
+        "anchor": [
+          0.5,
+          0.53
+        ],
+        "subject": "完整五齿与赤核在上半窗，拖尾向上。下半窗留给坠落。"
+      },
+      {
+        "image": "Contact",
+        "name": "赤核触底",
+        "startMs": 250,
+        "untilMs": 330,
+        "anchor": [
+          0.5,
+          0.72
+        ],
+        "subject": "红晶尖端压出极细的环，前冠带仍然相连。靠近镜头时允许冠尖出框。"
+      },
+      {
+        "image": "Rift",
+        "name": "反相起裂",
+        "startMs": 330,
+        "untilMs": 375,
+        "anchor": [
+          0.5,
+          0.76
+        ],
+        "subject": "白色裂线穿过赤核。金面瞬间压成冷黑剪影，赤核保持红色。按原画绘制的反相效果，未运行着色器。"
+      },
+      {
+        "image": "Burst",
+        "name": "断冠爆发",
+        "startMs": 375,
+        "untilMs": 460,
+        "anchor": [
+          0.5,
+          0.69
+        ],
+        "subject": "两截赤核之间留出白金通路。下端已脱离触点，保护画面底部。热浪横向破框，冠齿的刻纹与黑色底面仍可辨认。"
+      },
+      {
+        "image": "Scatter",
+        "name": "碎晶掠过",
+        "startMs": 460,
+        "untilMs": 850,
+        "anchor": [
+          0.5,
+          0.55
+        ],
+        "subject": "大冠齿从左上近景掠出，右方留下弯折冠带，赤核从下缘离场。中央重新透出暗色。"
+      }
+    ],
+    "tail": [
+      {
+        "startMs": 850,
+        "untilMs": 1450,
+        "event": "能量方向按快照选择。仅保留设计说明。"
+      },
+      {
+        "startMs": 1450,
+        "untilMs": 2000,
+        "event": "余烬散去，露出原场景。总长已含进退场。"
+      }
+    ],
+    "alternatives": {
+      "corona": "Descent",
+      "transparent": "Relic",
+      "material": "Surfaces",
+      "structure": "Fracture",
+      "reduced": "Afterlight"
+    }
+  }
+}

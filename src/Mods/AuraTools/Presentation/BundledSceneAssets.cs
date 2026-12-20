@@ -8,8 +8,10 @@ public sealed partial class BundledScenes
 {
     private static readonly Dictionary<string,Scene> Assets=new(StringComparer.Ordinal)
     {
-        ["Bundled.Skill.official.career_1.careercard_1"]=new Scene("神选",PresentationSlot.SkillScene,"Resources/Media/Scenes/Roles/1/skill_cg.png",
-            "3e2e48eb8c010e4c20fcb6547bbeb1b1e2e52738761db4ad5fe92be1fc7f3ddc", 10, PresentationSubjects.CareerSkill("career_1","careercard_1",OriginalSkillCompletion.SelectedDeckCardEnteredHand)),
+        ["Bundled.Skill.official.career_1.careercard_1"]=new Scene("神选",PresentationSlot.SkillScene,"Resources/Media/Scenes/AmiliaSelection-Still.png",
+            "88d23cea1dd55aafdd7fbdce787f164534e283827fe14695115a76cf7830d585", 10, PresentationSubjects.CareerSkill("career_1","careercard_1",OriginalSkillCompletion.SelectedDeckCardEnteredHand))
+            .WithFilm("Resources/Media/Scenes/AmiliaSelection","58c63dd3603d5cf30902c6fe1581f7e65299e96872ef5ad7c8511ecabdbfb363",
+                "3be09cc1bcd9caf9fef332f65e45798718b650557264c122570be0d532b9e0c6"),
         ["Bundled.Skill.official.career_3.careercard_4"]=new Scene("王族律令",PresentationSlot.SkillScene,"Resources/Media/Scenes/Roles/_3/skill_cg.png",
             "ec4805b937ab9b6dd454fb650eaa47ffce08bd29aba4f205879e8da60e9a7806", 10, PresentationSubjects.CareerSkill("career_3","careercard_4",OriginalSkillCompletion.HandCardTransformed)),
         ["Bundled.Feast.default-template"]=new Scene("默认美餐",PresentationSlot.MealScene,"Resources/Media/Scenes/Feast/Default/feast_cg.png",

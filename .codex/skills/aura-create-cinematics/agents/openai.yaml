@@ -1,4 +1,4 @@
 interface:
   display_name: "CG 创作与演出制作"
-  short_description: "从角色技能和主题卡牌出发，制作、核验可编辑的分层演出与多比例样片"
+  short_description: "角色技能与 H3 动作、卡牌物件破碎、分层负片、静帧与动态对照"
   default_prompt: "用 $aura-create-cinematics 为指定角色技能或主题卡牌规划并制作获准的演出。"

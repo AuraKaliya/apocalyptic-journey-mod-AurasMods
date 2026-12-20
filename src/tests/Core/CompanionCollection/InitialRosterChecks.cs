@@ -24,11 +24,28 @@ internal static partial class InitialRosterChecks
         Console.WriteLine("pass initial-roster "+message);
     }
 
-    internal static void Run(string root,string repository,string runtime,bool bag=false)
+    internal static void Run(string root,string repository,string runtime,bool bag=false,bool warehouse=false)
     {
         string package=Path.GetFullPath(Path.Combine(repository,"src","resource","Terrias"));
+        if(warehouse)
+        {
+            string original=package;
+            package=Directory.CreateDirectory(Path.Combine(root,"WarehousePackage")).FullName;
+            void Include(string from,string to)
+            {
+                var path=Path.Combine(package,to);
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.Copy(Path.Combine(original,from),path,true);
+            }
+            Include("Configuration.json","Configuration.json");
+            Include("GUI/Sources/SpiritWarehouse/WishOpening.mp4","Resources/GUI/WishOpening.mp4");
+            foreach(string file in Directory.EnumerateFiles(Path.Combine(original,"Resources","Companions"),"*",SearchOption.AllDirectories))
+            {
+                string path=Path.GetRelativePath(original,file);Include(path,path);
+            }
+        }
         string directory=Path.Combine(package,"Resources","Companions");
-        var files=Directory.EnumerateFiles(directory,"*",SearchOption.AllDirectories).ToDictionary(
+        var files=Directory.EnumerateFiles(warehouse?Path.Combine(package,"Resources"):directory,"*",SearchOption.AllDirectories).ToDictionary(
             file=>Path.GetRelativePath(package,file).Replace('\\','/'),
             file=>new PublishedFile(file,"resource",new FileInfo(file).Length,AtomicFileStore.Digest(File.ReadAllBytes(file))),
             StringComparer.OrdinalIgnoreCase);
@@ -57,11 +74,17 @@ internal static partial class InitialRosterChecks
             tables.Add(DataType.Enemy,enemies);
             try
             {
-                if(bag)
+                if(bag||warehouse)
                 {
+                    if(warehouse)
+                    {
+                        var preview=Path.Combine(repository,"src/resource/UnityProject/Assets/Preview/SpiritWarehouse/Samples.json");
+                        foreach(var hero in JObject.Parse(File.ReadAllText(preview))["spirits"]!)
+                            if(enemies.dataDic.TryGetValue((string)hero["nativeEnemyId"]!,out var sample))sample["Name"]=(string)hero["name"]!;
+                    }
                     foreach(var (species,name) in new[]{("enemy_10001","普拉提黏黏"),("enemy_10054","使魔猫猫"),("enemy_10043","活性晶簇"),
                         ("enemy_10041","天眷者"),("enemy_10042","吞金兽")})enemies.dataDic[species]["Name"]=name;
-                    Open(1,"bag-owner",(_,_,_,_)=>{});
+                    Open(1,warehouse?"warehouse-owner":"bag-owner",(_,_,_,_)=>{});
                     return;
                 }
                 CompanionCollectionSnapshot? prior=null;
@@ -146,8 +169,9 @@ internal static partial class InitialRosterChecks
                 var session=world.Bind("Terrias","Runtime");
                 var collection=Read(session.GetService<ICompanionCollectionApi>());
                 Read(collection.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue,6)));
-                Read(register(new BirthFixture(session,profiles,elements)));
-                if(bag)CheckBag(world,session,repository,collection);
+                var draw=warehouse?new WarehouseDraw(Read(session.GetService<ICompanionEquipmentDrawApi>())):null;
+                Read(register(new BirthFixture(session,profiles,elements){Draw=draw}));
+                if(bag||warehouse)CheckBag(world,session,repository,collection,draw);
                 else verify(collection,Read(session.GetService<ICompanionRosterBootstrapApi>()),
                     Read(session.GetService<ICompanionTrainingApi>()),Read(session.GetService<ICompanionCarryApi>()));
             }
@@ -170,7 +194,9 @@ internal static partial class InitialRosterChecks
             =>(this.session,this.profiles,this.elements)=(session,profiles,elements);
         public ProviderId Provider=>session.Provider;
         public ModuleId Module=>session.Module;
-        public Result<T> GetService<T>() where T:class=>typeof(T)==typeof(ICompanionTrainingApi)
+        internal WarehouseDraw? Draw;
+        public Result<T> GetService<T>() where T:class=>Draw!=null&&typeof(T)==typeof(ICompanionEquipmentDrawApi)?
+            Result<T>.Success((T)(object)Draw):typeof(T)==typeof(ICompanionTrainingApi)
             ?Result<T>.Success((T)(object)this):session.GetService<T>();
         public Result<ScopeRef> GetScope(ScopeKind kind,ScopeRef? parent,OwnerRef owner)=>session.GetScope(kind,parent,owner);
         public Result<CompanionTrainingRegistration> RegisterTraining(CompanionTrainingCatalog declaration)

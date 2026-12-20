@@ -44,6 +44,8 @@ namespace AuraTools.Presentation
         private readonly IChoiceApi choices;
         private readonly IScopeLifecycle scopes;
         private readonly ReplayPanel playback;
+        private readonly IReplayApi replayApi;
+        private RecordsBook? book;
         private readonly List<ViewRegistration> handles=new List<ViewRegistration>();
         private readonly Dictionary<string,Action> actions=new Dictionary<string,Action>(StringComparer.Ordinal);
         private ScopeRef? opened;
@@ -76,6 +78,7 @@ namespace AuraTools.Presentation
             records=session.GetService<IRecordApi>().Value;views=session.GetService<IViewApi>().Value;
             choices=session.GetService<IChoiceApi>().Value;scopes=session.GetService<IScopeLifecycle>().Value;
             lifetime=new PlayerWindowLifetime(scopes,"AdventureRecords");
+            replayApi=session.GetService<IReplayApi>().Value;
             playback=new ReplayPanel(session,()=>{if(panel!=null)views.Refresh(panel!);});
         }
         internal Result<Unit> Register()
@@ -91,7 +94,7 @@ namespace AuraTools.Presentation
             foreach(var entry in new[]{
                 new GuiEntry("DamageHistory","DPT 统计",GuiArea.Settings,_=>{Clear();views.Refresh(panel!);},order:29,group:"记录与回放"),
                 new GuiEntry("ReplayLibrary","战斗回放",GuiArea.Settings,_=>{Clear();views.Refresh(panel!);},order:32,group:"记录与回放"),
-                new GuiEntry("History","冒险历程",GuiArea.Settings,_=>{Clear();views.Refresh(panel!);},order:30,group:"记录与回放"),
+                new GuiEntry("History","场次信息",GuiArea.Settings,_=>{Clear();views.Refresh(panel!);},order:30,group:"记录与回放"),
                 new GuiEntry("BattleStatistics","本场贡献与 DPT",GuiArea.Settings,_=>{Clear();views.Refresh(panel!);},lifetime:ScopeKind.Battle,order:31,group:"记录与回放")})
             {
                 var result=gui.Register(entry,c=>{reader=entry.Id;return Open(c.Scope);});
@@ -121,6 +124,11 @@ namespace AuraTools.Presentation
                     message="本场未开启记录。可主动开启临时统计，关闭窗口后继续统计至战斗结束。";
                 }
                 else message="本局尚未生成可读记录："+current.Error.Message+" 可查看已有历史记录。";
+            }
+            else if(reader is "History" or "DamageHistory" or "ReplayLibrary")
+            {
+                book=new RecordsBook(this,scope);
+                book.Load(reader);
             }
             return views.Refresh(panel!);
         }
@@ -188,6 +196,7 @@ namespace AuraTools.Presentation
         private void Clear()
         {
 
+            book?.Dispose();book=null;
             lifetime.Close();
             playback.Dispose();
             playback.ResetHistory();
@@ -284,6 +293,7 @@ namespace AuraTools.Presentation
         private ViewComponent Render(ViewContext context)
         {
             if(!opened.HasValue)return new ViewComponent("Hidden",ComponentKind.Hidden);
+            if(book is {Advanced:false})return book.Render();
             if(playback.Visible)return playback.Render();
             actions.Clear();
             int keySeq=0;
@@ -817,9 +827,25 @@ namespace AuraTools.Presentation
         }
         private Result<Unit> Click(ViewContext ctx,ViewAction action)
         {
-            if(playback.Visible)return playback.Click(action);
+            if(book is {Advanced:false})
+            {
+                if(!book.Activate(action))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"对局记录已更新。");
+                return views.Refresh(panel!);
+            }
+            if(playback.Visible)
+            {
+                var result=playback.Click(action);
+                if(!playback.Visible)book?.ClosedAnalysis();
+                return result;
+            }
             if(!opened.HasValue||!actions.TryGetValue(action.Key,out var apply))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该记录页已变化。");
-            apply();return views.Refresh(panel!);
+            if(book is {Advanced:true}&&action.Key=="Close")
+            {
+                ResetSelected();RefreshList();
+                book.ReturnFromTools();
+            }
+            else apply();
+            return views.Refresh(panel!);
         }
         public void Dispose()
         {

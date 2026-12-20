@@ -24,7 +24,7 @@ namespace Aura.Core.Presentation.Media
         }
         private sealed class ShareWire
         {
-            public string Type="media.share.1",Kind="",Room="",Sender="",Career="",Operation="",Step="",Subject="";
+            public string Type="media.share.1",Kind="",Room="",Sender="",Career="",Operation="",Step="",Subject="",Battle="";
             public long Generation;
             public ScopeKind ScopeKind;
             public PresentationSlot Slot;
@@ -149,6 +149,13 @@ namespace Aura.Core.Presentation.Media
                     {
                         definitions.TryGetValue(candidate,out var spec);
                         var resources=spec==null?new[]{opt.Resource}:PlaybackOrder(spec.Spec,id,candidate);
+                        if(spec?.Spec.ReducedMotionResource is {} soft)
+                        {
+                            resources[0]=FirstResource(spec.Spec,request.Scope);
+                            // A full-motion host can also accept the reduced version requested by another viewer.
+                            if(request.Audience==PresentationAudience.Unified&&resources[0]!=soft)
+                                resources=new[]{resources[0],soft,resources[1]};
+                        }
                         foreach(string resource in resources)
                         {
                             var found=Resolve(request.Slot,candidate,resource,spec?.Spec.Seconds??3,request.Scope,request.Subject);
@@ -157,9 +164,10 @@ namespace Aura.Core.Presentation.Media
                     }
                 }
             }
-            if(request.Audience==PresentationAudience.Unified&&candidates.Any(c=>c.Picture!=null))
-                return Fail<PresentationReceipt>(CoreErrorCode.NotAuthorized,"个人素材只能在本机显示。");
+            if(request.Audience==PresentationAudience.Unified&&candidates.Any(c=>c.Picture!=null||LocalCostume(c)))
+                return Fail<PresentationReceipt>(CoreErrorCode.NotAuthorized,"个人素材和本地皮肤只能在本机显示。");
             var job=new Playback(id,holder,request,candidates.Take(12).ToArray(),signature){Player=actor.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback,
+                AutomaticCardScene=observed&&ReferenceEquals(actor,owner)&&request.Slot==PresentationSlot.CardScene,
                 Persistent=loopMusic&&request.Slot==PresentationSlot.BattleMusic&&request.Audience==PresentationAudience.Personal};
             if(job.Released)job.ReleasedUtc=DateTime.UtcNow;
             job.Members.Add(job.Player);
@@ -183,13 +191,12 @@ namespace Aura.Core.Presentation.Media
             for(int i=0;i<flags.Length;i++)
             {
                 int index=i;var offered=j.Candidates[index];
-                if(j.Replica&&offered.Id!="native"&&offered.Id!="resource:"+offered.Resource&&
-                    (!definitions.TryGetValue(offered.Id,out var declaration)||declaration.Spec.Slot!=j.Request.Slot||
-                    declaration.Spec.Subject!="*"&&declaration.Spec.Subject!=j.Request.Subject||declaration.Spec.Resource!=offered.Resource&&!declaration.Spec.AlternativeResources.Contains(offered.Resource)))
+                if(j.Replica&&!AcceptsOffer(j.Scope,j.Request.Slot,j.Request.Subject,offered,true))
                 {Done(false);continue;}
                 var local=Resolve(j.Request.Slot,offered.Id,offered.Resource,offered.Seconds,j.Scope,j.Request.Subject);
                 if(!local.IsSuccess||local.Value.Identity!=offered.Identity){Done(false);continue;}
                 offered.Path=local.Value.Path;
+                offered.SkillFilm=local.Value.SkillFilm;
                 player.Probe(offered,j.Id,(ready)=>Done(ready));
                 void Done(bool value){flags[index]=value;if(--pending==0&&Local(j)&&!Terminal(j.Status))Ready(j,flags);}
             }
@@ -212,16 +219,27 @@ namespace Aura.Core.Presentation.Media
             foreach(string member in job.Members)job.AliveUntil[member]=After(16);
             Trace(job,"selected");dirty=true;TryPlay(job);
         }
+        private bool CanStartCardScene(Playback j)=>Local(j)&&signals?.AcceptsCardScene(j.Scope)!=false;
+        private bool SkipExpiredCardScene(Playback j)
+        {
+            if(!j.AutomaticCardScene)return false;
+            if(j.LocalStartedUtc.HasValue&&player?.Suspended(j.Id)!=true)return false;
+            if(CanStartCardScene(j))return false;
+            Finish(j,PresentationStatus.Skipped,"战斗已进入结算。");
+            return true;
+        }
         private void TryPlay(Playback j)
         {
             if(j.Running||j.LocalFinished||Terminal(j.Status)||j.Selected<0||!j.Votes.TryGetValue(j.Player,out var flags)||j.Selected>=flags.Length||!flags[j.Selected])return;
+            // A settlement can begin while a decoder is preparing and before the battle scope is closed.
+            if(SkipExpiredCardScene(j))return;
             j.Running=true;
             try
             {
                 if(player==null||!player.Play(j.Id,j.Scope,j.Request.Slot,j.Request.Subject,j.Candidates[j.Selected],j.Persistent,j.Request.Preview,()=>{
                     if(j.LocalFinished||Terminal(j.Status))return;j.Status=PresentationStatus.Playing;j.LocalStartedUtc=DateTime.UtcNow;Trace(j,"playing");dirty=true;
                     if(!j.Request.Preview)Actual(j.Scope,j.Request.Slot,j.Request.Subject,j.Candidates[j.Selected].Id+" · "+j.Candidates[j.Selected].Version);
-                },ok=>Ended(j,ok)))
+                },ok=>Ended(j,ok),j.AutomaticCardScene?()=>CanStartCardScene(j):null))
                 {Ended(j,false);return;}
             }
             catch(Exception ex){Diag.For(log, "presentation.play-failed")?.Write(("id", j.Id), ("reason", ex.GetBaseException()));Ended(j,false);}
@@ -300,7 +318,7 @@ namespace Aura.Core.Presentation.Media
             var room=network.CurrentMembership;if(!room.Connected||!room.IsHost)return result;
             foreach(var release in routeReleases.Where(p=>p.Key.Scope.Equals(scope)&&p.Key.Room==room.RoomId&&p.Key.Epoch==room.Generation&&p.Value.Contains(member)))
                 result["route."+release.Key.Operation.Substring("mode-page/".Length)]=release.Key.Operation;
-            foreach(var j in jobs.Values.Where(x=>!x.Replica&&x.Scope.Equals(scope)&&x.Room==room.RoomId&&x.RoomGeneration==room.Generation&&x.Members.Contains(member)&&!x.TerminalAcks.Contains(member)&&Local(x)))
+            foreach(var j in jobs.Values.Where(x=>!x.Replica&&x.Request.Audience==PresentationAudience.Unified&&x.Scope.Equals(scope)&&x.Room==room.RoomId&&x.RoomGeneration==room.Generation&&x.Members.Contains(member)&&!x.TerminalAcks.Contains(member)&&Local(x)))
             {
                 result[j.Id]=Encode(j);
             }
@@ -376,7 +394,7 @@ namespace Aura.Core.Presentation.Media
                 if(Now>=j.Deadline)Finish(j,PresentationStatus.Skipped,"等候参与端核实素材超时。");
                 return;
             }
-            if(j.Room.Length==0)return;
+            if(j.Room.Length==0||j.Request.Audience!=PresentationAudience.Unified)return;
             if(Now>=j.NextPulse)
             {
                 j.NextPulse=After(2);
@@ -451,7 +469,7 @@ namespace Aura.Core.Presentation.Media
                 lastBroadcastSkin=null;
                 return;
             }
-            var candidates=resolved??PersonalAssets(scope,PresentationSlot.RoleSkin,career);
+            var candidates=resolved??ResolveOutfit(scope,new CharacterAppearance(career,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
             var shareable=candidates.Length==0||candidates[0].Picture!=null?Array.Empty<Asset>():
                 candidates.Where(a=>CanShareOption(scope,PresentationSlot.RoleSkin,a.Id)).Take(12).ToArray();
             if(shareable.Length==0)
@@ -495,15 +513,27 @@ namespace Aura.Core.Presentation.Media
             if(verified.Length==0)RemoteFallbackObserved?.Invoke(playerId,"sync-or-source-unavailable");
             return verified;
         }
+        private static bool BattleSignal(PresentationSlot slot)=>
+            slot is PresentationSlot.SkillScene or PresentationSlot.CardScene or PresentationSlot.CardSound;
+        internal bool CurrentSignal(ScopeRef scope,PresentationSlot slot,string token)=>
+            !BattleSignal(slot)||!string.IsNullOrEmpty(token)&&token==network.CurrentBattleToken(scope);
         internal void TryBroadcastTrigger(ScopeRef scope,PresentationSlot slot,string subject,string operation,string step,Asset[] selected,string career="")
         {
             var room=network.CurrentMembership;
             if(!room.Connected||!owner.HasLocalPlayer||selected.Length==0)return;
             var primary=selected[0];
             if(!CanShareOption(scope,slot,primary.Id))return;
+            // The sender advertises released variants of this one skill, never their motion preference.
+            if(primary.SkillFilm&&definitions.TryGetValue(primary.Id,out var skill)&&skill.Spec.ReducedMotionResource is {} soft)
+            {
+                selected=new[]{skill.Spec.Resource,soft}.Concat(skill.Spec.AlternativeResources)
+                    .Select(r=>Resolve(slot,primary.Id,r,skill.Spec.Seconds,scope,subject)).Where(r=>r.IsSuccess).Select(r=>r.Value).ToArray();
+            }
             var shareable=selected.Where(a=>a.Id==primary.Id&&CanShareOption(scope,slot,a.Id)).Take(12).ToArray();
             if(shareable.Length==0)return;
-            string payload=JsonConvert.SerializeObject(new ShareWire{Kind="trigger",Room=room.RoomId,Generation=room.Generation,
+            string token=BattleSignal(slot)?network.CurrentBattleToken(scope):"";
+            if(BattleSignal(slot)&&token.Length==0)return;
+            string payload=JsonConvert.SerializeObject(new ShareWire{Kind="trigger",Room=room.RoomId,Generation=room.Generation,Battle=token,
                 ScopeKind=scope.Kind,Sender=room.LocalMember,Career=career,Slot=slot,Subject=subject,Operation=operation,Step=step,Candidates=shareable});
             foreach(string member in room.Members)if(member!=room.LocalMember)network.SendPresentation(member,payload);
         }
@@ -513,12 +543,27 @@ namespace Aura.Core.Presentation.Media
             var matches=scopes.OfKind(kind);
             return matches.Count>0?matches[0]:null;
         }
-        private Asset[] VerifyRemoteCandidates(ScopeRef scope,PresentationSlot slot,string subject,Asset[] offered)
+        internal bool AcceptsOffer(ScopeRef scope,PresentationSlot slot,string subject,Asset offered,bool unified)
+        {
+            if(offered.Id=="native"||offered.Id==RawPrefix+offered.Resource)return true; // Resolve checks native addresses and public targets.
+            if(!definitions.TryGetValue(offered.Id,out var declaration))return false;
+            var spec=declaration.Spec;
+            if(spec.LocalCostume||spec.Slot!=slot||spec.Subject!="*"&&spec.Subject!=subject)return false;
+            if(slot==PresentationSlot.CardScene&&offered.Seconds!=spec.Seconds)return false;
+            if(spec.ReducedMotionResource is {} soft)
+            {
+                if(offered.Seconds!=spec.Seconds)return false;
+                if(unified&&offered.Resource==soft)return true;
+            }
+            return offered.Resource==FirstResource(spec,scope)||spec.AlternativeResources.Contains(offered.Resource);
+        }
+        internal Asset[] VerifyRemoteCandidates(ScopeRef scope,PresentationSlot slot,string subject,Asset[] offered)
         {
             var verified=new List<Asset>();
             foreach(var candidate in offered)
             {
                 if(!CanShareOption(scope,slot,candidate.Id))continue;
+                if((BattleSignal(slot)||slot==PresentationSlot.RoleSkin)&&!AcceptsOffer(scope,slot,subject,candidate,false))continue;
                 var local=Resolve(slot,candidate.Id,candidate.Resource,candidate.Seconds,scope,subject);
                 if(!local.IsSuccess||local.Value.Identity!=candidate.Identity)continue;
                 local.Value.OrderedFallbacks=true;
@@ -552,7 +597,9 @@ namespace Aura.Core.Presentation.Media
             if(!Subject(wire.Subject)||!Name(wire.Operation)||!Name(wire.Step)||wire.Candidates.Length==0)return;
             var targetScope=ResolveIncomingScope(wire.ScopeKind);
             if(targetScope is not ScopeRef scope||!scopes.IsLive(scope))return;
-            if(wire.ScopeKind==ScopeKind.Battle&&wire.Career.Length>0&&
+            if(!CurrentSignal(scope,wire.Slot,wire.Battle))return;
+            if(wire.Slot==PresentationSlot.CardScene&&signals?.AcceptsCardScene(scope)==false)return;
+            if(wire.ScopeKind==ScopeKind.Battle&&!string.IsNullOrEmpty(wire.Career)&&
                 knownMemberCareers.TryGetValue(packet.PlayerId,out var liveCareer)&&liveCareer!=wire.Career)
             {
                 RemoteFallbackObserved?.Invoke(packet.PlayerId,"character-changed");
@@ -573,7 +620,8 @@ namespace Aura.Core.Presentation.Media
             var req=new PresentationRequest(scope,wire.Slot,wire.Subject,remoteOp,wire.Step);
             string jobId=Key(scope.InstanceId,owner.LocalPlayer.Id,"Core/RemoteShare",req.Operation,req.Step,room.RoomId+"/"+room.Generation);
             if(jobs.ContainsKey(jobId))return;
-            var job=new Playback(jobId,"Core/RemoteShare",req,verified,Signature(req)){Player=owner.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback};
+            var job=new Playback(jobId,"Core/RemoteShare",req,verified,Signature(req)){Player=owner.LocalPlayer.Id,Deadline=After(12),Order=++nextPlayback,
+                AutomaticCardScene=wire.Slot==PresentationSlot.CardScene,Room=room.RoomId,RoomGeneration=room.Generation};
             job.Members.Add(job.Player);
             jobs[jobId]=job;Trace(job,"admitted");
             Preflight(job);dirty=true;
@@ -584,7 +632,7 @@ namespace Aura.Core.Presentation.Media
             foreach(var j in jobs.Values.Where(j=>!Terminal(j.Status)).ToArray())
             {
                 if(!Local(j)){Stop(j,"本机玩家或原作用域已更换。");continue;}
-                Monitor(j);
+                if(!SkipExpiredCardScene(j))Monitor(j);
             }
             signals?.Tick();ContinueStories();ContinueRouteStories();foreach(var watch in watchers.ToArray())watch.Update();
             if(recentChanged.Count>0)

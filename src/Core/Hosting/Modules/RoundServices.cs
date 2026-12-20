@@ -191,6 +191,7 @@ namespace Aura.Core.Hosting.Modules
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
             Choices = new ChoiceRouter(Scopes,log){Cards=Cards};
+            MediaSignals.DrawerChoices=Choices.Bind(host);
             Records.BindPresentation(MediaSignals,Choices);
             Records.BindInteractions(Careers,Choices);
             Records.RecordContent=Content;

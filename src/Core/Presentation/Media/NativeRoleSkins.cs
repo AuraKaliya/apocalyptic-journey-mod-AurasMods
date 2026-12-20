@@ -16,6 +16,7 @@ internal sealed partial class NativeMediaSignals
 {
     private void InstallRoleSkins()
     {
+        InstallRoleIcons();
         Hook(typeof(Witch.MapRole),"$Rougamo_Init",nameof(BeforeRole),nameof(SceneRoleInitialized));
         Hook(typeof(Witch.SceneRole),"$Rougamo_Init",nameof(BeforeRole),nameof(SceneRoleInitialized));
         Hook(typeof(GameEntryUI),"$Rougamo_ApplyRandomDetail",nameof(HideRandomPortrait),null);
@@ -42,7 +43,7 @@ internal sealed partial class NativeMediaSignals
     });
     private static void BeforeStatusPortrait(StatusUI __instance)=>Guard(h=>h.BeforeVisual(__instance.transform.Find("Background"),PresentationSlot.RoleSkin));
     private static void StatusPortrait(StatusUI __instance,StatusUIData __0)=>Guard(h=>{
-        if(ReferenceEquals(__instance.statusUIData.career,__0.career)&&__0.career?.data.TryGetValue("Id",out var id)==true)
+        if(IsOwnRole(__0.instanceId)&&ReferenceEquals(__instance.statusUIData.career,__0.career)&&__0.career?.data.TryGetValue("Id",out var id)==true)
             h.Bind(__instance.transform.Find("Background"),null,__0.career,id,PresentationSlot.RoleSkin);
     });
     private static void StatusPortraitRefreshed(StatusUI __instance)=>StatusPortrait(__instance,__instance.statusUIData);
@@ -52,23 +53,24 @@ internal sealed partial class NativeMediaSignals
         {
             if(role==null||!role.isActiveAndEnabled||!role.gameObject.scene.IsValid()||!role.gameObject.scene.isLoaded||
                 Frames?.GetValue(role) is not List<Sprite> original||original.Count==0)continue;
-            Offer(role.transform,role,role.dataConfig);
+            OfferRoleSkin(role.transform,role,role.dataConfig);
         }
         var entry=UIManager.Instance?.GetUI<GameEntryUI>("GameEntryUI");
+        DiscoverRoleIcons(entry);
         var parent=entry!=null&&entry.isActiveAndEnabled?entry.careerChoiceParent:null;
         if(parent!=null&&RandomCareer?.GetValue(entry) is false)ObserveCareerDetail(parent,parent.Find("Content/RoleParent/Role")?.GetComponent<AnimatorRole>()?.dataConfig);
         foreach(var status in UnityEngine.Object.FindObjectsByType<StatusUI>(FindObjectsInactive.Exclude,FindObjectsSortMode.None))
-            if(status.isActiveAndEnabled)Offer(status.transform.Find("Background"),null,status.statusUIData.career);
-        void Offer(Transform? target,AnimatorRole? role,DataConfig? data)
+            if(status.isActiveAndEnabled&&IsOwnRole(status.statusUIData.instanceId))OfferRoleSkin(status.transform.Find("Background"),null,status.statusUIData.career);
+    }
+    private void OfferRoleSkin(Transform? target,AnimatorRole? role,DataConfig? data,ResourceUse? use=null)
+    {
+        if(target==null||!target.gameObject.activeInHierarchy||data?.data?.TryGetValue("Id",out var id)!=true)return;
+        if(bound.TryGetValue((target.GetInstanceID(),PresentationSlot.RoleSkin),out var old))
         {
-            if(target==null||!target.gameObject.activeInHierarchy||data?.data?.TryGetValue("Id",out var id)!=true)return;
-            if(bound.TryGetValue((target.GetInstanceID(),PresentationSlot.RoleSkin),out var old))
-            {
-                if(ReferenceEquals(old.Definition,data))return;
-                Release(old,true);
-            }
-            Bind(target,role,data,id,PresentationSlot.RoleSkin);
+            if(ReferenceEquals(old.Definition,data)&&old.AppearanceUse==use&&old.Subject==id&&old.Scope.Equals(media.NativeScope()))return;
+            Release(old,true);
         }
+        Bind(target,role,data,id,PresentationSlot.RoleSkin,appearanceUse:use);
     }
     private static readonly System.Reflection.FieldInfo? RoleIndex=AccessTools.Field(typeof(AnimatorRole),"animaIndex");
     private static bool AdvanceSkinIdle(AnimatorRole __instance)
@@ -77,18 +79,28 @@ internal sealed partial class NativeMediaSignals
             b.LastIdle==null||!ReferenceEquals(Frames?.GetValue(__instance),b.LastIdle)||RoleIndex?.GetValue(__instance) is not int index)return true;
         return index<b.LastIdle.Count;
     }
-    private void LoadSkin(ScopeRef scope,MediaService.Asset primary,string lease,Func<bool> alive,Action<MediaService.RoleSet?> ready)
+    // A plain AnimatorRole in the multiplayer lobby carries a member ID too. The dressing preview has no ID.
+    internal static bool IsOtherRole(string? member,string local)=>!string.IsNullOrEmpty(member)&&member!=local;
+
+    private void LoadSkin(ScopeRef scope,MediaService.Asset primary,string lease,string? state,Func<bool> alive,Action<MediaService.RoleSet?> ready)
     {
-        var result=media.RoleFrames(scope,primary);
+        var result=media.RoleFrames(scope,primary,state);
         if(!result.IsSuccess){Diag.For(log, "presentation.skin-unavailable")?.Write(("option", primary.Id), ("reason", result.Error.Message));ready(null);return;}
         var set=result.Value;var images=set.Frames.Values.ToArray();int remaining=images.Length;bool failed=false;
+        var missing=new HashSet<MediaService.Asset>();
         foreach(var image in images)
         {
             if(!alive()||failed)return;
             player.Probe(image,lease,ok=>{
                 if(failed||!alive())return;
-                if(!ok||player.SpriteFor(image)==null){failed=true;ready(null);return;}
+                if(!ok||player.SpriteFor(image)==null)
+                {
+                    if(!media.LocalCostume(primary)){failed=true;ready(null);return;}
+                    missing.Add(image);
+                }
                 if(--remaining!=0)return;
+                if(missing.Count>0)set.Tracks=set.Tracks.Where(t=>t.Frames.All(f=>!missing.Contains(set.Frames[f]))).ToArray();
+                if(set.Tracks.Count==0){ready(null);return;}
                 foreach(var t in set.Tracks)set.Sprites[t.State]=t.Frames.Select(id=>player.SpriteFor(set.Frames[id])!).ToArray();
                 ready(set);
             });
@@ -130,8 +142,49 @@ internal sealed partial class NativeMediaSignals
         internal readonly Dictionary<IStatusManager.AnimatedState,Sprite[]> Written=new();
         internal readonly Dictionary<IStatusManager.AnimatedState,IRole.AnimationConfig> Settings=new();
         internal Sprite? Initial;
+        internal bool LocalCostume;
+        internal Sprite[]? SuspendedIdle;
     }
     private readonly Dictionary<StatusManager,FightSkin> fightSkins=new();
+    private FightSkin? skillPose;
+    private const float SkillPoseSeconds=.8f;
+    private float poseUntil;
+    internal static bool SkillPoseActive(IStatusManager.AnimatedState action,IStatusManager.State state,float remaining)=>
+        action==IStatusManager.AnimatedState.Idle&&state!=IStatusManager.State.Dead&&remaining>0;
+
+    // FightUI skips the attack/skill animation when the caster is the only target. Hold the confirmed
+    // pose using this binding's own idle slots. Leave combat state, targeting, effects and the animation clock alone.
+    private void ShowConfirmedPose(ScopeRef scope)
+    {
+        const IStatusManager.AnimatedState idle=IStatusManager.AnimatedState.Idle,skill=IStatusManager.AnimatedState.Skill;
+        if(FightPlayer.Instance?.Status is not StatusManager body||!fightSkins.TryGetValue(body,out var skin)||
+            !skin.LocalCostume||!skin.Scope.Equals(scope)||!SameFightSkin(skin)||
+            !SkillPoseActive(body.animatedState,body.state,SkillPoseSeconds)||skin.Applied==null||!ReferenceEquals(skin.Actor.AnimatedStateSprites,skin.Applied)||
+            !skin.Written.TryGetValue(skill,out var pose)||pose.Length!=1||
+            !skin.Applied.TryGetValue(skill,out var active)||!ReferenceEquals(active,pose)||
+            !skin.Written.TryGetValue(idle,out var cycle)||!skin.Applied.TryGetValue(idle,out var shown)||!ReferenceEquals(shown,cycle)||
+            GameRuntimeData.Instance?.settingTable.GetValue("低配模式")!="关闭")return;
+        float until=Time.time+GameSpeed.Duration(SkillPoseSeconds);
+        if(skillPose!=skin)
+        {
+            EndSkillPose();
+            var still=Enumerable.Repeat(pose[0],cycle.Length).ToArray();
+            skin.SuspendedIdle=cycle;
+            skin.Written[idle]=skin.Applied[idle]=still;
+            skillPose=skin;
+        }
+        poseUntil=until;
+    }
+
+    private void EndSkillPose()
+    {
+        if(skillPose is not {} skin)return;
+        skillPose=null;
+        const IStatusManager.AnimatedState idle=IStatusManager.AnimatedState.Idle;
+        if(skin.SuspendedIdle is {} cycle&&skin.Applied!=null&&skin.Applied.TryGetValue(idle,out var current)&&
+            ReferenceEquals(current,skin.Written[idle]))skin.Written[idle]=skin.Applied[idle]=cycle;
+        skin.SuspendedIdle=null;
+    }
     private static void BeforeFightSkin(StatusManager __instance)=>Guard(h=>h.DropFightSkin(__instance));
     private static void SkinActionConfig(IRole __instance,IStatusManager.AnimatedState __0,ref IRole.AnimationConfig __result)
     {
@@ -170,9 +223,9 @@ internal sealed partial class NativeMediaSignals
             bool isLocal=body.fatherObject is FightPlayer&&ReferenceEquals(FightPlayer.Instance?.Status,body)&&RoleTable.Instance?.Id==body.InstanceId;
             if(!isLocal)media.SetKnownMemberCareer(body.InstanceId,subject);
             else syncedSelf=true;
-            MediaService.Asset[] ResolveForUnit()=>isLocal||!media.IsConnectedRoom
+            MediaService.Asset[] ResolveForUnit()=>isLocal
                 ?media.ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices
-                :media.RemoteRoleSkin(scope,body.InstanceId,subject);
+                :media.IsConnectedRoom?media.RemoteRoleSkin(scope,body.InstanceId,subject):Array.Empty<MediaService.Asset>();
             string cacheSubject=(isLocal?"self:":"peer:"+body.InstanceId+":")+subject;
             if(!fightSkinChoices.TryGetValue((scope,cacheSubject),out var picked))
             {
@@ -183,16 +236,18 @@ internal sealed partial class NativeMediaSignals
             if(isLocal)media.SyncLocalRoleSkin(scope,subject,options);
             if(options.Length==0||!media.HasRoleAnimations(options[0])){DropFightSkin(body);continue;}
             string key=picked.Key;
-            if(fightSkins.TryGetValue(body,out var currentSkin)&&currentSkin.Key==key)continue;
+            // Retain a failed attempt only for this binding and revision, without a sprite lease.
+            if(fightSkins.TryGetValue(body,out var currentSkin)&&currentSkin.Key==key&&
+                (currentSkin.Lease.Length!=0||!changed&&ReferenceEquals(currentSkin.Originals,actor.AnimatedStateSprites)))continue;
             DropFightSkin(body);
             var hold=new FightSkin{Scope=scope,Fight=fight,Body=body,Actor=actor,Career=career,Subject=subject,Originals=actor.AnimatedStateSprites,
                 Key=key};fightSkins.Add(body,hold);
             void Prepare(int index)
             {
-                if(index==options.Length){DropFightSkin(body);media.Actual(scope,PresentationSlot.RoleSkin,subject,"动作帧不可用，使用原生动作。");return;}
+                if(index==options.Length){media.Actual(scope,PresentationSlot.RoleSkin,subject,"动作帧不可用，使用原生动作。");return;}
                 var option=options[index];if(!media.HasRoleAnimations(option)){Prepare(index+1);return;}
                 string attempt=hold.Lease="role-skin/"+Guid.NewGuid().ToString("N");
-                LoadSkin(scope,option,attempt,()=>hold.Lease==attempt&&fightSkins.TryGetValue(body,out var active)&&ReferenceEquals(active,hold)&&SameFightSkin(hold)&&
+                LoadSkin(scope,option,attempt,null,()=>hold.Lease==attempt&&fightSkins.TryGetValue(body,out var active)&&ReferenceEquals(active,hold)&&SameFightSkin(hold)&&
                     ReferenceEquals(actor.AnimatedStateSprites,hold.Originals),set=>{
                         var now=ResolveForUnit();
                         string actual=media.SceneryResourceRevision+"/"+string.Join("\n",now.Select(media.ScenerySignature));
@@ -206,6 +261,7 @@ internal sealed partial class NativeMediaSignals
                                 isLoop=track.Loop,Direction=track.FacesRight?"Right":"Left"};
                         }
                         var renderer=body.transform.Find("body")?.GetComponent<SpriteRenderer>();if(renderer==null){DropFightSkin(body);return;}
+                        hold.LocalCostume=media.LocalCostume(option);
                         hold.Initial=renderer.sprite;hold.Applied=next;actor.AnimatedStateSprites=next;
                         if(next.TryGetValue(body.animatedState,out var activeFrames)&&activeFrames.Length>0)
                             actor.InitBound(activeFrames[Math.Min(Math.Max(0,actor.AnimationData.index),activeFrames.Length-1)],true);
@@ -219,6 +275,7 @@ internal sealed partial class NativeMediaSignals
     private void DropFightSkin(StatusManager body)
     {
         if(!fightSkins.TryGetValue(body,out var s))return;fightSkins.Remove(body);
+        if(s==skillPose)EndSkillPose();
         if(s.Actor!=null&&s.Body!=null&&s.Applied!=null&&ReferenceEquals(s.Actor.AnimatedStateSprites,s.Applied))
         {
             var renderer=s.Body.transform.Find("body")?.GetComponent<SpriteRenderer>();var shown=renderer!=null?renderer.sprite:null;

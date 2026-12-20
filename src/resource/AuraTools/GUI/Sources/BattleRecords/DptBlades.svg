@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 56 56">
+  <title>DptBlades</title>
+  <defs><linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.5" stop-color="#ffda83"/><stop offset="1" stop-color="#c37c37"/></linearGradient><linearGradient id="dusk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#393150"/><stop offset="0.5" stop-color="#15122e"/><stop offset="1" stop-color="#201833"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#dusk)" stroke="url(#gold)" stroke-width="1.6" d="M9 1.5H47L54.5 9V47L47 54.5H9L1.5 47V9Z"/>
+    <path d="M5 16V10L10 5H16 M40 5H46L51 10V16 M5 40V46L10 51H16 M40 51H46L51 46V40" fill="none" stroke="#fece78" stroke-width="1.35"/><path d="M11 10L19 13L40 34L34 40L13 19Z" fill="#78503a" stroke="#ffdb8d" stroke-width="2"/>
+    <path d="M12 11L19 14L39 34L36 37Z" fill="#ffe9af"/>
+    <path d="M39 38L44 43" stroke="#f7bc65" stroke-width="4"/>
+    <path d="M32 41L41 32" stroke="#ffdb8d" stroke-width="3"/>
+    <path d="M45 10L37 13L16 34L22 40L43 19Z" stroke="#21142d" stroke-width="4"/>
+    <path d="M45 10L37 13L16 34L22 40L43 19Z" fill="#e4a953" stroke="#ffdc87" stroke-width="1.8"/>
+    <path fill="#fff9dc" d="M44 11L37 14L17 34L20 37Z"/>
+    <path d="M17 38L12 43" stroke="#f7bc65" stroke-width="4"/>
+    <path d="M15 32L24 41" stroke="#ffdf8e" stroke-width="3"/>
+    <path fill="#fff2be" d="M12 40L16 44L12 48L8 44ZM44 40L48 44L44 48L40 44Z"/>
+  </g>
+</svg>

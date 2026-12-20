@@ -46,7 +46,10 @@ switch ($Name) {
         & ./tools/Build/Build-Gui.ps1 -Task VerifyShowcase -Configuration $Configuration -DesktopSession:$DesktopSession
     }
     'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
+    'unity-spirit-warehouse' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSpiritWarehouse -DesktopSession:$DesktopSession}
     'unity-spirit-bag' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSpiritBag -DesktopSession:$DesktopSession}
+    'unity-house' {& ./tools/Build/Build-Gui.ps1 -Task PreviewHouse -DesktopSession:$DesktopSession}
+    'unity-records' {& ./tools/Build/Build-Gui.ps1 -Task PreviewRecords -Configuration $Configuration -DesktopSession:$DesktopSession}
     'unity' {& ./tools/Build/Build-Gui.ps1 -Task Verify -DesktopSession:$DesktopSession}
     default {throw "No special check $Name"}
 }

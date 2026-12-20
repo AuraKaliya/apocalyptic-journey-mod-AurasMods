@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Records;
+using Aura.Core.Replay.Contract;
 
 namespace Aura.Core.Records;
 
@@ -67,6 +68,9 @@ internal sealed partial class AdventureRecordService
             var marks=service.store.Favorites(owner);
             var byBattle=rows.Where(f=>f.BattleId.Length>0).GroupBy(f=>f.BattleId,StringComparer.Ordinal)
                 .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
+            var local=book.Observations.Values.Where(o=>o.Player==owner&&o.AfterSequence<=head&&
+                o.Kind is RecordObservationKind.BattleMember or RecordObservationKind.BattleEnemy or RecordObservationKind.BattlePresentation)
+                .ToLookup(o=>o.BattleId,StringComparer.Ordinal);
             result.Battles=rows.Where(f=>f.Kind==RecordEventKind.BattleOpened&&f.BattleId.Length>0)
                 .GroupBy(f=>f.BattleId,StringComparer.Ordinal).Select(g=>g.First())
                 .Select(f=>
@@ -75,7 +79,31 @@ internal sealed partial class AdventureRecordService
                     facts??=Array.Empty<RecordFact>();
                     var outcome=facts.LastOrDefault(row=>row.Kind==RecordEventKind.BattleResult);
                     var policy=RecordHistory.Policy(book,f.BattleId,owner,head);
+                    var visible=local[f.BattleId];
+                    var seats=visible.Where(o=>o.Kind==RecordObservationKind.BattleMember&&o.Target.Length!=0)
+                        .GroupBy(o=>o.Target).Select(g=>g.First()).ToDictionary(o=>o.Target,o=>new RecordedParticipant(o.Target,o.Detail,o.Source));
+                    string enemy=visible.FirstOrDefault(o=>o.Kind==RecordObservationKind.BattleEnemy)?.Source??"";
+                    if(seats.Count==0||enemy.Length==0)
+                    {
+                        // Earlier complete recordings can identify seats by the captured layout and its own catalog.
+                        foreach(var observation in visible.Where(o=>o.Kind==RecordObservationKind.BattlePresentation))
+                        {
+                            if(!book.Performances.TryGetValue(observation.Id,out var scene)||scene.Catalog==null||
+                               scene.State?.PerspectivePlayerId!=owner)continue;
+                            foreach(var unit in scene.State.Entities)
+                            {
+                                var shape=scene.Catalog.Entities.FirstOrDefault(e=>e.DescriptorId==unit.DescriptorId);
+                                if(shape==null)continue;
+                                if(shape.Archetype==ReplayEntityArchetypes.EnemyCombatant&&enemy.Length==0)enemy=shape.Provenance.StableContentId;
+                                if(shape.Archetype==ReplayEntityArchetypes.PlayerCombatant&&unit.OwnerPlayerId.Length>0&&
+                                   facts.Any(row=>row.Party.Contains(unit.OwnerPlayerId)))
+                                    seats.TryAdd(unit.OwnerPlayerId,new RecordedParticipant(unit.OwnerPlayerId,"",shape.Provenance.StableContentId));
+                            }
+                            break;
+                        }
+                    }
                     return new RecordedBattleLink{Id=f.BattleId,StartedUtc=f.RecordedUtc,Stage=f.Detail,
+                        Members=Array.AsReadOnly(seats.Values.ToArray()),Enemy=enemy,
                         Result=outcome?.Detail??"",Detail=policy?.Source??"",Favorite=marks.IsBattleFavorite(info.Id,f.BattleId),
                         ReplayRetained=RecordHistory.ReplayRetained(book,f.BattleId,owner,head),
                         Rounds=facts.Count(row=>row.Kind==RecordEventKind.RoundOpened)};

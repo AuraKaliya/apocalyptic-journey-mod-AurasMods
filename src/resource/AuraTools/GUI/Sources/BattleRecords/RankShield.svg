@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="150" viewBox="0 0 44 50">
+  <title>RankShield</title>
+  <defs><linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#fff"/><stop offset="0.3333333333333333" stop-color="#eee"/><stop offset="0.6666666666666666" stop-color="#999"/><stop offset="1" stop-color="#f7f7f7"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M22 5L39 11V26L35 35L22 46L9 35L5 26V11Z" fill="#19152a" stroke="#413349" stroke-width="3"/>
+    <path fill="url(#metal)" d="M22 4L41 10V25L37 36L22 48L7 36L3 25V10Z"/>
+    <path fill="#352f42" d="M22 7L38 12V25L34.5 34L22 44L9.5 34L6 25V12Z"/>
+    <path fill="#ffffff" opacity=".19" d="M6 12L22 7L38 12L38 17L22 11L6 17ZM9 32L22 40L35 32L34 35L22 44L10 35Z"/>
+    <path fill="#ddd" d="M22 0L27 6L22 12L17 6Z"/>
+    <path fill="#fff" d="M22 0L22 6H17Z M22 6H27L22 12Z"/>
+  </g>
+</svg>

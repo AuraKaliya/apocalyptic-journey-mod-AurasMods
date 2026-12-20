@@ -111,7 +111,7 @@ function Prepare-TestInputs($Items) {
 
 function Invoke-CaseStep([string]$Step,[string]$Directory,[int]$Expected=0) {
     $arguments=@($assembly,$Step,$Directory)
-    if($item.Name -in 'initial-roster','spirit-bag'){$arguments+=$root}
+    if($item.Name -in 'initial-roster','spirit-bag','spirit-warehouse','records'){$arguments+=$root}
     if($item.Module){$arguments+="$root/build/bin/$($item.Module).Runtime/$Configuration/netstandard2.1/$($item.Module).Runtime.dll"}
     if($item.Runner -eq 'Networking'){$arguments+="$root/dist/Terrias"}
     if($item.Runner -eq 'Careers'){$arguments+=$root}

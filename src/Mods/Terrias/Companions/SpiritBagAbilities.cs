@@ -80,7 +80,7 @@ internal static partial class SpiritProgression
             int index=edit.Value;
             bool intent=index>=0;
             string? old=intent?model.EquippedIntents.ElementAtOrDefault(index):model.Passive;
-            var ids=intent?model.LearnedIntents.Where(k=>!model.EquippedIntents.Contains(k)&&effects.GetValueOrDefault(k)?.Available==true).ToArray():other;
+            var ids=intent?model.LearnedIntents.Where(k=>(!model.EquippedIntents.Contains(k)||warehouse&&old!=null&&k!=old)&&effects.GetValueOrDefault(k)?.Available==true).ToArray():other;
             bool none=ids.Length==0;
             if(none)
             {
@@ -106,7 +106,8 @@ internal static partial class SpiritProgression
                 panel.Visible(path+"/Check",candidate==id);
                 Seal(path+"/",skill);
                 panel.Text(path+"/Name",skill.Name,TypeOf(skill).Tone);
-                panel.Text(path+"/Cost",Cost(skill));
+                int occupied=intent?model.EquippedIntents.ToList().IndexOf(id):-1;
+                panel.Text(path+"/Cost",occupied<0?Cost(skill):"与意图 "+(occupied+1)+" 互换");
                 Button(path,"Pick"+i,skill.Name,()=>candidate=id);
             }
             int box=145;

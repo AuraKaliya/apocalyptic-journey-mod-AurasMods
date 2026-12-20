@@ -62,7 +62,7 @@ namespace AuraTools.Presentation
             showDrawer=drawer.Value;
             if(media is IVisualPreferences wardrobe)
             {
-                var attached=wardrobe.RegisterDressingRoom(()=>!choices.HasPendingInput&&scopes.HasLocalPlayer&&
+                var attached=wardrobe.RegisterDressingRoom(()=>scopes.HasLocalPlayer&&
                     settings.GetEffectiveSetting(showDrawer,runtime) is {IsSuccess:true,Value.EffectiveJson:"true"},role=>{
                     if(open.HasValue)return;
                     panel=overlay;Open(PresentationSlot.RoleSkin);Target(role);views.Refresh(panel);
@@ -215,9 +215,7 @@ namespace AuraTools.Presentation
             return match!=null?Caption(match,slot!=PresentationSlot.RoleSkin):Original;
         }
 
-        private static bool Same(PresentationOption? actual,PresentationOption? pinned)=>
-            actual is {Available:true}&&pinned!=null&&actual.Id==pinned.Id&&actual.Resource==pinned.Resource&&
-                actual.Version==pinned.Version&&actual.Sha256==pinned.Sha256;
+        private static bool Same(PresentationOption? actual,PresentationOption? pinned)=>actual?.MatchesSource(pinned)==true;
 
         private string ModuleTitle(PresentationSlot value)=>MasterSwitchSlot(value) switch
         {
@@ -369,6 +367,14 @@ namespace AuraTools.Presentation
                     if(canToggle)preferences["ToggleTriggerEnabled"]=(trigger,triggerOn?"false":"true");
                 }
             }
+            if(section==PresentationSlot.SkillScene&&settings.GetEffectiveSetting("Core/Media.SkillScene.ReducedMotion",scope) is {IsSuccess:true} motion)
+            {
+                bool reduced=motion.Value.EffectiveJson=="true",editable=Writable(motion.Value);
+                rows.Add(GuiControls.SettingsRow("SkillMotionRow",
+                    GuiControls.SettingsLabel("SkillMotionLabel",T("减弱技能 CG 动效","減弱技能 CG 動效","Reduce skill motion","スキル演出を軽減")),
+                    GuiControls.Switch("ToggleSkillMotion",reduced?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),reduced,editable)));
+                if(editable)preferences["ToggleSkillMotion"]=(motion.Value,reduced?"false":"true");
+            }
             var syncSetting=settings.GetEffectiveSetting("Core/Media."+masterSlot+".Sync",scope);
             var subSyncSetting=section!=masterSlot&&(section is PresentationSlot.MealScene or PresentationSlot.LowHealthScene)
                 ?settings.GetEffectiveSetting("Core/Media."+section+".Sync",scope):syncSetting;
@@ -457,6 +463,18 @@ namespace AuraTools.Presentation
             {
                 if(!CanEdit)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前只能查看设置。");
                 var saved=MediaPreference.Save(settings,ops,scopes.LocalPlayer,open.Value,preference.Field,preference.Value);
+                if(saved.IsSuccess&&action.Key=="ToggleSkillMotion")
+                {
+                    var current=media.GetPresentationChoices(open.Value,PresentationSlot.SkillScene,subject);
+                    if(current.IsSuccess)
+                    {
+                        PresentationOption? RefreshTake(PresentationOption? previous)=>
+                            previous?.FilmRevision is not {} revision?previous:
+                            current.Value.Options.FirstOrDefault(o=>o.Id==previous.Id&&o.Available&&o.FilmRevision==revision)??previous;
+                        pendingOption=RefreshTake(pendingOption);
+                        backupOption=RefreshTake(backupOption);
+                    }
+                }
                 message=saved.IsSuccess?"音画开关与同步设置已保存。":saved.Error.Message;
                 var updated=views.Refresh(panel!);
                 return saved.IsSuccess?updated:saved;

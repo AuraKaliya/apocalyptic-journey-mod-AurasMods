@@ -9,6 +9,7 @@
   "definition": "Bundled.Skill.official.career_1.careercard_1",
   "input": {
     "actor": "阿米莉娅",
+    "sourcePortraitSha256": "3e2e48eb8c010e4c20fcb6547bbeb1b1e2e52738761db4ad5fe92be1fc7f3ddc",
     "portrait": "src/resource/AuraTools/Resources/Media/Scenes/Roles/1/skill_cg.png",
     "description": "本人从抽牌堆选择一张牌，所选实牌实际进入手牌。",
     "receipt": "SelectedDeckCardEnteredHand",

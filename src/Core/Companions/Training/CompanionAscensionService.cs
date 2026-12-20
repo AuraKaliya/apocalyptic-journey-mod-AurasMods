@@ -52,8 +52,29 @@ internal sealed partial class CompanionProjectionService
     private static JObject AscensionRow(CompanionAscensionPolicy policy,int value,CompanionOrigins allocation)=>new(){["schema"]=1,["policy"]=RankPolicyTerm(policy),
         ["value"]=value,["origins"]=new JObject{["Magic"]=allocation.Magic,["Spirit"]=allocation.Spirit,["Luck"]=allocation.Luck,["Perception"]=allocation.Perception}};
 
-    private sealed partial class DevelopmentApi:ICompanionAscensionApi
+    private sealed partial class DevelopmentApi:ICompanionAscensionApi,ICompanionGrowthPreviewApi
     {
+        public Result<CompanionLoadout> PreviewGrowth(string collection,string rule,string individual,Revision expected,
+            CompanionOrigins allocation,IReadOnlyList<string> donors)=>Read(collection,doc=>{
+                var definition=world.Rule(collection,rule,CompanionRuleKind.Deployment);
+                if(!definition.IsSuccess)return Result<CompanionLoadout>.Failure(definition.Error);
+                if(definition.Value.Rule.Growth?.Ascension is not {} policy||donors==null||allocation==null)
+                    return Fail<CompanionLoadout>(CoreErrorCode.InvalidInput,"缺少本源或归元声明。");
+                var copy=new CompanionCollectionFile.Development((JObject)doc.Body.DeepClone(),doc.Revision);
+                var row=copy.Settled(individual,expected);
+                if(!row.IsSuccess)return Result<CompanionLoadout>.Failure(row.Error);
+                int value=OriginalAscension(row.Value,policy).Value;
+                if(donors.Count!=0)
+                {
+                    var quote=RankQuote(collection,rule,individual,donors,copy);
+                    if(!quote.IsSuccess)return Result<CompanionLoadout>.Failure(quote.Error);
+                    value=quote.Value.After;
+                }
+                if(!ValidAllocation(policy,value,allocation))
+                    return Fail<CompanionLoadout>(CoreErrorCode.InvalidInput,"本源分配超过点数或单项上限。");
+                row.Value["ascension"]=AscensionRow(policy,value,allocation);
+                return world.Loadout(collection,actor.LocalPlayer,individual,rule,copy);
+            });
         public Result<IReadOnlyList<string>> ListAscensionRules(string collection)
         {
             var read=actor.CheckRead(actor.Runtime);if(!read.IsSuccess)return Result<IReadOnlyList<string>>.Failure(read.Error);

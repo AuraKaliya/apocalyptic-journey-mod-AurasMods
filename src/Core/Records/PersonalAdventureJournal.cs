@@ -199,7 +199,8 @@ internal sealed partial class AdventureRecordService
         private Result<AdventureJournalPage> JournalPage(string recordId,int skip,int count,bool includeBattles)=>Query(owner=>{
             if(skip<0||count<1||count>100)throw new ArgumentException("历程页大小或位置无效。");
             var result=service.ResolveForRead(owner,recordId);
-            var all=result.Book.Observations.Values.Where(o=>o.Player==owner&&o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null)
+            var all=result.Book.Observations.Values.Where(o=>o.Player==owner&&o.AfterSequence<=result.Info.LastSequence&&
+                    o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null)
                 .Select(o=>o.Journey!).OrderByDescending(o=>o.Order).ThenByDescending(o=>o.Session,StringComparer.Ordinal).ToArray();
             long? played;bool partial;
             var groups=all.GroupBy(e=>e.Session).ToArray();

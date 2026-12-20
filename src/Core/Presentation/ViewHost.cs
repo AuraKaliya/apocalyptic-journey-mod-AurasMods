@@ -210,9 +210,11 @@ namespace Aura.Core.Presentation
                 while(pending.Count>0)
                 {
                     var node=pending.Pop();
-                    if(node?.Panel!=null&&(node!=model||view.Definition.WindowKind!=Api.GUI.GuiWindowKind.MapWindow||
+                    if(node?.Panel!=null&&(node!=model||!(view.Definition.WindowKind==Api.GUI.GuiWindowKind.MapWindow||
+                        view.Definition.Mount.Surface==ViewSurface.Overlay&&view.Definition.CapturesInput&&
+                        view.Definition.Mount.Rect.Equals(Api.GUI.GuiControls.DetailBounds))||
                         node.Key!="PanelWindow"||selected.Value.Activate==null))
-                        return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Interactive prefab requires a map window.");
+                        return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Interactive prefab requires a map or detail window.");
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.SplitColumns&&node.Children.Count!=2||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
                         node.Kind==ComponentKind.Prefab && (node.Template==null||!Gui.Valid(selected.Key,node.Template)||node.Values.Count!=node.Template.Spec.Slots.Count) ||

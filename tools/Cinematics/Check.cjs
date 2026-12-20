@@ -8,7 +8,7 @@ const shots=load(), recorded=read(path.join(reports,'Plan.json'))
 const {Amilia:a,Crown:c,Prayer:p}=Object.fromEntries(shots.map(s=>[s.id,s]))
 const bad=[
   [a,a],[a,{...a,id:'AmiliaOther'}],[{...a,status:'released'}],
-  [{...c,branch:{}}],[{...c,timeline:c.timeline.slice(0,-1)}],[{...c,poster:17}],
+  [{...c,branch:{}}],[{...c,delivery:['film','still','skip']}],[{...c,timeline:c.timeline.slice(0,-1)}],[{...c,poster:17}],
   [{...a,strategies:{...a.strategies,action:'unknown'}}],[{...p,focus:p.focus.slice(0,2)}],
   [{...p,art:{...p.art,motion:'Idle'}}],[{...a,input:{...a.input,portrait:null}}]
 ]
@@ -34,8 +34,9 @@ for(const s of shots){
   assert.equal(choose(s,['film','still'],true),'end')
   assert.equal(choose(s,[s.delivery[0],'film']),s.delivery[0])
 }
-for(const [value,wanted] of [[true,'outward'],[false,'recoil'],[undefined,'neutral'],['false','neutral'],[null,'neutral']])
-  assert.equal(take(c,{...evidence(c),hadCrown:value}).variation,wanted)
+for(const value of [true,false,undefined,'false',null])
+  assert.deepEqual(take(c,{...evidence(c),hadCrown:value}),{shot:c.id})
+assert.equal(choose(c,['layers','still']),'skip')
 const packs={}
 for(const product of ['Terrias','AuraTools']){
   const pack=read(path.join(root,'src/Mods',product,'Package/Product.json'))
@@ -74,25 +75,23 @@ for(const s of shots){
   assert.deepEqual(current,recorded.find(x=>x.id===s.id))
   assert.equal(Object.keys(current.nodes).length,14)
   assert.equal(current.release,false)
-  for(const name of s===c?['Crown','CrownRecoil','CrownNeutral','CrownQuiet']:[s.id]){
-    const record=read(path.join(reports,name+'.json'))
-    const expected=take(s,{...evidence(s),hadCrown:name==='Crown'?true:name==='CrownRecoil'?false:undefined},name==='CrownQuiet')
-    assert.deepEqual(record.cut,expected)
-    assert.equal(record.source,source)
-    assert.equal(record.digest,current.nodes.compose.digest)
-    assert.equal(record.take,hash([record.digest,source,expected]))
-    const result=video(name,s.duration*30)
-    assert.equal(result.sha256,record.video)
-    assert.equal(result.frames,record.frames)
-    videos.push(result)
-    const sizes=name===s.id?targets:{standard:targets.standard}
-    for(const [key,size] of Object.entries(sizes)){
-      const leaf=name+(key==='standard'?'':'-'+key)+'.png'
-      const image=fs.readFileSync(path.join(output,leaf))
-      assert.equal(hash(image),record.posters[leaf])
-      assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],size)
-      stills++
-    }
+  const name=s.id
+  const record=read(path.join(reports,name+'.json'))
+  const expected=take(s,evidence(s))
+  assert.deepEqual(record.cut,expected)
+  assert.equal(record.source,source)
+  assert.equal(record.digest,current.nodes.compose.digest)
+  assert.equal(record.take,hash([record.digest,source,expected]))
+  const result=video(name,s.duration*30)
+  assert.equal(result.sha256,record.video)
+  assert.equal(result.frames,record.frames)
+  videos.push(result)
+  for(const [key,size] of Object.entries(targets)){
+    const leaf=name+(key==='standard'?'':'-'+key)+'.png'
+    const image=fs.readFileSync(path.join(output,leaf))
+    assert.equal(hash(image),record.posters[leaf])
+    assert.deepEqual([image.readUInt32BE(16),image.readUInt32BE(20)],size)
+    stills++
   }
 }
 assert.equal(new Set(videos.map(v=>v.sha256)).size,videos.length)

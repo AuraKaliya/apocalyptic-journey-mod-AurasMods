@@ -224,13 +224,16 @@ internal sealed partial class MediaPanel
                 rows.Add(GuiControls.Label("BackupName",T("备用　","備用　","Backup · ","予備　")+(valid?Caption(backupOption):Unavailable)));
                 rows.Add(Button("ClearBackup",T("清除备用","清除備用","Clear backup","予備を解除"),()=>backupOption=null,CanEdit));
             }
-            rows.Add(Button("Backup",T("设为备用素材","設為備用素材","Use as backup","予備に設定"),()=>backupOption=option,CanEdit&&!Same(option,backupOption)));
+            if(state.Options.Any(o=>o.Available&&o.Id!=option.Id&&o.Resource!=option.Resource))
+                rows.Add(Button("Backup",T("设为备用素材","設為備用素材","Use as backup","予備に設定"),()=>backupOption=option,CanEdit&&!Same(option,backupOption)));
             rows.Add(GuiControls.SettingsRow("WaitRow",GuiControls.SettingsLabel("WaitLabel",T("等待参与者看完或共同跳过",
                 "等待參與者看完或共同跳過","Wait for everyone to finish or skip","全員の視聴終了またはスキップを待つ")),
                 GuiControls.Switch("Wait",wait?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),wait,CanEdit)));
             if(CanEdit)actions["Wait"]=_=>wait=!wait;
-            rows.Add(Button("United",T("试演已选素材与备用项","試演已選素材與備用項","Test group playback","選択した素材と予備を試す"),
-                ()=>Play(section,false),CanEdit));
+            bool withBackup=backupOption!=null&&backupOption.Id!=option.Id;
+            rows.Add(Button("United",withBackup?
+                T("试演已选素材与备用项","試演已選素材與備用項","Test playback with backup","選択した素材と予備を試す"):
+                T("试演已选素材","試演已選素材","Test selected resource","選択した素材を試す"),()=>Play(section,false),CanEdit));
         }
     }
 

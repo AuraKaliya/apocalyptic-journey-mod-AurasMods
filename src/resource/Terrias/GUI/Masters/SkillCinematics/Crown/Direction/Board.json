@@ -1,0 +1,146 @@
+{
+  "revision": 2,
+  "status": "storyboard",
+  "title": "坠日之冕",
+  "duration": 2000,
+  "hero": "Diadem",
+  "identity": "Terrias_terrias_blazing_crown_collapse",
+  "form": "blazing_crown",
+  "receipt": "PlayId+EffectCompleted",
+  "accent": "#ffbd82",
+  "anchor": "五个主冠齿与单一赤核对齐日蚀中轴。冠尖先触及水平面，停顿后才起裂。",
+  "branch": "读取清除前的显化状态。显化向外，未显化向内，未知保持中性。三者共用坠落、接触和主碎片。",
+  "notes": "负片只在裂纹传播时短暂作用于冠体。减弱版本关闭反相、强闪与高速碎屑。",
+  "references": [
+    [
+      "Diadem.png",
+      "冠齿、晶核与材质",
+      "Use this single upright ancient gold diadem, five prongs and one red core."
+    ],
+    [
+      "Umbra.png",
+      "日蚀、殿堂和接触面",
+      "Keep these arches, eclipse and horizontal altar line locked."
+    ],
+    [
+      "Burst.png",
+      "可辨认的大块断面",
+      "Only after impact preserve these identifiable separated pieces."
+    ]
+  ],
+  "library": [
+    [
+      "../../../../../ModResource/Images/Card/Terrias/blazing_crown_collapse.png",
+      "原卡面意象"
+    ],
+    [
+      "Diadem.png",
+      "古金冠体与单一赤核"
+    ],
+    [
+      "Contact.png",
+      "最低点与基准平面"
+    ],
+    [
+      "Burst.png",
+      "主碎片分组"
+    ]
+  ],
+  "summary": "An upright diadem drops vertically onto the altar, stops, cracks from within, then bursts apart.",
+  "sound": "A falling whistle, one metallic impact, a brief pause, then a low crystalline snap.",
+  "camera": "Locked frontal composition. No spin before impact. No explosion cloud or screen flash. No lettering.",
+  "motion": "完整冠体沿中轴加速。以触点为准停三帧，裂开后才翻滚。旧旋转视频不得用作引导。",
+  "poses": [
+    {
+      "id": "Umbra",
+      "start": 0,
+      "guide": 0,
+      "image": "Umbra.png",
+      "beat": "日蚀开光",
+      "action": "光束对准水平面中央的落点。",
+      "cue": "The light opens on the bare altar under the eclipse.",
+      "focus": [
+        0.5,
+        0.862
+      ]
+    },
+    {
+      "id": "Arrival",
+      "start": 300,
+      "guide": 610,
+      "image": "Arrival.png",
+      "beat": "自上而下",
+      "action": "下缘入画，赤核沿中轴加速。",
+      "cue": "Enter from above without rotating.",
+      "focus": [
+        0.5,
+        0.224
+      ]
+    },
+    {
+      "id": "Diadem",
+      "start": 780,
+      "guide": 915,
+      "image": "Diadem.png",
+      "beat": "即将触地",
+      "action": "保持正面，冠尖与平面仍有间隙。",
+      "cue": "Accelerate straight down, fully intact.",
+      "focus": [
+        0.5,
+        0.778
+      ]
+    },
+    {
+      "id": "Contact",
+      "start": 950,
+      "guide": 965,
+      "image": "Contact.png",
+      "beat": "触地停顿",
+      "action": "尖端触地，横向冲击光沿接触面展开。",
+      "cue": "Bottom tip strikes the plane. Stop intact for three frames.",
+      "focus": [
+        0.5,
+        0.862
+      ]
+    },
+    {
+      "id": "Fracture",
+      "start": 1080,
+      "guide": 1230,
+      "image": "Fracture.png",
+      "beat": "晶核开裂",
+      "action": "裂纹经底环传至两侧冠齿。",
+      "cue": "Crack the red core first and propagate across the metal band.",
+      "focus": [
+        0.5,
+        0.58
+      ]
+    },
+    {
+      "id": "Break",
+      "start": 1350,
+      "guide": 1510,
+      "image": "Burst.png",
+      "beat": "大块崩碎",
+      "action": "冠齿与断环分离，细屑随后散开。",
+      "cue": "Separate large broken sections first, then tiny chips.",
+      "focus": [
+        0.503,
+        0.483
+      ]
+    },
+    {
+      "id": "Embers",
+      "start": 1750,
+      "guide": 1950,
+      "image": "Embers.png",
+      "beat": "余烬沉降",
+      "action": "碎片离场，日蚀回到视线中心。",
+      "cue": "Settle to a few embers on the plane.",
+      "focus": [
+        0.5,
+        0.406
+      ]
+    }
+  ]
+}

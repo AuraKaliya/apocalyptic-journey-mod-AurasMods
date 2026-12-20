@@ -31,6 +31,9 @@ namespace Aura.Core.Presentation.Media
         private sealed class Live
         {
             internal Action? ReleaseMaterial;
+            internal Func<bool>? MayStart;
+            internal SkillFilmSurface? Film;
+            internal Texture? PendingStill;
             internal string Id="",Channel="";internal GameObject Object=null!;internal Action<bool> End=null!;internal Action Begin=null!;
             internal float Remaining;internal double Duration;internal AudioSource? Audio,Output;internal VideoPlayer? Video;internal PresentationSlot Slot;internal string Subject="";
             internal bool Persistent,Paused,Started;internal float StartLimit,StallUntil;internal double LastVideoTime=-1;internal readonly List<(AudioSource Source,bool WasMuted)> Muted=new List<(AudioSource,bool)>();
@@ -138,11 +141,13 @@ namespace Aura.Core.Presentation.Media
         }
         private static void Started(Live item){if(!item.Started){item.Started=true;item.StallUntil=Time.realtimeSinceStartup+14;item.Begin();}}
         internal Func<ScopeRef,string,MediaService.Asset,Image,Sprite,Action?>? MaterialPreview;
-        internal bool Play(string id,ScopeRef scope,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,bool preview,Action begin,Action<bool> end)
+        internal bool Suspended(string id)=>live.TryGetValue(id,out var item)&&item.Paused;
+        internal bool Play(string id,ScopeRef scope,PresentationSlot slot,string subject,MediaService.Asset asset,bool persistent,bool preview,Action begin,Action<bool> end,Func<bool>? mayStart=null)
         {
             if(live.ContainsKey(id)||!cache.TryGetValue(asset.Identity,out var source)||!source.Good)return false;
             var go=new GameObject("Aura.Core.Media."+slot);go.transform.SetParent(transform,false);
             var instance=new Live{Id=id,Object=go,End=end,Begin=begin,Remaining=(float)asset.Seconds,Duration=asset.Seconds,Persistent=persistent,StartLimit=Time.realtimeSinceStartup+8,Slot=slot,Subject=subject};
+            instance.MayStart=mayStart;
             live.Add(id,instance);
             if(source.Clip!=null)
             {
@@ -159,6 +164,25 @@ namespace Aura.Core.Presentation.Media
             var overlay=go.AddComponent<Canvas>();overlay.renderMode=RenderMode.ScreenSpaceOverlay;
             overlay.sortingOrder=UnityViewHost.OverlayOrder+(preview?1:0);
             var canvasGroup=go.AddComponent<CanvasGroup>();canvasGroup.interactable=false;canvasGroup.blocksRaycasts=false;
+            if(asset.SkillFilm||slot==PresentationSlot.CardScene&&source.Video!=null)
+            {
+                var film=instance.Film=SkillFilmSurface.Create(go.transform);
+                if(source.Video!=null)
+                {
+                    instance.StartLimit=Time.realtimeSinceStartup+2;
+                    instance.Duration=source.VideoLength;
+                    instance.Video=go.AddComponent<VideoPlayer>();
+                    film.Open(instance.Video,source.Video,
+                        ()=>!instance.Paused&&live.TryGetValue(id,out var active)&&active==instance&&
+                            (instance.Started||instance.MayStart?.Invoke()!=false),
+                        ()=>Started(instance),ok=>CompleteLive(instance,ok));
+                    return true;
+                }
+                if(source.Sprite==null){StopSurface(id);return false;}
+                if(film.Show(source.Sprite.texture))Started(instance);
+                else instance.PendingStill=source.Sprite.texture;
+                return true;
+            }
             var surface=new GameObject("Artwork",typeof(RectTransform),typeof(AspectRatioFitter));surface.transform.SetParent(go.transform,false);
             var rect=(RectTransform)surface.transform;rect.anchorMin=Vector2.zero;rect.anchorMax=Vector2.one;rect.offsetMin=rect.offsetMax=Vector2.zero;
             var fit=surface.GetComponent<AspectRatioFitter>();fit.aspectMode=AspectRatioFitter.AspectMode.FitInParent;
@@ -247,14 +271,19 @@ namespace Aura.Core.Presentation.Media
                 else if(item.Slot==PresentationSlot.Voice)MuteBase(item,NativeSource(item.Slot,item.Subject));
                 if(!item.Started)
                 {
-                    if(item.Audio!=null&&item.Audio.isPlaying||item.Video!=null&&item.Video.isPlaying&&item.Video.texture!=null)Started(item);
+                    if(item.PendingStill!=null&&item.Film!=null&&item.Film.Show(item.PendingStill))
+                    {
+                        item.PendingStill=null;
+                        Started(item);
+                    }
+                    else if(item.Audio!=null&&item.Audio.isPlaying||item.Film==null&&item.Video!=null&&item.Video.isPlaying&&item.Video.texture!=null)Started(item);
                     else if(Time.realtimeSinceStartup>=item.StartLimit){CompleteLive(item,false);continue;}
                     else continue;
                 }
                 if(item.Audio!=null){if(!item.Audio.isPlaying&&!AudioListener.pause)CompleteLive(item,!item.Persistent);continue;}
                 if(item.Video!=null)
                 {
-                    if(item.Video.isPlaying&&item.Object.GetComponentInChildren<RawImage>() is RawImage raw)raw.texture=item.Video.texture;
+                    if(item.Film==null&&item.Video.isPlaying&&item.Object.GetComponentInChildren<RawImage>() is RawImage raw)raw.texture=item.Video.texture;
                     double position=item.Video.time;
                     if(position>item.LastVideoTime+.02){item.LastVideoTime=position;item.StallUntil=Time.realtimeSinceStartup+14;}
                     else if(Time.realtimeSinceStartup>=item.StallUntil)CompleteLive(item,false);
@@ -267,15 +296,25 @@ namespace Aura.Core.Presentation.Media
         {
             if(live.TryGetValue(id,out var instance))
             {
-                live.Remove(id);if(instance.Audio!=null)instance.Audio.Stop();if(instance.Video!=null)instance.Video.Stop();
+                live.Remove(id);
+                if(instance.Film!=null)instance.Film.Close();
+                else if(instance.Video!=null)instance.Video.Stop();
+                if(instance.Audio!=null)instance.Audio.Stop();
                 if(stacks.TryGetValue(instance.Channel,out var stack)&&stack.Remove(instance))
                 {
                     if(stack.Count==0){stacks.Remove(instance.Channel);foreach(var m in instance.Muted)if(m.Source!=null&&m.Source.mute)m.Source.mute=m.WasMuted;}
                     else
                     {
                         if(instance.Muted.Count>0)stack[0].Muted.AddRange(instance.Muted);
-                        var previous=stack[stack.Count-1];if(previous.Paused){previous.Paused=false;previous.StartLimit=Time.realtimeSinceStartup+8;previous.StallUntil=Time.realtimeSinceStartup+14;previous.Audio?.UnPause();
-                            if(previous.Video!=null&&previous.Video.isPrepared)previous.Video.Play();if(previous.Object.GetComponent<Canvas>() is Canvas canvas)canvas.enabled=true;}
+                        var previous=stack[stack.Count-1];
+                        // A superseded battle can end behind a preview. Leave stale surfaces hidden for Tick to release.
+                        if(previous.Paused&&previous.MayStart?.Invoke()!=false)
+                        {
+                            previous.Paused=false;previous.StartLimit=Time.realtimeSinceStartup+8;previous.StallUntil=Time.realtimeSinceStartup+14;
+                            previous.Audio?.UnPause();
+                            if(previous.Video!=null&&previous.Video.isPrepared)previous.Video.Play();
+                            if(previous.Object.GetComponent<Canvas>() is Canvas canvas)canvas.enabled=true;
+                        }
                     }
                 }
                 instance.ReleaseMaterial?.Invoke();instance.ReleaseMaterial=null;

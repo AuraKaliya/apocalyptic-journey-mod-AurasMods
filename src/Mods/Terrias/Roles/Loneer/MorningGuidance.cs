@@ -49,7 +49,7 @@ internal sealed partial class LoneerMorning
         // skips the reduction and restores the pre-cast cooldown only when this cast produced no other benefit.
         try
         {
-            if (!Enqueue(turn, "prayer", (next, done) =>
+            if (!((ICareerSkillEffectTurn)turn).EnqueueSkillEffect(GuidanceEffect, "prayer", (next, done) =>
                 NaturalMorning(next, done, (last, state, obtained) =>
                 {
                     if (state == CareerEffectState.Completed) ReducePrayerPouch(last);
@@ -88,8 +88,15 @@ internal sealed partial class LoneerMorning
         {
             if (finished) return;
             finished = true;
-            try { settled?.Invoke(last, state, obtained); }
-            finally { done(state); }
+            // Partial settlement keeps any acquired benefit and its cooldown, but cannot confirm this cast.
+            var result = CareerEffectState.Failed;
+            try
+            {
+                settled?.Invoke(last, state, obtained);
+                result = state;
+            }
+            catch (Exception) { last.Notice("自然晨星的后续效果未能完成。"); }
+            finally { done(result); }
         }
         try { RunNaturalMorning(turn, Complete); }
         catch (Exception)

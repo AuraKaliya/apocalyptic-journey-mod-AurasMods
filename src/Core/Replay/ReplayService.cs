@@ -30,12 +30,22 @@ namespace Aura.Core.Replay
         private void Tick(){foreach(var client in clients.ToArray())client.Tick(clock.ElapsedMilliseconds);}
         public void Dispose(){network.Ticked-=Tick;foreach(var client in clients.ToArray())client.Close();}
 
+        // An opaque session may only present its native scene to the module which opened it.
+        // A mounted GUI borrows the texture. The player retains the GPU target until close.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PlaybackSession,Api> screens=new();
+        internal static UnityEngine.RenderTexture? Display(SessionAccess owner,PlaybackSession session)
+            =>screens.TryGetValue(session,out var api)?api.Display(owner,session):null;
+
         private sealed class Player : IDisposable
         {
             internal readonly ReplayTimeline Timeline;
             internal readonly IReadOnlyList<RecordObservation> Media;
             internal readonly ReplaySceneTrack Native;
             internal ReplayImage? Preview;
+            internal StructuredFrameRenderer? Screen;
+            internal long DrawnAt=-1,DrawnSequence=-1;
+            internal UnityEngine.RenderTexture? Image;
+            internal string? Missing;
             internal (int Width,int Height) PreviewSize;
             internal readonly ReplayPlaybackAudio Audio=new ReplayPlaybackAudio();
             internal readonly List<Action<ReplayFrame>> Listeners=new List<Action<ReplayFrame>>();
@@ -54,6 +64,8 @@ namespace Aura.Core.Replay
             public void Dispose()
             {
                 Pause();
+                screens.Remove(Timeline.Session);
+                Screen?.Dispose();Screen=null;Image=null;
                 Preview?.Dispose();Preview=null;
                 foreach(var job in Jobs.Values)job.Dispose();
                 foreach(var observers in Progress.Values)observers.Clear();
@@ -91,7 +103,35 @@ namespace Aura.Core.Replay
                     service.records.FreezePresentation(perspective.Id,record.Id,record.LastSequence,media.Value));}
                 catch(Exception e){return Result<PlaybackSession>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
                 var player=new Player(timeline.Value,media.Value,visual);
-                players.Add(timeline.Value.Session,player);return Result<PlaybackSession>.Success(timeline.Value.Session);
+                players.Add(timeline.Value.Session,player);screens.Add(timeline.Value.Session,this);return Result<PlaybackSession>.Success(timeline.Value.Session);
+            }
+            internal UnityEngine.RenderTexture? Display(SessionAccess owner,PlaybackSession session)
+            {
+                if(!ReferenceEquals(owner,access))return null;
+                var found=Find(session);
+                if(!found.IsSuccess)return null;
+                var player=found.Value;
+                if(player.DrawnAt==player.Milliseconds&&player.DrawnSequence==player.Sequence)return player.Image;
+                player.DrawnAt=player.Milliseconds;player.DrawnSequence=player.Sequence;
+                player.Image=null;
+                var segment=player.Timeline.Segment(player.Sequence);
+                if(segment==null)return null;
+                var current=player.Timeline.Frame(player.Sequence,player.Milliseconds);
+                if(!current.IsSuccess)return null;
+                try
+                {
+                    player.Screen??=new StructuredFrameRenderer(player.Native.Structured,1600,900);
+                    player.Image=player.Screen.Display(current.Value,segment);
+                    player.Missing=null;
+                }
+                catch(Exception ex)
+                {
+                    var why=ex.GetBaseException().Message;
+                    if(player.Missing!=why)Diag.For(service.log,"replay.screen-unavailable")?.Write(
+                        ("record",session.RecordId),("sequence",player.Sequence),("reason",why));
+                    player.Missing=why;
+                }
+                return player.Image;
             }
             public Result<ReplayFrame> ReadFrame(PlaybackSession session,long sequence)
             {var found=Find(session);return found.IsSuccess?found.Value.Timeline.Frame(sequence):Result<ReplayFrame>.Failure(found.Error);}

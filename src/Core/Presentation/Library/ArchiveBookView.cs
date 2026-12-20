@@ -41,7 +41,7 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     private TMP_FontAsset font=null!;
     private int generation;
     private Action<string> log=null!;
-    private ArchiveRibbon entry=null!;
+    private ArchiveRibbon? entry;
     private Transform pages=null!,marks=null!;
     private Image? actor;
     private Sprite[] frames=Array.Empty<Sprite>();
@@ -51,29 +51,40 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
     internal void Show(LibraryArchive definition,HouseManager house,Transform content,ArchiveRibbon ribbon,
         BookArtwork artwork,Action<string> write,Action finish,Func<bool> live,Func<bool> writable)
     {
-        this.live=live;this.writable=writable;
-        onClose=finish; archive=definition; log=write; entry=ribbon;
-        art=artwork;
-        pages=transform.Find("Pages");marks=transform.Find("Bookmarks");
+        entry=ribbon;
         var window=house.WindowItemParent.parent.parent;
         var left=content.Find("Left");
         var right=content.Find("Right");
         var exit=window.Find("ExitButton");
         var title=left.Find("Title").GetComponent<TMP_Text>();
-        if(!pages || !marks || !exit || !right || !house.WindowButtonParent || !title.font)
+        if(!exit || !right || !house.WindowButtonParent || !title.font)
             throw new InvalidOperationException("Missing book host or navigation");
-        foreach(var node in GetComponentsInChildren<Transform>(true))node.gameObject.layer=title.gameObject.layer;
+        var red=right.Find("按钮1/Normal/Top")?.GetComponent<Image>()?.sprite;
+        var cross=exit.Find("Normal")?.GetComponentsInChildren<Image>(true).FirstOrDefault(i=>i.sprite!=null)?.sprite;
+        Bind(definition,title.font,title.gameObject.layer,red,cross,artwork,write,finish,live,writable);
+        if(closed)return;
+        Suspend(house.WindowButtonParent);
+        Suspend(left);Suspend(right);Suspend(exit);
+        Suspend(window.Find("Doll1"));Suspend(window.Find("Doll2"));
+    }
+
+    internal void Bind(LibraryArchive definition,TMP_FontAsset face,int layer,Sprite? red,Sprite? cross,
+        BookArtwork artwork,Action<string> write,Action finish,Func<bool> live,Func<bool> writable)
+    {
+        this.live=live;this.writable=writable;
+        onClose=finish;archive=definition;log=write;art=artwork;
+        pages=transform.Find("Pages");marks=transform.Find("Bookmarks");
+        if(!pages||!marks||!face)throw new InvalidOperationException("Missing book pages or font");
+        font=face;ribbonArt=red;
+        foreach(var node in GetComponentsInChildren<Transform>(true))node.gameObject.layer=layer;
         foreach(var text in GetComponentsInChildren<TMP_Text>(true))
         {
-            text.font=title.font;
-            text.fontSharedMaterial=title.font.material;
+            text.font=font;
+            text.fontSharedMaterial=font.material;
             text.richText=false;
-            if(text.text=="▾" && !title.font.HasCharacter('▾'))text.text="▼";
-            if(text.text=="✧" && !title.font.HasCharacter('✧'))text.text="◇";
+            if(text.text=="▾" && !font.HasCharacter('▾'))text.text="▼";
+            if(text.text=="✧" && !font.HasCharacter('✧'))text.text="◇";
         }
-        var red=right.Find("按钮1/Normal/Top")?.GetComponent<Image>()?.sprite;
-        font=title.font;ribbonArt=red;
-        var cross=exit.Find("Normal")?.GetComponentsInChildren<Image>(true).FirstOrDefault(i=>i.sprite!=null)?.sprite;
         var close=transform.Find("Close").GetComponent<Button>();
         if(cross!=null)
         {
@@ -99,10 +110,6 @@ internal sealed partial class ArchiveBookView : MonoBehaviour, IArchiveNavigatio
             }
         }
         Open(tabs[0]);if(closed)return;
-        // The native book background remains visible. Suppress both the visuals and their original click handlers.
-        Suspend(house.WindowButtonParent);
-        Suspend(left);Suspend(right);Suspend(exit);
-        Suspend(window.Find("Doll1"));Suspend(window.Find("Doll2"));
         gameObject.SetActive(true);
         EventSystem.current?.SetSelectedGameObject(marks.Find(tabs[0]).gameObject);
     }

@@ -140,7 +140,8 @@ namespace Aura.Core.Networking.Commands
         internal Result<Unit> SendPresentation(string targetMember, string payload) => SendPeer("presentation", targetMember, payload);
         internal Result<Unit> SendRecordWindow(string target,string payload)=>SendPeer("records",target,payload);
         internal Result<Unit> SendWorkshop(string target,string payload)=>SendPeer("workshop",target,payload);
-        internal string WorkshopBattleToken(ScopeRef scope)
+        internal string WorkshopBattleToken(ScopeRef scope)=>CurrentBattleToken(scope);
+        internal string CurrentBattleToken(ScopeRef scope)
         {
             var membership=CurrentMembership;
             if(!membership.Connected||!scopes.IsLive(scope)||scope.Kind!=Aura.Core.Api.Hosting.ScopeKind.Battle)return "";

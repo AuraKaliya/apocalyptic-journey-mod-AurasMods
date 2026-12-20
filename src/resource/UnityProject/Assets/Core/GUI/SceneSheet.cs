@@ -106,6 +106,8 @@ namespace Aura.Core.Api.GUI
             return s;
         }
         public static SceneSheet Dressing(string title,string status,bool reset,bool apply)
+            => Dressing(title,status,reset,apply,true);
+        public static SceneSheet Dressing(string title,string status,bool reset,bool apply,bool canManage)
         {
             var s=new SceneSheet(370,300,"角色皮肤","Cape",ScenePlace.Dress);
             s.Row(76,63);
@@ -113,8 +115,8 @@ namespace Aura.Core.Api.GUI
             s.Label(title,72,80,226,54,26,SceneInk.Ivory,0);
             s.Button("Next","›",302,86,43,43,SceneStyle.Action,size:32);
             s.Label(status,20,140,330,43,20,SceneInk.Gold,0);
-            s.Button("Reset","恢复默认",21,185,158,39,enabled:reset);
-            s.Button("Manage","管理皮肤",191,185,158,39);
+            s.Button("Reset","恢复默认",21,185,canManage?158:328,39,enabled:reset);
+            if(canManage)s.Button("Manage","管理皮肤",191,185,158,39);
             s.Button("Cancel","取消",21,236,158,45);
             s.Button("Apply","应用",191,236,158,45,SceneStyle.Primary,apply);
             return s;

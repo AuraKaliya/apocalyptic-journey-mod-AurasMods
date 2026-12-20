@@ -4,6 +4,14 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Records;
 
+/// <summary>Names are optional observations from the local lobby. Player and Career are stable identities.</summary>
+public sealed class RecordedParticipant
+{
+    public string Player {get;}
+    public string Name {get;}
+    public string Career {get;}
+    internal RecordedParticipant(string player,string name,string career){Player=player;Name=name;Career=career;}
+}
 public sealed class RecordedBattleLink
 {
     public string Id {get;internal set;}="";
@@ -16,6 +24,8 @@ public sealed class RecordedBattleLink
     /// <summary>Complete replay evidence is still present for this battle.</summary>
     public bool ReplayRetained {get;internal set;}
     public int Rounds {get;internal set;}
+    public IReadOnlyList<RecordedParticipant> Members {get;internal set;}=Array.Empty<RecordedParticipant>();
+    public string Enemy {get;internal set;}="";
     internal RecordedBattleLink(){}
 }
 public class AdventureRunSummary

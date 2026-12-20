@@ -9,6 +9,7 @@
   "definition": "Scene.Loneer.morningstarprayer",
   "input": {
     "actor": "洛奈尔",
+    "sourcePortraitSha256": "213c0451c8e1aed9966fa4557cffc31c130e0d7bc7527e71f8a8b40fc7d633c4",
     "portrait": "src/resource/Terrias/Resources/Media/Scenes/Loneermorningstarprayer.png",
     "description": "主动技能使本次自然晨星生效，正常完成后本场职业袋的黑石上限减 2，最低为 1。",
     "receipt": "ConfirmedOwnSkillCompletion",

@@ -14,15 +14,27 @@ internal sealed partial class MediaService
     {
         if(!owner.HasLocalPlayer||!scopes.IsLive(scope)||!IsCardLayer(pose.Slot)&&pose.Slot!=PresentationSlot.RoleSkin)
             throw new InvalidOperationException("预览已结束。");
+        if(pose.Slot==PresentationSlot.RoleSkin&&pose.State.Length!=0&&!pose.Source.Available&&pose.Source.LocalArtwork!=null)
+        {
+            // A missing poster cannot be worn again. The current wearer may still inspect surviving tracks.
+            var saved=PersonalAssets(scope,pose.Slot,pose.Subject,roleParts:true).FirstOrDefault();
+            if(saved?.Id!=pose.Option||!definitions.TryGetValue(saved.Id,out var d)||d.Signature!=pose.Source.CostumeRevision)
+                throw new InvalidOperationException("当前皮肤已更换。");
+            return PreviewTrack(scope,saved,pose.State);
+        }
         var candidate=OptionsFor(scope,pose.Slot,pose.Subject,pose.Option,true,true,out _)
-            .FirstOrDefault(o=>o.Id==pose.Option&&o.Available&&o.Version==pose.Version&&o.Sha256==pose.Digest);
+            .FirstOrDefault(o=>o.MatchesSource(pose.Source));
         if(candidate==null)throw new InvalidOperationException("来源已变更。");
         var asset=Resolve(pose.Slot,candidate.Id,candidate.Resource,3,scope,pose.Subject);
         if(!asset.IsSuccess)throw new InvalidOperationException(asset.Error.Message);
         if(pose.State.Length==0)return (new[]{asset.Value},1);
-        var resolved=RoleFrames(scope,asset.Value);
+        return PreviewTrack(scope,asset.Value,pose.State);
+    }
+    private (Asset[] Frames,double Seconds) PreviewTrack(ScopeRef scope,Asset asset,string state)
+    {
+        var resolved=RoleFrames(scope,asset,state);
         if(!resolved.IsSuccess)throw new InvalidOperationException(resolved.Error.Message);
-        var track=resolved.Value.Tracks.First(t=>t.State==pose.State);
+        var track=resolved.Value.Tracks.First(t=>t.State==state);
         return (track.Frames.Select(x=>resolved.Value.Frames[x]).ToArray(),track.FrameSeconds);
     }
 }

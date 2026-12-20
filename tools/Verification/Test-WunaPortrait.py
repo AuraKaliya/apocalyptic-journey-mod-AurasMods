@@ -1,4 +1,4 @@
-"""Check the packaged P06 model against the installed game's Cubism Core, without starting Unity."""
+"""Check the packaged P07 model against the installed game's Cubism Core, without starting Unity."""
 import argparse
 from bisect import bisect_right
 from contextlib import nullcontext
@@ -59,7 +59,7 @@ def check(root, core, reference):
     fn("ReadCanvasInfo", None, ptr, ptr, ptr, ptr)(model, canvas, origin, c.byref(ppu))
     with (root / "Poster.png").open("rb") as image:
         poster = struct.unpack(">II", image.read(24)[16:24])
-    require(tuple(canvas) == poster == (2400, 1350) and ppu.value > 0, "Expected full P06 scene")
+    require(tuple(canvas) == poster == (2400, 1350) and ppu.value > 0, "Expected full P07 scene")
     require(len(refs["Textures"]) == 2 and all((root / file).is_file() for file in refs["Textures"]),
             "Missing scene atlas")
     parameters, drawables = ids("Parameter"), ids("Drawable")
@@ -72,7 +72,7 @@ def check(root, core, reference):
     update = fn("UpdateModel", None, ptr)
     meta = idle["Meta"]
     require(meta["Loop"] and meta["Duration"] == 12 and meta["Fps"] == 60, "Expected 12s looping idle")
-    require(len(drawables) == 187 and len(parameters) == 184, "Unexpected P06 scene mesh or parameter count")
+    require(len(drawables) == 187 and len(parameters) == 184, "Unexpected P07 scene mesh or parameter count")
     require(set(array("DrawableTextureIndices", number)[:len(drawables)]) == {0, 1}, "Unused texture page")
     require(set(parameters) == {curve["Id"] for curve in idle["Curves"]}, "Motion references differ")
     tracks = {}
@@ -94,7 +94,7 @@ def check(root, core, reference):
     require(len(pairs) == 37 and all(kinds[a] == 0 and kinds[b] == 1 and tracks[a] == tracks[b] for a, b in pairs),
             "Normal and blend-shape axes must be independent and receive identical motion")
 
-    # P06 authoring positions in canvas pixels. Loop continuity alone also passes on the broken export.
+    # P07 authoring positions in canvas pixels. Loop continuity alone also passes on the broken export.
     def check_pose():
         landmarks = {70: (1240.4, 355.2, 1383.6, 512.9), 68: (1327.7, 405, 1411.2, 482),
                      71: (1054.8, 331.6, 1302, 618), 72: (1217.7, 470.1, 1327.4, 607.6),
@@ -132,7 +132,7 @@ def check(root, core, reference):
             points = vertices[k][:size]
             error = max(abs(value * scale + (cx if i % 2 == 0 else -cy) - source[i])
                         for i, value in enumerate(points))
-            require(error < .1, f"{label} at frame {frame}: {error:.3f}px from P06")
+            require(error < .1, f"{label} at frame {frame}: {error:.3f}px from P07")
             maximum = max(maximum, error)
         require(all(order[k] == i for i, (_, k) in enumerate(sorted(depth))), f"Draw order changed at {frame}")
         return maximum
@@ -167,7 +167,7 @@ def check(root, core, reference):
     require(movement > 1 and snapshot() == first, "Idle must move and meet at the loop boundary")
     if reference:
         require(not reference.read(1), "Unexpected trailing reference frames")
-        print(f"PASS P06 source vs Core: {frames + 1} poses, {sum(counts[:len(drawables)])} vertices each, "
+        print(f"PASS P07 source vs Core: {frames + 1} poses, {sum(counts[:len(drawables)])} vertices each, "
               f"max axis error {maximum:.4f}px, opacity and draw order")
 
     seams.report()
@@ -193,7 +193,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference", type=Path, help="poses.bin from Export.ps1 -Reference")
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2] /
-                        "dist/Terrias/Resources/Characters/Wuna/Live2D/Default")
+                        "dist/Terrias/Resources/Characters/Wuna/Skins/WhiteSun/Live2D")
     parser.add_argument("--core", type=Path, default=Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) /
                         "Steam/steamapps/common/Witch's Apocalyptic Journey/Witch's Apocalyptic Journey_Data/"
                         "Plugins/x86_64/Live2DCubismCore.dll")

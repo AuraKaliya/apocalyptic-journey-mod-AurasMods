@@ -1,0 +1,133 @@
+{
+  "revision": 3,
+  "status": "storyboard",
+  "title": "星辰的回应",
+  "duration": 2700,
+  "hero": "Matins",
+  "identity": "Terrias_loneer_loneer_morning_star_prayer",
+  "form": "default",
+  "receipt": "ConfirmedOwnSkillCompletion",
+  "accent": "#b8d4ff",
+  "anchor": "从低眉合掌到抬眼送星，晨星的暖光沿指尖照到洛奈尔的脸上。",
+  "branch": "仅对应洛奈尔本人本次主动祈愿的正常完成。白石被动、提前写入冷却和其他来源的自然晨星都不触发。",
+  "notes": "夜色衬出头纱和双辫。远方灯火渐亮，晨星离掌后，晨曦才从山间升起。",
+  "references": [
+    [
+      "Vigil.png",
+      "角色与服饰",
+      "Keep this adult seer's delicate features, lavender twin braids, lace veil, small blue wrist charm and clasped hands."
+    ],
+    [
+      "Nascent.png",
+      "双手与晨星的距离",
+      "Keep the single morning star between her palms, softly lighting her chin and fingertips. The distant sky stays open and unobstructed."
+    ],
+    [
+      "Matins.png",
+      "升星姿态与色温",
+      "Use this gaze, opening hands and soft dawn palette after release."
+    ]
+  ],
+  "library": [
+    [
+      "Whisper.png",
+      "低眉合掌与星纱"
+    ],
+    [
+      "../../../../../ModResource/Images/Icon/Loneer.png",
+      "眼睛与发色"
+    ],
+    [
+      "Vigil.png",
+      "前半段的夜色"
+    ],
+    [
+      "Dawn.png",
+      "破晓的暖光"
+    ]
+  ],
+  "summary": "A quiet prayer is answered. Follow the seer's eyes, lifting chin and opening hands as a single star rises from her palms. Distant hills glow at daybreak.",
+  "sound": "Distant night wind, a quiet chime when the star forms, then a soft dawn breeze.",
+  "camera": "Stay close to her expression and hands. Preserve a clear uninterrupted sky behind her head and shoulders, with only distant stars and faint clouds. No background ornament, halo, framing geometry, interface, text or cards.",
+  "motion": "指尖相触，闭眼交握，再松开手指。视线追随晨星抬高，双腕托起，手腕的小挂坠自然垂落。",
+  "poses": [
+    {
+      "id": "Whisper",
+      "start": 0,
+      "guide": 0,
+      "image": "Whisper.png",
+      "beat": "低眉合掌",
+      "action": "指尖在胸前轻触，视线下垂。",
+      "cue": "Lower the gaze and join fingertips at the chest.",
+      "focus": [
+        0.572,
+        0.576
+      ]
+    },
+    {
+      "id": "Vigil",
+      "start": 500,
+      "guide": 870,
+      "image": "Vigil.png",
+      "beat": "闭眼祈愿",
+      "action": "双手交握，远处灯火升起。",
+      "cue": "Close eyes, clasp hands, veil lifting in the wind.",
+      "focus": [
+        0.57,
+        0.612
+      ]
+    },
+    {
+      "id": "Nascent",
+      "start": 1150,
+      "guide": 1450,
+      "image": "Nascent.png",
+      "beat": "掌间生星",
+      "action": "双手微微松开，暖光从掌间照亮下颌。",
+      "cue": "Loosen fingers and reveal one star between the palms.",
+      "focus": [
+        0.572,
+        0.585
+      ]
+    },
+    {
+      "id": "Lift",
+      "start": 1650,
+      "guide": 1760,
+      "image": "Lift.png",
+      "beat": "睁眼托星",
+      "action": "视线先转，双手随晨星向左移。",
+      "cue": "Open eyes and turn toward the star as the hands move left.",
+      "focus": [
+        0.381,
+        0.515
+      ]
+    },
+    {
+      "id": "Matins",
+      "start": 1910,
+      "guide": 2170,
+      "image": "Matins.png",
+      "beat": "晨星离掌",
+      "action": "两手分开，视线向上追随。",
+      "cue": "Lift the chin and open palms, the single star rises freely.",
+      "focus": [
+        0.263,
+        0.317
+      ]
+    },
+    {
+      "id": "Dawn",
+      "start": 2250,
+      "guide": 2650,
+      "image": "Dawn.png",
+      "beat": "破晓",
+      "action": "双手缓缓落下，目光追随晨星，远山破晓。",
+      "cue": "Lower hands. The star ascends above the horizon as dawn breaks.",
+      "focus": [
+        0.259,
+        0.116
+      ]
+    }
+  ]
+}

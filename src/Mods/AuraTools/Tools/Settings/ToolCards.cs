@@ -147,7 +147,7 @@ internal sealed partial class SettingsPanel
             bool dedicated=group.Entry is "page:records" or "page:logs"||
                 pos.Category.Id=="media"&&primary?.Tool is {Unavailable.Length:0}&&
                 secondary.All(i=>i.Field is {DeclarationAvailable:true} field&&
-                    (field.Key is "Core/Emoji.Share" or "Core/Media.SkillScene.Trigger" or
+                    (field.Key is "Core/Emoji.Share" or "Core/Media.SkillScene.Trigger" or "Core/Media.SkillScene.ReducedMotion" or
                         "Core/Media.MealScene.Enabled" or "Core/Media.LowHealthScene.Enabled"||
                      field.Key.EndsWith(".Sync",StringComparison.Ordinal)||MediaSetting(field,out _)));
             bool reveal=false;

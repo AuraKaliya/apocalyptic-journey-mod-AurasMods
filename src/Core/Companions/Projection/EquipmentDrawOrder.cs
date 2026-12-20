@@ -124,7 +124,7 @@ internal sealed partial class CompanionProjectionService
             if(grade==3)o.NextGuarantee=c.Guarantee&&!target;
             var candidates=reg.Pieces.Where(p=>p.Set==set).ToArray();var piece=candidates[random.Next(candidates.Length)];
             string rule=actor.Provider.Value+"/"+piece.LocalId;var source=Rule(spec.Collection,rule,CompanionRuleKind.Equipment);
-            if(!source.IsSuccess||source.Value.Rule.Slot!=piece.Slot||source.Value.Rule.Set!=actor.Provider.Value+"/"+piece.Set||
+            if(!source.IsSuccess||source.Value.Rule.ExistingOnly||source.Value.Rule.Slot!=piece.Slot||source.Value.Rule.Set!=actor.Provider.Value+"/"+piece.Set||
                 !developmentRules[rule].Holders.Contains(actor))throw new InvalidDataException("原装备及其部位或所有者不可核对："+rule);
             string[] options=c.MainBySlot[piece.Slot];var roll=RollStat(c,options[random.Next(options.Length)],grade,true,random);
             string uid=Hash(o.Id,Invariant(index));

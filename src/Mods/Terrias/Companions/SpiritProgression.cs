@@ -28,10 +28,10 @@ internal static partial class SpiritProgression
         var intents=SpiritIntents.Register(session,runtime.Value);if(!intents.IsSuccess)return intents;
         var rules=new[]{
             new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true).WithGrowth(SpiritGrowthCatalog.Plan()),
-            new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50),
-            new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50),
-            new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence"),
-            new CompanionRule("TenacityPlume",Collection,"昭武翎羽",CompanionRuleKind.Equipment,new CompanionAttributes(attack:2),maximumLevel:5,slot:"plume",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence"),
+            new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50).ForExistingOnly(),
+            new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50).ForExistingOnly(),
+            new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence").ForExistingOnly(),
+            new CompanionRule("TenacityPlume",Collection,"昭武翎羽",CompanionRuleKind.Equipment,new CompanionAttributes(attack:2),maximumLevel:5,slot:"plume",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence").ForExistingOnly(),
             new CompanionRule("TenacityPair",Collection,"千岩牢固 · 两件",CompanionRuleKind.EquipmentSet,new CompanionAttributes(health:10),set:"Terrias/Tenacity",pieces:2)};
         foreach(var rule in rules){var registered=dev.Value.RegisterRule(rule);if(!registered.IsSuccess)return Result<Unit>.Failure(registered.Error);}
         var gear=session.GetService<ICompanionEquipmentApi>();
@@ -49,9 +49,13 @@ internal static partial class SpiritProgression
         var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad",
             (enemy,variant)=>training.Value.GetBirthProfile(Collection,enemy,variant)));
         if(!list.IsSuccess)return list;
-        var archive=SpiritArchive.Register(session,dev.Value,gear.Value,wishes.Value);
-        if(!archive.IsSuccess)return archive;
-        var school=new SpiritSchool(dev.Value,owners.Value,scope.Value,choices.Value,views.Value,gear.Value,carry.Value,wishes.Value,training.Value);
-        return school.Register();
+        var ranks=session.GetService<ICompanionAscensionApi>();
+        var index=session.GetService<ICompanionIndexApi>();
+        if(!ranks.IsSuccess)return Result<Unit>.Failure(ranks.Error);
+        if(!index.IsSuccess)return Result<Unit>.Failure(index.Error);
+        SpiritSchool Create()=>new(dev.Value,owners.Value,scope.Value,choices.Value,views.Value,gear.Value,carry.Value,wishes.Value,training.Value);
+        var map=Create().Register();
+        if(!map.IsSuccess)return map;
+        return Create().RegisterWarehouse(session,runtime.Value,index.Value,ranks.Value);
     }
 }

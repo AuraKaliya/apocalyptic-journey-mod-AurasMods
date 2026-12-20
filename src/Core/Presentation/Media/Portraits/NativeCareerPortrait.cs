@@ -30,8 +30,12 @@ internal sealed partial class NativeMediaSignals
     private void BindCareerDetail(Transform target, DataConfig? career)
     {
         if (career?.data.TryGetValue("Id", out var id) != true) return;
+        // Reopening the tab can enable RoleBack without another AnimatorRole.Init call.
+        var actor = target.parent?.Find("Content/RoleParent/Role")?.GetComponent<AnimatorRole>();
+        if (actor != null && ReferenceEquals(actor.dataConfig, career))
+            OfferRoleSkin(actor.transform, actor, career);
         if (bound.TryGetValue((target.GetInstanceID(), PresentationSlot.RoleSkin), out var old) &&
-            ReferenceEquals(old.Definition, career) && old.CareerDetail && scopes.IsLive(old.Scope)) return;
+            ReferenceEquals(old.Definition, career) && old.CareerDetail && scopes.IsLive(old.Scope) && old.Scope.Equals(media.NativeScope())) return;
         Bind(target, null, career, id, PresentationSlot.RoleSkin, careerDetail: true);
     }
 
@@ -41,7 +45,7 @@ internal sealed partial class NativeMediaSignals
     internal static void DetailHidden(Transform target)
         => Guard(h => h.BeforeVisual(target, PresentationSlot.RoleSkin));
 
-    private bool ShowPortrait(Binding binding, MediaService.PortraitRule rule, string? fallbackFrom = null)
+    private bool ShowPortrait(Binding binding, MediaService.PortraitRule rule, bool animated, string? fallbackFrom = null)
     {
         if (!owner.HasLocalPlayer || profile != owner.LocalPlayer.Id)
         {
@@ -71,7 +75,7 @@ internal sealed partial class NativeMediaSignals
         bool reused = true;
         void Actual(string detail)
         {
-            media.Actual(binding.Scope, binding.Slot, binding.Subject, detail);
+            if (binding.Trial == null) media.Actual(binding.Scope, binding.Slot, binding.Subject, detail);
             Diag.For(log, "presentation.portrait-ready")?.Write(("provider", rule.Owner.Provider.Value),
                 ("scope", binding.Scope.InstanceId), ("career", binding.Subject), ("skin", spec.Skin ?? "default"),
                 ("revision", rule.Revision), ("resource", detail), ("cached", reused));
@@ -80,6 +84,7 @@ internal sealed partial class NativeMediaSignals
         try
         {
             CheckPortraitCache();
+            if (portraitCache.Value is {} cached && cached.Animated != animated) portraitCache.Dispose();
             var view = portraitCache.Acquire(image.GetInstanceID(), binding.Scope, profile, rule, revision, () =>
             {
                 reused = false;

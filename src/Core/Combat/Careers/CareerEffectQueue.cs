@@ -33,6 +33,7 @@ namespace Aura.Core.Combat.Careers
             internal Func<bool> Open = null!;
             internal Action<ICareerBoardTurn, Action<CareerEffectState>> Start = null!;
             internal bool Finished,Unknown;
+            internal MediaSkill? Skill;
         }
 
         private sealed class NamedEffectQueue
@@ -77,7 +78,7 @@ namespace Aura.Core.Combat.Careers
         }
 
         private bool EnqueueNamedEffect(Turn turn, string effect, string context,
-            Action<ICareerBoardTurn, Action<CareerEffectState>> start)
+            Action<ICareerBoardTurn, Action<CareerEffectState>> start, MediaSkill? skill=null)
         {
             if (!ValidId(effect) || context == null || context.Length > 220 || context.Any(char.IsControl) || start == null)
                 throw new ArgumentException("A named effect needs a valid identity, a bounded context and a start callback.");
@@ -106,7 +107,7 @@ namespace Aura.Core.Combat.Careers
                     !Witch.UI.Window.FightUI.IsReset && originalFight.fightType is not (FightType.Win or FightType.Loss or FightType.Escape) &&
                     originalBody is StatusManager body && Living(originalFight,body) && ReferenceEquals(body,active.Executor.Self) &&
                     ReferenceEquals(active.Executor.dataConfig, RoleTable.Instance?.Career),
-                Start = start
+                Start = start, Skill = skill
             };
             if (!queue.Waiting.TryGetValue(effect, out var calls))
                 queue.Waiting.Add(effect, calls = new List<QueuedEffect>());
@@ -194,7 +195,13 @@ namespace Aura.Core.Combat.Careers
                 item.Tags, item.Source, item.Open) { NamedCall=item,Queue=queue, OriginalCareer = queue.Active.OwnCareer };
             try
             {
-                item.Start(turn, state => FinishNamedEffect(queue, item, state));
+                item.Start(turn, state =>
+                {
+                    if(System.Threading.Thread.CurrentThread.ManagedThreadId==scopes.ThreadId)
+                        FinishNamedEffect(queue,item,state);
+                    else
+                        choiceRouter.AfterCardsReleased(()=>FinishNamedEffect(queue,item,state));
+                });
             }
             catch (Exception error)
             {
@@ -209,13 +216,37 @@ namespace Aura.Core.Combat.Careers
             if (item.Finished) return;
             item.Finished = true;
             if (!namedEffectQueues.TryGetValue(queue.Active, out var current) || current != queue) return;
-            if (queue.Running.TryGetValue(item.Effect, out var running) && running == item) queue.Running.Remove(item.Effect);
+            if (!queue.Running.TryGetValue(item.Effect, out var running) || running != item) return;
+            queue.Running.Remove(item.Effect);
             Diag.For(log, NamedEffectLog)?.Write(("effect", item.Effect), ("context", item.Context), ("result", state.ToString()));
             ScheduleNamedEffectPump();
+            if(item.Skill is {} skill)
+            {
+                try
+                {
+                    bool success=state==CareerEffectState.Completed && item.Open() && skill.Scope.Equals(queue.Battle)
+                        && ReferenceEquals(skill.Active,queue.Active) && item.Definition==skill.Skill;
+                    if(skill.Completion.Settle(success))ConfirmOriginalSkill(skill);
+                }
+                catch(Exception error){Diag.For(log,"career.presentation-failed")?.Write(("reason",error.GetBaseException()));}
+            }
         }
 
-        private sealed partial class Turn : ICareerEffectQueueTurn
+        private sealed partial class Turn : ICareerSkillEffectTurn
         {
+            internal MediaSkill? SkillObservation;
+            internal bool SkillOrigin;
+            private bool claimedSkill;
+            public bool EnqueueSkillEffect(string effect,string context,Action<ICareerBoardTurn,Action<CareerEffectState>> start)
+            {
+                Check();
+                if(Moment!=CareerMoment.Skill||NamedCall!=null||claimedSkill||!SkillOrigin&&ActorFrame==null)return false;
+                claimedSkill=true;
+                if(ActorFrame!=null)return EnqueueEffect(effect,context,start);
+                var proof=SkillObservation;
+                if(proof!=null&&!proof.Completion.Defer())return false;
+                return host.EnqueueNamedEffect(this,effect,context,start,proof);
+            }
             internal QueuedEffect? NamedCall;
             internal NamedEffectQueue? Queue;
             internal bool IndependentEffect=>NamedCall!=null;

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="132" viewBox="0 0 44 44">
+  <title>RelicMark</title>
+  <defs><linearGradient id="dusk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#393150"/><stop offset="0.5" stop-color="#15122e"/><stop offset="1" stop-color="#201833"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="22" cy="22" r="22" fill="#100d26"/>
+    <circle cx="22" cy="22" r="19.5" fill="url(#dusk)" stroke="#d5b4ff" stroke-opacity=".76" stroke-width="1.5"/>
+    <g fill="none" stroke="#d5b4ff" stroke-width="2.15"><path d="M10 19L16 12H28L34 19L22 33Z"/>
+    <path d="M11 19H33M22 12L17 19L22 32L27 19L22 12" stroke-width="1.55"/>
+    <path fill="#e9d7ff" stroke="none" d="M22 12L27 19H17Z"/></g>
+  </g>
+</svg>

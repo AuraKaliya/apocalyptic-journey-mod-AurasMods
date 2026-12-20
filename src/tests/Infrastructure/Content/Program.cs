@@ -51,6 +51,8 @@ namespace Aura.Content.Tests
             {
                 round.Start(paths,Write,new ContentTableFixture(readPublishedTables:true));
                 ContentTableFixture.RequireModules(paths,log);
+                HouseArchiveChecks.Verify(round,product);
+                if(product=="Terrias")CareerPortraitChecks.Standalone(round);
             }
             finally{round.Stop(Write);}
         }
@@ -119,11 +121,30 @@ namespace Aura.Content.Tests
                 !options.Any(o=>o.Id=="Terrias/Performance.Wuna.CareerSelected"&&o.Resource==selection&&o.Available))
                 throw new Exception("Missing or duplicated WuNa selection performance.");
 
+            foreach(var (actor,option,baseId) in new[]{
+                (PresentationSubjects.CareerSkill("career_1","careercard_1",OriginalSkillCompletion.SelectedDeckCardEnteredHand),
+                    "AuraTools/Bundled.Skill.official.career_1.careercard_1.0","AuraTools/Bundled.Skill.official.career_1.careercard_1"),
+                ("Terrias_loneer_loneer_morning_star_prayer","Terrias/Scene.Loneer.morningstarprayer","Terrias/Media.Scene.Loneer.morningstarprayer")})
+            {
+                var skills=presentation.GetPresentationChoices(scope,PresentationSlot.SkillScene,actor).Value;
+                var choice=skills.Options.Single(o=>o.Id==option);
+                if(!choice.Available||choice.Resource!=baseId+".Film"||choice.PreviewStill?.Id.ToString()!=baseId||
+                    skills.Options.Any(o=>o.Resource==baseId||o.Resource==baseId+".Soft")||
+                    !manifest.Entries.Any(r=>r.Identity.Id.ToString()==baseId+".Soft"&&r.Descriptor.Kind==ResourceKind.Video))
+                    throw new Exception("Skill option, video or protected fallback is missing for "+actor);
+            }
+
             const string collapse="Terrias_terrias_blazing_crown_collapse";
             var scenes=presentation.GetPresentationChoices(scope,PresentationSlot.CardScene,collapse).Value.Options;
-            if(!scenes.Any(o=>o.Id=="Terrias/Scene.BlazingCrown"&&o.Resource=="Terrias/Media.BlazingCrown"&&o.Available)||
-                scenes.Any(o=>o.Resource=="Terrias/Media.BlazingCrown.Still"))
-                throw new Exception("The video and its fallback frame must form one card performance.");
+            const string film="Terrias/Media.BlazingCrown";
+            var crown=scenes.Single(o=>o.Id=="Terrias/Scene.BlazingCrown");
+            var movie=manifest.Entries.Single(r=>r.Identity.Id.ToString().StartsWith(film,StringComparison.Ordinal));
+            if(movie.Identity.Id.ToString()!=film||movie.Descriptor.Kind!=ResourceKind.Video||
+                !crown.Available||crown.Resource!=film||crown.Title!="炽冕崩落"||crown.SyncPolicy!=PresentationSyncPolicy.Shareable||
+                crown.Version!="1.1.0"||crown.Sha256!="3f947320eb6cc8f6ea3715adcb3457483614325ea369550def21e992487f2742"||
+                crown.PreviewStill!=null||crown.FilmRevision!=null||scenes.Count(o=>o.Resource==film)!=1||
+                presentation.GetPresentationChoices(scope,PresentationSlot.CardScene,"other_card").Value.Options.Any(o=>o.Id==crown.Id))
+                throw new Exception("The collapse must resolve only its approved, shareable, single film for the matching card.");
             var images=resources.GetCreativeResources(ResourceKind.Image,scope).Value.Entries;
             if(!images.Any(r=>r.Identity.Id.ToString()=="Terrias/World.DimensionMarket"&&
                 r.Descriptor.HasUsage(ResourceUse.MapNodeArtwork,"Terrias_terrias_dimension_shop")))
@@ -134,7 +155,7 @@ namespace Aura.Content.Tests
                 if(!icon.HasUsage(ResourceUse.GuiEntryIcon,entry)||icon.Creative)
                     throw new Exception("Map icon must be private to its toolbar entry "+entry);
             }
-            foreach(string id in new[]{"Terrias/Voice.Columbina.CareerSelected.2","Terrias/Media.BlazingCrown.Still",
+            foreach(string id in new[]{"Terrias/Voice.Columbina.CareerSelected.2",
                 "Terrias/Orbit.Noise","Terrias/Frames.Dusk.0"})
                 if(!manifest.Entries.Any(r=>r.Identity.Id.ToString()==id)||clips.Concat(images).Any(r=>r.Identity.Id.ToString()==id))
                     throw new Exception("Missing or exposed internal performance asset "+id);

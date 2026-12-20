@@ -158,6 +158,11 @@ internal static partial class RecordsReplayChecks
             play.ClosingCheckpoint?.Sequence == 7 && point.Random.Single().Personal, "physical play, observed random result and closing check");
         var unproven = Ok(timeline.Analysis(6, Array.Empty<RecordObservation>())).OriginalPlay!;
         Require(unproven.Gap != null && unproven.ClosingCheckpoint == null, "same card definition alone cannot prove a physical play");
+        var payments=cold.Facts.Values.Select(x=>RecordJson.Decode<RecordFact>(RecordJson.Encode(x.Fact))).ToArray();
+        payments.Single(f=>f.Sequence==5).OwnerId=Ally;
+        var peer=new ReplayTimeline(cold.Info(null),payments,frames,ContributionStatistics.Coverage(cold,cold.Head));
+        Require(Ok(peer.Analysis(6,cold.Observations.Values.ToArray())).OriginalPlay==null,
+            "analysis cannot project a teammate's card or cost from a payment");
         var start = point.Checkpoint.Simulation!;
         var sim = Ok(api.CreateSimulation(start));
         try

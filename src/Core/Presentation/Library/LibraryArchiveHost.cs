@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 namespace Aura.Core.Presentation.Library;
 
 /// <summary>Owns the extra native ribbons and one view per open library. No per-frame scene search.</summary>
-internal sealed class LibraryArchiveHost : IDisposable
+internal sealed partial class LibraryArchiveHost : IDisposable
 {
     private readonly ArchiveCatalog catalog;
     private readonly ChoiceRouter choices;
@@ -35,7 +35,7 @@ internal sealed class LibraryArchiveHost : IDisposable
     private GameObject? prefab;
     private Action? close,back;
     internal bool IsOpen=>close!=null;
-    internal void Back()=>back?.Invoke();
+    internal void Back(){if(windowRoot==null||available&&HouseInput())back?.Invoke();}
     private string? currentId;
 
     internal LibraryArchiveHost(ArchiveCatalog catalog,ChoiceRouter choices,PrefabPool prefabs,GuiCatalog gui,Action<Result<Unit>> report,Func<string,byte[]> readBundle,Func<string,string,byte[]> readAsset,
@@ -43,14 +43,15 @@ internal sealed class LibraryArchiveHost : IDisposable
     {
         this.prefabs=prefabs;this.gui=gui;this.report=report;this.catalog=catalog;this.choices=choices;this.readBundle=readBundle;this.readAsset=readAsset;this.log=log;this.resolveIcon=resolveIcon;
         this.appearances=appearances;
-        catalog.Changed+=Rebuild;
+        catalog.Changed+=CatalogChanged;
+        ScanEntrances();
     }
     internal void Attach(HouseManager? house)
     {
         if (house==null || house.WindowItemParent==null) return;
         this.house=house;
         var target=house.WindowItemParent.Find("图书馆/Content");
-        if (target==null || target==book && buttons.Count==catalog.Pages.Count+extra && revision==gui.Revision && buttons.All(b=>b!=null)) return;
+        if (target==null || target==book && buttons.Count==catalog.Pages.Count-entranceCount+extra && revision==gui.Revision && buttons.All(b=>b!=null)) return;
         book=target;
         Rebuild();
     }
@@ -71,7 +72,7 @@ internal sealed class LibraryArchiveHost : IDisposable
         if(original==null)
         { Diag.For(log, "gui.library.unavailable")?.Write(("reason", "missing-native-ribbon"));return; }
         int index=0;
-        foreach(var item in catalog.Pages.OrderBy(item=>item.Value.Book?.Order??0))
+        foreach(var item in catalog.Pages.Where(v=>v.Value.Book?.Entrance==null).OrderBy(item=>item.Value.Book?.Order??0))
         {
             ArchiveRibbon copy;
             try { copy=ArchiveRibbon.Create(original,item.Key,index++); }
@@ -90,9 +91,10 @@ internal sealed class LibraryArchiveHost : IDisposable
         }
         Diag.For(log, "gui.library.attached")?.Write(("entries", buttons.Count));
     }
-    private void Toggle(string id,LibraryArchive archive,ArchiveRibbon button)
+    private void Toggle(string id,LibraryArchive archive,ArchiveRibbon? button,HouseEntranceView? portal=null)
     {
-        if(book==null || !book.gameObject.activeInHierarchy)return;
+        bool home=portal!=null;
+        if(home ? !CanEnter(portal!) : book==null||!book.gameObject.activeInHierarchy)return;
         if(close!=null)
         {
             bool same=id==currentId;
@@ -104,15 +106,16 @@ internal sealed class LibraryArchiveHost : IDisposable
         {
             Diag.For(log,"gui.library.closed")?.Write(("page",id));
             Diag.Owner(log)?.ViewChanged("library/"+id,false);
-            close=null;back=null;currentId=null;
+            close=null;back=null;currentId=null;panelLive=null;
+            if(home)ReleaseWindow(portal!);
             var pending=inspection;
             inspection=null;
             pending?.Dispose();
         }
         try
         {
-            var left=book.Find("Left");
-            if (left==null || left.Find("Scroll View")==null || left.Find("Title")==null)
+            var left=home?null:book!.Find("Left");
+            if (!home&&(left==null || left.Find("Scroll View")==null || left.Find("Title")==null))
                 throw new InvalidOperationException("Missing native library page");
             var owner=catalog.Owner(id);
             string provider=owner.Provider.Value;
@@ -126,17 +129,34 @@ internal sealed class LibraryArchiveHost : IDisposable
             BookArtwork Artwork()=>new(k=>resolveIcon(owner,k),appearances,owner,log);
             if(archive.Book is ArchiveBook volume)
             {
-                if(house==null)throw new InvalidOperationException("Missing library owner");
+                if(home&&volume.OpenPanel!=null)
+                {
+                    var portalPlayer=owner.LocalPlayer;
+                    currentId=id;
+                    panelLive=()=>CurrentOwner(owner)&&portalPlayer.Equals(owner.LocalPlayer)&&portal!=null&&
+                        portal.gameObject.activeInHierarchy&&volume.PanelVisible!();
+                    close=()=>{
+                        try{if(owner.IsActive&&volume.PanelVisible!())volume.DismissPanel!();}
+                        finally{Released();}
+                    };
+                    var opened=volume.OpenPanel();
+                    if(!opened.IsSuccess){close();report(opened);return;}
+                    Diag.Owner(log)?.ViewChanged("library/"+id,true);
+                    return;
+                }
+                if(!home&&house==null)throw new InvalidOperationException("Missing library owner");
                 var asset=prefabs.Get(provider,volume.Bundle,volume.Prefab);
                 var operations=volume.OperationPrefab==null?null:prefabs.Get(provider,volume.Bundle,volume.OperationPrefab);
-                var instance=Object.Instantiate(asset,book,false);
+                var instance=Object.Instantiate(asset,home?OpenWindow():book,false);
                 var view=instance.AddComponent<ArchiveBookView>();
                 view.OperationPrefab=operations;view.Provider=owner.Provider.Value;view.Module=owner.Module.Value;
                 close=view.Close;back=view.Back;currentId=id;
                 var player=owner.LocalPlayer;bool ready=owner.HasLocalPlayer;
-                bool Live()=>owner.IsActive&&ready==owner.HasLocalPlayer&&(!ready||player.Equals(owner.LocalPlayer))&&catalog.Pages.TryGetValue(id,out var current)&&ReferenceEquals(current,archive);
-                view.Show(archive,house,book,button,Artwork(),log,Released,Live,
-                    ()=>Live()&&!choices.Pending&&owner.CheckControl().IsSuccess);
+                bool Live()=>owner.IsActive&&ready==owner.HasLocalPlayer&&(!ready||player.Equals(owner.LocalPlayer))&&
+                    (!home||HouseLive(portal!)&&CurrentOwner(owner))&&catalog.Pages.TryGetValue(id,out var current)&&ReferenceEquals(current,archive);
+                bool Writable()=>Live()&&!choices.Pending&&owner.CheckControl().IsSuccess&&(!home||available&&HouseInput());
+                if(home)view.Bind(archive,houseFont!,portal!.gameObject.layer,HouseRibbon(),null,Artwork(),log,Released,Live,Writable);
+                else view.Show(archive,house!,book!,button!,Artwork(),log,Released,Live,Writable);
                 if(currentId!=id)return;
                 Diag.Owner(log)?.ViewChanged("library/"+id,true);
                 Diag.For(log, "gui.library.open")?.Write(("provider",provider),("page", id));
@@ -155,22 +175,27 @@ internal sealed class LibraryArchiveHost : IDisposable
             close=current.Close;back=current.Back;
             currentId=id;
             current.Show(archive,name=>readAsset(provider,name),
-                left.Find("Title").GetComponent<TMP_Text>(),left.Find("Scroll View").gameObject,
-                button,Artwork(),log,Released);
+                left!.Find("Title").GetComponent<TMP_Text>(),left.Find("Scroll View").gameObject,
+                button!,Artwork(),log,Released);
             Diag.Owner(log)?.ViewChanged("library/"+id,true);
             Diag.For(log, "gui.library.open")?.Write(("provider",provider),("page", id));
         }
         catch(Exception ex)
         {
             try { close?.Invoke(); }
-            finally { inspection?.Dispose(); }
+            finally
+            {
+                if(currentId==id)Released();
+                if(home&&windowRoot!=null)ReleaseWindow(portal!);
+                inspection?.Dispose();
+            }
             Diag.For(log, "gui.library.open-failed")?.Write(("page", id), ("reason", ex.GetBaseException()));
         }
     }
     public void Dispose()
     {
-        catalog.Changed-=Rebuild;
-        Reset();
+        catalog.Changed-=CatalogChanged;
+        DropHouse();Reset();
         if(bundle!=null)bundle.Unload(true);
         prefab=null;bundle=null;book=null;
     }

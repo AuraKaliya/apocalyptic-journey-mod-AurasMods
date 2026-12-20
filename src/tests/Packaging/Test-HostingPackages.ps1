@@ -29,12 +29,30 @@ foreach ($product in 'Terrias','AuraTools') {
             throw "Published bytes differ from source $($file.source)"
         }
     }
+    # Historical portraits are pinned artwork inputs in the authored shot. Moving them changes the reviewed
+    # storyboard and generation receipts. Check the exact bytes and reject publishing either path or digest.
+    $references = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $masters = Join-Path $root "src/resource/$product/GUI/Masters/SkillCinematics"
+    foreach ($shotFile in Get-ChildItem -Path "$masters/*/Shot.json" -File) {
+        $shot = Get-Content -LiteralPath $shotFile.FullName -Raw | ConvertFrom-Json
+        $digest = $shot.input.sourcePortraitSha256
+        if (!$digest) { continue }
+        $path = $shot.input.portrait
+        $base = "src/resource/$product/Resources/Media/Scenes/"
+        if ($shot.provider -cne $product -or $shot.slot -cne 'SkillScene' -or
+            !$path.StartsWith($base,[StringComparison]::Ordinal) -or $path -cnotmatch '^[A-Za-z0-9/_-]+\.png$' -or
+            (Get-FileHash -LiteralPath (Join-Path $root $path)).Hash -ne $digest -or
+            $sources.Contains($path) -or $manifest.files.sha256 -contains $digest) {
+            throw "Invalid or packaged source portrait $path"
+        }
+        [void]$references.Add($path)
+    }
     foreach ($folder in 'Data','Text','ModResource','Resources','Archive','audio','images') {
         $directory = Join-Path $root "src/resource/$product/$folder"
         if (!(Test-Path -LiteralPath $directory)) { continue }
         foreach ($asset in Get-ChildItem -LiteralPath $directory -File -Recurse) {
             $path = [IO.Path]::GetRelativePath($root,$asset.FullName).Replace('\','/')
-            if (!$sources.Contains($path)) { throw "Missing product resource $path" }
+            if (!$sources.Contains($path) -and !$references.Contains($path)) { throw "Missing product resource $path" }
         }
     }
 }

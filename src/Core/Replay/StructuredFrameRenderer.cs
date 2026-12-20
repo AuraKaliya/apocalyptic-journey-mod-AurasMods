@@ -58,6 +58,12 @@ internal sealed class StructuredFrameRenderer : IDisposable
     {
         var local=take.Layouts[index].Data;
         var state=ReplayStateReducer.Normalize(local.State!);
+        var owner=take.Layouts[index].Row.Player;
+        if(string.IsNullOrWhiteSpace(owner)||state.PerspectivePlayerId!=owner)
+            throw new InvalidDataException("这段画面与本人的回放视角不符。");
+        state.Cards.RemoveAll(card=>card.OwnerPlayerId!=owner);
+        state.Resources.RemoveAll(resource=>resource.OwnerPlayerId!=owner);
+        state.ZoneCounts.RemoveAll(zone=>zone.OwnerPlayerId!=owner);
         var units=picture.Units.ToDictionary(x=>x.Id,StringComparer.Ordinal);
         foreach(var actor in state.Entities)
         {
@@ -97,7 +103,12 @@ internal sealed class StructuredFrameRenderer : IDisposable
         clone.Presentation!.DurationTicks=duration;
         return clone;
     }
-    internal string Draw(ReplayFrame picture,ReplaySegment span,Texture2D destination)
+    internal RenderTexture Display(ReplayFrame picture,ReplaySegment span)
+    {
+        Draw(picture,span,null);
+        return target!;
+    }
+    internal string Draw(ReplayFrame picture,ReplaySegment span,Texture2D? destination)
     {
         var (selected,index)=source.Select(span,picture.Sequence,picture.PresentationMilliseconds);
         Prepare(selected);
@@ -112,7 +123,9 @@ internal sealed class StructuredFrameRenderer : IDisposable
             scene.SetWorldActive(true);
             bool restore=index!=lastLayout||lastTicks>ticks||lastSequence>picture.Sequence||ticks-lastTicks>500_000;
             if(restore||lastSequence!=picture.Sequence)visible=State(selected,index,picture);
-            bool Eligible(ReplayJournalEvent e)=>e.TimeTicks<=ticks&&e.Presentation!.TruthEventSequence<=picture.Sequence&&
+            bool Eligible(ReplayJournalEvent e)=>e.TimeTicks<=ticks&&
+                (e.EventType!=ReplayEventTypes.CardMotionPresented||e.Presentation!.CardView?.OwnerPlayerId==visible!.PerspectivePlayerId)&&
+                e.Presentation!.TruthEventSequence<=picture.Sequence&&
                 e.Presentation.TruthEventSequence>=span.FirstSequence&&e.TimeTicks>=span.StartMilliseconds*1000;
             if(restore)
             {
@@ -134,6 +147,18 @@ internal sealed class StructuredFrameRenderer : IDisposable
             notes?.At(picture,span);
             aim?.At(picture,span);
             scene.Draw();
+            if(destination!=null)
+            {
+                CopyFrame(destination);
+            }
+            lastTicks=ticks;lastLayout=index;lastSequence=picture.Sequence;
+            return selected.Layouts[index].Row.Id;
+        }
+        catch{lastLayout=-1;throw;}
+        finally{StructuredArt.Active=previousArt;RenderTexture.active=previous;scene.SetWorldActive(false);}
+    }
+    private void CopyFrame(Texture2D destination)
+    {
             if(width!=target!.width||height!=target.height)
             {
                 if(bars==null){bars=new Color32[width*height];Array.Fill(bars,new Color32(0,0,0,255));}
@@ -142,11 +167,6 @@ internal sealed class StructuredFrameRenderer : IDisposable
             RenderTexture.active=target;
             destination.ReadPixels(new Rect(0,0,target.width,target.height),(width-target.width)/2,(height-target.height)/2,false);
             destination.Apply(false,false);
-            lastTicks=ticks;lastLayout=index;lastSequence=picture.Sequence;
-            return selected.Layouts[index].Row.Id;
-        }
-        catch{lastLayout=-1;throw;}
-        finally{StructuredArt.Active=previousArt;RenderTexture.active=previous;scene.SetWorldActive(false);}
     }
     public void Dispose()
     {

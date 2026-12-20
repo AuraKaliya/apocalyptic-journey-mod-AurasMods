@@ -1,4 +1,4 @@
-"""P06 seam regressions, read from the shipped meshes and atlas pages, without an art checkout."""
+"""P07 seam regressions, read from the shipped meshes and atlas pages, without an art checkout."""
 from contextlib import contextmanager
 import ctypes as c
 from math import dist, isfinite
@@ -165,7 +165,7 @@ class Seams:
             self.peak[a, b] = max(slip, self.peak.get((a, b), 0))
 
     def report(self):
-        print("PASS P06 atlas ownership, waist and sleeve overlap, light, curl opening and halo")
+        print("PASS P07 atlas ownership, waist and sleeve overlap, light, curl opening and halo")
         print("Minimum signed area ratios", ", ".join(f"{n} {v:.3f}" for n, v in self.minimum.items()))
         print(f"PASS {sum(map(len, self.triangles.values()))} triangles, {len(self.joins)} anchors per pose",
               ", ".join(f"{a}/{b} {v:.3f}px" for (a, b), v in self.peak.items()))

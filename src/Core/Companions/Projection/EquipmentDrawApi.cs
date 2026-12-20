@@ -39,6 +39,8 @@ internal sealed partial class CompanionProjectionService
                 string? owed=(string?)pending?["Intent"]??world.OrphanDraw(actor,c.Registration.Definition.Collection,catalog,d)?.Intent;
                 return Result<EquipmentDrawState>.Success(new EquipmentDrawState(choice[0],choice[1],(int?)state["pity"]??0,(bool?)state["guarantee"]??false,
                     c.Count,c.Cost,c.Capacity,d.Items.Count,owed,d.Revision){
+                    ThreeStarHardPity=c.HardPity,MinimumTwoStar=c.MinTwo,TargetPercent=c.TargetPercent,
+                    Truth=GameRuntimeData.Instance is {} profile&&profile.PlayerId==actor.LocalPlayer.Id?profile.Truth:null,
                     LastCompleted=WishOrders(d).Properties().Select(x=>x.Value).Where(o=>(string?)o["State"]=="Complete"&&
                         (string?)o["Provider"]==actor.Provider.Value&&(string?)o["Module"]==actor.Module.Value&&(string?)o["Catalog"]==catalog)
                         .OrderByDescending(o=>(long?)o["Revision"]).Select(o=>(string?)o["Intent"]).FirstOrDefault()
@@ -111,7 +113,7 @@ internal sealed partial class CompanionProjectionService
                 return Recover(collection,intent);
             }
             if(prior.Error.Code!=CoreErrorCode.SourceUnavailable)return Result<EquipmentDrawReceipt>.Failure(prior.Error);
-            var profile=GameRuntimeData.Instance;if(profile==null||!Named(profile.PlayerId))return Fail<EquipmentDrawReceipt>(CoreErrorCode.NotAuthorized,"缺少当前玩家的真实真理钱包。");
+            var profile=GameRuntimeData.Instance;if(profile==null||!Named(profile.PlayerId)||profile.PlayerId!=actor.LocalPlayer.Id)return Fail<EquipmentDrawReceipt>(CoreErrorCode.NotAuthorized,"缺少当前玩家的真实真理钱包。");
             var id=DrawOrderId(collection,actor.Provider.Value,actor.Module.Value,actor.LocalPlayer.Id,intent);
             var made=Edit(collection,"wish-prepare/"+id,"wish-prepare",new JArray(catalog,expected.Value,intent),d=>
             {

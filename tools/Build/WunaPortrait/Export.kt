@@ -56,7 +56,7 @@ internal fun separateBindings(ir: RigIR): RigIR {
 
 suspend fun main(args: Array<String>) {
     val output = Files.createDirectories(Path.of(args[1]))
-    val out = Files.createDirectories(output.resolve("Default"))
+    val out = Files.createDirectories(output.resolve("Skins/WhiteSun/Live2D"))
     Files.createDirectories(out.resolve("Textures"))
     Files.createDirectories(out.resolve("Motions"))
     ProjectRepository(writeHeadCache = false).open(Path.of(args[0])).use { repo ->

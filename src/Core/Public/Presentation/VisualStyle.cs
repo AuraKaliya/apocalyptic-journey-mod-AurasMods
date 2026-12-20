@@ -59,6 +59,7 @@ public sealed class PoseCursor
 
 public sealed class VisualPose
 {
+    internal PresentationOption Source {get;}
     public PresentationSlot Slot {get;}
     public string Subject {get;}
     public string Option {get;}
@@ -72,7 +73,7 @@ public sealed class VisualPose
     public PoseCursor? Cursor {get;}
     public VisualPose(PresentationSlot slot,string subject,PresentationOption source,string state="",bool playing=false,bool loop=false,float scale=1,int start=0,PoseCursor? cursor=null)
     {
-        Slot=slot;Subject=subject;Option=source.Id;Version=source.Version;Digest=source.Sha256;
+        Slot=slot;Subject=subject;Source=source;Option=source.Id;Version=source.Version;Digest=source.Sha256;
         State=state;Playing=playing;Loop=loop;Scale=Math.Clamp(scale,.5f,2);Cursor=cursor;Start=cursor?.Frame??Math.Max(0,start);
     }
 }

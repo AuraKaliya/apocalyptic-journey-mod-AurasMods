@@ -136,6 +136,9 @@ namespace Aura.Content.Tests
             var fields=new Dictionary<string,string>{{"slot","flower"}};
             var plain=new ArchiveLine("record","","");var filtered=plain.WithFacets(fields);fields.Clear();
             Check(plain.Facets.Count==0&&filtered.Facets["slot"]=="flower","Book filters retain an immutable copy.");
+            Check(NativeScopeHooks.AwaitingSteamIdentity(true,"temporary","account")&&
+                !NativeScopeHooks.AwaitingSteamIdentity(true,"account","account")&&
+                !NativeScopeHooks.AwaitingSteamIdentity(false,"local","Unknown"),"House uses the settled native profile.");
             var books=Ok(a.GetService<ILibraryArchiveApi>());
             Func<Result<ArchiveQuery>> read=()=>Result<ArchiveQuery>.Success((_,_,_)=>Array.Empty<ArchiveLine>());
             Func<IArchiveNavigation,ArchivePages> factory=_=>throw new InvalidOperationException("Registration must not open a book");
@@ -145,6 +148,14 @@ namespace Aura.Content.Tests
             Ok(Ok(b.GetService<ILibraryArchiveApi>()).Register(Book("Assets/Actions.prefab")));
             Error(books.Register(Book("Assets/Other.prefab")),CoreErrorCode.Conflict);
             Error(books.Register(Book("../outside.prefab")),CoreErrorCode.InvalidInput);
+            LibraryArchive Home(string id,string file,int right=-156)=>new LibraryArchive(id,"Home","Find",new[]{"All"},new[]{"Default"},read,
+                new ArchiveBook("test.bundle","Book.prefab",new[]{"Roster"}).WithPages(factory)
+                    .AtHouse(new HouseEntrance(HouseAnchor.Shore,file,6,24,80,-892,right,-112,158)));
+            Ok(books.Register(Home("Keeper","Keeper.png")));Ok(books.Register(Home("Keeper","Keeper.png")));
+            Error(books.Register(Home("Keeper","Keeper.png",-158)),CoreErrorCode.Conflict);
+            Error(books.Register(Home("Escape","../Keeper.png")),CoreErrorCode.InvalidInput);
+            Error(books.Register(Home("Narrow","Tiny.png",-800)),CoreErrorCode.InvalidInput);
+            Error(Ok(b.GetService<ILibraryArchiveApi>()).Register(Home("Shadow","Other.png")),CoreErrorCode.Conflict);
             Console.WriteLine("pass archive declaration equivalence, provider isolation and template validation");
             var run=world.Scopes.Root;var fight=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,"one");
             var va=Ok(a.GetService<IViewApi>());var vb=Ok(b.GetService<IViewApi>());

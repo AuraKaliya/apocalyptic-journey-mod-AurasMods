@@ -17,6 +17,8 @@ internal sealed partial class MediaService
 {
     internal Func<bool>? DrawerEnabled;
     internal Action<string>? ManageSkin;
+    internal IChoiceApi? DrawerChoices;
+    internal bool CanDress=>DrawerChoices?.HasPendingInput!=true&&(DrawerEnabled?.Invoke()??true);
     private sealed partial class Api
     {
         public Result<IDisposable> RegisterDressingRoom(Func<bool> enabled,Action<string> manage)
@@ -42,15 +44,15 @@ internal sealed partial class MediaService
     internal Outfit TryOn(ScopeRef scope,CharacterAppearance request,PresentationOption? preview)
     {
         if(preview==null)return ResolveOutfit(scope,request);
-        if(preview.Id==OriginalCardStyle)return new Outfit(this,request,Array.Empty<Asset>());
+        if(preview.Id==OriginalCardStyle)return new Outfit(this,scope,request,Array.Empty<Asset>());
         var allowed=OptionsFor(scope,PresentationSlot.RoleSkin,request.Subject,preview.Id,true,true,out _);
-        var asset=allowed.Any(x=>x.Available&&x.Id==preview.Id&&x.Version==preview.Version&&x.Sha256==preview.Sha256&&x.Resource==preview.Resource)
+        var asset=allowed.Any(x=>x.MatchesSource(preview))
             ?Resolve(PresentationSlot.RoleSkin,preview.Id,preview.Resource,3,scope,request.Subject):null;
-        return asset?.IsSuccess==true?new Outfit(this,request,new[]{asset.Value}):ResolveOutfit(scope,request);
+        return asset?.IsSuccess==true?new Outfit(this,scope,request,new[]{asset.Value}):ResolveOutfit(scope,request);
     }
     internal Result<Unit> Wear(ScopeRef scope,PresentationChoices before,string? option)
     {
-        if(!scope.Equals(NativeScope())||DrawerEnabled?.Invoke()!=true)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请重新选择角色。");
+        if(!scope.Equals(NativeScope())||!CanDress)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"请重新选择角色。");
         var api=operations.Bind(owner);
         var start=api.BeginOperation(new OperationRequest(scope,Guid.NewGuid().ToString("N"),owner.LocalPlayer,"Core.ChangeOutfit"));
         if(!start.IsSuccess)return Result<Unit>.Failure(start.Error);
@@ -71,11 +73,11 @@ internal sealed partial class NativeMediaSignals
     private bool DrawerVisibilityChanged()
     {
         if(dressing==null&&!bound.Values.Any(b=>b.CareerDetail))return false;
-        return drawerAllowed!=(media.DrawerEnabled?.Invoke()==true);
+        return drawerAllowed!=media.CanDress;
     }
     internal void UpdateDrawers()
     {
-        drawerAllowed=media.DrawerEnabled?.Invoke()==true;
+        drawerAllowed=media.CanDress;
         var active=bound.Values.FirstOrDefault(x=>x.CareerDetail&&x.Node&&x.Node.gameObject.activeInHierarchy);
         var trial=dressing?.Trial!=null?dressing:null;
         if(dressing!=null)DetachDrawer(dressing);
@@ -87,12 +89,25 @@ internal sealed partial class NativeMediaSignals
         if(dressing!=b)return;
         if(drawer){drawer!.SetActive(false);Object.Destroy(drawer);}
         dressing=null;drawer=null;
-        b.Trial=null;
+        if(b.Trial!=null)SetTrial(b,null);
+    }
+    private void SetTrial(Binding detail,PresentationOption? option)
+    {
+        detail.Trial=option;
+        // Only the preview actor next to RoleBack belongs to this local dressing room.
+        if(!detail.Node||!detail.Node.parent)return;
+        var node=detail.Node.parent.Find("Content/RoleParent/Role");
+        if(!node||!bound.TryGetValue((node.GetInstanceID(),PresentationSlot.RoleSkin),out var actor)||
+            !actor.Role||actor.Subject!=detail.Subject||!actor.Scope.Equals(detail.Scope)||
+            !ReferenceEquals(actor.Definition,detail.Definition))return;
+        actor.Trial=option;
+        if(!node.gameObject.activeInHierarchy){Release(actor,true);return;}
+        if(current==this&&scopes.IsLive(actor.Scope)&&owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id)Apply(actor);
     }
     private void AttachDrawer(Binding b)
     {
         if(dressing!=null)DetachDrawer(dressing);
-        drawerAllowed=media.DrawerEnabled?.Invoke()==true;
+        drawerAllowed=media.CanDress;
         if(!b.Node||!b.Node.parent||!drawerAllowed||!owner.HasLocalPlayer||
             !media.PersonalSlotEnabled(b.Scope,PresentationSlot.RoleSkin))return;
         var read=media.Bind(owner).GetPresentationChoices(b.Scope,PresentationSlot.RoleSkin,b.Subject);
@@ -108,7 +123,7 @@ internal sealed partial class NativeMediaSignals
         drawer.AddComponent<LayoutElement>().ignoreLayout=true;
         root.anchorMin=Vector2.zero;root.anchorMax=Vector2.one;root.offsetMin=root.offsetMax=Vector2.zero;
         bool Live()=>dressing==b&&drawer==root.gameObject&&b.Node&&b.Node.gameObject.activeInHierarchy&&b.Node.parent==page&&
-            owner.HasLocalPlayer&&owner.LocalPlayer.Equals(user)&&scopes.IsLive(b.Scope)&&media.DrawerEnabled?.Invoke()==true&&
+            owner.HasLocalPlayer&&owner.LocalPlayer.Equals(user)&&scopes.IsLive(b.Scope)&&media.CanDress&&
             b.Node.TryGetComponent<CareerDetailVisibility>(out var watch)&&ReferenceEquals(watch.Career,b.Definition);
         int current=Math.Max(0,Array.FindIndex(options,o=>o.Id==(before.Effective??VisualScope.Original)));
         int index=current;
@@ -119,7 +134,8 @@ internal sealed partial class NativeMediaSignals
             if(!Live())return;
             string status=reset?"恢复默认":b.Trial==null?"使用中":"试穿中";
             view.Show(SceneSheet.Dressing(options[index].Title,error.Length==0?$"{status}  ·  {index+1} / {options.Length}":error,
-                !before.Inherited&&before.Selection!=null&&!reset,b.Trial!=null&&(reset||before.Inherited||options[index].Id!=before.Selection)));
+                !before.Inherited&&before.Selection!=null&&!reset,b.Trial!=null&&(reset||before.Inherited||options[index].Id!=before.Selection),
+                canManage:media.ManageSkin!=null));
         }
         void Act(string key)
         {
@@ -129,7 +145,7 @@ internal sealed partial class NativeMediaSignals
                 case "Open": Draw();return;
                 case "Manage":case "Cancel":case "Close":
                     bool changed=b.Trial!=null;
-                    reset=false;index=current;b.Trial=null;view.Hide();
+                    reset=false;index=current;if(changed)SetTrial(b,null);view.Hide();
                     if(changed)Apply(b);
                     if(key=="Manage"&&Live())media.ManageSkin?.Invoke(b.Subject);
                     return;
@@ -148,7 +164,7 @@ internal sealed partial class NativeMediaSignals
                     reset=true;index=next;break;
                 default:return;
             }
-            b.Trial=options[index];Apply(b);Draw();
+            SetTrial(b,options[index]);Apply(b);Draw();
         }
         view.Bind(name,!before.Inherited&&before.Selection!=null,Act);
     }

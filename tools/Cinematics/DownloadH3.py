@@ -87,8 +87,12 @@ if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--workers",type=int,choices=range(1,13),default=8)
     parser.add_argument("--direct", action="store_true", help="Bypass explicit HTTP proxy settings for this transfer only")
+    parser.add_argument("--pack",choices=("base","control","seed"),default="base")
     parser.add_argument("parts",nargs="*")
     opts=parser.parse_args()
+    if opts.pack!="base":
+        config=json.loads(Path(__file__).with_name("Finish.json").read_text(encoding="utf-8"))[opts.pack]
+        destination=Path(config["folder"])
     for key in opts.parts or config["files"]:
         spec=config["files"][key]
         with (work/(spec["sha256"]+".lock")).open("a+b") as lock:

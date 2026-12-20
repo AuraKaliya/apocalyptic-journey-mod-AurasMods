@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="132" height="132" viewBox="0 0 44 44">
+  <title>CardMark</title>
+  <defs><linearGradient id="dusk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#393150"/><stop offset="0.5" stop-color="#15122e"/><stop offset="1" stop-color="#201833"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <circle cx="22" cy="22" r="22" fill="#100d26"/>
+    <circle cx="22" cy="22" r="19.5" fill="url(#dusk)" stroke="#9fdcff" stroke-opacity=".76" stroke-width="1.5"/>
+    <g fill="none" stroke="#9fdcff" stroke-width="2.15"><path d="M15 15L10 17L15 33L19 32"/>
+    <rect x="18" y="11" width="14" height="20" rx="2"/>
+    <path fill="#bfeaff" stroke="none" d="M25 14L26.5 19.4L30 21L26.5 22.6L25 28L23.5 22.6L20 21L23.5 19.4Z"/></g>
+  </g>
+</svg>

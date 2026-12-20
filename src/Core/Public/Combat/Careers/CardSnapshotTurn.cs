@@ -130,4 +130,12 @@ namespace Aura.Core.Api.Combat.Careers
         /// bounded queue refused the request; the caller keeps its prior state and may report that outcome.</summary>
         bool EnqueueEffect(string effect, string context, Action<ICareerBoardTurn, Action<CareerEffectState>> start);
     }
+
+    /// <summary>The original active skill may designate one queued effect as its completion.
+    /// Queuing, cooldown, partial grants and unrelated effects are not proof of this skill's success.
+    /// The normal queue rules apply, including synchronous completion and battle expiry.</summary>
+    public interface ICareerSkillEffectTurn : ICareerEffectQueueTurn
+    {
+        bool EnqueueSkillEffect(string effect, string context, Action<ICareerBoardTurn, Action<CareerEffectState>> start);
+    }
 }

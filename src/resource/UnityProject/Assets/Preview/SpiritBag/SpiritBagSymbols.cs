@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace Aura.Gui.Preview
 {
-    public sealed partial class SpiritBagPreview
+    public abstract partial class SpiritDetailPreview
     {
         // Preview symbols for stats, tabs and the default passive.
         static readonly string[] Marks={
@@ -22,7 +22,7 @@ namespace Aura.Gui.Preview
             "12 2 21 7 16 13 15 20 12 22 9 20 8 13 3 7 12 2;8 8 12 12 16 8;12 12 12 18",
             "2 12 7 7 12 5 17 7 22 12 17 17 12 19 7 17 2 12;12 8 15 12 12 16 9 12 12 8"
         };
-        Sprite PaintIcon(string key,int size,Func<Vector2,Color> pixel)
+        protected Sprite PaintIcon(string key,int size,Func<Vector2,Color> pixel)
         {
             if(images.TryGetValue(key,out var cached))return cached;
             var texture=Own(new Texture2D(size,size,TextureFormat.RGBA32,false));
@@ -37,8 +37,11 @@ namespace Aura.Gui.Preview
         {
             string key="Symbol"+number;
             if(images.TryGetValue(key,out var cached))return cached;
-            var paths=Marks[number].Split(';').Select(s=>s.Split(' ').Select(int.Parse).ToArray()).ToArray();
-            var color=number<Tones.Length?Tones[number]:Gold;
+            return SymbolPath(key,Marks[number],number<Tones.Length?Tones[number]:Gold);
+        }
+        protected Sprite SymbolPath(string key,string outline,Color color)
+        {
+            var paths=outline.Split(';').Select(s=>s.Split(' ').Select(int.Parse).ToArray()).ToArray();
             return PaintIcon(key,96,p=>{
                 float distance=24;
                 foreach(int[] points in paths)for(int i=2;i<points.Length;i+=2)

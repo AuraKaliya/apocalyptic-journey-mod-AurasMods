@@ -35,13 +35,13 @@ internal sealed partial class AdventureRecordService
     internal ContentCatalog? RecordContent;
     private RecordPerformance? performance;
     private long retryPresentation;
-    private bool policyRecorded;
+    private bool policyRecorded,rosterRecorded;
     private long PresentationTime=>checked(originMilliseconds+Math.Max(0,clock.ElapsedMilliseconds-originTick));
     private long Ticks=>PresentationTime*(ReplayProtocol.TimebaseTicksPerSecond/1000);
     private void BeginScene()
     {
         ReleaseScene();
-        policyRecorded=false;
+        policyRecorded=rosterRecorded=false;
         detail=temporaryCapture||!captureEnabled?RecordDetailLevel.Basic:CurrentDetail();
         if(Diag.Owner(log)?.MetricsEnabled==true)performance=new RecordPerformance();
     }
@@ -80,9 +80,39 @@ internal sealed partial class AdventureRecordService
             Local(RecordObservationKind.RecordingPolicy,"recording","detail",source:detail.ToString());
             policyRecorded=true;
         }
+        if(policyRecorded&&!rosterRecorded&&!temporaryCapture&&captureEnabled&&BaseReady(FightManager.Instance))
+        {
+            try{ObserveRoster();}
+            catch(Exception e)
+            {
+                rosterRecorded=true;
+                Diag.For(log,"records.roster-unavailable")?.Write(("battle",battleId),("reason",e.GetBaseException()));
+            }
+        }
         if(!PrivateComplete||clock.ElapsedMilliseconds<retryPresentation||!battle.HasValue)return;
         try{ReadPresentation();}
         catch(Exception e){StopPresentation(e);}
+    }
+    // Store public seats locally, before the battle UI and lobby are torn down. Never serialize the role table.
+    private void ObserveRoster()
+    {
+        var fight=FightManager.Instance;
+        if(fight.roleQueue==null||fight.roleQueue.Count==0)return;
+        var enemy=fight.statuses.Values.Select(s=>s?.fatherObject as Enemy).FirstOrDefault(e=>e!=null);
+        if(enemy==null)return;
+        var lobby=PlayerManager.Instance?.LobbyInfos?.AddedPlayers??GameServer.Instance?.LobbyInfo?.AddedPlayers;
+        var members=network.CurrentMembership;
+        foreach(var seat in fight.roleQueue)
+        {
+            if(seat==null||string.IsNullOrWhiteSpace(seat.InstanceId)||
+                !(seat.InstanceId==core.LocalPlayer.Id||members.Connected&&members.Members.Contains(seat.InstanceId)))continue;
+            string career=ReplayCaptureCatalog.Read(seat.career?.data,"Id");
+            string label=lobby?.FirstOrDefault(p=>p.Id==seat.InstanceId)?.Name??"";
+            if(label.Length>64||label==seat.InstanceId||label.Any(char.IsControl))label="";
+            Local(RecordObservationKind.BattleMember,"roster",seat.InstanceId,seat.InstanceId,source:career,reason:label);
+        }
+        Local(RecordObservationKind.BattleEnemy,"roster","enemy",source:ReplayCaptureCatalog.Read(enemy.dataConfig?.data,"Id").Replace("*",""));
+        rosterRecorded=true;
     }
     private void ReadPresentation()
     {

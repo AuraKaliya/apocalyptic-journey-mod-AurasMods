@@ -48,8 +48,9 @@ internal static class FamiliarArchive
         var book=new ArchiveBook("spiritarchive.bundle",
             "Assets/Terrias/GUI/LibraryBook/Prefabs/Familiars/FamiliarArchive.prefab",
             new[]{"Roster","Growth","Blessings","Rebirth"},order:2)
-            .WithPages(nav=>new FamiliarPages(nav,training,scope,new ArchiveText(catalog.Value,scope)),BookActions.OperationPrefab);
-        var archive=archives.Value.Register(new LibraryArchive("Familiars","使魔档案","搜索使魔",
+            .WithPages(nav=>new FamiliarPages(nav,training,scope,new ArchiveText(catalog.Value,scope)),BookActions.OperationPrefab)
+            .AtHouse(CompanionEntrances.House);
+        var archive=archives.Value.Register(new LibraryArchive("Familiars",CompanionEntrances.Cottage,"搜索使魔",
             new[]{"全部使魔","待选祝福","已重生","可重生"},new[]{"默认顺序","等级降序","资质降序","按名称"},()=>
             {
                 var read=training.GetOwnRoster(scope,"Terrias/Familiars");

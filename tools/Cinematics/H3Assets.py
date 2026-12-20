@@ -29,20 +29,21 @@ def digest(path):
     with path.open("rb") as f:
         return hashlib.file_digest(f,"sha256").hexdigest()
 
-def verified(keys=None,force=False):
+def verified(keys=None,force=False,*,pack=SPEC,receipt_name="Weights.json"):
+    folder=Path(pack["folder"])
     REPORT.mkdir(parents=True,exist_ok=True)
-    receipt=REPORT/"Weights.json"
+    receipt=REPORT/receipt_name
     previous=json.loads(receipt.read_text(encoding="utf-8")) if receipt.is_file() else {}
     result={}
-    for key in keys or SPEC["files"]:
-        spec=SPEC["files"][key]
-        path=(MODELS/spec["file"]).resolve(strict=True)
-        if not path.is_relative_to(MODELS.resolve(strict=True)):
+    for key in keys or pack["files"]:
+        spec=pack["files"][key]
+        path=(folder/spec["file"]).resolve(strict=True)
+        if not path.is_relative_to(folder.resolve(strict=True)):
             raise ValueError("Unexpected model location: "+str(path))
         def identity():
             stat=path.stat()
             return dict(id=stat.st_ino,bytes=stat.st_size,mtime=stat.st_mtime_ns,path=str(path),
-                        revision=SPEC["revision"],sha256=spec["sha256"])
+                        revision=pack["revision"],sha256=spec["sha256"])
         info=identity()
         if info["bytes"]!=spec["bytes"]:
             raise ValueError("Incomplete model: "+key)
@@ -59,16 +60,19 @@ def verified(keys=None,force=False):
 
 def preserve(file,data):
     """Keep an edited preset or import. Install changed generated content beside it."""
-    if file.exists():
-        old=file.read_bytes()
-        if old==data or (file.suffix in {".json",".yaml"} and old.replace(b"\r\n",b"\n")==data):
-            return file
-        file=file.with_stem(file.stem+"-"+hashlib.sha256(data).hexdigest()[:12])
-        if file.is_file() and file.read_bytes()==data:
-            return file
-    with file.open("xb") as dest:
-        dest.write(data)
-    return file
+    stem=file.stem+"-"+hashlib.sha256(data).hexdigest()[:12]
+    index=0
+    while True:
+        target=file if not index else file.with_stem(stem+("-"+str(index) if index>1 else ""))
+        try:
+            with target.open("xb") as dest:
+                dest.write(data)
+            return target
+        except FileExistsError:
+            old=target.read_bytes()
+            if old==data or (file.suffix in {".json",".yaml"} and old.replace(b"\r\n",b"\n")==data):
+                return target
+            index+=1
 
 if __name__=="__main__":
     with acquire():

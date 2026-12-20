@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Compile Remove="Entry/**/*.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Terrias/GUI/CompanionEntrances.cs" Link="Companions/CompanionEntrances.cs" />
     <ProjectReference Include="../../Core/Public/Aura.Core.Api.csproj" />
   </ItemGroup>
 </Project>

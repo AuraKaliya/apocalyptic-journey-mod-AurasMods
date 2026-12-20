@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; media-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>终末旅途 · 动作审片</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#ffe8aa;--edge:#403447}
+body{margin:auto;padding:24px clamp(12px,3.2vw,64px);max-width:1550px;background:#0e0e19;color:#f8f1e8;font:16px/1.55 "Microsoft YaHei",sans-serif}
+header,nav,.bar,.links{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.links{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:18px;margin-bottom:24px}
+header span{letter-spacing:.15em;color:#d0c2d8}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(252px,24vw,372px);gap:clamp(18px,2.3vw,36px)}
+button,select{border:1px solid var(--edge);background:#1f1c2d;border-radius:5px;padding:7px 15px;color:inherit;font:inherit;cursor:pointer}
+button[aria-pressed=true],#play{color:var(--ink);background:color-mix(in srgb,var(--ink) 12%,#161322);border-color:var(--ink)}
+button:hover{border-color:#fff}
+:focus-visible{outline:2px solid #fff;outline-offset:3px}
+video,#source{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#070711}
+#seek{width:100%;accent-color:var(--ink);height:22px;margin:11px 0;cursor:pointer}
+output{margin-left:auto;color:var(--ink);font-variant-numeric:tabular-nums}
+#rail{display:grid;grid-template-columns:repeat(var(--beats),minmax(0,1fr));gap:8px;margin:20px 0 12px}
+#rail button{padding:0 0 6px;overflow:hidden;font-size:14px}
+#rail img{display:block;width:100%;aspect-ratio:16/9;margin-bottom:6px}
+h1{font-size:30px;margin:2px 0 4px}
+h2{font-size:18px;margin:18px 0 8px;font-weight:500}
+p{margin:6px 0 16px}
+aside p,.links,small{font-size:14px;color:#c7bed4}
+aside p{line-height:1.8}
+a,b{color:var(--ink);text-underline-offset:4px}
+article{border-top:1px solid var(--edge);padding-top:16px;margin:16px 0}
+@media(max-width:960px){main{grid-template-columns:1fr}aside{max-width:620px}}
+@media(max-width:650px){body{font-size:14px}button,select{padding:6px 9px}#rail{grid-template-columns:repeat(4,minmax(0,1fr))}output{margin:0}header{margin-bottom:14px}}
+</style>
+<header><span>终末旅途　/　CG 动作审片</span><nav id="tabs" aria-label="选择演出"></nav></header>
+<main><section>
+<video id="film" muted playsinline preload="auto" aria-label="动作草稿"></video>
+<input id="seek" type="range" aria-label="按帧定位" step="1" min="0" value="0">
+<div class="bar">
+<button id="play">播放</button><button id="prev">上一帧</button><button id="next">下一帧</button>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5">半速</option><option value=".25">四分之一速</option></select>
+<output id="time"></output>
+</div>
+<div id="rail" aria-label="按分镜定位"></div>
+<div class="links"><span>← → 逐帧　·　空格播放或暂停　·　点击缩略图定位</span><a id="file">打开静音视频 ↗</a></div>
+</section>
+<aside><b id="edition">无独立特效　/　动作草稿</b><h1 id="name"></h1>
+<small id="spec"></small>
+<nav id="versions" aria-label="选择审片版本" style="margin-top:12px"></nav>
+<h2 id="beat"></h2>
+<a id="open" target="_blank" rel="noopener"><img id="source" alt="对应的分镜原画"></a>
+<p id="caption">上图为这一拍的分镜目标。视频下方的缩略图取自实际生成帧。</p>
+<article><b>审片重点</b><p id="notes"></p><a id="prior" href="../Direction/index.html">查看原画与动作分镜 ↗</a></article>
+<small id="caution">帧号从 0 开始。视频默认暂停。部分镜头亮度变化较快，可直接点缩略图逐帧查看。试片保留生成画面中的光效，尚未叠加独立特效和游戏声音。</small></aside></main>
+<script>
+const shots=/*SHOTS*/
+const $=id=>document.getElementById(id),film=$('film'),seek=$('seek')
+let shot,beat,last=0,version='Final'
+function beatName(p,mode){
+  if(mode==='Final')return p.beat
+  return ({Pulse:'完整冠体',Light:'指尖松开',Fan:'持晶',
+           Choice:'抬眸',Gaze:'凝视',Contact:'触底停顿'})[p.id]||p.beat
+}
+function press(id,index){
+  Array.from($(id).children).forEach((element,i)=>element.setAttribute('aria-pressed',i===index))
+}
+function paint(value){
+  const frame=Math.min(shot.frames-1,Math.max(0,value))
+  last=frame;seek.value=frame
+  $('time').textContent='第 '+frame+' 帧　'+(frame/24).toFixed(2)+' / '+(shot.frames/24).toFixed(2)+' 秒'
+  const i=shot.poses.findLastIndex(p=>p.start<=frame)
+  if(i===beat)return
+  beat=i;press('rail',i)
+  const pose=shot.poses[i]
+  $('beat').textContent=shot.variants?'主体动作　·　'+beatName(pose,'Action'):pose.beat+'　·　原画'
+  $('source').src=$('open').href=(shot.variants?'':'../Direction/')+pose.raw
+}
+function jump(frame){
+  film.pause();paint(frame)
+  if(Math.floor(film.currentTime*24)!==last)film.currentTime=(last+.25)/24
+}
+function load(i,mode='Final',at=0){
+  version=mode
+  film.pause();shot=shots[i];beat=-1
+  document.documentElement.style.setProperty('--ink',['#f0baff','#ffd69a','#c1c8ff'][i])
+  $('name').textContent=shot.name
+  $('spec').textContent=shot.width+' × '+shot.height+'　/　24 帧每秒　/　共 '+shot.frames+' 帧'
+  $('notes').textContent=shot.notes
+  const versions=$('versions')
+  versions.replaceChildren()
+  if(shot.variants){
+    $('edition').textContent='两秒试片　/　'+({Action:'仅主体动作',Final:'基础演出'})[version]
+    $('source').alt='这一拍未叠加独立特效的动作'
+    $('caption').textContent='上图取自这一拍的主体动作。切换版本会暂停在同一帧，方便比较。'
+    $('prior').href='../Acting/index.html';$('prior').textContent='对照修订前的动作稿 ↗'
+    $('caution').textContent='帧号从 0 开始。默认暂停。王冠有短暂反相与强光，可暂停逐帧查看。'
+    if(version==='Action')$('notes').textContent=({
+      Amilia:'只看左手从胸前松开指尖，以及视线向左上方抬起的过程。未叠加牌背。',
+      Crown:'只看第 8 至 10 帧的停顿，随后赤核分离、冠体崩碎。此处未加反相和冲击波。',
+      Prayer:'只看松指、晨星升起和睁眼的动作，保留原片中的星光。'
+    })[shot.id]
+    for(const [key,label] of [['Final','演出'],['Action','仅动作']]){
+      if(!shot.variants[key])continue
+      const b=document.createElement('button');b.textContent=label
+      b.dataset.mode=key;b.setAttribute('aria-pressed',version===key)
+      b.onclick=()=>{if(key!==version)load(i,key,last)}
+      versions.append(b)
+    }
+  }
+  const suffix=version==='Final'?'':'-'+version
+  film.poster=shot.id+suffix+'-'+shot.poses[0].id+'.jpg'
+  film.src=$('file').href=shot.id+suffix+'.mp4'
+  film.onloadedmetadata=()=>{if(at)jump(at)}
+  film.playbackRate=Number($('speed').value);seek.max=shot.frames-1
+  const rail=$('rail');rail.replaceChildren();rail.style.setProperty('--beats',shot.poses.length)
+  for(const p of shot.poses){
+    const b=document.createElement('button'),img=document.createElement('img')
+    img.src=shot.id+suffix+'-'+p.id+'.jpg';img.alt=''
+    b.append(img,beatName(p,version));b.title='第 '+p.time+' 帧';b.onclick=()=>jump(p.time);rail.append(b)
+  }
+  press('tabs',i);paint(at);$('play').textContent='播放'
+}
+function play(){
+  if(!film.paused){film.pause();return}
+  if(last===shot.frames-1)film.currentTime=0
+  film.playbackRate=Number($('speed').value);film.play().catch(e=>{if(e.name!=='AbortError')$('time').textContent='播放失败，请打开静音视频'})
+}
+film.onplay=()=>$('play').textContent='暂停'
+film.onpause=()=>{$('play').textContent='播放';if(film.paused)paint(Math.floor(film.currentTime*24))}
+film.onended=()=>paint(shot.frames-1)
+function tick(){
+  if(!film.paused)paint(Math.floor(film.currentTime*24))
+  requestAnimationFrame(tick)
+}
+seek.oninput=()=>jump(+seek.value)
+$('speed').onchange=()=>film.playbackRate=Number($('speed').value)
+$('prev').onclick=()=>jump(last-1);$('next').onclick=()=>jump(last+1)
+$('play').onclick=film.onclick=play
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.tagName==='SELECT')return
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+    e.preventDefault();jump(last+(e.key==='ArrowRight'?1:-1))
+  }else if(e.code==='Space'){
+    e.preventDefault();if(!e.repeat)play()
+  }
+})
+shots.forEach((s,i)=>{
+  const b=document.createElement('button');b.textContent=s.name;b.onclick=()=>load(i);$('tabs').append(b)
+})
+load(0);tick()
+</script>
+</html>

@@ -1,0 +1,53 @@
+// Offline smoke test. Use a fresh, headless browser context with no network.
+const {chromium}=require('playwright')
+const path=require('node:path'),assert=require('node:assert/strict')
+const {pathToFileURL}=require('node:url')
+const [dir,work]=process.argv.slice(2)
+async function main(){
+  const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    args:['--disable-background-networking']})
+  try{
+    const page=await browser.newPage({offline:true,reducedMotion:'reduce',viewport:{width:1440,height:900}})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('requestfailed',r=>errors.push(r.url()))
+    await page.goto(pathToFileURL(path.join(dir,'index.html')).href)
+    await page.waitForSelector('body[data-ready="true"]')
+    const click=sel=>page.locator(sel).click()
+    const read=()=>page.evaluate(()=>['#left','#right'].map(key=>document.querySelector(key).getAttribute('src')))
+    const pick=async n=>click('#thumbs button:nth-child('+n+')')
+    await pick(4)
+    assert.deepEqual(await read(),['sprites/Attack/frame_0004.png','sprites/Attack/frame_0004.png'])
+    await click('#next')
+    await page.locator('#left').evaluate(img=>img.decode())
+    await page.screenshot({path:path.join(work,'Review-Desktop.png'),fullPage:true})
+    await page.selectOption('#pair','body')
+    assert.deepEqual(await read(),['sprites/Attack/frame_0005.png','body/Attack/frame_0005.png'])
+    await click('#fx');assert.equal((await read())[0],(await read())[1])
+    await click('#fx');await click('#flip');await click('#guide')
+    await page.selectOption('#bg','雾白')
+    assert(await page.locator('#studio.guide.flip[data-bg="雾白"]').count())
+    await page.selectOption('#speed','1')
+    for(const [index,action] of require('./Wuna.json').actions.entries()){
+      await click('#tabs button:nth-child('+(index+1)+')')
+      assert.equal(await page.locator('#thumbs button').count(),action.frames)
+      await pick(action.frames)
+      await page.keyboard.press('ArrowRight')
+      assert.equal((await read())[0],'sprites/'+action.state+'/frame_0001.png')
+      await page.keyboard.press('ArrowLeft')
+      assert((await read())[0].endsWith(String(action.frames).padStart(4,'0')+'.png'))
+      await page.locator('#left').evaluate(img=>img.decode())
+    }
+    await page.keyboard.press('3')
+    await click('#play')
+    await page.waitForFunction(()=>document.querySelector('#left').getAttribute('src').includes('/Idle/'))
+    await click('#play')
+    await page.setViewportSize({width:390,height:844})
+    await pick(6);await page.waitForTimeout(150)
+    await page.screenshot({path:path.join(work,'Review-Compact.png'),fullPage:true})
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&!document.querySelectorAll('img:not([src])').length))
+    assert.deepEqual(errors,[])
+    console.log('Browser checks passed: all actions, stepping, comparison, FX, idle handoff and narrow layout.')
+  }finally{await browser.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1})

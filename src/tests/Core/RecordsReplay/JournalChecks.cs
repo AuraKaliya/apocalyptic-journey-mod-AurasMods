@@ -113,13 +113,26 @@ internal static partial class RecordsReplayChecks
             Layout=new ReplayPresentationCheckpoint(),UnitGenerations=new Dictionary<string,long>{{"enemy",1}}};
         scene.State.Entities.Add(new ReplayEntityState{EntityId="enemy",CurrentHp=18,MaxHp=18});
         scene.Catalog.Buffs.Add(new ReplayBuffDescriptor{DescriptorId="buff",Provenance=new ReplayContentProvenance{StableContentId="mark"}});
-        var row=new RecordObservation{AfterSequence=2,PresentationMilliseconds=200,BattleId=Battle};
+        var row=new RecordObservation{AfterSequence=2,PresentationMilliseconds=200,BattleId=Battle,Player=Player};
+        scene.State.PerspectivePlayerId=Player;
+        foreach(string who in new[]{Ally,Player})
+        {
+            scene.State.Cards.Add(new ReplayVisibleCardState{OwnerPlayerId=who,Zone="Hand",CardInstanceId=who+"-card"});
+            scene.State.Resources.Add(new ReplayVisibleResourceState{OwnerPlayerId=who,ResourceId="Power"});
+            scene.State.ZoneCounts.Add(new ReplayVisibleZoneCount{OwnerPlayerId=who,Zone="Draw",Count=1});
+        }
         var take=new StructuredTrack.Take(new[]{(row,scene)});
         var span=new ReplaySegment(Battle,1,8,100,800);
         Require(take.At(span,1,200)<0&&take.At(span,2,199)<0&&take.At(span,2,200)==0,"layout requires both fact and time");
         var unit=Enemy(8,0);unit.Buffs=new[]{new RecordedBuff{Id="mark",Level=3}};
         var fact=Fact(5,RecordEventKind.ActionSettled,"end");
         var display=StructuredFrameRenderer.State(take,0,new ReplayFrame(500,"r",new[]{unit},fact));
+        Require(display.Cards.Single().OwnerPlayerId==Player&&display.Resources.Single().OwnerPlayerId==Player&&
+            display.ZoneCounts.Single().OwnerPlayerId==Player,"hand, power and pile counts are local-only even in a mixed snapshot");
+        scene.State.PerspectivePlayerId=Ally;
+        Throws<InvalidDataException>(()=>StructuredFrameRenderer.State(take,0,new ReplayFrame(500,"r",new[]{unit},fact)),
+            "another seat is never a fallback perspective");
+        scene.State.PerspectivePlayerId=Player;
         Require(display.Entities.Single().CurrentHp==8&&display.Entities.Single().Buffs.Single().Level==3&&scene.State.Entities[0].CurrentHp==18,
             "intermediate buffs and damage survive seeks without mutating the layout");
         Require(StructuredFrameRenderer.State(take,0,new ReplayFrame(500,"r",Array.Empty<RecordedUnit>(),fact)).Entities.Count==0,

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-Hans"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>炽冕崩落 · 卡牌原画与冲击</title>
+<style>
+:root{color-scheme:dark;--gold:#ffca84;--ivory:#ffefd4;--muted:#c1afaa;--edge:#49322e}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 19% -32%,#47181a77,transparent 54%),#100d10;color:var(--ivory);font:15px/1.7 "Microsoft YaHei",system-ui,sans-serif}
+main{width:min(95%,1770px);margin:auto;padding:0 0 40px}
+header,.row,nav,.controls,.tools,.labels{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--edge);margin-bottom:18px;padding:16px 0}
+.logo{width:43px;height:43px;border:1px solid #744335;border-radius:6px}
+.brand{font-family:"STSong","SimSun",serif;font-weight:bold;font-size:24px;letter-spacing:3px}
+small,.tag{font-size:13px;color:var(--muted)}.tag{color:var(--gold);letter-spacing:2px}
+button,select,a{color:inherit;font:inherit;text-decoration:none}
+button,select{border:1px solid transparent;background:transparent;cursor:pointer;border-radius:5px;padding:5px 11px;line-height:1.55}
+button:hover,select:hover,button[aria-pressed="true"]{background:#41251e;color:#ffdda4;border-color:#936246}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+select{border-color:var(--edge);background:#181316}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(282px,23vw,382px);gap:clamp(18px,2.1vw,36px)}
+.gallery{min-width:0;align-self:start}.stage{position:relative;overflow:hidden;background:#050304;outline:1px solid var(--edge);isolation:isolate}
+.stage img{display:block;position:absolute;width:100%;height:100%;object-fit:contain;inset:0}
+.stage.check{background:repeating-conic-gradient(#2b2429 0 25%,#211c20 0 50%) 0 / 24px 24px}
+.stage.light{background:#f1e7d6}
+#viewport{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-width:0;background:#090709}
+#stage{max-width:100%;aspect-ratio:16/9;width:min(100%,calc(68vh * var(--ratio,1.7778)))}
+#viewport:fullscreen{width:100%;height:100%;background:#060404;grid-template-rows:minmax(0,1fr)}
+#viewport:fullscreen #stage{width:min(100%,calc(100vh * var(--ratio,1.7778)))}
+#stage[role=group]{touch-action:pan-y;cursor:ew-resize}
+#edge{position:absolute;width:2px;top:0;bottom:0;left:50%;background:#ffe6bc;box-shadow:0 0 6px #000;pointer-events:none}
+#edge:after{content:"‹ ›";position:absolute;display:grid;place-items:center;top:50%;left:0;transform:translate(-48%,-50%);width:34px;height:34px;border-radius:50%;background:#1a0e10d9;border:1px solid #ffe6bc;font-weight:bold}
+#track{accent-color:#ffc079;flex:1;min-width:60px;cursor:ew-resize}
+#scrub{margin-top:12px;font-size:13px;display:flex;align-items:center;gap:12px}
+.tools{justify-content:space-between;margin:11px 0;font-size:13px;color:#ddc6bb}
+.controls{gap:6px}.controls button,.controls select{border-color:var(--edge);padding:5px 9px}
+#strip{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:10px}
+#strip button{display:block;padding:0;overflow:hidden;text-align:left;border-color:var(--edge);color:#d9beb0;background:#1b1317}
+#strip button[aria-pressed=true]{border-color:#ffc579;color:var(--gold);box-shadow:0 0 0 1px #ffc579}
+#strip button img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+#strip button span{display:block;font-size:14px;line-height:1.4;padding:7px 8px}
+aside{padding:4px 0}h1{font:700 clamp(24px,1.9vw,33px)/1.43 "STSong","SimSun",serif;margin:8px 0 5px}
+h2{font-size:14px;color:var(--gold);font-weight:500;margin:0 0 6px;letter-spacing:1px}
+p{color:#e9d8ce;margin:9px 0}section{border-top:1px solid var(--edge);margin-top:17px;padding-top:14px}
+a{color:var(--gold);border-bottom:1px solid #79503d}a:hover{color:white}
+#details{font-size:14px;color:#dbc8be}
+#details p{margin:6px 0}#extra{margin-top:15px}.sub{display:flex;gap:8px;flex-wrap:wrap}
+#extra button{border-color:#583b36;padding:5px 9px;font-size:14px}
+.sample{display:grid;grid-template-columns:64px 1fr;gap:13px;align-items:center}
+.sample img{width:64px;border:1px solid var(--edge);border-radius:6px}
+.sample p{font-size:13px;color:var(--muted);margin:0}.sample a{border:0}
+footer{border-top:1px solid var(--edge);margin-top:22px;padding-top:13px;font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:1020px){.grid{grid-template-columns:1fr}header{padding:12px 0;gap:9px}aside{padding:0}#stage{width:100%}nav{gap:2px}nav button{font-size:14px;padding:6px 9px}#strip{gap:6px}#strip button span{font-size:12px;padding:6px 3px;text-align:center}}
+@media(max-width:550px){main{width:93%}.row{gap:6px}nav{display:grid;grid-template-columns:repeat(4,1fr);width:100%}nav button{padding:6px 1px}.logo{width:36px;height:36px}.brand{font-size:22px}#strip{grid-template-columns:repeat(auto-fit,minmax(86px,1fr))}#strip button span{font-size:13px}.tools{gap:6px}.tag{font-size:12px}.tools .controls{gap:3px}.tools button{padding:5px 6px}#scrub{gap:5px}}
+</style>
+<main>
+<header><div class="row"><img class="logo" src="Card.png" alt="原卡图"><span class="brand">炽冕崩落</span><span class="tag">日耀 · 烬冠天幕</span></div>
+<nav id="nav" aria-label="审阅内容"></nav></header>
+<div class="grid"><div class="gallery">
+<div id="viewport"><div id="stage" class="stage">
+<img id="bottom" alt=""><img id="top" alt=""><div id="edge" hidden></div>
+</div></div>
+<div id="scrub" hidden><span id="left"></span><input id="track" type="range" min="0" max="100" value="50" aria-label="拖动比较分界"><span id="right"></span></div>
+<div class="tools"><div class="controls"><button id="prev" aria-label="上一张">←</button><span id="number"></span><button id="next" aria-label="下一张">→</button>
+<select id="ratio" aria-label="预估窗口"><option value="1.7777778">16∶9</option><option value="1.3333333">4∶3</option><option value="1.6">16∶10</option><option value="2.3333333">21∶9</option></select>
+</div><div class="controls"><a id="file" target="_blank" rel="noopener">原图 ↗</a><button id="full">全屏看图</button></div></div>
+<div id="strip" aria-label="选图"></div></div>
+<aside aria-live="polite">
+<div id="label" class="tag"></div>
+<h1 id="title"></h1>
+<p id="info"></p>
+<div id="extra" class="sub"></div>
+<div id="details"></div>
+<section class="sample"><a href="Card.png" target="_blank" rel="noopener"><img src="Card.png" alt="放大原卡图"></a>
+<p>断开的金色冠带、贯穿中轴的赤核与沿外缘翻起的赤焰，来自原卡图。</p></section>
+</aside></div>
+<footer>《魔女：终末旅途》 · Terrias　/　卡牌使用 CG　/　D1–D2 静帧审阅　　时间均为设计节拍或原素材时间。可用方向键切图，页面没有自动播放。</footer>
+</main>
+<script>
+const data=/*PLATES*/
+const $=id=>document.getElementById(id)
+const {direction,legacy,index}=data
+const groupNames=['关键原画','材质拆解','冲击对照','原版拆解']
+const parts=[
+  ['Descent','全冠定妆','五个主冠齿向外张开，单颗赤核压在前冠带的中轴。下方尖端低于冠带，承担第一次撞击。','定妆稿单独确定造型。实际坠落从较远的位置开始。'],
+  ['Relic','透明拆件','撤去竖光与尾焰，查看金冠外轮廓、内侧暗红反光和宝石边缘。','点击切换底色查看透明边缘。此稿用于研究轮廓，生产遮罩仍需清理细小残点。'],
+  ['Surfaces','材质原画','左侧是带有放射刻线的锤纹金冠齿，中间是内藏火种的长赤核，右侧是向内弯曲的断带。','外壳以大块金面接光，断口呈琥珀色晶层，最内侧压成近黑的暗红晶质。以本张定绘制方向。'],
+  ['Alloys','三维材质样件','检查冠齿拼合、赤核折射和断带厚度。三件为单独制作的几何样件。','Blender 5.2.5 LTS · Cycles 实渲。可以独立编辑金面、赤核、晶层与背衬。完整王冠的破碎运动尚未制作。']
+]
+const effects=[
+  ['Fracture','结构底稿','Burst','爆发合成','保留两段弯曲冠带、错开的两截赤核和前景大齿。白金光从断口穿出，黑红底面保住碎片的厚度。'],
+  ['Contact','触底','Rift','冷黑反相','比较两个相邻姿态。赤核继续下压，金面转冷，裂线沿两侧冠带上行，红晶保持原色。'],
+  ['Afterlight','断口余热','Burst','冲击高光','同一构图的明暗研究，用于判断高光下哪些断面应保持可见。']
+]
+const quick=legacy.filter(f=>[5,6,8,15,21].includes(f.n))
+let group=0,pos=0,step=3,selected=quick[0],side='double'
+function button(text,act,on){
+  const b=document.createElement('button');b.textContent=text;b.onclick=act
+  b.setAttribute('aria-pressed',String(on));return b
+}
+function detail(h,body){return '<section><h2>'+h+'</h2>'+body+'</section>'}
+function percent(name){return index.images[name].bright+'%'}
+function options(items,active,fn){
+  $('extra').replaceChildren(...items.map((x,i)=>button(x,()=>fn(i),i===active)))
+}
+function target(){
+  const id=group===0?direction.poses[pos].image:group===2?effects[pos][2]:''
+  const r=+$('ratio').value
+  const offset=id==='Fall'?20:['Fracture','Burst','Afterlight'].includes(id)?97:id==='Scatter'?72:76
+  $('stage').style.setProperty('--ratio',r)
+  $('stage').style.aspectRatio=r
+  for(const el of [$('bottom'),$('top')]){
+    el.style.objectFit=id?'cover':'contain';el.style.objectPosition='50% '+(r>1.8?offset:50)+'%'
+  }
+}
+function wipe(){
+  const x=+$('track').value
+  $('top').style.clipPath='inset(0 '+(100-x)+'% 0 0)'
+  $('edge').style.left=x+'%'
+}
+function image(file,title,compare,left,right){
+  const split=!!compare&&side==='double'
+  const main=compare&&side==='left'?compare:file
+  $('file').href=main+'.png'
+  $('bottom').src=main+'.png';$('bottom').alt=compare&&side==='left'?left:title
+  $('top').hidden=$('scrub').hidden=$('edge').hidden=!split
+  if(split){
+    $('stage').setAttribute('role','group')
+    $('top').src=compare+'.png';$('top').alt=left
+    $('left').textContent=left;$('right').textContent=right
+    $('track').value=50;wipe()
+  }else $('stage').removeAttribute('role')
+  target()
+}
+const strips=[
+ direction.poses.map(x=>[x.image,x.name]),
+ parts.map(x=>[x[0],x[1]]),
+ effects.map((x,i)=>[i===2?x[0]:x[2],['断开与爆发','触底与反相','断面与亮部'][i]]),
+ quick.map(x=>[x.prefix+'Raw','原第 '+x.n+' 帧'])
+]
+function select(g,i){
+  group=g;pos=i;side='double';step=3;selected=quick[pos]||quick[0]
+  render()
+}
+function render(){
+  $('nav').replaceChildren(...groupNames.map((n,g)=>button(n,()=>select(g,0),g===group)))
+  $('extra').replaceChildren()
+  $('stage').className='stage'
+  $('ratio').hidden=group===1||group===3
+  if($('ratio').hidden)$('ratio').selectedIndex=0
+  $('number').textContent=(pos+1)+' / '+strips[group].length
+  $('strip').style.setProperty('--count',strips[group].length)
+  $('strip').replaceChildren(...strips[group].map(([file,name],i)=>{
+    const b=button('',()=>select(group,i),pos===i)
+    const im=document.createElement('img');im.alt='';im.src=file+'.png'
+    const label=document.createElement('span');label.textContent=name
+    b.append(im,label);return b
+  }))
+  let label,title,body,info
+  if(group===0){
+    const s=direction.poses[pos]
+    label='设计节拍　'+(s.startMs/1000).toFixed(3)+' – '+(s.untilMs/1000).toFixed(3)+' 秒'
+    title=s.name;body=s.subject
+    image(s.image,title)
+    info=detail('画幅与落点','切换比例查看取景。超宽窗口优先保住下方的赤核，近景允许裁掉上方的部分冠齿。')
+    info+=detail('两秒内的余韵','赤核随断面掠过，余光收束。所有出牌共用同一镜头。')
+    if(pos===3||pos===2)$('extra').append(button('拖动对照效果',()=>select(2,pos===3?0:1),false))
+  }else if(group===1){
+    const [id,name,description,aside]=parts[pos]
+    title=name;body=description;label=pos===3?'三维结构 · 独立试材':'造型与材质 · 原画'
+    info=detail('用途',aside)
+    if(id==='Relic'){
+      let backdrop=0
+      function back(n){backdrop=n;$('stage').className=['stage','stage check','stage light'][n];options(['暗底','透明格','浅底'],backdrop,back)}
+      back(0)
+    }
+    image(id,title)
+  }else if(group===2){
+    const [one,l,two,r,description]=effects[pos]
+    label=pos===1?'相邻姿态 · 反相设计':'相同构图 · 效果对照'
+    title=l+' / '+r;body=description
+    options([l,'滑动比较',r],['left','double','right'].indexOf(side),i=>{side=['left','double','right'][i];render()})
+    image(two,r,one,l,r)
+    info=detail('高亮面积',l+' '+percent(one)+'　→　'+r+' '+percent(two)+'<p>原画全幅按亮度值大于 170 的像素占比统计，用来比较光的覆盖范围。</p>')
+    info+=detail('审阅重点','只切换静帧。检查冲击后是否还认得冠带、刻纹、断面与赤核。')
+  }else{
+    const s=selected
+    const modes=[['Raw','源图'],['Key','抠黑'],['Mask','主体反相'],['Mix','叠屏幕层'],['Square','旧包素材']]
+    if(data.trial)modes.push(['Trial','前次试片'])
+    const [layer,caption]=modes[step],isOld=step<4
+    label=isOld?(step?'原 MOD · 默认材质近似':'原 MOD · 源图截取'):'参照 · 素材取帧'
+    title=isOld?'第 '+s.n+' 帧 · '+caption:caption
+    let descr={off:'未进入闪光段，或已退出。',invert:'主体遮罩反相后再做屏幕反相。',black:'主体遮罩反相后再叠黑色。',white:'主体遮罩反相后再叠白色。'}
+    body=isOld?'主段第 '+s.ms+' 毫秒，计入淡入为第 '+s.totalMs+' 毫秒。'+(step===0?'方图居中截取 16∶9，保留原始颜色。':step===1?'按亮度抠黑，合在固定暗底上。':step===2?(s.mask?'亮度遮罩内反相，保留屏幕层之前的结果。':'本帧不施加主体反相。'):descr[s.screen]):
+      step===4?'旧包 960 × 960 WebM 的第 8 张。按原比例放入窗口，左右留空。':'上次 C3 试片约 0.375 秒处，冲击点在原片画高的 87.5%。'
+    options(modes.map(x=>x[1]),step,i=>{step=i;render()})
+    if(isOld){
+      const selectFrame=document.createElement('select');selectFrame.setAttribute('aria-label','原素材帧')
+      for(const e of legacy)selectFrame.add(new Option('原第 '+e.n+' 帧',e.n,false,e.n===s.n))
+      selectFrame.onchange=()=>{selected=legacy.find(x=>x.n===+selectFrame.value);pos=quick.findIndex(f=>f.n===selected.n);render()}
+      $('extra').append(selectFrame)
+    }
+    image(isOld?s.prefix+layer:layer,title)
+    info=isOld?detail('本帧完整合成参数','主体强度 '+s.mask.toFixed(2)+'　·　屏幕脉冲 '+s.pulse.toFixed(3)+'<p>高亮面积从源帧的 '+s.source+'% 变为合成后的 '+s.mixed+'%。</p>'):''
+    info+=detail('对照边界','旧版 37 张源图按默认覆盖方式取样，主段约 2 秒，含前后处理约 2.48 秒。抠黑与负片以固定暗底近似，实际战场底色、色彩空间和材质可用性会影响观感。')
+    $('number').textContent=isOld?s.n+' / 37':'参考帧'
+  }
+  $('title').textContent=title;$('info').textContent=body;$('label').textContent=label;$('details').innerHTML=info
+}
+function move(delta){
+  if(group===3&&step<4){
+    selected=legacy[(legacy.indexOf(selected)+delta+legacy.length)%legacy.length]
+    pos=quick.findIndex(f=>f.n===selected.n);render();return
+  }
+  select(group,(Math.max(0,pos)+delta+strips[group].length)%strips[group].length)
+}
+$('ratio').onchange=target
+$('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1)
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('viewport').requestFullscreen()
+$('track').oninput=wipe
+function drag(e){
+  if($('scrub').hidden)return
+  const box=$('stage').getBoundingClientRect()
+  $('track').value=Math.round(100*(e.clientX-box.left)/box.width);wipe()
+}
+$('stage').onpointerdown=e=>{if(!$('scrub').hidden){$('stage').setPointerCapture(e.pointerId);drag(e)}}
+$('stage').onpointermove=e=>{if($('stage').hasPointerCapture(e.pointerId))drag(e)}
+$('stage').ondragstart=()=>false
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select')||e.repeat)return
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight')move(e.key==='ArrowLeft'?-1:1)
+})
+const entry={art:[1,0],metal:[1,2],burst:[0,3],compare:[2,0],legacy:[3,2],rift:[0,2]}
+function locate(){const key=location.hash.slice(1);select(...(Object.hasOwn(entry,key)?entry[key]:[0,0]))}
+window.addEventListener('hashchange',locate)
+locate()
+</script></html>

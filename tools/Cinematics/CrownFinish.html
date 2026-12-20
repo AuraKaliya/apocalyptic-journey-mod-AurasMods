@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>炽冕崩落 · 演出审片</title>
+<style>
+:root{color-scheme:dark;--text:#fff2dc;--gold:#ffcd8a;--quiet:#c6aea2;--edge:#49302b;--wine:#331c19}
+*{box-sizing:border-box}
+body{min-height:100vh;margin:0;background:radial-gradient(ellipse at 15% -40%,#4f1616aa,transparent 52%),#100d0f;color:var(--text);font:15px/1.65 "Microsoft YaHei",sans-serif}
+main{width:min(94%,1450px);margin:auto}
+header,.brand,.meta,.controls,.caption{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding:14px 0;border-bottom:1px solid var(--edge);margin-bottom:16px}
+.brand{font:bold 25px/1.2 "STSong","SimSun",serif;letter-spacing:3px}.brand svg{width:42px;height:42px}
+.brand span{font:13px/1.4 "Microsoft YaHei",sans-serif;letter-spacing:2px;color:var(--gold)}
+button,select,input,a{color:inherit;font:inherit;cursor:pointer}
+button,select{border:1px solid var(--edge);border-radius:5px;background:#1a1314;line-height:1.6;padding:6px 11px}
+button[aria-pressed=true],button:hover,select:hover{background:#402319;color:#ffe2b3;border-color:#9d6945}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+#display{background:#060506;position:relative;display:grid;place-items:center;outline:1px solid #3a2926;isolation:isolate}
+video{max-width:100%;display:block;background:#060506;width:100%;max-height:69vh;object-fit:contain;cursor:pointer}
+#player:fullscreen{width:100%;height:100%;background:#090709;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#player:fullscreen video{max-height:100%;height:100%;position:absolute;inset:0}
+#player:fullscreen .controls{padding:12px 2%}
+#cover{position:absolute;bottom:12px;left:12px;border:1px solid #ac7658;background:#170f0eec;padding:5px 11px;border-radius:4px;color:var(--gold);pointer-events:none;font-size:13px}
+#msg{position:absolute;background:#271718;max-width:88%;padding:20px}
+.controls{padding:12px 0;gap:8px;font:14px/1.45 "Microsoft YaHei",sans-serif}
+.controls button,.controls select{padding:6px 9px}
+#play{background:#f3c388;border-color:#f3c388;color:#2a150c;font-weight:bold;min-width:70px}
+#seek{min-width:90px;flex:1;accent-color:#ffc47c}
+#frame{font-variant-numeric:tabular-nums;font-size:13px;min-width:111px;text-align:center}
+
+.meta{font-size:13px;letter-spacing:1.2px;gap:20px;color:var(--quiet)}
+a{color:var(--gold);text-decoration:none;border-bottom:1px solid #88583c}
+a:hover{color:white}
+.caption{font-size:13px;color:var(--quiet);justify-content:space-between;margin:10px 0 17px}
+#beats{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:9px}
+#beats button{text-align:left;padding:7px 11px}
+#beats small{color:var(--gold);font-variant-numeric:tabular-nums;font-size:13px;display:block}
+#beats span{display:block;font-size:15px;letter-spacing:1.5px}
+[hidden]{display:none!important}
+@media(max-width:870px){
+ #beats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ #beats button{padding:6px 8px}
+ #beats span{font-size:14px}
+ .controls{gap:5px}
+ .controls button,.controls select{padding:5px 8px}
+ #frame{font-size:12px;min-width:90px}
+ #seek{order:-1;flex-basis:100%;margin:4px 0}
+ #play{min-width:54px}
+ .brand{font-size:22px}.brand svg{width:33px;height:33px}
+ .meta{justify-content:space-between;width:100%;font-size:12px;letter-spacing:.3px;gap:4px}
+ #cover{font-size:11px;left:6px;bottom:6px;padding:4px 8px}
+ video{max-height:61vh}
+}
+@media(max-width:410px){#frame{order:5;flex-basis:100%}#beats small{font-size:12px}}
+</style>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 48 48" fill="none" role="img" aria-label="赤核金冠"><path fill="#df9c52" stroke="#fecb7e" d="M4 12L14 21L12 7L20 17L24 2L28 17L36 7L34 21L44 12L38 31L30 28L24 40L18 28L10 31Z"/><path fill="#44171a" d="M9 21L19 25L13 28ZM39 21L29 25L35 28Z"/><path fill="#d92422" stroke="#3a1513" stroke-width="2" d="M24 13L30 25L24 45L18 25Z"/><path stroke="#ffc168" d="M24 17L22 26L24 38"/></svg>炽冕崩落 <span>日耀 · 演出审片</span></div>
+<div class="meta"><span>2 秒　·　48 帧 / 秒　·　1080p</span><a id="file">打开影片 ↗</a></div>
+</header>
+<div id="player">
+<div id="display">
+<video id="video" muted playsinline preload="auto" aria-label="炽冕崩落试片"></video>
+<div id="cover">含短闪 · 点击从头播放</div>
+<div id="msg" hidden>无法读取当前影片。可以通过上方链接单独打开 MP4。</div>
+</div>
+<div class="controls">
+<button id="play">播放</button><button id="prev" title="上一帧" aria-label="上一帧">‹</button>
+<button id="next" title="下一帧" aria-label="下一帧">›</button>
+<input id="seek" type="range" min="0" max="95" value="0" aria-label="逐帧定位">
+<span id="frame"></span>
+<select id="speed" aria-label="播放速度"><option value="1">原速</option><option value=".5">½ 速</option><option value=".25">¼ 速</option></select>
+<button id="full">全屏</button>
+</div></div>
+<div id="beats" aria-label="关键时刻"></div>
+
+<div class="caption"><span>短暂反相与强光出现在断裂处。点击时刻可逐帧查看。</span><span>← → 逐帧　·　空格播放或暂停　·　帧号从 0 计</span></div>
+</main>
+<script>
+'use strict'
+const model=/*MODEL*/
+const $=id=>document.getElementById(id)
+const v=$('video'),play=$('play'),seek=$('seek')
+const spec={...model,count:model.frames}
+const pad=f=>String(f).padStart(2,'0')
+let latest=spec.contact,poster=true,raf=0
+function setFrame(n){
+ latest=Math.max(0,Math.min(95,n))
+ seek.value=latest
+ $('frame').textContent=pad(latest)+' / 95 · '+(latest/48).toFixed(3)+' s'
+ for(const b of $('beats').children)b.setAttribute('aria-pressed',String(Number(b.dataset.frame)===latest))
+}
+function pause(){cancelAnimationFrame(raf);v.pause();play.textContent='播放'}
+function go(frame){
+ pause()
+ poster=false
+ $('cover').hidden=true
+ setFrame(frame)
+ if(v.readyState>=1)v.currentTime=(latest+.12)/48
+}
+
+for(const [i,f] of spec.beats.entries()){
+ const b=document.createElement('button'),n=document.createElement('small'),s=document.createElement('span')
+ b.dataset.frame=f
+ n.textContent=pad(f)+' 帧'
+ s.textContent=spec.titles[i]
+ b.append(n,s);b.onclick=()=>go(f)
+ $('beats').append(b)
+}
+
+function tick(){
+ if(v.paused)return
+ setFrame(Math.floor(v.currentTime*spec.fps+1e-5))
+ raf=requestAnimationFrame(tick)
+}
+async function toggle(){
+ if(!v.paused){pause();return}
+ const restart=poster||v.ended||latest>=spec.count-1
+ poster=false;$('cover').hidden=true
+ if(restart){v.currentTime=0;setFrame(0)}
+ v.playbackRate=Number($('speed').value)
+ try{
+  await v.play()
+  if(!v.paused){play.textContent='暂停';cancelAnimationFrame(raf);tick()}
+ }catch(err){if(err.name!=='AbortError')$('msg').hidden=false}
+}
+v.onended=()=>{pause();setFrame(spec.count-1);play.textContent='重播'}
+v.onerror=()=>{$('msg').hidden=false;pause()}
+play.onclick=v.onclick=toggle
+$('prev').onclick=()=>go(latest-1)
+$('next').onclick=()=>go(latest+1)
+$('speed').onchange=()=>{v.playbackRate=Number($('speed').value)}
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('player').requestFullscreen()
+document.onfullscreenchange=()=>{$('full').textContent=document.fullscreenElement?'退出':'全屏'}
+seek.oninput=()=>go(Number(seek.value))
+document.addEventListener('keydown',e=>{
+ if(e.target.matches('select,input')||e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(latest+(e.key==='ArrowLeft'?-1:1))}
+ if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,a')){e.preventDefault();toggle()}
+})
+document.onvisibilitychange=()=>{if(document.hidden)pause()}
+
+$('file').href=spec.film
+setFrame(latest)
+v.onloadedmetadata=()=>{if(v.paused)v.currentTime=(latest+.12)/spec.fps}
+v.src=spec.film
+</script></html>

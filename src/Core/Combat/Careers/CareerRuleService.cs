@@ -261,7 +261,9 @@ namespace Aura.Core.Combat.Careers
             if(!Live(a))return;
             var registration=a.Rule.Handlers.FirstOrDefault(h=>h.Key.IsActive);if(registration.Value==null)return;
             var window=new Turn(this,a,executor??a.Executor,moment,definition,debit,tags,registration.Key);
-            var observed=BeginMediaSkill(a,moment,definition);bool returned=false;
+            var observed=BeginMediaSkill(a,moment,definition);window.SkillObservation=observed;
+            window.SkillOrigin=moment==CareerMoment.Skill;
+            bool returned=false;
             try
             {
                 using var preview = moment == CareerMoment.CardPrepared ? ExecutionGuard.Restrict(registration.Key) : null;

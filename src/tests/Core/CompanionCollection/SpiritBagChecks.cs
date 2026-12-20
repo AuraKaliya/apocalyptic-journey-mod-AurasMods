@@ -18,7 +18,7 @@ namespace Aura.Companions.Tests;
 
 internal static partial class InitialRosterChecks
 {
-    private static void CheckBag(RoundServices world,ICoreSession session,string repository,ICompanionCollectionApi collection)
+    private static void CheckBag(RoundServices world,ICoreSession session,string repository,ICompanionCollectionApi collection,WarehouseDraw? warehouse)
     {
         const string deployment="Terrias/SpiritForm";
         Read(Read(session.GetService<ICompanionRosterBootstrapApi>()).GetStatus(Collection));
@@ -70,6 +70,7 @@ internal static partial class InitialRosterChecks
         void Equip(string item)=>Read(dev.Equip(Collection,slime,Read(collection.GetIndividual(Collection,slime)).Revision,item,"wear-"+item));
         Equip(flowers[0]);Equip(feather);
         CheckAdmission(world,Read(dev.PreviewLoadout(Collection,slime,deployment)));
+        if(warehouse!=null){CheckWarehouse(world,session,repository,collection,slime,cat,flowers,warehouse);return;}
 
         // Provide the peer's received save identity, leaving all actual personal reads, revisions and writes intact.
         world.Scopes.Authority=()=>false;

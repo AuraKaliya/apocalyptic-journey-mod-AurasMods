@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Core/Diagnostics/*.cs;../../Core/Workshop/*.cs;../../Core/RecordsReplay/*.cs;../../Core/Records/*.cs;../../Core/Wallets/*.cs" Link="Contracts/%(Filename)%(Extension)" />
+    <Compile Include="../../Core/Content/ContentTableFixture.cs" Link="Contracts/ContentTableFixture.cs" />
     <Compile Include="../../../Mods/AuraTools/Tools/Records/DamageHistoryScore.cs" Link="Contracts/DamageHistoryScore.cs" />
     <ProjectReference Include="../../../Core/Aura.Core.csproj" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />

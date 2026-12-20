@@ -67,8 +67,28 @@ public sealed class ArchiveDetails
 /// A shortcut may carry a selected subject as presentation context, without changing inventory ownership.</summary>
 public sealed class ArchiveBook
 {
+    /// <summary>Mount on the moonlit house scene instead of the legacy library ribbon.</summary>
+    public HouseEntrance? Entrance {get;private set;}
+    public ArchiveBook AtHouse(HouseEntrance entrance)
+    {
+        var copy=(ArchiveBook)MemberwiseClone();
+        copy.Entrance=entrance??throw new ArgumentNullException(nameof(entrance));
+        return copy;
+    }
     internal string? OperationPrefab {get;private set;}
     internal Func<IArchiveNavigation,ArchivePages>? Factory {get;private set;}
+    internal Func<Result<Unit>>? OpenPanel {get;private set;}
+    internal Func<bool>? PanelVisible {get;private set;}
+    internal Action? DismissPanel {get;private set;}
+    /// <summary>Open an owner-registered overlay from a house portal. Losing the house closes the overlay.</summary>
+    public ArchiveBook WithHousePanel(Func<Result<Unit>> open,Func<bool> visible,Action dismiss)
+    {
+        var copy=(ArchiveBook)MemberwiseClone();
+        copy.OpenPanel=open??throw new ArgumentNullException(nameof(open));
+        copy.PanelVisible=visible??throw new ArgumentNullException(nameof(visible));
+        copy.DismissPanel=dismiss??throw new ArgumentNullException(nameof(dismiss));
+        return copy;
+    }
     /// <summary>Return a declaration with a provider-owned controller.</summary>
     public ArchiveBook WithPages(Func<IArchiveNavigation,ArchivePages> create,string? operationPrefab=null)
     {

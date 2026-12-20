@@ -35,8 +35,9 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
     private bool showing, closed, failed;
 
     internal bool Retainable => !closed && original != null && entry != null && entry.isActiveAndEnabled && (!failed || showing);
-    internal bool Matches(MediaService.PortraitRule selection, long resources)
-        => showing && !closed && rule == selection && resources == revision;
+    internal bool Animated { get; private set; }
+    internal bool Matches(MediaService.PortraitRule selection, long resources, bool animated)
+        => showing && !closed && rule == selection && resources == revision && Animated == animated;
 
     internal static PortraitView Create(Image original, MediaService.PortraitFiles files,
         MediaService.PortraitRule rule, long revision)
@@ -48,6 +49,7 @@ internal sealed class PortraitView : MonoBehaviour, IDisposable
         {
             view.rule = rule;
             view.revision = revision;
+            view.Animated = files.Animated;
             view.original = original;
             view.entry = original.GetComponentInParent<GameEntryUI>(true);
             view.surface = node.GetComponent<RawImage>();

@@ -132,7 +132,7 @@ internal static partial class MorningFlowChecks
         failed.Seed(Pouch,9,9);failed.Guide(OldGuide);
         failed.Send(CareerMoment.Skill,Prayer);
         failed.ResumeGrant!(CareerCardGrantState.Failed);
-        Require(!failed.Pending&&failed.Cooldown(Prayer)==0&&failed.BuffCap(Pouch)==9&&failed.CurrentGuidance?.Definition==OldGuide,
+        Require(failed.SkillResult==CareerEffectState.Failed&&!failed.Pending&&failed.Cooldown(Prayer)==0&&failed.BuffCap(Pouch)==9&&failed.CurrentGuidance?.Definition==OldGuide,
             "a definitive failure without benefit must retain guidance and refund the skill");
     }
 
@@ -183,6 +183,14 @@ internal static partial class MorningFlowChecks
             if(!HoldGrant)ResumeGrant(CareerCardGrantState.Entered);
         }
         public void DropCopy(string instance)=>nextCopy="";
+        internal int SkillEffects;
+        internal CareerEffectState? SkillResult;
+        public bool EnqueueSkillEffect(string effect,string context,Action<ICareerBoardTurn,Action<CareerEffectState>> start)
+        {
+            Require(context=="prayer"&&Definition==Prayer&&Moment==CareerMoment.Skill,"unrelated skill completion");
+            SkillEffects++;
+            return EnqueueEffect(effect,context,(turn,done)=>start(turn,state=>{SkillResult=state;done(state);}));
+        }
         public bool EnqueueEffect(string effect,string context,Action<ICareerBoardTurn,Action<CareerEffectState>> start)
         {
             calls.Enqueue(()=>start(this,_=>{calls.Dequeue();if(calls.Count!=0)calls.Peek()();}));

@@ -1045,7 +1045,10 @@ ICareerFormTurn.AvailableForms 按本地真实职业表与解锁状态返回可�
 0.1.146 在已有服务对象上增加以下可选契约。调用方应先判断接口是否可用，缺失时停用对应动作。个人资产由本人维护，联机战斗继续按主机接纳的出战资料执行。
 
 - 收藏索引可转为 `ICompanionProfileIndexApi`，一次读取个体、培养与默认携带位，缺少成长时保留空值。
-- 出战培养服务可转为 [IEquipmentChangeApi](../../src/Core/Public/Companions/Projection/EquipmentChanges.cs)。`PreviewUnequipped` 计算全身无装备基准，`PreviewRemoval` 只预览指定部位的卸下效果，`PreviewEquipment` 预览穿戴或交换。三者只改读取副本。单件卸下与换装共用 `AcceptEquipment`，按原个体、装备和修订复核。交换要求两人同部位都有装备。受理时同号同输入返回原回执，过期预览须重新比较。祈愿状态的 `LastCompleted` 是最近完成的原单号，缺省为空。
+- 出战培养服务可转为 [IEquipmentChangeApi](../../src/Core/Public/Companions/Projection/EquipmentChanges.cs)。`PreviewUnequipped` 计算全身无装备基准，`PreviewRemoval` 只预览指定部位的卸下效果，`PreviewEquipment` 预览穿戴或交换。三者只改读取副本。单件卸下与换装共用 `AcceptEquipment`，按原个体、装备和修订复核。交换要求两人同部位都有装备。受理时同号同输入返回原回执，过期预览须重新比较。
+- [CompanionRule.ForExistingOnly](../../src/Core/Public/Companions/Projection/CompanionDevelopmentContracts.cs) 限训练和装备声明使用。拒绝新增训练等级或签发新实物，保留既有回执、训练等级和装备。此标记参与登记等价判断，不改变战斗校验所用的数值签名。
+- 装备服务的 `IEquipmentPresetPreviewApi.PreviewPreset` 和归元服务的 `ICompanionGrowthPreviewApi.PreviewGrowth` 在收藏副本中重算出战资料。前者与应用预设共用槽位替换和占用校验。后者核对目标修订、点数上限与材料资格。确认操作仍使用原写入接口和对应修订。
+- [EquipmentDrawState](../../src/Core/Public/Companions/Projection/EquipmentDrawContracts.cs) 返回当前表的抽取数量、费用、保底与定轨概率。`Truth` 仅在本机钱包与请求人一致时提供，空值表示不可用。`Pending` 和 `LastCompleted` 分别指向待恢复和最近完成的原单。恢复与查询都使用原操作号。
 - 使魔培养服务可转为 [IFamiliarHistoryApi](../../src/Core/Public/Companions/Familiars/FamiliarHistory.cs)。按本人、计划与伙伴查询图鉴及往轮。缺少历程时返回空集合。候选来源缺失时 `PendingUnavailable` 给出原因并禁止该项选择。`FamiliarSpecies.WithArchive` 可补充本提供者计划的名录及缺省名，两项均参与登记等价判断。省略时沿用培养表与已有本体。
 
 精灵个人资源另有 `Companions.Ascension`。出战成长声明用 `WithAscension` 提供星级和分配规则，`ICompanionAscensionApi` 提供本人材料预览、逐单确认与复核、锁定和本源分配。消费、归还装备和材料的原捕获终态同存；原已受理出战沿用自己的完整配置。[归元契约](../../src/Core/Public/Companions/Training/CompanionAscension.cs) · [规则与算例](../Terrias内容/精灵归元与本源分配.md)
@@ -1196,9 +1199,15 @@ Core API 0.1.152 在 `Presentation.Signals` 的 `IPresentationApi` 上提供 [IC
 
 `RegisterCareerPortrait` 返回修订。相同声明重入复用修订，变更或 `WithdrawCareerPortrait` 要求原持有会话和预期修订。会话关闭时撤回。选择 `Live2D` 时提供精确版本的模型入口、同画布静态首帧和可选的本页布局。模型入口的直接依赖须位于同一提供者的模型目录中，包括模型数据、图集及一段循环的 `Idle` 动作。Core 只读取登记的文件。
 
+Core API 0.1.183 支持在明确指定职业的 `RoleSkin` 上调用 `ForCareerPortraitOnly()`。先以皮肤全名登记备战立绘，再用相同身份登记皮肤，主资源使用该立绘的固定海报。海报为本职业登记内部的 `CareerPortrait` 和 `RoleSkin` 用途，只有具名皮肤进入候选。模型或依赖缺失时保留可用海报，海报不可用时回退。此类皮肤不附带动作和替代资源，退出备战立绘用途后沿用原件，启用房间共享也不会发送该选项。
+
+Core API 0.1.184 增加 `WithLocalRoleArtwork(RoleSkinArtwork)`。沿用具名备战立绘和主海报，为同一职业分别登记 `CharacterPortrait`、`Avatar`、`ChoiceIcon`。可用 `WithRoleAnimations` 附上 `Idle` 等有序动作，帧使用内部用途 `RoleAnimationFrame`。各原件按同一提供者、职业、用途和精确版本校验。已保存的套装按部位独立回退，地图只需完整待机，战斗保留未替换的原生动作。指定原件的档案和对话不参与换装。该声明与 `ForCareerPortraitOnly()` 互斥，只允许本机使用，不接受替代资源或房间共享。
+
+`PresentationOption.LocalArtwork` 提供独立图像的固定引用。`PresentationOption.CareerPortraitOnly` 标明用途限制，`HasLivePortrait` 表示当前能否使用动态模型。试穿、提交和预设复核包含立绘声明修订，`MatchesSource` 可校验预览的选项是否仍然有效。Core 提供独立的换装入口，`RegisterDressingRoom` 可接入入口开关和完整的管理窗口。进入待处理选择时暂停换装。
+
 Core 管理相机、绘制纹理、首帧切换和释放。每个模型可以通过 `CreateGaze` 创建独立的只读视线回调。Core 用两眼网格中心计算相对偏移，向右、向上为正，横纵分别按 `GazeArea` 宽高归一化，未指定时使用全画布。回调接收当帧待机眼位，只覆盖 `ParamEyeBallX/Y`。
 
-Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩家、作用域、声明及资源修订都一致时可复用。切换到图片会立即解除显示绑定并停止绘制，后台读取完成后须等原装重新选中才继续实例化。恢复显示时重绑当前选项并延续待机时间。覆盖缓存、玩家变化、作用域关闭、声明更新或页面销毁会释放旧模型。[宿主接入](../../src/Core/Presentation/Media/Portraits/NativeCareerPortrait.cs) · [乌娜的布局和交互](../Terrias内容/角色与模式音画.md#乌娜的备战立绘)
+Core 0.1.153 为本机备战界面保留一个动态模型。绑定页面、玩家、作用域、声明及资源修订都一致时可复用。切换到图片会立即解除显示绑定并停止绘制，后台读取完成后须等同一职业和皮肤重新选中才继续实例化。恢复显示时重绑当前选项并延续待机时间。覆盖缓存、玩家变化、作用域关闭、声明更新或页面销毁会释放旧模型。[宿主接入](../../src/Core/Presentation/Media/Portraits/NativeCareerPortrait.cs) · [乌娜的布局和交互](../Terrias内容/角色与模式音画.md#乌娜的备战立绘)
 
 ### 主题卡框
 
@@ -1314,9 +1323,13 @@ Core 负责裁切、绘制、命中、拖动预览、键盘焦点与菜单。节
 
 ## GUI 组件与入口
 
-[ViewComponent.PanelWindow](../../src/Core/Public/Presentation/ViewContracts.cs) 用作冒险地图覆盖窗的根节点。提供者用 [PanelSheet](../../src/resource/UnityProject/Assets/Core/GUI/PanelSheet.cs) 声明自己 GUI 包中的非激活预制体、图标集、控件路径和命令，再按键提供原生精灵形象请求。发布后绑定只读。按钮和快捷键共用窗口的输入检查，装饰图、雷达和只读信息不取得焦点。
+[ViewComponent.PanelWindow](../../src/Core/Public/Presentation/ViewContracts.cs) 用作冒险地图覆盖窗或设置详情大窗的根节点。详情大窗须在覆盖层独占输入并使用 `GuiControls.DetailBounds`。提供者用 [PanelSheet](../../src/resource/UnityProject/Assets/Core/GUI/PanelSheet.cs) 声明自己 GUI 包中的非激活预制体、图标集、控件路径和命令，再按键提供角色头像、职业立绘或精灵形象请求。发布后绑定只读。按钮和快捷键共用窗口的输入检查，装饰图、雷达和只读信息不取得焦点。
 
-Core 校验预制体和控件，解析字体、图片及待机帧。同一窗口复用可见槽位，换绑后旧按压失效。正文按页面身份保留滚动位置，退出比较可返回原控件。地图来源消失时由 `dismissed` 释放该窗口的临时选择，资源重绑不丢弃选择。
+Core 校验预制体和控件，解析字体、图片及待机帧。同一窗口复用可见槽位，换绑后旧按压失效。`Tag` 根据文字实测宽度排布尾标，`Viewport` 按视口路径和页面身份保留滚动位置，退出比较可返回原控件。来源消失时由 `dismissed` 释放该窗口的临时选择，资源重绑不丢弃选择。
+
+`PanelSheet.Field` 将同帧输入合并到最后一个值，换绑时丢弃过期编辑。`Reorder` 只接受同组槽位间的拖放，操作值为来源键。`Group` 在确认框打开时暂停下层控件。`Movie` 按提供者解析已登记的影片，播放结束或不可用时交回完成命令。`Flash` 和 `Reveal` 只控制展示。展示命令不应重复业务提交。
+
+[对局记录](../../src/Mods/AuraTools/Presentation/RecordsBook.cs) 用 `WithPlayback` 指定战场槽和当前模块打开的本人回放。Core 每次展示都核对模块、会话和玩家。窗口借用渲染目标，关闭回放时由播放器释放。没有本人画面时保留控件和缺失提示。连续播放时，同一片段中身份不变的按钮可跨进度更新完成按压。`Slider` 拖动期间保留指针位置，释放时以 0 到 10000 的整数提交相对位置，切换片段后旧拖动失效。
 
 [开局候选](../../src/Core/Public/Adventure/Modes/OpeningPreparation.cs)提供当前语言的 `Description` 全文、可选的 `Summary` 简述、`Explanation` 词条解释、`Emphasis` 强调词、`OtherFace` 另一面和 `Curse` 框体标记。简体中文简述取 `Summary`，其他语言取 `Summary_<语言>`。未提供时展示当前语言的原文，保留完整阅读入口。数值取原生缓存及同一初始化脚本对应的原生预览快照。打开列表和读牌均不执行卡牌脚本。
 
@@ -1364,6 +1377,8 @@ SettingsHome 与 Settings 对应设置首页和可导航工具。带 LeaveSettin
 | 接口 | 输入、所有权和结果 |
 | --- | --- |
 | `ArchiveBook.WithPages` | 传入控制器工厂及可选操作页路径。每次打开创建一个控制器，关闭释放。模板取自同一提供者的书卷包，省略时由 Core 生成通用双栏 |
+| `ArchiveBook.AtHouse` | 绑定[主界面位置与图集](../../src/resource/UnityProject/Assets/Core/GUI/HouseEntrance.cs)，直接打开已登记的同一书卷，并撤去该书卷的旧图书馆红绸。岸边范围和门侧落点分别相对原生角色层和门层中心。每个位置只接受一个有效入口 |
+| `ArchiveBook.WithHousePanel` | 与 `AtHouse` 配合，通过打开、可见状态和关闭回调关联提供者的详情大窗。与 `WithPages` 互斥。剧情、待处理选择、玩家切换或主界面撤回时关闭并释放入口 |
 | `ArchivePages.Source / Bind` | 按书签返回数据源，声明相对节点、文字、图像、占位、提示、动作和拖放组。共享同一来源的书签共享选择。来源失效时允许返回，绑定异常关闭并恢复原生入口 |
 | `IArchiveNavigation` | 打开书签、传入上下文、选择记录、调整组合条件。直接进入使用空上下文。捷径可带分类与返回位置 |
 | `IArchiveOperations` | 双栏、确认、返回、消息与刷新。提交由业务服务再次核对本人、原对象和修订。刷新重新读取当前页，确认取消不执行提交 |

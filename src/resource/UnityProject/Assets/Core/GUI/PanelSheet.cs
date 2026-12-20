@@ -7,7 +7,7 @@ namespace Aura.Core.Api.GUI
     /// <summary>Bindings for one inactive, provider-owned GUI prefab. No Unity objects or callbacks cross this boundary.</summary>
     public sealed class PanelSheet
     {
-        public enum Kind { Visible, Text, Image, Portrait, Resource, Button, Shortcut, Rect, Chart, Scroll, Repeat, Tint }
+        public enum Kind { Visible, Text, Image, Portrait, Resource, Button, Shortcut, Rect, Chart, Scroll, Repeat, Tint, Slider, Tag, Viewport, Field, Group, Movie, Reveal, Flash }
         [Serializable]
         public struct Axes
         {
@@ -61,9 +61,22 @@ namespace Aura.Core.Api.GUI
         public void Portrait(string path,string appearanceKey,int maxWidth,int maxHeight)
             =>Add(Kind.Portrait,path,key:appearanceKey,w:maxWidth,h:maxHeight);
         public void Button(string path,string key,string label,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled);
+        public void Reorder(string path,string key,string label,string group,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled,returnPath:group);
+        public void Field(string path,string key,string value,string hint,int limit)=>Add(Kind.Field,path,value,key:key,w:Math.Clamp(limit,1,128),returnPath:hint);
+        public void Group(string path,bool active)=>Add(Kind.Group,path,enabled:active);
+        public void Movie(string path,string resource,string identity,string completed)=>Add(Kind.Movie,path,resource,key:identity,returnPath:completed);
+        public void Reveal(string path,string identity,int delayMs)=>Add(Kind.Reveal,path,key:identity,x:delayMs);
+        public void Flash(string path,string identity,int durationMs,string accept)=>Add(Kind.Flash,path,key:identity,x:durationMs,returnPath:accept);
         public void Shortcut(string key,string label,bool enabled=true)=>Add(Kind.Shortcut,key,label,key:key,enabled:enabled);
         public void Rect(string path,int x=Unchanged,int y=Unchanged,int width=Unchanged,int height=Unchanged)
             =>Add(Kind.Rect,path,x:x,y:y,w:width,h:height);
+        /// <summary>Commit a normalized position on release, retaining the drag through progress updates.</summary>
+        public void Slider(string path,string key,string label,int tenThousandths,bool enabled=true)
+            =>Add(Kind.Slider,path,label,key:key,enabled:enabled,x:Math.Max(0,Math.Min(10000,tenThousandths)));
+        /// <summary>Place a trailing badge against the measured label, optionally centering the pair.</summary>
+        public void Tag(string path,string labelPath,int left,int width,bool visible,bool centered=false)
+            =>Add(Kind.Tag,path,labelPath,x:left,w:width,enabled:visible,jump:centered);
+        public void Viewport(string path,string page)=>Add(Kind.Viewport,path,key:page);
         public void Radar(string path,IReadOnlyList<int> actual,IReadOnlyList<int> baseline)
         {
             if(actual.Count!=4||baseline.Count!=4)throw new ArgumentException("Four axes required.");

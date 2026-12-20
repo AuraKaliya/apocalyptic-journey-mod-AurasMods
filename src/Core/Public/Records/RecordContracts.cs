@@ -16,7 +16,7 @@ namespace Aura.Core.Api.Records
 
     public enum RecordGapKind { State, RoundStart, Attribution, Random, Rules, Audio, Visual, Storage, Recording }
     public enum ContributionGroup { Player, Executor, Source, DamageType, Round, Battle }
-    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, AdventureJournal = 6, BattlePresentation, Decision, RecordingPolicy, CompanionChange, ShieldClaim, CardSelection, Retention, RecordingGap }
+    public enum RecordObservationKind { PersonalDraw, ReplicaEffect, MediaCue, CardRejected, PhysicalCardPlay, AdventureJournal = 6, BattlePresentation, Decision, RecordingPolicy, CompanionChange, ShieldClaim, CardSelection, Retention, RecordingGap, BattleMember, BattleEnemy }
     /// <summary>Capture tier of a battle. Basic keeps results and contributions; Detailed adds personal journey, orders, actions and checkpoints; Complete adds scenes, sound and a restorable replay.</summary>
     public enum RecordDetailLevel { Basic, Detailed, Complete }
     /// <summary>Effective local capture policy plus the retention counts this profile currently observes.</summary>

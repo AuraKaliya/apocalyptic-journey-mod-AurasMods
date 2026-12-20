@@ -1,0 +1,40 @@
+{
+  "phase": "D4",
+  "purpose": "singleFilmReview",
+  "released": false,
+  "subject": "Terrias_terrias_blazing_crown_collapse",
+  "slot": "CardScene",
+  "definition": "Scene.BlazingCrown",
+  "receipt": "PlayId+EffectCompleted",
+  "source": "0c445e0e18c84253654ddd692b73c3c01eb671dba9fc8bbe0d0d53d1a8873d36",
+  "scene": "Crown.blend",
+  "sha256": "d8c6b9c09a9ffab34fc36c58faeb260fdb8aa6316ca5cb0b3164d29aed9ff91b",
+  "width": 1920,
+  "height": 1080,
+  "fps": 48,
+  "frames": 96,
+  "film": "Crown.mp4",
+  "contact": 13,
+  "release": 25,
+  "burst": 27,
+  "beats": [
+    5,
+    13,
+    20,
+    24,
+    27,
+    34,
+    54,
+    67
+  ],
+  "titles": [
+    "坠落",
+    "抵地",
+    "前倾",
+    "断光",
+    "崩碎",
+    "离冠",
+    "近镜",
+    "掠过"
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "tool": "image_gen",
+  "images": {
+    "Diadem": {
+      "sha256": "da28f28de7d7f3b466afec7c040065fbb4d95a8c66b97bafb18f56c56cc4f108",
+      "prompt": "Paint a new ultra-polished single landscape 16:9 full bleed dark fantasy game skill illustration, a masterpiece of refined weapon design with painterly anime CG finish, incredible material definition and strong simple silhouette. Use the first reference for the stormy red-black world and eclipse, second as the symbolic idea of sharp gold crown with a burning red core. A single iconic ancient SUN CROWN at the centre is falling straight down through the air, upright, level, isolated, wholly intact and front-facing, symmetrical, huge in the composition (about 48% canvas width, crown bottom at y=57%). It has a sculptural sweeping solid circlet tapering to a single central low point and FIVE distinctive broad lance-shaped high gold peaks stepped in height with tallest in middle, inspired by long flaring barbs of the card, cathedral windows of negative space, dark recessed facets and extremely fine sunray engravings in the bevels. A SINGLE vivid elongated spear-shaped blood ruby in the center, glowing as if molten deep inside. No other jewels. Elegant negative space between prongs. The gold is heirloom chased old brass and brilliant fine white-gold edges in strong rim lighting, dark reflected crimson on lower planes. The silhouette reads at thumbnail. Align the ruby dead center before a huge eclipsed sun, dark centre so that the crown pops out of the dark, a subtle shaft of molten light above it. At y=80% a black obsidian altar plane visibly spans the width with a razor thin horizontal line of gold and a faint soft reflection in its polished surface to establish a clear gap between the crown and the impact point. Subdued broken Gothic arches at distant sides frame the scene, saturated vermilion clouds at the horizon, deep burgundy to near-black sky. Visible clean air gap below main crown. Very minimal tiny cinders. Drama through light, not clutter. No repetition of jewelry, NO floating debris or shards, no cracks, NO explosion at this point, no diagonal tilt, no spinning trails, no diagrams, no human, no letters, no UI.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Eclipse.png",
+        "src/resource/Terrias/ModResource/Images/Card/Terrias/blazing_crown_collapse.png"
+      ]
+    },
+    "Umbra": {
+      "sha256": "7af2c12f209c0c7d4673d8eb2c52437edc5a80dc762ff4616e9f6cf90da896ee",
+      "prompt": "Exact background plate edit, one high detail 16:9 landscape digitally painted game illustration. Keep every part of this shot aligned: gothic arches, eclipse, red sky and shiny obsidian floor. Remove the two little golden flakes on the floor, remove the bright point of contact in the middle of the horizon and its orange reflection, remove ALL embers. The black polished floor should be dark, pristine and completely still. One continuous very faint thin golden line between sky and floor at the horizon. The only source of light on the centerline is now a brilliant blade of gold light in the sky descending from top centre and meeting the topmost edge of the black eclipse. Maintain well defined shapes. No other objects. Do not add stars, people, type or UI.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Embers.png"
+      ]
+    },
+    "Arrival": {
+      "sha256": "951997c3c56de22790803f7db37aa6c4cf9257fd19e73820139887917b771da6",
+      "prompt": "The preceding frame in the same landscape 16:9 sequence as the attached. Preserve every aspect of the background, red clouds, eclipse, polished plane, perspective. Reposition the entire golden crown vertically UPWARD by about half a frame height. THIS IS INTENTIONAL CROPPING: show only the lowermost portion of the crown entering the picture FROM ABOVE; keep the exact original scale. All five crown points are still OFFSCREEN ABOVE the top border, we see ONLY the swooping lower golden band and the lower half of the central glowing red ruby descending into the top of frame. The central bottom gold tip should be about one QUARTER of the way down the canvas, with a huge visible gap of black eclipse and air between it and the horizontal gold seam at the bottom. A sliver of incandescent gold vertical sunlight, almost no reflection yet. No tilt or rotation; no shards or cracks; NO motion blur except a couple of thin tapering vertical trails right behind the falling object. No words.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Diadem.png"
+      ]
+    },
+    "Contact": {
+      "sha256": "cdad07701cc4ec4712851d0e80f7ebeac36f1dcfe7eb72bb98ab218f0b1a176e",
+      "prompt": "Create a precise continuity edit of the attached widescreen 16:9 painted CG illustration, same landscape frame and background. KEEP the magnificent ancient golden crown EXACTLY, identical design and materials, one central red gem and five main golden tines in perfect symmetry. The crown has moved DOWN and its lowest golden tip now physically TOUCHES the horizontal gold seam running across the black reflective floor! Absolutely ZERO air gap. Lower the entire crown until it rests precisely on its single central pointed bottom tip. At the exact place its tip contacts the plane at x=.5 y=.86, a tiny white hot contact highlight with an extremely bright razor thin golden horizontal shock streak propagates left and right just along the floor. A fine dusting of disturbed gold at the plane only. The crown is still entirely intact; NO CRACKS yet and NO debris, NO tilt, no spin. Preserve the full size of the crown. Keep eclipse, sky and cathedral on both edges registered exactly to the original image. No text.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Diadem.png"
+      ]
+    },
+    "Fracture": {
+      "sha256": "45bbca9631465eb321cf7377478ad2edad2cfa3b5d5ab40f8c0db1432aeda75e",
+      "prompt": "Make ONE single beautiful full bleed 16:9 widescreen cinematic game illustration, exactly the supplied shot but ten frames later. Maintain 100% the eclipse, stone, lighting and composition. Change ONLY the crown and its reflection: the tall central red crystal has just SPLIT with an intense jagged white-hot fissure from the center down to the tip, running upwards to the very top of the center prong and a few bold jagged branching golden red cracks along the curving golden band and into the roots of its lateral prongs. Show deep dark crevices bordered with molten red gold light in the antique metal. Make these 3 main cracks thick enough to read at thumbnail. The golden crown's beautiful silhouette remains intact, planted on the line of the altar, no piece has separated yet, the rounded sides remain in place. No blast, very little dust, no lines obscuring design. No text.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Contact.png"
+      ]
+    },
+    "Break": {
+      "sha256": "e9e150d98fda9499d587d543c78d38829fb2a3e2d2df3bb3b97532cf1155509d",
+      "prompt": "A masterful new single 16:9 landscape fantasy illustration. The next beat AFTER the attached shot, same locked camera, exactly registered eclipse and polished plane. The royal diadem has now violently BROKEN APART, caught in the moment its massive pieces separate, opening a wrenching gulf of empty black between the two halves. One of the most spectacular frames in the game. Show just FOUR OR FIVE large distinct jagged irregular broken curved SECTIONS of this specific crown in the air just above the black altar, two recognizable side pieces with a couple gold prongs still attached and the engraved sun decorations still visible, one big broken central crest tilting and falling sideways, two broken red shards of the ruby moving apart near the center. The physical fragments are cast left and right at different heights, with glowing cut surfaces and white gold rims, in a clear dramatic readable arc. Weighted, kinetic. Keep them beautifully designed. A very small number of glinting chips, a puff of dust near the ground, subtle reflections. Preserve ALL background shapes precisely. Preserve plenty of negative space. No intact crown, no starburst rays, no sparks shower, no speed lines, NO explosion ball, no symmetrical duplication, no clutter. No text.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Contact.png"
+      ]
+    },
+    "Embers": {
+      "sha256": "1b13144274875bcefe110600ce57e89c3e5d41433d1623e4b23d4e20ad5e29ac",
+      "prompt": "A cinematic 16:9 landscape polished game background illustration. Please remove the crown including ALL of its reflection from this frame, without changing the beautiful large round solar eclipse and sky, beam of light, reflected distant horizon and golden-edged black marble altar. This is the last beat of the sequence, the crown has fallen out of shot. Leave a few VERY sparse, tiny ember motes falling just above the black altar and a couple of small angular fragments of antique gold glittering on the floor. Keep the center absolutely clear. Nothing added to the sky. Empty, solemn, sublime, no text.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Contact.png"
+      ]
+    },
+    "Burst": {
+      "sha256": "7be73324a7498aa4f7c9fb051c7128dee940af2a7f9f7fe4e43f71305063135f",
+      "prompt": "A precision continuity correction to the FIRST attached landscape 16:9 illustration of a breaking crown. Preserve all the lighting and character of the first illustration. The original crown from image 2 has exactly FIVE pointed golden tips. Currently in the first image only FOUR tips are left, two on the left, one central crest and one on the right. Restore the missing fifth ONE large gold prong in the white-space above the RIGHT hand broken curved section near x=.77,y=.35, clearly detached in the air and angled off-axis, its torn base glowing. Match that piece to the INNER RIGHT PRONG of the second reference, ornate incised sun at its base. This should make a total of five distinct spike points in the whole image: two left, one center, and two right. Keep the two red ruby shards with much more jagged cut edges as they break. Maintain the gulf of negative space in the middle, the eclipse, reflections, bar of gold light, and bold painterly anime JRPG materials. Do not add any other debris, prongs, rays or confetti, NO other crowns, no words, no UI, no symbols.",
+      "refs": [
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Break.png",
+        "src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Fracture.png"
+      ]
+    }
+  }
+}

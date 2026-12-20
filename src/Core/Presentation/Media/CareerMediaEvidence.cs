@@ -8,9 +8,33 @@ namespace Aura.Core.Combat.Careers
 {
     internal sealed partial class CareerRuleService
     {
+        // Either the handler or its selected queue item may finish first. Both belong to one invocation.
+        internal sealed class SkillCompletion
+        {
+            private bool returned,closed,completed,settled;
+            internal bool Deferred { get; private set; }
+            internal bool Defer()
+            {
+                if(Deferred||closed)return false;
+                return Deferred=true;
+            }
+            internal bool Return(bool success,bool immediateEvidence)
+            {
+                if(closed)return false;
+                closed=true;returned=success;
+                return returned&&(Deferred?completed:immediateEvidence);
+            }
+            internal bool Settle(bool success)
+            {
+                if(!Deferred||settled)return false;
+                settled=true;completed=success;
+                return completed&&returned;
+            }
+        }
         private sealed class MediaSkill
         {
             internal Active Active=null!;internal ScopeRef Scope;internal string Skill="",Actor="",Unit="",Operation="";
+            internal readonly SkillCompletion Completion=new();
             internal int Cooldown;internal bool Applied;internal MediaSkill? Previous;internal FormSkillUse? FormUse;
         }
         private MediaSkill? observingMediaSkill;
@@ -35,10 +59,18 @@ namespace Aura.Core.Combat.Careers
             effect.Source.DefinitionId==skill&&(effect.HealthLost>0||effect.ShieldAbsorbed>0||effect.EffectiveHeal>0||effect.ShieldGained>0||effect.BuffDelta!=0);
         private void EndMediaSkill(MediaSkill? proof,bool returned)
         {
-            if(proof==null)return;observingMediaSkill=proof.Previous;
-            if(!returned||!Live(proof.Active)||!scopes.IsLive(proof.Scope)||!scopes.ProfileReady||scopes.LocalPlayer.Id!=proof.Actor||RoleTable.Instance==null)return;
-            bool cooldown=RoleTable.Instance.SkillTime.TryGetValue(proof.Skill,out int current)&&current>proof.Cooldown;
-            if(proof.Applied||cooldown){ConfirmedFormSkill(proof.FormUse);PublishMediaSkill(proof.Scope,proof.Actor,proof.Skill,proof.Operation);}
+            if(proof==null)return;
+            observingMediaSkill=proof.Previous;proof.Previous=null;
+            bool cooldown=!proof.Completion.Deferred&&RoleTable.Instance!=null&&
+                RoleTable.Instance.SkillTime.TryGetValue(proof.Skill,out int current)&&current>proof.Cooldown;
+            if(proof.Completion.Return(returned,proof.Applied||cooldown))ConfirmOriginalSkill(proof);
+        }
+        private void ConfirmOriginalSkill(MediaSkill proof)
+        {
+            if(!Live(proof.Active)||!scopes.IsLive(proof.Scope)||!scopes.ProfileReady||
+               scopes.LocalPlayer.Id!=proof.Actor||RoleTable.Instance==null||proof.Active.Unit.InstanceId!=proof.Unit)return;
+            ConfirmedFormSkill(proof.FormUse);
+            PublishMediaSkill(proof.Scope,proof.Actor,proof.Skill,proof.Operation);
         }
         private void PublishMediaSkill(ScopeRef scope,string actor,string skill,string operation)
         {

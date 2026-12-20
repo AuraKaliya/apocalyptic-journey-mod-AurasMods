@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="72" viewBox="0 0 32 24">
+  <title>SelfTag</title>
+  <defs><linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.5" stop-color="#ffda83"/><stop offset="1" stop-color="#c37c37"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#gold)" stroke="#382133" stroke-width="1" d="M5 .5H27L31.5 5V19L27 23.5H5L.5 19V5Z"/>
+    <path d="M2.5 7V5.5L5.5 2.5H26.5L29.5 5.5V7" stroke="#fff6cd" fill="none"/>
+  </g>
+</svg>

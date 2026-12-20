@@ -5,7 +5,17 @@ using Aura.Core.Api.Content;
 
 namespace Aura.Core.Api.Presentation;
 
-/// <summary>One ordered animation of the selected skin. Each frame must be a published dependency of the portrait.</summary>
+/// <summary>Independent, version-pinned local images. The named career poster remains the outfit cover.</summary>
+public sealed class RoleSkinArtwork
+{
+    public PublishedResourceRef Status {get;}
+    public PublishedResourceRef Avatar {get;}
+    public PublishedResourceRef ChoiceIcon {get;}
+    public RoleSkinArtwork(PublishedResourceRef status,PublishedResourceRef avatar,PublishedResourceRef choiceIcon)
+    { Status=status;Avatar=avatar;ChoiceIcon=choiceIcon; }
+}
+
+/// <summary>One ordered animation of the selected skin. Each frame is a published portrait dependency or an explicitly scoped local animation frame.</summary>
 public sealed class RoleAnimationTrack
 {
     public string State {get;}

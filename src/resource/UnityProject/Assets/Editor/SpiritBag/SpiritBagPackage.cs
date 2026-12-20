@@ -56,21 +56,29 @@ namespace Aura.Gui.Editor
                 }
             }
             finally{Object.DestroyImmediate(texture);}
-            var table=new PanelSurface.BoundsTable{entries=entries.GroupBy(e=>e.name).Where(g=>g.Count()==1)
-                .Select(g=>g.First()).OrderBy(e=>e.name,StringComparer.Ordinal).ToArray()};
+            // Several variants use the same idle frame name on different sized sheets.
+            var table=new PanelSurface.BoundsTable{entries=entries.GroupBy(e=>(e.name,e.width,e.height)).Where(g=>g.Count()==1)
+                .Select(g=>g.First()).OrderBy(e=>e.name,StringComparer.Ordinal).ThenBy(e=>e.width).ThenBy(e=>e.height).ToArray()};
             if(table.entries.Length==0)throw new InvalidDataException("No idle bounds found.");
             return JsonUtility.ToJson(table);
         }
 
-        public static void BuildSpiritBag()
+        public static void BuildSpiritBag()=>BuildSpiritPanel(false);
+        public static void BuildSpiritWarehouse()=>BuildSpiritPanel(true);
+        const string WishMaster=Bag.Warehouse.PathRoot+"/WishPresentation.prefab";
+        static void BuildSpiritPanel(bool warehouse)
         {
-            if(!Application.isBatchMode)throw new InvalidOperationException("Use Build-Gui.ps1 -Task BuildSpiritBag");
-            if(File.Exists(BagPalette)||File.Exists(BagBounds))throw new IOException("A palette already exists at "+BagPalette);
-            EditorSceneManager.OpenScene(Bag.SceneFile,OpenSceneMode.Single);
-            var demo=Object.FindAnyObjectByType<SpiritBagPreview>();
-            var output=Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Application.dataPath,"../../../../build/gui/BagBundle"))).FullName;
-            var palette=new Texture2D(1,1){name="BagPalette"};
-            AssetDatabase.CreateAsset(palette,BagPalette);
+            string bundle=warehouse?"spiritwarehouse.bundle":BagBundle;
+            string path=warehouse?"Assets/SpiritWarehousePalette.asset":BagPalette;
+            string bounds=warehouse?"Assets/SpiritWarehousePalette.bytes":BagBounds;
+            string master=warehouse?Bag.Warehouse.PathRoot+"/SpiritWarehouse.prefab":BagMaster;
+            if(!Application.isBatchMode)throw new InvalidOperationException("Use Build-Gui.ps1 for panel bundles");
+            if(File.Exists(path)||File.Exists(bounds))throw new IOException("A palette already exists at "+path);
+            EditorSceneManager.OpenScene(warehouse?Bag.Warehouse.ScenePath:Bag.SceneFile,OpenSceneMode.Single);
+            var demo=Object.FindAnyObjectByType<SpiritDetailPreview>();
+            var output=Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Application.dataPath,"../../../../build/gui",warehouse?"WarehouseBundle":"BagBundle"))).FullName;
+            var palette=new Texture2D(1,1){name=warehouse?"WarehousePalette":"BagPalette"};
+            AssetDatabase.CreateAsset(palette,path);
             try
             {
                 // Copy the art, never the editor-only scene, demo scripts, sample data or host frames.
@@ -92,42 +100,53 @@ namespace Aura.Gui.Editor
                 for(int i=0;i<=8;i++)Add("Glyph"+i,Object.Instantiate(demo.Glyph(i).texture));
                 Add("Medallion",Object.Instantiate(demo.Seal().texture));
                 Add("Ring",Object.Instantiate(demo.Seal(true).texture));
-                File.WriteAllText(BagBounds,IdleBounds());
-                AssetDatabase.ImportAsset(BagBounds,ImportAssetOptions.ForceSynchronousImport);
-                foreach(string path in new[]{"Surfaces/Candidate","Surfaces/CandidateSelected","Buttons/ButtonFace",
-                    "Inputs/SegmentSelected","Buttons/ButtonRim","Buttons/PrimaryRim"})
+                if(demo is SpiritWarehousePreview vault)
                 {
-                    var source=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Core/GUI/Common/"+path.Replace("/","/Sprites/")+".png");
-                    var sprite=Object.Instantiate(source);sprite.name=Path.GetFileName(path);
+                    for(int i=0;i<=10;i++)Add("Mark"+i,Object.Instantiate(vault.Mark(i).texture));
+                    FileIcon("WishFrame","GUI/Sources/SpiritWarehouse/WishFrame.png");
+                    FileIcon("WishBackdrop","GUI/Sources/SpiritWarehouse/WishBackdrop.png");
+                }
+                File.WriteAllText(bounds,IdleBounds());
+                AssetDatabase.ImportAsset(bounds,ImportAssetOptions.ForceSynchronousImport);
+                var names=new List<string>{"Surfaces/Candidate","Surfaces/CandidateSelected","Buttons/ButtonFace",
+                    "Inputs/SegmentSelected","Buttons/ButtonRim","Buttons/PrimaryRim"};
+                if(warehouse)names.Add("Icons/SearchLens");
+                foreach(string sourcePath in names)
+                {
+                    var source=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Core/GUI/Common/"+sourcePath.Replace("/","/Sprites/")+".png");
+                    var sprite=Object.Instantiate(source);sprite.name=Path.GetFileName(sourcePath);
                     AssetDatabase.AddObjectToAsset(sprite,palette);
                 }
                 AssetDatabase.SaveAssets();
-                AssetDatabase.ImportAsset(BagPalette,ImportAssetOptions.ForceSynchronousImport);
-                var request=new AssetBundleBuild{assetBundleName=BagBundle,assetNames=new[]{BagMaster,BagPalette,BagBounds}};
+                AssetDatabase.ImportAsset(path,ImportAssetOptions.ForceSynchronousImport);
+                var assets=new List<string>{master,path,bounds};
+                if(warehouse)assets.Add(WishMaster);
+                var request=new AssetBundleBuild{assetBundleName=bundle,assetNames=assets.ToArray()};
                 var result=BuildPipeline.BuildAssetBundles(output,new[]{request},
                     BuildAssetBundleOptions.StrictMode|BuildAssetBundleOptions.ChunkBasedCompression,BuildTarget.StandaloneWindows64);
-                if(!result||result.GetAllDependencies(BagBundle).Length!=0)throw new InvalidDataException(BagBundle);
-                var bytes=File.ReadAllBytes(Path.Combine(output,BagBundle));
-                CheckBagPackage(bytes);
-                LibraryArtwork.WriteChanged(BagPackage,bytes);
-                Debug.Log("[LibraryGUI] Built "+BagBundle+" ("+bytes.Length+" bytes)");
+                if(!result||result.GetAllDependencies(bundle).Length!=0)throw new InvalidDataException(bundle);
+                var bytes=File.ReadAllBytes(Path.Combine(output,bundle));
+                CheckSpiritPackage(bytes,master,path,bounds,warehouse);
+                LibraryArtwork.WriteChanged(Path.Combine(BagSource,"GUI/Bundles",bundle),bytes);
+                Debug.Log("[LibraryGUI] Built "+bundle+" ("+bytes.Length+" bytes)");
             }
             finally
             {
-                if(AssetDatabase.GetAssetPath(palette)==BagPalette)AssetDatabase.DeleteAsset(BagPalette);
-                if(File.Exists(BagBounds))AssetDatabase.DeleteAsset(BagBounds);
+                if(AssetDatabase.GetAssetPath(palette)==path)AssetDatabase.DeleteAsset(path);
+                if(File.Exists(bounds))AssetDatabase.DeleteAsset(bounds);
             }
         }
-        static void CheckBagPackage(byte[] bytes)
+        static void CheckBagPackage(byte[] bytes)=>CheckSpiritPackage(bytes,BagMaster,BagPalette,BagBounds,false);
+        static void CheckSpiritPackage(byte[] bytes,string prefab,string path,string bounds,bool warehouse)
         {
             var pack=AssetBundle.LoadFromMemory(bytes);
-            if(!pack)throw new IOException(BagBundle);
+            if(!pack)throw new IOException(prefab);
             try
             {
-                var master=pack.LoadAsset<GameObject>(BagMaster);
-                var sprites=pack.LoadAssetWithSubAssets<Sprite>(BagPalette).ToDictionary(s=>s.name);
-                PanelSurface.ValidatePrefab(master);
-                if(!pack.LoadAsset<TextAsset>(BagBounds)||pack.GetAllAssetNames().Length!=3||sprites.Count!=25||
+                var sprites=pack.LoadAssetWithSubAssets<Sprite>(path).ToDictionary(s=>s.name);
+                PanelSurface.ValidatePrefab(pack.LoadAsset<GameObject>(prefab));
+                if(warehouse)PanelSurface.ValidatePrefab(pack.LoadAsset<GameObject>(WishMaster));
+                if(!pack.LoadAsset<TextAsset>(bounds)||pack.GetAllAssetNames().Length!=(warehouse?4:3)||sprites.Count!=(warehouse?39:25)||
                    sprites.Values.Any(s=>!s.texture)||BagElements.Any(n=>sprites[n.ToLowerInvariant()].border!=Vector4.one*2))
                     throw new InvalidDataException("Invalid released panel or sprite palette "+sprites.Count);
             }

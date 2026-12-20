@@ -178,6 +178,12 @@ internal static partial class SpiritProgression
                 if(remove)Deselect(scope,intent);
                 else Commit(()=>dev.SelectDeployment(scope,Collection,who,intent),"已设为下次出战");
             },!Comparing);
+            Detail(current);
+            return ViewComponent.PanelWindow(panel,portraits,Close);
+        }
+        private void Detail(CompanionLoadout current)
+        {
+            string who=current.Individual;
             for(int j=0;j<3;j++)
             {
                 int index=j;
@@ -207,7 +213,6 @@ internal static partial class SpiritProgression
                 else Equipment(current,basis);
             }
             panel.Text("Footer/Hint",message.Length==0?hint:message,message.Length==0?Muted:Gold);
-            return ViewComponent.PanelWindow(panel,portraits,Close);
         }
     }
 }

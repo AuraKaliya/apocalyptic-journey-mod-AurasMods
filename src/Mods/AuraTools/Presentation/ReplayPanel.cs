@@ -251,8 +251,9 @@ namespace AuraTools.Presentation
             {
                 infoItems.Add(GuiControls.Section("ReplayTechHeading","技术详情"));
                 infoItems.Add(Text("当前帧序号 #"+picture.Sequence+" · 区间 #"+span.FirstSequence+"–#"+span.LastSequence));
-                infoItems.Add(Text("战斗 "+picture.BattleId+"　回合 "+picture.RoundId+"　来源 "+fact.Source));
-                infoItems.Add(Text("操作 "+fact.OperationId+" / 步骤 "+fact.StepId));
+                infoItems.Add(Text("战斗 "+picture.BattleId+"　回合 "+picture.RoundId));
+                if(fact.OwnerId==playback.Perspective)
+                    infoItems.Add(Text("来源 "+fact.Source+"　操作 "+fact.OperationId+" / 步骤 "+fact.StepId));
                 foreach(var unit in picture.Units)
                     infoItems.Add(Text(SafeText(unit.Name,"未命名单位")+" · ID "+unit.Id+" · 代次 #"+unit.Generation));
                 foreach(var gap in playback.Gaps.Where(g=>g.Kind==RecordGapKind.State||g.Kind==RecordGapKind.Storage))

@@ -80,17 +80,33 @@ namespace Aura.Core.Api.Presentation
     {
         public PanelSheet? Panel {get;private set;}
         public IReadOnlyDictionary<string,CharacterAppearance>? PanelPortraits {get;private set;}
+        internal Records.PlaybackSession? PanelPlayback {get;private set;}
+        internal string PlaybackSlot {get;private set;}="";
+        /// <summary>Display the caller's local replay inside a non-interactive panel slot. The host owns the rendering target.</summary>
+        public ViewComponent WithPlayback(string path,Records.PlaybackSession session)
+        {
+            if(Panel==null||string.IsNullOrWhiteSpace(path)||path.Contains("..")||path.StartsWith("/",StringComparison.Ordinal))
+                throw new ArgumentException("Expected a panel slot.",nameof(path));
+            PanelPlayback=session??throw new ArgumentNullException(nameof(session));
+            PlaybackSlot=path;
+            return this;
+        }
         internal Action? PanelDismissed {get;private set;}
         public static ViewComponent PanelWindow(PanelSheet sheet,IReadOnlyDictionary<string,CharacterAppearance> portraits,Action? dismissed=null)
         {
             var poses=portraits.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
             if(poses.Values.Any(p=>p==null||p.Motion is not (AppearanceMotion.Still or AppearanceMotion.Frames)||
-                p.Published!=null||p.Use is not (Content.ResourceUse.SpiritAvatar or Content.ResourceUse.SpiritPortrait))||
+                p.Published!=null||p.Use is not (Content.ResourceUse.SpiritAvatar or Content.ResourceUse.SpiritPortrait or
+                    Content.ResourceUse.Avatar or Content.ResourceUse.CareerPortrait))||
                 sheet.Parts.Any(p=>p.Type==PanelSheet.Kind.Portrait&&!poses.ContainsKey(p.Key)))
                 throw new ArgumentException("Panel portraits require a native still or frame sequence.",nameof(portraits));
             sheet.Seal();
-            var buttons=sheet.Parts.Where(p=>p.Type is PanelSheet.Kind.Button or PanelSheet.Kind.Shortcut)
-                .Select(p=>new ViewComponent(p.Key,ComponentKind.Button,p.Value,enabled:p.Enabled));
+            var buttons=sheet.Parts.Where(p=>p.Type is PanelSheet.Kind.Button or PanelSheet.Kind.Shortcut or PanelSheet.Kind.Slider or PanelSheet.Kind.Field)
+                .Select(p=>{
+                    var kind=p.Type switch{PanelSheet.Kind.Slider=>ComponentKind.Slider,PanelSheet.Kind.Field=>ComponentKind.Input,_=>ComponentKind.Button};
+                    var control=new ViewComponent(p.Key,kind,p.Value,enabled:p.Enabled);
+                    return p.Type==PanelSheet.Kind.Button&&p.ReturnPath.Length!=0?control.WithReorder(p.ReturnPath):control;
+                });
             return new ViewComponent("PanelWindow",ComponentKind.Column,children:buttons)
                 {Panel=sheet,PanelPortraits=new System.Collections.ObjectModel.ReadOnlyDictionary<string,CharacterAppearance>(poses),
                     PanelDismissed=dismissed};

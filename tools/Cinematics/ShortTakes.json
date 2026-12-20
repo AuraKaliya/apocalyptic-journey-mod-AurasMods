@@ -1,0 +1,34 @@
+{
+  "CrownRush": {
+    "shot": "Crown", "motion": "Crystal", "frames": 56, "anchors": [0,8,13,17,25,36,47],
+    "cue": "Follow <Video 1> exactly for timing and trajectory. <Picture 1> shows the five-pronged golden crystal diadem with a single ruby. Ultra-detailed cut citrine, pale gold caustics, sharp polished facets. Pure black empty void, no scenery or surface. The complete upright crystal crown drops vertically for a third of a second, stops intact, then suddenly breaks apart half a second into the shot. Jagged sharp jewel fragments of many sizes fly radially outward directly toward and past the lens, tumbling in slow motion. Fragments clear the center. Locked camera. No flames, no flash, no other objects, no lettering or music."
+  },
+  "AmiliaEase": {
+    "shot": "Amilia", "poses": ["Heart", "Grasp"], "frames": 56,
+    "cue": "Start with the prism already inside her fist at the collarbone. She rests for half a second. Gently loosen the fingertips around the jewel, moving only her wrist a short distance from the chest. Keep the same bent elbow low and near the body. She slowly opens her red eyes and looks toward the jewel. Hold, hair floating subtly. The single small clear diamond remains in her grip, separate from her rainbow necklace. Preserve the large dark empty space on the left."
+  },
+  "PrayerBloom": {
+    "shot": "Prayer", "poses": ["Vigil", "Nascent"], "frames": 39,
+    "cue": "Her eyes remain peacefully shut. Start with fingers already clasped at the sternum. A small warm glimmer appears between her palms as she gently uncurls her fingers and eases her hands a few centimeters apart. One single tiny four-point gold star is revealed floating in the gap at her breastbone. Subtle wind lifts only her hair. Stay frontal, chin still, keep the deep blue night sky."
+  },
+  "PrayerUnfold": {
+    "shot": "Prayer", "poses": ["Vigil", "Nascent"], "frames": 39,
+    "cue": "Calm solemn prayer in the same dark indigo starry night. Her hands remain clasped and motionless for a moment. She releases her fingertips and gently cups both hands facing each other. The fingers of each hand curl together softly, forming two neat distinct contours. Only once the palms are open, a single small golden star gradually glows between them. She keeps both eyes closed and lips closed throughout. Almost still shoulders, wavy hair flowing slowly."
+  },
+  "PrayerAwake": {
+    "shot": "Prayer", "poses": ["Nascent"], "frames": 39,
+    "cue": "Continue a quiet prayer. Her hands are still, cupped close together at chest level. The single tiny golden star between them floats upward a few centimeters toward the hollow at her collarbone. She slowly opens her soft violet eyes partway and looks tenderly down at that star. The two hands remain exactly in place. Do not raise her arms. Remain frontal. Keep the star and face separate. Hair and veil drift in a soft breeze, deep blue starry night throughout."
+  },
+  "PrayerAscend": {
+    "shot": "Prayer", "poses": ["Nascent"], "frames": 39,
+    "cue": "The golden star twinkles and gently floats UPWARD, leaving her palms, up to her throat just below her chin. At the same time she opens her eyes slowly and smiles very slightly with closed lips. Both hands and both shoulders stay absolutely still throughout. One single star floating up. Face looking straight ahead. Distant stars remain in a dark blue night. Static composition."
+  },
+  "PrayerRise": {
+    "shot": "Prayer", "poses": ["Nascent"], "frames": 39,
+    "cue": "A single tiny golden star rises slowly in the air in the center of the gap from her sternum toward her collarbone. Her fingertips lower a little as the light departs. There is only one point of light between the two hands. She quietly opens her violet eyes a little, looking down, mouth gently closed. Static frontal composition with the same hair and veil streaming to the right, deep blue starry night, perfectly still shoulders."
+  },
+  "AmiliaGlance": {
+    "shot": "Amilia", "poses": ["Grasp"], "frames": 39,
+    "cue": "She keeps the same lightly curled fingers gently holding the single small diamond at chest level. Her eyes gracefully lift their gaze toward a point to the left of the frame, level with her eyes. Keep her head and fingers nearly still. A soft breeze gently lifts her silver hair. The hat, the prism, the rainbow necklace and the night stay steady."
+  }
+}

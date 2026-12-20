@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Presentation
@@ -50,6 +51,34 @@ namespace Aura.Core.Api.Presentation
         public int Priority {get;}
         public double Seconds {get;}
         public bool OrderedFallbacks {get;private set;}
+        /// <summary>Only the local career detail may use this costume's poster or model.</summary>
+        public bool CareerPortraitOnly {get;private set;}
+        public RoleSkinArtwork? LocalArtwork {get;private set;}
+        internal bool LocalCostume=>CareerPortraitOnly||LocalArtwork!=null;
+        /// <summary>Use separate local images and optional motion tracks alongside a named career portrait.</summary>
+        public PresentationDefinition WithLocalRoleArtwork(RoleSkinArtwork artwork)
+        {
+            var copy=(PresentationDefinition)MemberwiseClone();
+            copy.LocalArtwork=artwork??throw new ArgumentNullException(nameof(artwork));
+            copy.SyncPolicy=PresentationSyncPolicy.Local;
+            return copy;
+        }
+        /// <summary>Bind a RoleSkin to the matching named career portrait. Resource must be its poster.</summary>
+        public PresentationDefinition ForCareerPortraitOnly()
+        {
+            var copy=(PresentationDefinition)MemberwiseClone();
+            copy.CareerPortraitOnly=true;
+            copy.SyncPolicy=PresentationSyncPolicy.Local;
+            return copy;
+        }
+        /// <summary>Optional reduced-motion take of this skill. Both takes use the same still fallback.</summary>
+        public string? ReducedMotionResource {get;private set;}
+        public PresentationDefinition WithReducedMotion(string resource)
+        {
+            var copy=(PresentationDefinition)MemberwiseClone();
+            copy.ReducedMotionResource=resource??throw new ArgumentNullException(nameof(resource));
+            return copy;
+        }
         public IReadOnlyList<string> AlternativeResources {get;private set;}=Array.Empty<string>();
         public BattlefieldAtmosphere? Atmosphere {get;private set;}
         public CardFrameTheme? CardFrame {get;private set;}
@@ -63,7 +92,7 @@ namespace Aura.Core.Api.Presentation
         {LocalId=localId;Title=title;Slot=slot;Subject=subject;Resource=resource;IsDefault=isDefault;Priority=priority;Seconds=seconds;}
         /// <summary>Equally eligible released takes for the same selection. A personal occurrence freezes one take and falls back to the others if unavailable.</summary>
         public PresentationDefinition WithAlternatives(params string[] alternatives)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,AlternativeResources=Array.AsReadOnly((alternatives??Array.Empty<string>()).ToArray()),Atmosphere=Atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         /// <summary>Use the primary first. Subsequent resources are recovery steps, never independent choices.</summary>
         public PresentationDefinition WithFallbacks(params string[] fallbacks)
         {
@@ -72,16 +101,16 @@ namespace Aura.Core.Api.Presentation
             return copy;
         }
         public PresentationDefinition WithAtmosphere(BattlefieldAtmosphere atmosphere)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=atmosphere,FollowingFrames=FollowingFrames,FrameSeconds=FrameSeconds,CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         /// <summary>The original Resource is frame zero. Following frames are ordered image addresses, including intentional repetitions. An incomplete sequence falls back as a unit.</summary>
         public PresentationDefinition WithIconFrames(double frameSeconds,params string[] followingFrames)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=frameSeconds,FollowingFrames=Array.AsReadOnly((followingFrames??Array.Empty<string>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithRoleAnimations(params RoleAnimationTrack[] tracks)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,RoleAnimations=Array.AsReadOnly((tracks??Array.Empty<RoleAnimationTrack>()).ToArray()),CardFrame=CardFrame,CardMaterial=CardMaterial,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithCardFrame(CardFrameTheme theme)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=theme,CardMaterial=CardMaterial,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         public PresentationDefinition WithCardMaterial(CardMaterialStyle style)=>new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
-            {OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=style,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
+            {LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=style,RoleAnimations=RoleAnimations,SyncPolicy=SyncPolicy};
         /// <summary>Declare whether this presentation may be shared with other players in a room or stays local.</summary>
         public PresentationDefinition WithSyncPolicy(PresentationSyncPolicy policy)
         {
@@ -89,7 +118,7 @@ namespace Aura.Core.Api.Presentation
                 throw new ArgumentException("Invalid presentation sync policy.",nameof(policy));
             return new PresentationDefinition(LocalId,Title,Slot,Subject,Resource,IsDefault,Priority,Seconds)
             {
-                OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,
+                LocalArtwork=LocalArtwork,CareerPortraitOnly=CareerPortraitOnly,ReducedMotionResource=ReducedMotionResource,OrderedFallbacks=OrderedFallbacks,AlternativeResources=AlternativeResources,Atmosphere=Atmosphere,
                 FrameSeconds=FrameSeconds,FollowingFrames=FollowingFrames,CardFrame=CardFrame,CardMaterial=CardMaterial,
                 RoleAnimations=RoleAnimations,SyncPolicy=policy
             };
@@ -130,9 +159,29 @@ namespace Aura.Core.Api.Presentation
         public string Reason {get;}
         public PresentationSyncPolicy SyncPolicy {get;}
         public bool HasPaper {get;}
+        public bool CareerPortraitOnly {get;}
+        public bool HasLivePortrait {get;}
+        public RoleSkinArtwork? LocalArtwork {get;}
+        internal string? CostumeRevision {get;}
+        internal Revision? PortraitRevision {get;}
+        /// <summary>Revalidate a previously previewed option, including changes that keep the same still.</summary>
+        public bool MatchesSource(PresentationOption? previous) =>
+            Available && previous!=null && Id==previous.Id && Resource==previous.Resource &&
+            Version==previous.Version && Sha256==previous.Sha256 && FilmRevision==previous.FilmRevision &&
+            CareerPortraitOnly==previous.CareerPortraitOnly && Nullable.Equals(PortraitRevision,previous.PortraitRevision) &&
+            CostumeRevision==previous.CostumeRevision;
         public IReadOnlyList<RoleAnimationTrack> Tracks {get;}
-        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit,bool hasPaper=false,IReadOnlyList<RoleAnimationTrack>? tracks=null)
-        {HasPaper=hasPaper;Tracks=tracks??Array.Empty<RoleAnimationTrack>();Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;}
+        /// <summary>Validated image of this skill option for its detail pane. It is not a selectable take.</summary>
+        public PublishedResourceRef? PreviewStill {get;}
+        /// <summary>Stable across motion preferences, invalidated if the declaration or any of its sources changes.</summary>
+        public string? FilmRevision {get;}
+        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit,bool hasPaper=false,IReadOnlyList<RoleAnimationTrack>? tracks=null,PublishedResourceRef? previewStill=null,string? filmRevision=null,bool careerPortraitOnly=false,bool hasLivePortrait=false,Revision? portraitRevision=null,RoleSkinArtwork? localArtwork=null,string? costumeRevision=null)
+        {
+            PortraitRevision=portraitRevision;CareerPortraitOnly=careerPortraitOnly;HasLivePortrait=hasLivePortrait;
+            LocalArtwork=localArtwork;CostumeRevision=costumeRevision;
+            FilmRevision=filmRevision;PreviewStill=previewStill;HasPaper=hasPaper;Tracks=tracks??Array.Empty<RoleAnimationTrack>();
+            Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;
+        }
     }
     public sealed class PresentationChoices
     {

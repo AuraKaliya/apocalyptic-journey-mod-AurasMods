@@ -13,7 +13,7 @@ public enum ResourceUse
     ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon,
     CardMaterial, GuiEntryIcon, Avatar, ChoiceIcon, CharacterPortrait, CareerPortrait, ArchivePortrait, BattlePortrait,
     DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait, LowHealthScene,
-    CardRecreation, CardSharing
+    CardRecreation, CardSharing, RoleAnimationFrame
 }
 
 /// <summary>Internal dependencies are accessed only by their owning flow. Creator is an opt-in for browsing.</summary>

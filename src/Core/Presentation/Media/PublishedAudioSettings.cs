@@ -38,6 +38,9 @@ internal sealed partial class MediaService
         var skill=preferences.RegisterSetting(new SettingSpec("Media.SkillScene.Trigger","播放角色技能 CG",SettingValueKind.Boolean,"true"));
         if(!skill.IsSuccess)throw new InvalidOperationException(skill.Error.Message);
         skillTrigger=skill.Value;
+        var reduced=preferences.RegisterSetting(new SettingSpec("Media.SkillScene.ReducedMotion","减弱技能 CG 动效",SettingValueKind.Boolean,"false"));
+        if(!reduced.IsSuccess)throw new InvalidOperationException(reduced.Error.Message);
+        reducedSkillMotion=reduced.Value;
         var syncRows = new[] {
             (PresentationSlot.RoleSkin,"角色皮肤联机同步策略",PresentationSlotSyncPolicy.Shareable,ShareSyncChoices),
             (PresentationSlot.CardFrame,"卡牌视觉联机同步策略",PresentationSlotSyncPolicy.Local,LocalSyncChoices),
@@ -57,7 +60,11 @@ internal sealed partial class MediaService
         }
     }
 
-    private string skillTrigger="";
+    private string skillTrigger="",reducedSkillMotion="";
+    private bool ReducedSkillMotion(ScopeRef scope)=>
+        preferences.GetEffectiveSetting(reducedSkillMotion,scope) is {IsSuccess:true} field&&field.Value.EffectiveJson=="true";
+    private string FirstResource(PresentationDefinition spec,ScopeRef scope)=>
+        spec.ReducedMotionResource is {} soft&&ReducedSkillMotion(scope)?soft:spec.Resource;
     private bool SkillTriggerEnabled(ScopeRef scope)
     {
         var setting=preferences.GetEffectiveSetting(skillTrigger,scope);
@@ -132,6 +139,8 @@ internal sealed partial class MediaService
         if(optionId==null)return allowWildcardWhenNull;
         if(optionId=="native"||optionId==OriginalCardStyle||optionId.StartsWith(Workshop.PersonalPictureStore.Prefix,StringComparison.Ordinal))return false;
         var declPolicy=definitions.TryGetValue(optionId,out var decl)?decl.Spec.SyncPolicy:PresentationSyncPolicy.Inherit;
+        // A local costume has no room representation, even with an explicit share override.
+        if(decl?.Spec.LocalCostume==true)return false;
         return mode switch
         {
             PresentationSlotSyncPolicy.FollowDeclaration => declPolicy==PresentationSyncPolicy.Shareable,

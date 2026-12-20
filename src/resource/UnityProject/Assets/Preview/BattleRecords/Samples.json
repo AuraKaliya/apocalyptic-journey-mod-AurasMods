@@ -1,0 +1,364 @@
+{
+  "heroes": [
+    {
+      "who": "青禾",
+      "role": "阿米莉娅",
+      "job": "原初魔女"
+    },
+    {
+      "who": "月见",
+      "role": "阿黛拉",
+      "job": "支配魔女"
+    },
+    {
+      "who": "小满",
+      "role": "奈奈",
+      "job": "见习魔女"
+    },
+    {
+      "who": "凛冬",
+      "role": "卡洛琳",
+      "job": "猎杀魔女"
+    }
+  ],
+  "runs": [
+    {
+      "date": "12月20日",
+      "time": "19:42",
+      "stage": 3,
+      "minutes": 52,
+      "member": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "done": "已结束",
+      "fav": true,
+      "cards": [
+        "雷枪",
+        "元素爆发",
+        "覆灭雷枪"
+      ],
+      "relics": [
+        "魔力源晶",
+        "纯金王冠",
+        "飞鸟衔来的花冠"
+      ],
+      "battles": [
+        {
+          "foe": "红心女仆",
+          "bg": "samsara_garden",
+          "watch": true,
+          "events": [
+            { "hero": 0, "card": "雷枪", "round": 1, "life": 44, "shield": 20, "sec": 2 },
+            { "hero": 1, "card": "星芒", "round": 1, "life": 26, "shield": 0, "sec": 5 },
+            { "hero": 2, "card": "仪礼剑", "round": 1, "life": 42, "shield": 0, "sec": 8 },
+            { "hero": 3, "card": "无我一击", "round": 1, "life": 22, "shield": 9, "sec": 11 },
+            { "hero": 0, "card": "法杖敲头", "round": 2, "life": 87, "shield": 0, "sec": 14 },
+            { "hero": 1, "card": "黑曜士兵", "round": 2, "life": 53, "shield": 0, "sec": 17 },
+            { "hero": 2, "card": "血爆术", "round": 2, "life": 13, "shield": 6, "sec": 20 },
+            { "hero": 3, "card": "双刃剑盾", "round": 2, "life": 32, "shield": 0, "sec": 23 }
+          ],
+          "personal": {
+            "owner": "qinghe",
+            "ability": "元素爆发",
+            "hand": [
+              { "sec": 0, "round": 1, "energy": 3, "cards": [ "法杖敲头", "雷枪", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 2, "round": 1, "energy": 2, "cards": [ "法杖敲头", "雷枪", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 3, "round": 1, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 14, "round": 2, "energy": 2, "cards": [ "魔能屏障", "法杖敲头", "防御姿态", "元素爆发", "魔能电池" ] },
+              { "sec": 15, "round": 2, "energy": 2, "cards": [ "魔能屏障", "防御姿态", "元素爆发", "魔能电池" ] }
+            ]
+          }
+        },
+        {
+          "foe": "方片舞者",
+          "bg": "moon_domain",
+          "watch": false,
+          "events": [
+            { "hero": 0, "card": "覆灭雷枪", "round": 1, "life": 47, "shield": 0, "sec": 2 },
+            { "hero": 1, "card": "黑曜皇后", "round": 1, "life": 32, "shield": 0, "sec": 5 },
+            { "hero": 2, "card": "哀恨戳刺", "round": 1, "life": 13, "shield": 5, "sec": 8 },
+            { "hero": 3, "card": "空间斩", "round": 1, "life": 61, "shield": 0, "sec": 11 },
+            { "hero": 0, "card": "元素爆发", "round": 2, "life": 78, "shield": 0, "sec": 14 },
+            { "hero": 1, "card": "黑曜骑士", "round": 2, "life": 96, "shield": 44, "sec": 17 },
+            { "hero": 2, "card": "仪礼剑", "round": 2, "life": 46, "shield": 0, "sec": 20 },
+            { "hero": 0, "card": "雷枪", "round": 3, "life": 38, "shield": 17, "sec": 23 },
+            { "hero": 1, "card": "黑曜士兵", "round": 3, "life": 122, "shield": 0, "sec": 26 },
+            { "hero": 2, "card": "血爆术", "round": 3, "life": 40, "shield": 0, "sec": 29 },
+            { "hero": 3, "card": "无我一击", "round": 3, "life": 25, "shield": 11, "sec": 32 }
+          ]
+        },
+        {
+          "foe": "黑桃骑士",
+          "bg": "moon_domain",
+          "watch": true,
+          "events": [
+            { "hero": 0, "card": "雷枪", "round": 1, "life": 48, "shield": 0, "sec": 2 },
+            { "hero": 1, "card": "黑曜士兵", "round": 1, "life": 37, "shield": 16, "sec": 5 },
+            { "hero": 2, "card": "血爆术", "round": 1, "life": 69, "shield": 0, "sec": 8 },
+            { "hero": 3, "card": "无我一击", "round": 1, "life": 28, "shield": 0, "sec": 11 },
+            { "hero": 0, "card": "覆灭雷枪", "round": 2, "life": 64, "shield": 29, "sec": 14 },
+            { "hero": 1, "card": "黑曜皇后", "round": 2, "life": 68, "shield": 0, "sec": 17 },
+            { "hero": 2, "card": "血爆术", "round": 2, "life": 177, "shield": 0, "sec": 20 },
+            { "hero": 3, "card": "双刃剑盾", "round": 2, "life": 24, "shield": 11, "sec": 23 },
+            { "hero": 0, "card": "元素爆发", "round": 3, "life": 74, "shield": 0, "sec": 26 },
+            { "hero": 1, "card": "黑曜皇后", "round": 3, "life": 111, "shield": 0, "sec": 29 },
+            { "hero": 2, "card": "哀恨戳刺", "round": 3, "life": 40, "shield": 18, "sec": 32 },
+            { "hero": 3, "card": "法杖敲头", "round": 3, "life": 92, "shield": 0, "sec": 35 },
+            { "hero": 0, "card": "元素爆发", "round": 4, "life": 206, "shield": 0, "sec": 38 },
+            { "hero": 1, "card": "黑曜骑士", "round": 4, "life": 85, "shield": 40, "sec": 41 },
+            { "hero": 2, "card": "星芒", "round": 4, "life": 42, "shield": 0, "sec": 44 },
+            { "hero": 3, "card": "空间斩", "round": 4, "life": 59, "shield": 0, "sec": 47 }
+          ],
+          "personal": {
+            "owner": "qinghe",
+            "ability": "元素爆发",
+            "hand": [
+              { "sec": 0, "round": 1, "energy": 3, "cards": [ "法杖敲头", "雷枪", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 2, "round": 1, "energy": 2, "cards": [ "法杖敲头", "雷枪", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 3, "round": 1, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 14, "round": 2, "energy": 1, "cards": [ "法杖敲头", "覆灭雷枪", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 15, "round": 2, "energy": 1, "cards": [ "法杖敲头", "魔能屏障", "元素爆发", "魔能电池" ] },
+              { "sec": 26, "round": 3, "energy": 2, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 27, "round": 3, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 38, "round": 4, "energy": 2, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 39, "round": 4, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "雷枪", "魔能电池" ] }
+            ]
+          }
+        },
+        {
+          "foe": "魔将 帕梅拉",
+          "bg": "scorching_canopy",
+          "watch": true,
+          "events": [
+            { "hero": 0, "card": "元素爆发", "round": 1, "life": 75, "shield": 34, "sec": 2 },
+            { "hero": 1, "card": "黑曜皇后", "round": 1, "life": 88, "shield": 0, "sec": 5 },
+            { "hero": 2, "card": "哀恨戳刺", "round": 1, "life": 99, "shield": 0, "sec": 8 },
+            { "hero": 3, "card": "法杖敲头", "round": 1, "life": 81, "shield": 37, "sec": 11 },
+            { "hero": 0, "card": "元素爆发", "round": 2, "life": 131, "shield": 0, "sec": 14 },
+            { "hero": 1, "card": "黑曜骑士", "round": 2, "life": 55, "shield": 0, "sec": 17 },
+            { "hero": 2, "card": "星芒", "round": 2, "life": 56, "shield": 25, "sec": 20 },
+            { "hero": 3, "card": "空间斩", "round": 2, "life": 49, "shield": 0, "sec": 23 },
+            { "hero": 0, "card": "雷枪", "round": 3, "life": 86, "shield": 0, "sec": 26 },
+            { "hero": 1, "card": "星芒", "round": 3, "life": 83, "shield": 38, "sec": 29 },
+            { "hero": 2, "card": "仪礼剑", "round": 3, "life": 64, "shield": 0, "sec": 32 },
+            { "hero": 3, "card": "无我一击", "round": 3, "life": 71, "shield": 0, "sec": 35 },
+            { "hero": 0, "card": "雷枪", "round": 4, "life": 0, "shield": 76, "sec": 38 },
+            { "hero": 0, "card": "元素爆发", "round": 4, "life": 360, "shield": 168, "sec": 41 },
+            { "hero": 1, "card": "黑曜士兵", "round": 4, "life": 93, "shield": 0, "sec": 44 },
+            { "hero": 2, "card": "血爆术", "round": 4, "life": 115, "shield": 0, "sec": 47 },
+            { "hero": 3, "card": "双刃剑盾", "round": 4, "life": 74, "shield": 34, "sec": 50 },
+            { "hero": 0, "card": "覆灭雷枪", "round": 5, "life": 98, "shield": 0, "sec": 53 },
+            { "hero": 1, "card": "黑曜皇后", "round": 5, "life": 67, "shield": 0, "sec": 56 },
+            { "hero": 2, "card": "哀恨戳刺", "round": 5, "life": 37, "shield": 17, "sec": 59 }
+          ],
+          "personal": {
+            "owner": "qinghe",
+            "ability": "元素爆发",
+            "hand": [
+              { "sec": 0, "round": 1, "energy": 3, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 2, "round": 1, "energy": 2, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 3, "round": 1, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 14, "round": 2, "energy": 2, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 15, "round": 2, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 26, "round": 3, "energy": 2, "cards": [ "法杖敲头", "雷枪", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 27, "round": 3, "energy": 2, "cards": [ "法杖敲头", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 38, "round": 4, "energy": 2, "cards": [ "法杖敲头", "雷枪", "元素爆发", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 39, "round": 4, "energy": 2, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 41, "round": 4, "energy": 1, "cards": [ "法杖敲头", "元素爆发", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 42, "round": 4, "energy": 1, "cards": [ "法杖敲头", "魔能屏障", "覆灭雷枪", "魔能电池" ] },
+              { "sec": 53, "round": 5, "energy": 1, "cards": [ "法杖敲头", "覆灭雷枪", "魔能屏障", "雷枪", "魔能电池" ] },
+              { "sec": 54, "round": 5, "energy": 1, "cards": [ "法杖敲头", "魔能屏障", "雷枪", "魔能电池" ] }
+            ]
+          }
+        }
+      ],
+      "log": [
+        { "kind": "入", "at": "19:42", "floor": 1, "slot": 0 },
+        { "kind": "战", "at": "19:48", "floor": 1, "slot": 0 },
+        { "kind": "牌", "at": "19:51", "floor": 1, "slot": 0 },
+        { "kind": "战", "at": "19:57", "floor": 1, "slot": 1 },
+        { "kind": "物", "at": "20:01", "floor": 1, "slot": 0 },
+        { "kind": "牌", "at": "20:06", "floor": 2, "slot": 1 },
+        { "kind": "战", "at": "20:11", "floor": 2, "slot": 2 },
+        { "kind": "物", "at": "20:14", "floor": 2, "slot": 1 },
+        { "kind": "牌", "at": "20:18", "floor": 2, "slot": 2 },
+        { "kind": "物", "at": "20:23", "floor": 3, "slot": 2 },
+        { "kind": "战", "at": "20:26", "floor": 3, "slot": 3 }
+      ],
+      "viewer": "qinghe",
+      "players": [
+        "qinghe",
+        "yuejian",
+        "xiaoman",
+        "lindong"
+      ]
+    },
+    {
+      "date": "12月19日",
+      "time": "21:08",
+      "stage": 2,
+      "minutes": 24,
+      "member": [
+        1
+      ],
+      "done": "已结束",
+      "fav": false,
+      "cards": [
+        "黑曜骑士"
+      ],
+      "relics": [
+        "大法师环戒"
+      ],
+      "battles": [
+        {
+          "foe": "普拉提之王",
+          "bg": "samsara_garden",
+          "watch": false,
+          "events": [
+            { "hero": 1, "card": "黑曜骑士", "round": 1, "life": 31, "shield": 14, "sec": 2 },
+            { "hero": 1, "card": "星芒", "round": 2, "life": 28, "shield": 0, "sec": 5 },
+            { "hero": 1, "card": "黑曜士兵", "round": 3, "life": 70, "shield": 0, "sec": 8 }
+          ]
+        },
+        {
+          "foe": "巨大玩偶熊",
+          "bg": "moon_domain",
+          "watch": false,
+          "events": [
+            { "hero": 1, "card": "黑曜士兵", "round": 1, "life": 32, "shield": 0, "sec": 2 },
+            { "hero": 1, "card": "黑曜皇后", "round": 2, "life": 114, "shield": 0, "sec": 5 },
+            { "hero": 1, "card": "黑曜骑士", "round": 3, "life": 31, "shield": 14, "sec": 8 },
+            { "hero": 1, "card": "黑曜士兵", "round": 4, "life": 38, "shield": 0, "sec": 11 }
+          ]
+        }
+      ],
+      "log": [
+        { "kind": "入", "at": "21:08", "floor": 1, "slot": 0 },
+        { "kind": "战", "at": "21:12", "floor": 1, "slot": 0 },
+        { "kind": "牌", "at": "21:14", "floor": 1, "slot": 0 },
+        { "kind": "物", "at": "21:21", "floor": 2, "slot": 0 },
+        { "kind": "战", "at": "21:26", "floor": 2, "slot": 1 }
+      ],
+      "viewer": "qinghe",
+      "players": [
+        "qinghe"
+      ]
+    },
+    {
+      "date": "12月18日",
+      "time": "16:30",
+      "stage": 1,
+      "minutes": 3,
+      "member": [
+        2,
+        3
+      ],
+      "done": "已离开",
+      "fav": false,
+      "cards": [],
+      "relics": [],
+      "battles": [],
+      "log": [
+        { "kind": "入", "at": "16:30", "floor": 1, "slot": 0 }
+      ],
+      "viewer": "qinghe",
+      "players": [
+        "qinghe",
+        "lindong"
+      ]
+    },
+    {
+      "date": "12月16日",
+      "time": "18:02",
+      "stage": 2,
+      "minutes": 29,
+      "member": [
+        0,
+        3
+      ],
+      "done": "已结束",
+      "fav": false,
+      "cards": [
+        "双刃剑盾",
+        "无我一击"
+      ],
+      "relics": [
+        "寒月的魔法书"
+      ],
+      "battles": [
+        {
+          "foe": "腐化巨蜥",
+          "bg": "moon_domain",
+          "watch": true,
+          "events": [
+            { "hero": 3, "card": "双刃剑盾", "round": 1, "life": 26, "shield": 11, "sec": 2 },
+            { "hero": 0, "card": "法杖敲头", "round": 1, "life": 26, "shield": 0, "sec": 5 },
+            { "hero": 3, "card": "法杖敲头", "round": 2, "life": 79, "shield": 0, "sec": 8 },
+            { "hero": 0, "card": "覆灭雷枪", "round": 2, "life": 73, "shield": 0, "sec": 11 },
+            { "hero": 3, "card": "空间斩", "round": 3, "life": 50, "shield": 0, "sec": 14 },
+            { "hero": 0, "card": "元素爆发", "round": 3, "life": 66, "shield": 30, "sec": 17 }
+          ],
+          "personal": {
+            "owner": "qinghe",
+            "ability": "无我一击",
+            "hand": [
+              { "sec": 0, "round": 1, "energy": 3, "cards": [ "防御姿态", "双刃剑盾", "空间斩", "无我一击", "法杖敲头" ] },
+              { "sec": 2, "round": 1, "energy": 2, "cards": [ "防御姿态", "双刃剑盾", "空间斩", "无我一击", "法杖敲头" ] },
+              { "sec": 3, "round": 1, "energy": 2, "cards": [ "防御姿态", "空间斩", "无我一击", "法杖敲头" ] },
+              { "sec": 8, "round": 2, "energy": 2, "cards": [ "无我一击", "法杖敲头", "双刃剑盾", "防御姿态" ] },
+              { "sec": 9, "round": 2, "energy": 2, "cards": [ "无我一击", "双刃剑盾", "防御姿态" ] },
+              { "sec": 14, "round": 3, "energy": 2, "cards": [ "双刃剑盾", "空间斩", "无我一击", "防御姿态" ] },
+              { "sec": 15, "round": 3, "energy": 2, "cards": [ "双刃剑盾", "无我一击", "防御姿态" ] }
+            ]
+          }
+        },
+        {
+          "foe": "黑桃骑士",
+          "bg": "scorching_canopy",
+          "watch": true,
+          "events": [
+            { "hero": 3, "card": "空间斩", "round": 1, "life": 49, "shield": 0, "sec": 2 },
+            { "hero": 0, "card": "元素爆发", "round": 1, "life": 58, "shield": 0, "sec": 5 },
+            { "hero": 3, "card": "无我一击", "round": 2, "life": 36, "shield": 0, "sec": 8 },
+            { "hero": 0, "card": "雷枪", "round": 2, "life": 64, "shield": 29, "sec": 11 },
+            { "hero": 3, "card": "双刃剑盾", "round": 3, "life": 84, "shield": 39, "sec": 14 },
+            { "hero": 0, "card": "覆灭雷枪", "round": 3, "life": 48, "shield": 0, "sec": 17 },
+            { "hero": 3, "card": "空间斩", "round": 4, "life": 68, "shield": 0, "sec": 20 },
+            { "hero": 0, "card": "元素爆发", "round": 4, "life": 36, "shield": 0, "sec": 23 }
+          ],
+          "personal": {
+            "owner": "qinghe",
+            "ability": "无我一击",
+            "hand": [
+              { "sec": 0, "round": 1, "energy": 3, "cards": [ "防御姿态", "空间斩", "无我一击", "双刃剑盾" ] },
+              { "sec": 2, "round": 1, "energy": 2, "cards": [ "防御姿态", "空间斩", "无我一击", "双刃剑盾" ] },
+              { "sec": 3, "round": 1, "energy": 2, "cards": [ "防御姿态", "无我一击", "双刃剑盾" ] },
+              { "sec": 8, "round": 2, "energy": 1, "cards": [ "双刃剑盾", "无我一击", "防御姿态", "空间斩" ] },
+              { "sec": 9, "round": 2, "energy": 1, "cards": [ "双刃剑盾", "防御姿态", "空间斩" ] },
+              { "sec": 14, "round": 3, "energy": 2, "cards": [ "防御姿态", "双刃剑盾", "空间斩", "无我一击" ] },
+              { "sec": 15, "round": 3, "energy": 2, "cards": [ "防御姿态", "空间斩", "无我一击" ] },
+              { "sec": 20, "round": 4, "energy": 2, "cards": [ "无我一击", "空间斩", "双刃剑盾", "防御姿态" ] },
+              { "sec": 21, "round": 4, "energy": 2, "cards": [ "无我一击", "双刃剑盾", "防御姿态" ] }
+            ]
+          }
+        }
+      ],
+      "log": [
+        { "kind": "入", "at": "18:02", "floor": 1, "slot": 0 },
+        { "kind": "战", "at": "18:08", "floor": 1, "slot": 0 },
+        { "kind": "牌", "at": "18:11", "floor": 1, "slot": 0 },
+        { "kind": "物", "at": "18:17", "floor": 2, "slot": 0 },
+        { "kind": "牌", "at": "18:19", "floor": 2, "slot": 1 },
+        { "kind": "战", "at": "18:22", "floor": 2, "slot": 1 }
+      ],
+      "viewer": "qinghe",
+      "players": [
+        "qianyu",
+        "qinghe"
+      ]
+    }
+  ]
+}

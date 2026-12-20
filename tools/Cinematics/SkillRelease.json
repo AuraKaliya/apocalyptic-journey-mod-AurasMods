@@ -1,0 +1,19 @@
+{
+  "regular": "Roles01",
+  "restore": "Regular01",
+  "Amilia": {
+    "provider": "AuraTools",
+    "file": "AmiliaSelection",
+    "source": "Skills",
+    "still": 35,
+    "reason": "同机位的常规采样在松指时出现短暂的袖口星纹滑动，保留已确认版的握持和抬眼。"
+  },
+  "Prayer": {
+    "provider": "Terrias",
+    "file": "MorningPrayer",
+    "source": "Regular",
+    "still": 43,
+    "reason": "常规采样掌间留白更早，晨星轮廓更清楚。抑制裙领局部反光，按新星芯修订补光。",
+    "light": [[0,585,377],[10,585,370],[12,585,368],[13,585,344],[15,585,337],[28,585,336],[33,585,325],[37,585,316],[41,585,304],[44,585,296],[47,585,287]]
+  }
+}

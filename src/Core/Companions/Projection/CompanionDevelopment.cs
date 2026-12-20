@@ -46,6 +46,7 @@ namespace Aura.Core.Companions
                 r.Attributes.Defense<0||r.Attributes.Defense>10000||r.Attributes.Actions<0||r.Attributes.Actions>20)return false;
             if(r.EquipmentMaterial!=null&&(r.Kind!=CompanionRuleKind.Equipment||!Named(r.EquipmentMaterial)))return false;
             if(r.Growth!=null&&(r.Kind!=CompanionRuleKind.Deployment||!ValidGrowth(r.Growth)))return false;
+            if(r.ExistingOnly&&r.Kind is not (CompanionRuleKind.Training or CompanionRuleKind.Equipment))return false;
             return r.Kind switch
             {
                 CompanionRuleKind.Training=>r.Slot==null&&r.Set==null&&r.Pieces==0&&r.PartnerDefinition==null,
@@ -66,13 +67,15 @@ namespace Aura.Core.Companions
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<CompanionRuleRegistration>.Failure(guard.Error);
             if(!ValidRule(rule))return Fail<CompanionRuleRegistration>(CoreErrorCode.InvalidInput,"Invalid companion progression rule.");
             string key=actor.Provider.Value+"/"+rule.LocalId,signature=Signature(rule);developmentRules.TryGetValue(key,out var row);
+            // Issuance policy participates in registration equality, not in settled combat stats.
+            bool changed=row!=null&&(row.Signature!=signature||row.Registration.Rule.ExistingOnly!=rule.ExistingOnly);
             if(previous!=null&&(row==null||previous.Id!=key||!row.Holders.Contains(actor)||!ReferenceEquals(previous,row.Registration)))
                 return Fail<CompanionRuleRegistration>(CoreErrorCode.StaleRevision,"The caller no longer holds the current revision.");
             if(row?.Registration.Rule.EquipmentMaterial is string originalMaterial&&rule.EquipmentMaterial!=originalMaterial)
                 return Fail<CompanionRuleRegistration>(CoreErrorCode.Conflict,"该装备身份已经指定原材料，更换材料需要新的装备身份。");
-            if(row!=null&&row.Signature!=signature&&previous==null)return Fail<CompanionRuleRegistration>(CoreErrorCode.Conflict,"This declaration has different content: "+key);
+            if(changed&&previous==null)return Fail<CompanionRuleRegistration>(CoreErrorCode.Conflict,"This declaration has different content: "+key);
             if(row==null){row=new RuleEntry(new CompanionRuleRegistration(key,rule,++ruleRevision),signature);developmentRules.Add(key,row);}
-            else if(row.Signature!=signature){row.Registration=new CompanionRuleRegistration(key,rule,++ruleRevision);row.Signature=signature;}
+            else if(changed){row.Registration=new CompanionRuleRegistration(key,rule,++ruleRevision);row.Signature=signature;}
             if(row.Holders.Add(actor))actor.OnClose(()=>ReleaseRule(key,row,actor));
             return Result<CompanionRuleRegistration>.Success(row.Registration);
         }
@@ -117,6 +120,7 @@ namespace Aura.Core.Companions
             {
                 var item=d.Settled(id,expected);if(!item.IsSuccess)return Result<(string,long,long)>.Failure(item.Error);
                 var spec=world.Rule(c,rule,CompanionRuleKind.Training);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
+                if(spec.Value.Rule.ExistingOnly)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"该训练已停止开放，已有加成仍然有效。");
                 var row=item.Value;var t=(JObject)row["training"]!;int level=(int?)t[rule]??0;
                 if(level>=spec.Value.Rule.MaximumLevel)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"Training is at its declared limit.");
                 t[rule]=checked(level+1);row["revision"]=checked(expected.Value+1);return Change(id,level,level+1);
@@ -126,6 +130,7 @@ namespace Aura.Core.Companions
             {
                 var spec=world.Rule(c,rule,CompanionRuleKind.Equipment);if(!spec.IsSuccess)return Result<(string,long,long)>.Failure(spec.Error);
                 if(!world.developmentRules[rule].Holders.Contains(actor))return Fail<(string,long,long)>(CoreErrorCode.NotAuthorized,"Only the equipment provider can issue an original item.");
+                if(spec.Value.Rule.ExistingOnly)return Fail<(string,long,long)>(CoreErrorCode.Conflict,"该装备已停止发放，已有实物仍可使用。");
                 var reserved=world.ReserveDrawSpace(c,d);if(!reserved.IsSuccess)return Result<(string,long,long)>.Failure(reserved.Error);
                 string id=Hash(actor.LocalPlayer.Id,c,actor.Provider.Value,actor.Module.Value,origin);
                 if(d.Items[id]!=null)return Fail<(string,long,long)>(CoreErrorCode.NeedsReconciliation,"Equipment exists without its grant receipt.");

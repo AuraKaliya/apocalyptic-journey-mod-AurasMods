@@ -118,6 +118,11 @@ internal static partial class SpiritProgression
         }
         private void Commit(Func<Result<CompanionDevelopmentReceipt>> change,string success)
         {
+            if(warehouse)
+            {
+                AssertSelection();
+                Read(change());InvalidateWarehouse();message=success;return;
+            }
             // An item can leave this adventure while the personal collection still owns it.
             var current=Read(carry.GetRoster(Collection,visible));
             if(roster==null||!current.Revision.Equals(roster.Revision)||selected==null||

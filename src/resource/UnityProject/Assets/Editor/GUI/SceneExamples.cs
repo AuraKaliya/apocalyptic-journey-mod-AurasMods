@@ -62,9 +62,9 @@ namespace Aura.Gui.Editor
                     trialReset=false;drawerOpen=!drawerOpen;Draw();
                 });
                 if(!drawerOpen)return;
-                var pane=SceneSheet.Dressing(gameApplied?"夏日清凉":"原版",
+                var pane=SceneSheet.Dressing(gameApplied?(standaloneWardrobe?"白曜圣女":"夏日清凉"):"原版",
                     (trialReset?"恢复默认":gameApplied==worn?"使用中":"试穿中")+(gameApplied?"  ·  2 / 2":"  ·  1 / 2"),
-                    worn&&!trialReset,worn!=gameApplied||trialReset);
+                    worn&&!trialReset,worn!=gameApplied||trialReset,canManage:!standaloneWardrobe);
                 ShowSheet("Dress",pane,223,230,key=>
                 {
                     if(key=="Manage"){game=false;Launch("RoleSelection");return;}

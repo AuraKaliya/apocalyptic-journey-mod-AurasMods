@@ -153,11 +153,9 @@ namespace Aura.Core.Replay
         {
             var window=new ArraySegment<RecordFact>(facts,indices[start.Sequence]+1,indices[end]-indices[start.Sequence]);
             var payment=window.FirstOrDefault(f=>f.Kind==RecordEventKind.CardPaid);
-            if(payment==null)return null;
+            if(payment==null||payment.OwnerId!=Session.Perspective)return null;
             string? gap=null,card=null;
-            bool sameOwner=payment.OwnerId==Session.Perspective;
-            if(!sameOwner)gap="下一次实付属于其他玩家，其手牌不在本视角内。";
-            else if(string.IsNullOrEmpty(payment.ActionId))gap="实付缺少原行动身份。";
+            if(string.IsNullOrEmpty(payment.ActionId))gap="实付缺少原行动身份。";
             else
             {
                 var proof=observations.Where(o=>o.Kind==RecordObservationKind.PhysicalCardPlay&&o.Player==Session.Perspective&&

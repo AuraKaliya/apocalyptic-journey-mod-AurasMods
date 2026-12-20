@@ -5,7 +5,8 @@ const assert=require('node:assert/strict')
 const repo=path.resolve(__dirname,'../..'),base=new URL(process.argv[2])
 assert.equal(base.hostname,'127.0.0.1')
 const home=path.join(repo,'build/Cinematics/H3')
-const report=path.join(repo,'build/reports/SkillCinematics/H3')
+const studio=process.argv[3]==='Studio'
+const report=path.join(repo,'build/reports/SkillCinematics/H3',studio?'Studio':'')
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'))
 async function run(){
   const browser=await chromium.launch({executablePath:process.env.CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -25,8 +26,8 @@ async function run(){
     const close=page.locator('[role="dialog"] button[aria-label="Close"],[role="dialog"] button[aria-label="关闭"]').first()
     if(await close.isVisible())await close.click()
     const problems=[]
-    const presets=read(path.join(home,'Presets.json'))
-    for(const name of ['Eclipse','Amilia','Regalia']){
+    const presets=read(path.join(home,studio?'Studio.json':'Presets.json'))
+    for(const name of Object.keys(presets)){
       const file=path.join(home,'user/default/workflows',presets[name])
       assert(fs.existsSync(file),'Missing editor graph '+name)
       const data=read(file)

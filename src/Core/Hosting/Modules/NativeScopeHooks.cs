@@ -45,6 +45,7 @@ namespace Aura.Core.Hosting.Modules
             world.NetworkActions.Ticked+=ReconcileDeferred;
             UnityEngine.Application.quitting+=world.Replay.Dispose;
             ModHookRegistry.AddAfter("GameRuntimeData.Init", Profile);
+            ModHookRegistry.AddAfter("MainMenuUI.Awake", Profile);
             ModHookRegistry.AddAfter("PlayerManager.OnStartClient", Lobby);
             ModHookRegistry.AddBefore("RoleTable.Listen", RestoreInventory);
             ModHookRegistry.AddBefore("GameServer.ReceiveRoleTable", RestoreSubmittedInventory);
@@ -104,7 +105,15 @@ namespace Aura.Core.Hosting.Modules
             previousHost = host;
         }
 
-        private static void Profile(ModHookContext context) => Dispatch(h => h.RefreshProfile());
+        internal static bool AwaitingSteamIdentity(bool steam,string? loaded,string? account)=>steam&&loaded!=account;
+        private static void Profile(ModHookContext context)
+        {
+            // Steam replaces the ID loaded by Init before showing the menu. Do not grant an initial
+            // roster or recover transactions for the temporary ID in that interval.
+            if(context.Target is GameRuntimeData&&AwaitingSteamIdentity(GameApp.STEAMBUILD,
+                GameRuntimeData.Instance?.PlayerId,GameConfigManager.Instance?.PlayerId))return;
+            Dispatch(h=>h.RefreshProfile());
+        }
         private static void Lobby(ModHookContext context) => Dispatch(h =>
         {
             if (ReferenceEquals(context.Target, PlayerManager.Instance) && NetworkClient.active) h.OpenLobby();
@@ -205,7 +214,9 @@ namespace Aura.Core.Hosting.Modules
         });
         private static void House(ModHookContext context) => Dispatch(h =>
         {
-            if (ReferenceEquals(context.Target, GameApp.Instance) && RoleTable.Instance == null) h.CloseAdventure();
+            if (!ReferenceEquals(context.Target,GameApp.Instance))return;
+            if(RoleTable.Instance==null)h.CloseAdventure();
+            h.RefreshProfile();
         });
         private static void Disconnect(ModHookContext context) => Dispatch(h =>
         {

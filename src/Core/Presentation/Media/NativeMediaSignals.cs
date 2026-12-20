@@ -19,6 +19,17 @@ using UnityEngine.UI;
 
 namespace Aura.Core.Presentation.Media
 {
+    // The public ledger can repeat a play for each target, effect step and snapshot.
+    internal sealed class CardSceneHistory
+    {
+        internal static bool Active(FightType phase)=>phase is not (FightType.None or FightType.Win or FightType.Loss or FightType.Escape);
+        private readonly HashSet<(OwnerRef,string)> resolved=new();
+        internal void Clear()=>resolved.Clear();
+        internal bool Observe(OwnerRef player,string playId,int successfulSteps,bool live,OwnerRef? localOnly)=>
+            successfulSteps>0&&resolved.Add((player,playId))&&live&&
+            (!localOnly.HasValue||player.Equals(localOnly.Value));
+    }
+
     internal sealed partial class NativeMediaSignals:IDisposable
     {
         private sealed class Binding
@@ -29,8 +40,10 @@ namespace Aura.Core.Presentation.Media
             internal Texture? WrittenTexture;
             internal List<Sprite>? LastIdle;
             internal bool CareerDetail;
+            internal ResourceUse? AppearanceUse;
             internal PresentationOption? Trial;
             internal PortraitView? Portrait;
+            internal bool PortraitTrial;
             internal CardDeparture? Exit;
             internal string? CardInput;
         }
@@ -56,7 +69,7 @@ namespace Aura.Core.Presentation.Media
             internal OriginalSkillMedia? Proof;
         }
         private NativeSkill? activeSkill;
-        private readonly HashSet<string> seenCards=new HashSet<string>(StringComparer.Ordinal);
+        private readonly CardSceneHistory seenCards=new();
         private readonly HashSet<string> heardCardPayments=new(StringComparer.Ordinal);
         private long musicResources=-1;
         private readonly CombatCardService cardPayments;
@@ -200,6 +213,7 @@ namespace Aura.Core.Presentation.Media
             {
                 media.NativeSignal(scope,PresentationSlot.SkillScene,skill,op,"confirmed-skill",LocalCareer());
                 RoleVoice(scope,PresentationSubjects.SkillVoice(skill),op);
+                ShowConfirmedPose(scope);
             }
         }
         private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Witch.FoodItem,object> eatenFoods=new();
@@ -333,12 +347,12 @@ namespace Aura.Core.Presentation.Media
             if((areas&MediaRefresh.Toolbar)!=0)media.GuiIconsChanged();
             RefreshBindings(areas);
         }
-        private void Bind(Transform node,AnimatorRole? role,DataConfig definition,string subject,PresentationSlot slot,bool careerDetail=false)
+        private void Bind(Transform node,AnimatorRole? role,DataConfig definition,string subject,PresentationSlot slot,bool careerDetail=false,ResourceUse? appearanceUse=null)
         {
             if(node==null||string.IsNullOrWhiteSpace(subject))return;
             var key=(node.GetInstanceID(),slot);
             if(bound.TryGetValue(key,out var prior))Release(prior,careerDetail||slot==PresentationSlot.CardMaterial);
-            var b=new Binding{Key=key,Scope=media.NativeScope(),Slot=slot,Node=node,Role=role,Definition=definition,Subject=subject,CareerDetail=careerDetail};
+            var b=new Binding{Key=key,Scope=media.NativeScope(),Slot=slot,Node=node,Role=role,Definition=definition,Subject=subject,CareerDetail=careerDetail,AppearanceUse=appearanceUse};
             bound[key]=b;Apply(b);if(careerDetail)AttachDrawer(b);
         }
         private void Release(Binding b,bool restore)
@@ -365,29 +379,32 @@ namespace Aura.Core.Presentation.Media
             if(b.Slot==PresentationSlot.RoleSkin&&!media.PersonalSlotEnabled(b.Scope,PresentationSlot.RoleSkin))
             {ClearVisual(b,true);media.Actual(b.Scope,b.Slot,b.Subject,"原生外观");return;}
             var appearance=b.Slot!=PresentationSlot.RoleSkin?null:new CharacterAppearance(b.Subject,
-                b.CareerDetail?ResourceUse.CareerPortrait:ResourceUse.CharacterPortrait,
-                b.CareerDetail?AppearanceMotion.Live2D:AppearanceMotion.Frames);
+                b.AppearanceUse??(b.CareerDetail?ResourceUse.CareerPortrait:ResourceUse.CharacterPortrait),
+                b.CareerDetail?AppearanceMotion.Live2D:b.Role!=null?AppearanceMotion.Frames:AppearanceMotion.Still);
             MediaService.Outfit Outfit()
             {
-                if(b.Role is Witch.MapRole or Witch.SceneRole&&media.IsConnectedRoom&&
-                    !string.IsNullOrEmpty(b.Role.InstanceId)&&b.Role.InstanceId!=owner.LocalPlayer.Id)
+                if(b.Role!=null&&IsOtherRole(b.Role.InstanceId,owner.LocalPlayer.Id))
                 {
+                    if(!media.IsConnectedRoom)return new MediaService.Outfit(media,b.Scope,appearance!,Array.Empty<MediaService.Asset>());
                     media.SetKnownMemberCareer(b.Role.InstanceId,b.Subject);
-                    return new MediaService.Outfit(media,appearance!,media.RemoteRoleSkin(b.Scope,b.Role.InstanceId,b.Subject));
+                    return new MediaService.Outfit(media,b.Scope,appearance!,media.RemoteRoleSkin(b.Scope,b.Role.InstanceId,b.Subject));
                 }
                 return media.TryOn(b.Scope,appearance!,b.Trial);
             }
             var outfit=appearance==null?default:Outfit();
             var candidates=appearance==null?media.PersonalAssets(b.Scope,b.Slot,b.Subject):outfit.Choices;
             long revision=media.SceneryResourceRevision;
-            var portrait=b.CareerDetail?outfit.Portrait(0,out _):null;
-            if(portrait!=null&&b.Portrait!=null&&b.Portrait.Matches(portrait,revision))return;
+            bool animated=false;
+            var portrait=b.CareerDetail?outfit.Portrait(0,out animated):null;
+            if(portrait!=null&&b.Portrait!=null&&b.Portrait.Matches(portrait,revision,animated)&&
+                b.PortraitTrial==(b.Trial!=null))return;
+            b.PortraitTrial=b.Trial!=null;
             var input=appearance==null?CardInput(b,candidates):null;
             if(input!=null&&input==b.CardInput&&(b.Restore!=null||input.Length==0))return;
             ClearVisual(b,true);
             b.CardInput=input;
             if(input!=null)Diag.Owner(log)?.Measure("card.bind",1,0);
-            if(portrait!=null&&ShowPortrait(b,portrait))return;
+            if(portrait!=null&&ShowPortrait(b,portrait,animated))return;
             if(candidates.Length==0){if(b.Trial==null)media.Actual(b.Scope,b.Slot,b.Subject,"原生外观");return;}
             var originalChoices=b.Slot==PresentationSlot.RoleSkin?candidates.Select(media.ScenerySignature).ToArray():null;
             long resourceRevision=media.SceneryResourceRevision,tableRevision=media.CardVisualRevision;
@@ -415,23 +432,25 @@ namespace Aura.Core.Presentation.Media
                 if(previous.Length>0)player.Stop(previous);
                 if(b.CareerDetail&&index>0)
                 {
-                    var fallback=outfit.Portrait(index,out _);
-                    if(fallback!=null&&fallback!=portrait&&ShowPortrait(b,fallback,candidates[0].Id))
+                    var fallback=outfit.Portrait(index,out var fallbackAnimated);
+                    if(fallback!=null&&fallback!=portrait&&ShowPortrait(b,fallback,fallbackAnimated,candidates[0].Id))
                     {
                         b.Lease="";player.Stop(lease);return;
                     }
                 }
                 if(index==candidates.Length){b.Lease="";player.Stop(lease);media.Actual(b.Scope,b.Slot,b.Subject,"候选素材均未能解码，沿用原生外观。");return;}
                 var selected=candidates[index];
+                // ShowPortrait already tried the correctly framed poster. Never install it as a raw sprite.
+                if(b.CareerDetail&&media.LocalCostume(selected)){Prepare(index+1,lease);return;}
                 if(b.Role!=null&&selected.Picture!=null&&!media.HasRoleAnimations(selected))
                 {b.Lease="";player.Stop(lease);return;}
                 if(b.Role!=null&&media.HasRoleAnimations(selected))
                 {
                     var originalFrames=Frames?.GetValue(b.Role);
-                    LoadSkin(b.Scope,selected,lease,()=>b.Lease==lease&&b.Node!=null&&b.Role!=null&&b.Node.gameObject.activeInHierarchy&&
+                    LoadSkin(b.Scope,selected,lease,"Idle",()=>b.Lease==lease&&b.Node!=null&&b.Role!=null&&b.Node.gameObject.activeInHierarchy&&
                         owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id&&scopes.IsLive(b.Scope)&&ReferenceEquals(b.Definition,b.Role.dataConfig)&&
                         ReferenceEquals(originalFrames,Frames?.GetValue(b.Role)),
-                        set=>{if(!CurrentRoleChoice(lease))return;if(set==null){Prepare(index+1,lease);return;}if(!InstallIdleSkin(b,set)){Prepare(index+1,lease);return;}media.Actual(b.Scope,b.Slot,b.Subject,selected.Id+" · "+selected.Version);});
+                        set=>{if(!CurrentRoleChoice(lease))return;if(set==null){Prepare(index+1,lease);return;}if(!InstallIdleSkin(b,set)){Prepare(index+1,lease);return;}if(b.Trial==null)media.Actual(b.Scope,b.Slot,b.Subject,selected.Id+" · "+selected.Version);});
                     return;
                 }
                 if(b.Slot==PresentationSlot.CardMaterial)
@@ -457,7 +476,7 @@ namespace Aura.Core.Presentation.Media
                 if(image!=null){var original=image.sprite;var originalSize=image.rectTransform.sizeDelta;
                     if(b.Slot==PresentationSlot.CardArtwork){b.OriginalCardIcon=original;b.AppliedCardIcon=sprite;}
                     image.sprite=sprite;
-                    bool portrait=b.Slot==PresentationSlot.RoleSkin&&b.Role==null;
+                    bool portrait=b.Slot==PresentationSlot.RoleSkin&&b.Role==null&&b.AppearanceUse!=ResourceUse.Avatar;
                     if(portrait)image.SetNativeSize();var appliedSize=image.rectTransform.sizeDelta;
                     visual=()=>{if(image==null)return;if(image.sprite==sprite)image.sprite=original;
                         if(portrait&&image.rectTransform.sizeDelta==appliedSize)image.rectTransform.sizeDelta=originalSize;};}
@@ -476,17 +495,20 @@ namespace Aura.Core.Presentation.Media
                 });
             }
         }
+        internal bool AcceptsCardScene(ScopeRef scope)=>battle.Equals(scope)&&scopes.IsLive(scope)&&
+            FightManager.Instance is {} fight&&!fight.IsFake&&!Witch.UI.Window.FightUI.IsReset&&CardSceneHistory.Active(fight.fightType);
         private void CollectCards(bool play)
         {
             if(!battle.HasValue||FightManager.Instance==null||FightManager.Instance.IsFake||Witch.UI.Window.FightUI.IsReset)return;
             var rows=cards.GetPublishedPlays(battle.Value);if(!rows.IsSuccess)return;
             paymentsChanged=false;
+            bool live=play&&AcceptsCardScene(battle.Value);
+            OwnerRef? localOnly=media.IsConnectedRoom&&owner.HasLocalPlayer?owner.LocalPlayer:null;
             foreach(var row in rows.Value)
             {
                 string key=row.Player.Id+"/"+row.PlayId;
                 if(!play){heardCardPayments.Add(key);orbitPlayIds.Add((battle.Value,key));}
-                if(row.SuccessfulEffectSteps.Count==0||!seenCards.Add(key)||!play)continue;
-                if(!media.IsConnectedRoom||row.Player.Equals(owner.LocalPlayer))
+                if(seenCards.Observe(row.Player,row.PlayId,row.SuccessfulEffectSteps.Count,live,localOnly))
                     media.NativeSignal(battle.Value,PresentationSlot.CardScene,row.Definition,"card/"+key,"paid-effect-scene");
             }
         }
@@ -519,7 +541,7 @@ namespace Aura.Core.Presentation.Media
                 {
                     var key=row.Player.Id+"/"+row.PlayId;
                     orbitPlayIds.Add((scope,key));
-                    if(battle.Equals(scope)&&row.SuccessfulEffectSteps.Count>0)seenCards.Add(key);
+                    if(battle.Equals(scope))seenCards.Observe(row.Player,row.PlayId,row.SuccessfulEffectSteps.Count,false,null);
                 }
                 HearPayment(scope,row.Player,row.PlayId,row.Definition,live);
             }
@@ -553,6 +575,9 @@ namespace Aura.Core.Presentation.Media
         {
             using var timing=Diag.Time(log,"media.tick");
             DrawIcons();
+            if(skillPose is {} posing&&(posing.Body==null||!SkillPoseActive(posing.Body.animatedState,posing.Body.state,poseUntil-Time.time)))EndSkillPose();
+            // Coalesce the public ledger revisions in this frame without waiting for scene discovery.
+            if(paymentsChanged&&battle.HasValue&&owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id)CollectCards(true);
             if(Time.unscaledTime<next)
             {
                 if(fieldDirty&&owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id)
@@ -606,7 +631,6 @@ namespace Aura.Core.Presentation.Media
             RefreshScenery(Has(MediaRefresh.Field));
             RefreshBattleSkins(Has(MediaRefresh.Roles));
             DrawCharacterOrbits();DrawNotations();
-            if(paymentsChanged)CollectCards(true);
         }
         public void Dispose()
         {

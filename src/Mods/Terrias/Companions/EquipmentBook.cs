@@ -152,7 +152,11 @@ internal sealed partial class EquipmentBook
         foreach(var group in view.WornInstances.Select(x=>wishes.Piece(x.Rule)?.Set).Where(x=>x!=null).GroupBy(x=>x))
             foreach(var threshold in wishes.Table.Thresholds.Where(t=>t.Set==group.Key&&t.Required<=group.Count()))
                 names.Add(wishes.SetName(threshold.Set)+" "+threshold.Required+" 件　"+threshold.Description);
-        names.AddRange(view.ActiveSets);
+        if(view.ActiveSets.Count>0)
+        {
+            var rules=Rules();
+            foreach(string id in view.ActiveSets)names.Add(rules.TryGetValue(id,out var set)?set.Name:"套装资料暂缺");
+        }
         return names.Count==0?"无":string.Join("\n",names);
     }
     private string Difference(CompanionLoadout a,CompanionLoadout b)

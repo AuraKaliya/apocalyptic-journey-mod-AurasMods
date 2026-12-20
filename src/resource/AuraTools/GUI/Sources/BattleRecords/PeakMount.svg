@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="168" height="168" viewBox="0 0 56 56">
+  <title>PeakMount</title>
+  <defs><linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#fff3bf"/><stop offset="0.5" stop-color="#ffda83"/><stop offset="1" stop-color="#c37c37"/></linearGradient><linearGradient id="dusk" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#393150"/><stop offset="0.5" stop-color="#15122e"/><stop offset="1" stop-color="#201833"/></linearGradient></defs>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path fill="url(#dusk)" stroke="url(#gold)" stroke-width="1.6" d="M9 1.5H47L54.5 9V47L47 54.5H9L1.5 47V9Z"/>
+    <path d="M5 16V10L10 5H16 M40 5H46L51 10V16 M5 40V46L10 51H16 M40 51H46L51 46V40" fill="none" stroke="#fece78" stroke-width="1.35"/><rect x="6" y="6" rx="4" width="44" height="44" fill="#0a0822"/><path d="M28 0L31 4L28 8L25 4Z M28 48L31 52L28 56L25 52Z" fill="#ffe7a2" stroke="#aa713e" stroke-width=".8"/>
+  </g>
+</svg>

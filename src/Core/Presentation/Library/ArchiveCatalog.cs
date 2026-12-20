@@ -20,12 +20,22 @@ internal sealed class ArchiveCatalog
         a.Title==b.Title && a.Id==b.Id && a.Placeholder==b.Placeholder && a.StripTitle==b.StripTitle &&
         a.EmptySlotImage==b.EmptySlotImage && a.Filters.SequenceEqual(b.Filters) && a.Sorts.SequenceEqual(b.Sorts) &&
         a.Open==b.Open && (a.Book==b.Book || a.Book!=null && b.Book!=null && a.Book.Bundle==b.Book.Bundle &&
-            a.Book.Prefab==b.Book.Prefab && a.Book.Order==b.Book.Order && a.Book.OperationPrefab==b.Book.OperationPrefab && a.Book.Factory==b.Book.Factory && a.Book.Chapters.SequenceEqual(b.Book.Chapters));
+            a.Book.OpenPanel==b.Book.OpenPanel&&a.Book.PanelVisible==b.Book.PanelVisible&&a.Book.DismissPanel==b.Book.DismissPanel&&
+            Equals(a.Book.Entrance,b.Book.Entrance) && a.Book.Prefab==b.Book.Prefab && a.Book.Order==b.Book.Order && a.Book.OperationPrefab==b.Book.OperationPrefab && a.Book.Factory==b.Book.Factory && a.Book.Chapters.SequenceEqual(b.Book.Chapters));
     private static bool ValidBook(ArchiveBook book)
     {
         if(book.OperationPrefab is string path&&(string.IsNullOrWhiteSpace(path)||!path.EndsWith(".prefab",StringComparison.Ordinal)||
             path.Split('/').Any(x=>x.Length==0||x=="."||x=="..")||path.Contains('\\')))return false;
-        if(book.Factory==null)return false;
+        if(book.OpenPanel==null?book.Factory==null:book.Entrance==null||book.Factory!=null||book.OperationPrefab!=null)return false;
+        if(book.Entrance is {} e)
+        {
+            if(string.IsNullOrEmpty(e.Atlas)||!e.Atlas.EndsWith(".png",StringComparison.Ordinal)||e.Atlas.Length<=4||
+                e.Atlas.Substring(0,e.Atlas.Length-4).Any(c=>!char.IsLetterOrDigit(c)&&c!='_'&&c!='-')||
+                e.Columns is <1 or >32||e.Frames is <1 or >128||e.Frames%e.Columns!=0||
+                e.FrameMilliseconds is <20 or >5000||e.Width is <32 or >320||e.Bottom is <-860 or >860||
+                e.Left is <-1600 or >1600||e.Right is <-1600 or >1600)return false;
+            if(e.Anchor switch {HouseAnchor.Shore=>e.Right-e.Left<2*e.Width,HouseAnchor.Gate=>e.Right!=e.Left,_=>true})return false;
+        }
         return book.Chapters.Count>0 && book.Chapters.Distinct(StringComparer.Ordinal).Count()==book.Chapters.Count &&
             book.Chapters.All(id=>!string.IsNullOrWhiteSpace(id) && id.All(c=>char.IsLetterOrDigit(c)||c=='_'));
     }
@@ -55,6 +65,8 @@ internal sealed class ArchiveCatalog
             if(catalog.Pages.TryGetValue(key,out var old))
                 return catalog.owners[key]==access && Equivalent(old,page)
                     ? Result<Unit>.Success(Unit.Value) : Result<Unit>.Failure(CoreErrorCode.Conflict,"重复的图书馆条目 "+key);
+            if(page.Book?.Entrance is {} entry&&catalog.Pages.Values.Any(x=>x.Book?.Entrance?.Anchor==entry.Anchor))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict,"该主界面位置已有入口。");
             catalog.Pages.Add(key,page);
             catalog.owners.Add(key,access);
             access.OnClose(()=>{catalog.Pages.Remove(key);catalog.owners.Remove(key);catalog.Changed?.Invoke();});

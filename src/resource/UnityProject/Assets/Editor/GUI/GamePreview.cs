@@ -52,6 +52,7 @@ namespace Aura.Gui.Editor
             };
             static readonly string[] GameTabs={"卡牌展示","备战换装","表情与气泡","备战大厅","冒险地图","战斗统计","长名换装","次元商店"};
             bool game,gameApplied,drawerOpen,fullView,worn;
+            bool standaloneWardrobe;
             int examplePage;
             public void ShowGame(int index=0)
             {
@@ -130,14 +131,29 @@ namespace Aura.Gui.Editor
             }
             void GameRole()
             {
-                if(DrawHostPlate(examplePage==6?"long":gameApplied?"summer":"default")){DrawWardrobe();return;}
+                if(!standaloneWardrobe&&DrawHostPlate(examplePage==6?"long":gameApplied?"summer":"default")){DrawWardrobe();return;}
                 Host(content,"Background",0,0,1920,1080);Host(content,"CenterBack",0,756,1920,64);Host(content,"Back",80,0,86,1080);
-                string portrait=gameApplied?Costume+"Character.png":"Terrias/Resources/Characters/Wuna/CareerPortrait.png";
-                var large=CostumePart(content,portrait,230,gameApplied?118:0,1260,1080);
-                var src=large.GetComponent<Image>().sprite.rect;
-                float height=Mathf.Min(1080,1260*src.height/src.width);
-                Anchor(large,0,1,0,1,230,-(gameApplied?118:0)-height,1490,-(gameApplied?118:0));
-                CostumePart(content,gameApplied?Costume+"Idle/Idle_00.png":"Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",120,789,237,237);
+                if(standaloneWardrobe&&gameApplied)
+                {
+                    // Static preview of the shipped poster with the same page crop as the live view.
+                    const string skin="Terrias/Resources/Characters/Wuna/Skins/WhiteSun/Live2D/";
+                    var layout=JsonUtility.FromJson<CareerLayout>(File.ReadAllText(SourceFile(skin+"Layouts/GameEntry.json")));
+                    var large=CostumePart(content,skin+"Poster.png",0,0,1920,1080);
+                    var src=large.GetComponent<Image>().sprite.rect;
+                    float x=960+layout.OffsetX,y=-540+layout.OffsetY,w=src.width*layout.Scale/2,h=src.height*layout.Scale/2;
+                    Anchor(large,0,1,0,1,x-w,y-h,x+w,y+h);
+                }
+                else
+                {
+                    string portrait=gameApplied?Costume+"Character.png":"Terrias/Resources/Characters/Wuna/CareerPortrait.png";
+                    var large=CostumePart(content,portrait,230,gameApplied?118:0,1260,1080);
+                    var src=large.GetComponent<Image>().sprite.rect;
+                    float height=Mathf.Min(1080,1260*src.height/src.width);
+                    Anchor(large,0,1,0,1,230,-(gameApplied?118:0)-height,1490,-(gameApplied?118:0));
+                }
+                if(gameApplied&&standaloneWardrobe)
+                    CostumePart(content,WhiteSun+"Idle/001.png",60.75f,729.75f,355.5f,355.5f);
+                else CostumePart(content,gameApplied?Costume+"Idle/Idle_00.png":"Terrias/ModResource/AnimationLib/WuNa/Idle/frame_0001.png",120,789,237,237);
                 const string path="Content/Top/SkillList/Prefab1";
                 GameLabel(content,"乌\n娜",1180,32,72,147,48,true);
                 string[] titles={"于灰烬中重生","白曜圣祷","圣庭墓曲"};
@@ -160,7 +176,7 @@ namespace Aura.Gui.Editor
                     if(i==2)
                     {
                         Host(content,middle+"View/Content/Prefab/Back",x,698,165,180);
-                        CostumePart(content,"Terrias/Resources/Characters/Wuna/ChoiceIcon.png",x+9,706,148,162);
+                        CostumePart(content,standaloneWardrobe&&worn?WhiteSun+"ChoiceIcon.png":"Terrias/Resources/Characters/Wuna/ChoiceIcon.png",x+9,706,148,162);
                     }
                     else Host(content,choices[i],x+9,706,148,162);
                 }
@@ -214,6 +230,39 @@ namespace Aura.Gui.Editor
                 }
                 else Host(content,icons[0],513,364,96,96);
             }
+            [Serializable] sealed class CareerLayout
+            {
+                public float OffsetX=0,OffsetY=0,Scale=1;
+            }
+            const string WhiteSun="Terrias/Resources/Characters/Wuna/Skins/WhiteSun/";
+            void CaptureWhiteSun(Canvas canvas,Camera camera)
+            {
+                var board=Place(content,"WhiteSunArt",0,0,1920,1080);
+                void Panel(string key,float x,float y,float w,float h,Color32 color)=>
+                    Place(board,key,x,y,w,h).gameObject.AddComponent<Image>().color=color;
+                Panel("Background",0,0,1920,1080,new Color32(23,24,36,255));
+                Panel("Top",48,112,1824,2,new Color32(154,129,88,255));
+                GameLabel(board,"乌娜    /    白曜圣女",60,23,1000,80,42);
+                GameLabel(board,"冒险待机    6 秒循环     ·     12 帧 / 秒",1302,31,566,68,26,true);
+                Panel("Status",48,144,728,888,new Color32(51,48,62,255));
+                CostumePart(board,WhiteSun+"Status.png",24,181,776,720);
+                GameLabel(board,"状态立绘",48,917,728,60,30,true);
+                var poses=new[]{"Idle/001","Attack","Skill","Defend","Hit"};
+                var captions=new[]{"待机","攻击    ·    K03","技能","防御    ·    暂用","受击","选角与头像"};
+                for(int i=0;i<6;i++)
+                {
+                    int x=800+362*(i%3),y=144+456*(i/3);
+                    Panel("Plate"+i,x,y,348,432,new Color32(49,51,68,255));
+                    if(i<5)CostumePart(board,WhiteSun+poses[i]+".png",x-42,y-38,432,432);
+                    else
+                    {
+                        CostumePart(board,WhiteSun+"ChoiceIcon.png",x+25,y+80,192,192);
+                        CostumePart(board,WhiteSun+"Avatar.png",x+234,y+134,84,84);
+                    }
+                    GameLabel(board,captions[i],x,y+346,348,58,27,true);
+                }
+                Render(camera,canvas,"Wuna-WhiteSun-Artwork");
+            }
             public void CaptureGame(Canvas canvas,Camera camera)
             {
                 for(int i=0;i<GameTabs.Length;i++)
@@ -240,6 +289,19 @@ namespace Aura.Gui.Editor
                     }
                     canvas.scaleFactor=2f/3;Render(camera,canvas,name+"-Small",1280,720);
                     canvas.scaleFactor=1;Render(camera,canvas,name+"-Wide",2520,1080);
+                    if(i==1&&Directory.Exists(local))
+                    {
+                        standaloneWardrobe=true;fullView=true;gameApplied=false;
+                        Draw();Render(camera,canvas,"Wuna-Original");
+                        content.Find("Dress/Scene/Next").GetComponent<Button>().onClick.Invoke();
+                        if(!gameApplied||worn||!drawerOpen)throw new InvalidDataException("Expected an unsaved costume preview.");
+                        Render(camera,canvas,"Wuna-WhiteSun");
+                        content.Find("Dress/Scene/Apply").GetComponent<Button>().onClick.Invoke();
+                        if(!worn||drawerOpen)throw new InvalidDataException("Expected the wardrobe to close after applying.");
+                        Render(camera,canvas,"Wuna-WhiteSun-Applied");
+                        CaptureWhiteSun(canvas,camera);
+                        standaloneWardrobe=false;
+                    }
                 }
             }
         }

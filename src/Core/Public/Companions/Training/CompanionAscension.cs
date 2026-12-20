@@ -29,6 +29,11 @@ public sealed class CompanionAscensionQuote
     internal CompanionAscensionQuote(string c,CompanionAscensionState target,IEnumerable<CompanionAscensionState> donors,int offered,int applied,int after,int rank,string signature)
     {Collection=c;Target=target;Donors=Array.AsReadOnly(donors.ToArray());Offered=offered;Applied=applied;After=after;NewRank=rank;Signature=signature;}
 }
+/// <summary>Optional on ICompanionAscensionApi. Recalculate one local loadout on a copy, with the proposed points or donor selection.</summary>
+public interface ICompanionGrowthPreviewApi
+{
+    Result<CompanionLoadout> PreviewGrowth(string collection,string rule,string individual,Revision expected,CompanionOrigins allocation,IReadOnlyList<string> donors);
+}
 /// <summary>Reads only the original local collection. A repeated successful intent returns its original receipt even after its materials were removed.</summary>
 public interface ICompanionAscensionApi
 {

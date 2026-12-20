@@ -19,6 +19,9 @@ namespace Aura.Companions.Tests
                     case "spirit-bag":
                         InitialRosterChecks.Run(root,args[2],args[3],bag:true);
                         break;
+                    case "spirit-warehouse":
+                        InitialRosterChecks.Run(root,args[2],args[3],warehouse:true);
+                        break;
                     case "initial-roster":
                         InitialRosterChecks.Run(root,args[2],args[3]);
                         break;

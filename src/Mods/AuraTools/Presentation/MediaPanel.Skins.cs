@@ -63,15 +63,19 @@ internal sealed partial class MediaPanel
         if(visualPrompt=="离开")return LeaveWindow(true);
         if(visualPage=="个人素材")return MaterialWindow(true);
         var reply=media.GetPresentationChoices(scope,S.RoleSkin,subject);
-        if(!reply.IsSuccess)return Decision("角色皮肤","当前角色资料不可用",reply.Error.Message,L("Hint","请返回角色列表。"),Button("Back","角色列表",()=>ExitVisual("Back")));
+        string back=panel==overlay?"返回备战":"角色列表";
+        if(!reply.IsSuccess)return Decision("角色皮肤","当前角色资料不可用",reply.Error.Message,L("Hint","请重新选择角色。"),Button("Back",back,()=>ExitVisual("Back")));
         var state=reply.Value;
         var name=RoleName(subject);
         var current=state.Options.FirstOrDefault(o=>o.Id==state.Effective&&o.Available);
+        var partial=state.Source==PresentationSource.Unavailable?
+            state.Options.FirstOrDefault(o=>o.Id==state.Selection&&!o.Available&&o.LocalArtwork!=null):null;
+        current??=partial;
         var pending=state.Options.FirstOrDefault(o=>Same(o,pendingOption));
         bool changed=pendingOption!=null&&pending==null;
         var outfit=tryOriginal?null:pendingOption==null?current:pending;
         bool original=outfit==null||outfit.Id==VisualScope.Original;
-        var head=new List<V>{Button("Back","角色列表",()=>ExitVisual("Back")),L("MediaTitle","角色皮肤  ·  "+name)};
+        var head=new List<V>{Button("Back",back,()=>ExitVisual("Back")),L("MediaTitle","角色皮肤  ·  "+name)};
         var forms=formTitles.Where(p=>RoleGroup(p.Key)==RoleGroup(subject)).ToArray();
         if(forms.Length>1)foreach(var pair in forms)
             head.Add(Pick("Form/"+pair.Key,pair.Value,pair.Key==subject,()=>Target(pair.Key),!SkinDirty));
@@ -92,7 +96,7 @@ internal sealed partial class MediaPanel
                 if(active){pendingOption=null;skinBefore=null;}else skinBefore=state;
                 poseCursor=new();move="Idle";message="";
             },item?.Available!=false);
-            var tag=active?"使用中":trying?"试穿中":item?.Available==false?"不可用":"";
+            var tag=active?item!=null&&item==partial?"部分生效":"使用中":trying?"试穿中":item?.Available==false?"不可用":"";
             Add(H("Candidate/"+id,trying?"Picked":"Info",new[]{-3,-5,-3},image??L("MissingSkin/"+id,"暂无立绘"),
                 D("Option/"+id,"Tight",new[]{-1,33},pick,L("SkinSource/"+id,source)),
                 G.DetailNote("SkinStatus/"+id,active?"detail.current":trying?"detail.pending":"detail.status",tag)),128);
@@ -101,20 +105,26 @@ internal sealed partial class MediaPanel
         foreach(var item in state.Options.Where(o=>o.Id!=VisualScope.Original))Candidate(item);
         var tracks=outfit?.Tracks??Array.Empty<RoleAnimationTrack>();
         if(changed)Add(L("ChangedSource","素材已更换，请重新选择。"),50);
-        if(state.Reason.Length>0)Add(L("Reason",state.Reason+"   已回退"),52);
+        if(partial!=null)Add(L("Reason","备战立绘暂用原版，其他可用部位继续生效。"),52);
+        else if(state.Reason.Length>0)Add(L("Reason",state.Reason+"   已回退"),52);
         Add(G.Section("Supported","支持的表现"),46);
         void Line(string key,string text,string result)=>Add(H("Feature/"+key,"Line",new[]{-2,-3},L("Label/"+key,text),L("Support/"+key,result)),46);
         string poster=original?"沿用角色原件":"静态立绘";
         var career=original?(media as ICharacterAppearanceApi)?.ResolveAppearance(scope,
             new CharacterAppearance(subject,ResourceUse.CareerPortrait,AppearanceMotion.Live2D,original:true)):null;
-        Line("Career","备战立绘",career?.IsSuccess==true&&career.Value.Model.HasValue?"动态模型 · 备战可见":poster);
-        Line("Status","状态立绘",poster);
+        bool live=original?career?.IsSuccess==true&&career.Value.Model.HasValue:outfit?.HasLivePortrait==true;
+        var artwork=outfit?.LocalArtwork;
+        var status=artwork!=null&&media is ICharacterAppearanceApi api?api.ResolveAppearance(scope,
+            new CharacterAppearance(subject,ResourceUse.CharacterPortrait,published:artwork.Status)):null;
+        bool nativeStatus=original||outfit?.CareerPortraitOnly==true||artwork!=null&&status?.IsSuccess!=true;
+        Line("Career","备战立绘",live?"Live2D · 备战可见":outfit?.Available==false?"沿用角色原件":poster);
+        Line("Status","状态立绘",nativeStatus?"沿用角色原件":poster);
         var idle=tracks.FirstOrDefault(t=>t.State=="Idle");
         Line("Map","地图形象",idle==null?"沿用原版":"待机动画 · "+idle.Frames.Count+" 帧");
         Line("Battle","战斗形象",tracks.Count==0?"沿用原版":tracks.Count+" 类动作 · "+tracks.Count(t=>t.Frames.Count==1)+" 类静态");
-        var sharing=media is IPresentationSyncApi sync?sync.CanShare(scope,S.RoleSkin,outfit?.Id):null;
+        var sharing=media is IPresentationSyncApi sync?sync.CanShare(scope,S.RoleSkin,outfit?.Id??VisualScope.Original):null;
         Line("Sync","房间显示",sharing?.IsSuccess==true&&sharing.Value?"对方需有相同版本":"仅本机或沿用原版");
-        Add(L("KeepAvatar","头像和未覆盖的图像沿用角色原件。"),54);
+        Add(L("KeepAvatar",artwork==null?"头像和未覆盖的图像沿用角色原件。":"选角图标和本人头像随皮肤切换，图鉴与对话沿用原件。"),54);
         var display=new List<V>();
         var heights=new List<int>();
         void Show(V child,int size){display.Add(child);heights.Add(size);}
@@ -123,11 +133,14 @@ internal sealed partial class MediaPanel
         })).ToArray()),54);
         if(skinView=="立绘")
         {
-            var picture=changed?null:original?BasePortrait("PreviewImage",scope,name):OptionImage("PreviewImage",scope,S.RoleSkin,subject,outfit);
+            var picture=changed?null:original||statusPose&&nativeStatus||!statusPose&&outfit?.Available==false?BasePortrait("PreviewImage",scope,name):
+                statusPose&&status?.IsSuccess==true&&status.Value.Image is {} image?Picture("PreviewImage",image,name):
+                OptionImage("PreviewImage",scope,S.RoleSkin,subject,outfit);
             Show(picture??L("NoPose",changed?"请重新选择皮肤":MissingPortrait),-1);
             Show(G.Toolbar("Poses",L("PoseTitle",(original?Original:Caption(outfit!,false))+"    ·    "+(statusPose?"状态立绘":"备战立绘")),
                 Pick("Career","备战",!statusPose,()=>statusPose=false),Pick("Status","状态",statusPose,()=>statusPose=true)),52);
         }
+        else if(skinView=="地图形象"&&idle==null)Show(L("NoSequence","当前外观没有可用的待机动画，地图沿用原版形象。"),-1);
         else if(tracks.Count==0)Show(L("NoSequence","当前外观没有独立动作，游戏沿用角色原有动作。"),-1);
         else
         {
@@ -155,7 +168,7 @@ internal sealed partial class MediaPanel
                 Pick("Loop","循环",skinLoop,()=>skinLoop=!skinLoop,frames>1),L("Scale",Math.Round(skinScale*100)+"%"),
                 Button("Smaller","−",()=>skinScale-=.25f,skinScale>.5f),Button("Larger","＋",()=>skinScale+=.25f,skinScale<2)),56);
         }
-        var footer=G.Toolbar("SelectionActions",L("Notice",message.Length>0?message:"使用中    "+CurrentName(state)+(SkinDirty?"       试穿中    "+(original?Original:Caption(outfit!,false)):"")),
+        var footer=G.Toolbar("SelectionActions",L("Notice",message.Length>0?message:"使用中    "+(partial==null?CurrentName(state):Caption(partial,false)+" · 部分生效")+(SkinDirty?"       试穿中    "+(original?Original:Caption(outfit!,false)):"")),
             Button("Reset","恢复默认",()=>{ResetSkinView();tryOriginal=true;skinBefore=state;},CanEdit&&Own(state)!=null),
             Button("CancelTry","取消试穿",()=>{ResetSkinView();message="";},SkinDirty),
             Button("Save","应用",()=>ApplySkin(false),CanEdit&&SkinDirty&&!changed,true));

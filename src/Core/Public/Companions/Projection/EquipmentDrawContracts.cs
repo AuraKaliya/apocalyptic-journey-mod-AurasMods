@@ -73,6 +73,10 @@ public sealed class EquipmentDrawState
     public int Cost {get;}
     public int Capacity {get;}
     public int Stored {get;}
+    public int ThreeStarHardPity {get;internal set;}
+    public int MinimumTwoStar {get;internal set;}
+    public int TargetPercent {get;internal set;}
+    public int? Truth {get;internal set;}
     public string? Pending {get;}
     public string? LastCompleted {get;internal set;}
     public Revision Revision {get;}

@@ -26,7 +26,7 @@
     {"id":"records","title":"对局记录","icon":"AuraTools/Gui.records","groups":[
       {"id":"data","title":"数据记录","icon":"AuraTools/Gui.data-recording","entry":"page:records","items":[{"key":"page:records"},{"key":"field:Core/Records.Enabled"},{"key":"field:Core/Records.Detail"},{"key":"field:Core/Records.MaxAdventures"},{"key":"field:Core/Records.MaxReplays"},{"key":"field:Core/Records.*"}],"toggle":"field:Core/Records.Enabled"},
       {"id":"dpt","title":"DPT 统计","icon":"AuraTools/Gui.damage-statistics","items":[{"key":"tool:AuraTools/DamageHistory","terms":"伤害 贡献 MVP"},{"key":"tool:AuraTools/BattleStatistics"}],"entry":"tool:AuraTools/DamageHistory"},
-      {"id":"history","title":"冒险历程","icon":"AuraTools/Gui.adventure-archive","items":[{"key":"tool:AuraTools/History"},{"key":"tool:Core/ExpeditionExitHistory"}],"entry":"tool:AuraTools/History"},
+      {"id":"history","title":"场次信息","icon":"AuraTools/Gui.adventure-archive","items":[{"key":"tool:AuraTools/History","terms":"冒险历程 选牌 遗物 成长"},{"key":"tool:Core/ExpeditionExitHistory"}],"entry":"tool:AuraTools/History"},
       {"id":"replays","title":"战斗回放","icon":"AuraTools/Gui.battle-replay","items":[{"key":"tool:AuraTools/ReplayLibrary","terms":"视频导出 回看"},{"key":"field:Core/Replay.*"}],"entry":"tool:AuraTools/ReplayLibrary"},
       {"id":"export","title":"状态导出","icon":"AuraTools/Gui.folder","items":[{"key":"tool:AuraTools/SimulationSamples","terms":"战斗状态导出 冒险状态 试算 规则"},{"key":"tool:AuraTools/CaptureSample"},{"key":"tool:AuraTools/ExportState"}],"entry":"tool:AuraTools/SimulationSamples"}
     ]},

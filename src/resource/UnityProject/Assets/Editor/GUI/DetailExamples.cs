@@ -20,13 +20,14 @@ namespace Aura.Gui.Editor
             ("阿米莉娅 · 美餐","1"),("奈奈 · 美餐","2"),("阿黛拉 · 美餐","3"),("卡洛琳 · 美餐","5"),("厄米娅 · 美餐","6"),
             ("可可 · 美餐","7"),("薇薇安 · 美餐","8"),("失心躯壳 · 美餐","9"),("权天使 可可 · 美餐","10"),
             ("启明天使 卡洛琳 · 美餐","11"),("混沌天使 厄米娅 · 美餐","12"),("赛琳妮 · 美餐","14"),("境界旅人 露 · 美餐","15"),
-            ("墨丝汀 · 美餐","16"),("闪耀偶像 阿米莉娅 · 美餐","17"),("极限突破 厄米娅 · 美餐","18"),("炽冕崩落","BlazingCrown")
+            ("墨丝汀 · 美餐","16"),("闪耀偶像 阿米莉娅 · 美餐","17"),("极限突破 厄米娅 · 美餐","18"),("炽冕崩落 · 卡图","blazing_crown_collapse")
         };
         static string Illustration(int index,out string source)
         {
             string path=ExampleIllustrations[index].file;
             bool feast=int.TryParse(path,out _);
             source=feast?"AuraTools":"Terrias";
+            if(path=="blazing_crown_collapse")return "Terrias/ModResource/Images/Card/Terrias/"+path+".png";
             return feast?"AuraTools/Resources/Media/Scenes/Feast/Roles/career_"+path+"/feast_cg.png":
                 "Terrias/Resources/Media/Scenes/"+path+".png";
         }

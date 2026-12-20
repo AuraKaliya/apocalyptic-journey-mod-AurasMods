@@ -131,13 +131,13 @@ function cardBack(gilt) {
   return card
 }
 const cards=[cardBack(false),cardBack(true)]
-function fan(c,s,t,w,art,variant,quiet) {
+function fan(c,s,t,w,art) {
   const {x,y,h,w:iw}=plate(c,art.background,w,.39)
   const px=x+iw*s.focus[0][0], py=y+h*s.focus[0][1]
   const spread=cues(s,1),choice=cues(s,2),exit=cues(s,3)
   const show=smooth(-.09,spread+.24,t), cue=smooth(choice-.27,choice+.24,t), fly=smooth(exit,s.duration-.04,t)
   const flare=bump((t-choice)/.21),fade=smooth(choice+.2,exit+.07,t)
-  const scale=quiet?.18:1
+  const scale=1
   dust(c,t*scale,w,['#e2d5ff','#ffbff4','#ffebaf'],147,55)
   c.save()
   c.translate(px,py)
@@ -152,14 +152,14 @@ function fan(c,s,t,w,art,variant,quiet) {
   const chosen=2
   for(let i of [0,4,1,3,2]){
     const j=i-2, selected=i===chosen
-    const f=quiet?1:smooth(-.15+.063*i,spread+.14+.063*i,t)
+    const f=smooth(-.15+.063*i,spread+.14+.063*i,t)
     const vanish=selected?fly:fade
     const cxCard=(px-17)*(1-f)+(cx+j*30+abs(j)*14)*f+sin(t*2.2+j*2)*8*scale+
       (selected?cue*46+fly*163:-fade*119)*scale
     const cyCard=py*(1-f)+(cy+86*j+j*j*6)*f+cos(t*1.7+j)*11*scale+
       (selected?cue*3+fly*350:fade*j*52)*scale
     const z=(.15+.85*f)*(selected?1.13+cue*.60+fly*.17:1-.075*abs(j))*(1-vanish*.08)
-    const a=(1-vanish)*(quiet?.97:smooth(.045,.43,f))
+    const a=(1-vanish)*(smooth(.045,.43,f))
     if(a<.01)continue
     c.save()
     c.globalAlpha=a*(selected?.94:.73)
@@ -217,14 +217,13 @@ function streaks(c,x,y,t,amount,velocity,inward){
     c.restore()
   }
 }
-function shatter(c,s,t,w,art,variant,quiet) {
+function shatter(c,s,t,w,art) {
   const size=plate(c,art.background,w)
   const y=size.y+size.h*s.focus[0][1]
   const strike=cues(s,2),wave=cues(s,3),out=cues(s,4)
   const light=bump((t-cues(s,1))/.22)
-  const motion=quiet?.12:1
+  const motion=1
   const hit=t-strike
-  const returnLight=variant==='recoil' && !quiet ? bump((t-1.49)/.28):0
   const ring=hit<0?0:1-(1-bound(hit/.94))**2
   c.save()
   c.globalCompositeOperation='screen'
@@ -239,14 +238,14 @@ function shatter(c,s,t,w,art,variant,quiet) {
     c.beginPath();c.moveTo(x-d,0);c.lineTo(x+d,0);c.lineTo(x*1.52,627);c.fill()
     c.restore()
   }
-  if(!quiet && hit>0){
+  if(hit>0){
     for(let i=0;i<3;i++){
       const r=(62+ring*693)*(1-i*.03)
       oval(c,0,y,r,r*.8,.03,'#ffc552'+alpha((1-ring)**2*(.56-i*.15)),2+i)
     }
   }
   c.restore()
-  const negative=quiet?0:Math.min(1,.91*bump(hit/.071)+.61*bump((t-wave)/.072))
+  const negative=Math.min(1,.91*bump(hit/.071)+.61*bump((t-wave)/.072))
   const face=art.pass.getContext('2d')
   face.resetTransform()
   face.globalCompositeOperation='source-over'
@@ -283,60 +282,24 @@ function shatter(c,s,t,w,art,variant,quiet) {
   c.globalAlpha=1-.69*smooth(out-.1,s.duration,t)
   c.drawImage(art.pass,-640,0)
   c.globalCompositeOperation='screen'
-  c.globalAlpha=quiet?0:(.065+.76*smooth(.22,.73,t))*(1-smooth(out,2,t))
+  c.globalAlpha=(.065+.76*smooth(.22,.73,t))*(1-smooth(out,2,t))
   c.drawImage(art.glints,-360,0)
   c.globalAlpha=1
   const flash=motion*bump(hit/.161)
   paint(c,0,409,316,'#ff9917',flash*.84)
   paint(c,0,417,420,'#ffe9a6',flash,.044)
   paint(c,0,408,143,'#fffcdc',flash*.92)
-  if(!quiet){
+  {
     const x=-68+68*smooth(0,.58,t)
     star(c,x,459,57,'#fffac2',light,-.2)
     paint(c,x,465,88,'#ff9135',light*.69)
     streaks(c,0,y,hit,167,773,false)
-    if(variant==='outward'){
-      const r=74+785*smooth(.82,1.73,t), crest=bump((t-1.31)/.264)
-      paint(c,0,y+51,668,'#ffc33d',.88*crest,.047)
-      for (const [d,line,fade] of [[1,16,.17],[1,4,.94],[.94,1,.77],[1.05,2,.47]]) {
-        oval(c,0,y,r*d,r*.48*d,-.084,'#ffde7c'+alpha(fade*crest),line)
-      }
-      for(let j=0;j<24;j++){
-        const a=j*tau/24-.084
-        star(c,cos(a)*r,sin(a)*r*.48-.08*cos(a)*r,15,'#fff0b2',crest)
-      }
-    }
-    if(variant==='recoil'){
-      streaks(c,0,y,t-wave+.15,142,598,true)
-      const turn=bump((t-1.30)/.26)
-      const r=(1-smooth(wave,1.65,t))*513+12
-      oval(c,0,y,r,r,.1,'#ff5639'+alpha(turn*.84),4)
-      oval(c,0,y,r,r,.1,'#fa1b14'+alpha(turn*.22),22)
-      for(let arm=0;arm<5;arm++) {
-        c.save()
-        c.translate(0,y)
-        c.rotate(arm*tau/5-t*3.14)
-        c.beginPath()
-        for(let j=0;j<42;j++){
-          const u=j/41, d=r+u*u*221, theta=u*1.52
-          c.lineTo(cos(theta)*d,sin(theta)*d)
-        }
-        c.lineWidth=3.8
-        c.strokeStyle=gradient(c,r,0,r,212,'#fff2af'+alpha(turn),'#fa240d'+alpha(turn),'#f2110900')
-        c.stroke()
-        c.restore()
-      }
-      paint(c,0,y+15,438,'#ff0a1a',returnLight*.86)
-      paint(c,0,y,547,'#ff3910',returnLight,.037)
-      paint(c,0,y,108,'#ff6121',returnLight)
-      star(c,0,y,61,'#ffdf9f',returnLight,-t*2.4)
-    }
   }
   dust(c,t*motion,w,['#ffa455','#ffe09a','#ff6534'],239,-90)
   c.restore()
 }
-function oneShot(c,s,t,w,art,variant,quiet){
-  const k=Math.min(1.045,(w-8)/1164), f=quiet?.14:1
+function oneShot(c,s,t,w,art){
+  const k=Math.min(1.045,(w-8)/1164), f=1
   const light=bump((t-cues(s,2))/.27), answer=bump((t-cues(s,4)-.11)/.16)
   c.fillStyle=gradient(c,0,0,0,720,'#020313','#0f2351','#436ca3','#0b2043','#030617')
   c.fillRect(-w/2,0,w,720)
@@ -365,7 +328,7 @@ function oneShot(c,s,t,w,art,variant,quiet){
   star(c,px,py,66,'#fffcde',light*f,(t-1)*.69)
   // The travelling filament remains to the left of the actor's eyes.
   const fall=smooth(cues(s,2),cues(s,4)-.08,t)
-  if(!quiet && fall>0 && fall<1){
+  if(fall>0 && fall<1){
     for(let i=0;i<94;i++){
       const u=fall-i*.0035
       if(u<0)continue
@@ -403,11 +366,11 @@ async function layers(s,art,frame){
   }
   if(s.strategies.action==='oneShot') art.rig=await loadImage(path.join(work,'Frames',num(frame)+'.png'))
 }
-function draw(canvas,s,t,art,cut){
+function draw(canvas,s,t,art){
   const w=canvas.width,c=canvas.getContext('2d')
   c.save()
   c.translate(w/2,0)
-  renderers[s.strategies.action](c,s,t,w,art,cut.variation,cut.lessMotion)
+  renderers[s.strategies.action](c,s,t,w,art)
   const fade=c.createRadialGradient(0,348,287,0,339,Math.hypot(w/2,385))
   fade.addColorStop(0,'#05031a00')
   fade.addColorStop(.68,'#0301131a')
@@ -460,22 +423,20 @@ async function compose(s,name,cut,preview,source) {
       {stdio:['pipe','ignore','inherit']})
     done=once(pipe,'close')
   }
-  const key=name==='CrownRecoil'?44:s.poster
+  const key=s.poster
   try {
     for(let i=0;i<total;i++) {
       if(preview && i!==key)continue
-      // Quiet cuts hold an intact pose and replace flash or rapid motion with a soft light.
-      const n=cut.lessMotion?s.poster:i
-      if(!cut.lessMotion||!i||preview)await layers(s,art,n)
+      await layers(s,art,i)
       const time=i/30
-      draw(canvas,s,time,art,cut)
+      draw(canvas,s,time,art)
       if(i===key){
         posters.set(name+'.png',canvas.toBuffer('image/png'))
         if(name===s.id){
           for(const [shape,size] of Object.entries(targets)){
             if(shape==='standard')continue
             const other=createCanvas(...size)
-            draw(other,s,time,art,cut)
+            draw(other,s,time,art)
             posters.set(name+'-'+shape+'.png',other.toBuffer('image/png'))
           }
         }
@@ -516,12 +477,7 @@ async function main(){
     const receipt={confirmed:true,subject:s.subject,evidence:s.input.receipt,origin:s.slot,
       actor:'sample',beneficiary:'sample',operation:'take1',completedOperation:'take1'}
     const preview=args.includes('--posters')
-    await compose(s,s.id,take(s,{...receipt,hadCrown:true}),preview,source)
-    if(crown) {
-      await compose(s,'CrownRecoil',take(s,{...receipt,hadCrown:false}),preview,source)
-      await compose(s,'CrownNeutral',take(s,receipt),preview,source)
-      await compose(s,'CrownQuiet',take(s,receipt,true),preview,source)
-    }
+    await compose(s,s.id,take(s,receipt),preview,source)
   }
 }
 module.exports={verifySource,draw}

@@ -1,8 +1,9 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','PreviewSpiritBag','BuildSpiritBag','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','PreviewSpiritBag','PreviewSpiritWarehouse','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle')][string]$Task='Build',
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
+    [switch]$HouseMotion,
     [switch]$DesktopSession
 )
 $ErrorActionPreference='Stop'
@@ -10,7 +11,7 @@ $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $project=(Resolve-Path -LiteralPath "$root/src/resource/UnityProject").Path
 # A running editor owns its Library. Batch checks may use a sibling copy of the editable
 # project with the same relative paths to source, generated bindings and preview exports.
-if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview','PreviewSpiritBag','BuildSpiritBag','Verify'){
+if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview','PreviewSpiritBag','PreviewSpiritWarehouse','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','Verify'){
     if($env:AURA_GUI_REVIEW -cnotmatch '^[0-9a-f]{12}$'){throw 'Expected a GUI review snapshot ID'}
     $review=Get-Item -LiteralPath "$root/src/resource/.GuiReview-$env:AURA_GUI_REVIEW" -Force
     if(!$review.PSIsContainer -or ($review.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected an isolated Unity project directory'}
@@ -25,6 +26,7 @@ $method=switch($Task){
     Import {'LibraryArtwork.Import'}
     Preview {'LibrarySearchBuilder.ExportLayout'}
     PreviewSpiritBag {'LibrarySearchBuilder.ExportSpiritBag'}
+    PreviewRecords {'LibrarySearchBuilder.ExportBattleRecords'}
     SettingsPreview {'LibrarySearchBuilder.PreviewGameSettings'}
     VerifyShowcase {'CoreCommonBuilder.CheckShowcasePlay'}
     OpenSettings {'CoreCommonBuilder.OpenSettingsShowcase'}
@@ -39,9 +41,17 @@ $method=switch($Task){
     default {"LibrarySearchBuilder.$Task"}
 }
 $interactive=$Task -in 'OpenSettings','OpenGallery'
+if($Task -eq 'PreviewRecords'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case records -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export the live records window.'}
+}
 if($Task -eq 'PreviewSpiritBag'){
     & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case spirit-bag -Configuration $Configuration
     if($LASTEXITCODE){throw 'Could not export the live spirit bag from the adventure test.'}
+}
+if($Task -eq 'PreviewSpiritWarehouse'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case spirit-warehouse -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export the live warehouse views.'}
 }
 if($interactive){
     $required=@('SettingsFields.json','Settings-records.json','Settings-logs.json','Settings-engine.json','Settings-commands.json',
@@ -55,11 +65,13 @@ if($interactive){
         if($LASTEXITCODE){throw 'Could not prepare Unity preview data. See build/TestReports.'}
     }
 }
-$graphics=if($Task -in 'Preview','PreviewSpiritBag','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle'){'-force-d3d11'}else{'-nographics'}
-$playCheck=$Task -in 'VerifyShowcase','PreviewSpiritBag'
+$graphics=if($Task -in 'Preview','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewHouse','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle'){'-force-d3d11'}else{'-nographics'}
+$playCheck=$Task -in 'VerifyShowcase','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewRecords'
 $mode=if($interactive){''}elseif($playCheck){'-batchmode -force-d3d11 '}else{'-batchmode '+$graphics+' -quit '}
 $cmdline=$mode+'-buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
 if($Task -eq 'PreviewBattle'){$cmdline+=' -auraBattlePreview'}
+if($Task -eq 'PreviewHouse' -and $HouseMotion){$cmdline+=' -auraHouseMotion'}
+if($Task -eq 'PreviewSpiritWarehouse' -and $env:AURA_WISH_FRAMES -eq '1'){$cmdline+=' -auraWishMotion'}
 if($Task -in 'VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase'){$cmdline+=' -auraConfiguration '+$Configuration}
 # Unity arbitrates project access. A previous failed batch can leave an unowned lock file.
 Write-Output "Unity $version / $Task / $log"
@@ -109,6 +121,17 @@ if($Task -eq 'VerifyShowcase'){
     return
 }
 if($Task -in 'SettingsPreview','PreviewStudio','PreviewVisuals' -and -not ($summary.Line -match 'Editable showcase scene checks passed')){throw "Missing Unity showcase renders. Inspect $log"}
+if($Task -eq 'PreviewHouse' -and !$HouseMotion -and -not ($summary.Line -match '\[LibraryGUI\] House PASS')){throw "Missing house checks. Inspect $log"}
+if($Task -eq 'PreviewSpiritWarehouse'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] SpiritWarehouse PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Spirit warehouse checks failed. Inspect $log"}
+    return
+}
+if($Task -eq 'BuildSpiritWarehouse' -and -not ($summary.Line -match '\[LibraryGUI\] Built spiritwarehouse\.bundle')){throw "Missing warehouse bundle. Inspect $log"}
+if($Task -eq 'BuildRecords' -and -not ($summary.Line -match '\[LibraryGUI\] Built battlerecords\.bundle')){throw "Missing records bundle. Inspect $log"}
+if($Task -eq 'PreviewRecords'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] BattleRecords PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Battle record preview failed. Inspect $log"}
+    return
+}
 if($Task -eq 'PreviewSpiritBag'){
     if(-not ($summary.Line -match '\[LibraryGUI\] SpiritBag PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Spirit bag checks failed. Inspect $log"}
     return

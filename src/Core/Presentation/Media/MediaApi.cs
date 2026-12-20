@@ -17,7 +17,10 @@ namespace Aura.Core.Presentation.Media
         private Result<string> Save(SessionAccess actor,PresentationDefinition spec,string? replacement)
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
-            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
+            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec,actor.Provider.Value)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
+                spec.ReducedMotionResource is {} reduced&&(spec.Slot!=PresentationSlot.SkillScene||!ResourceId.TryParse(reduced,out _)||
+                    !ResourceId.TryParse(spec.Resource,out _)||spec.AlternativeResources.Any(r=>!ResourceId.TryParse(r,out _))||
+                    !spec.OrderedFallbacks||spec.AlternativeResources.Count!=1||reduced==spec.Resource||spec.AlternativeResources.Contains(reduced))||
                 spec.AlternativeResources.Count>7||spec.AlternativeResources.Any(v=>!Address(v)||v==spec.Resource)||
                 spec.AlternativeResources.Distinct(StringComparer.Ordinal).Count()!=spec.AlternativeResources.Count||
                 !Enum.IsDefined(typeof(PresentationSlot),spec.Slot)||!Enum.IsDefined(typeof(PresentationSyncPolicy),spec.SyncPolicy)||
@@ -146,7 +149,7 @@ namespace Aura.Core.Presentation.Media
                     var before=original.Options.FirstOrDefault(o=>o.Id==option&&o.Available);
                     var current=now.Value.Options.FirstOrDefault(o=>o.Id==option&&o.Available);
                     if(current==null||before==null)return Fail<StepId>(CoreErrorCode.SourceUnavailable,"该选项的原件已不可用。");
-                    if(before.Resource!=current.Resource||before.Version!=current.Version||before.Sha256!=current.Sha256)
+                    if(!current.MatchesSource(before))
                         return Fail<StepId>(CoreErrorCode.StaleRevision,"素材已更新，请重新预览。");
                 }
                 var settings=world.settings.Bind(actor);

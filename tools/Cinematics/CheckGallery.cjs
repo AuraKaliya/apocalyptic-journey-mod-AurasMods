@@ -44,9 +44,9 @@ async function run(){
         await movie('AmiliaH3')
         await page.locator('#variants [data-id="Amilia"]').click()
       }
-      if(id==='Crown')for(const b of (await page.locator('#branches button').all()).slice(1)){
-        await b.click()
-        await movie(await b.getAttribute('data-id'))
+      if(id==='Crown'){
+        assert.equal(await page.locator('#branches').count(),0)
+        assert.equal(await page.locator('[data-id^="Crown"]').count(),1)
       }
     }
     await page.setViewportSize({width:390,height:844})

@@ -48,11 +48,13 @@ internal sealed class ReplayHandProjection : IDisposable
     {
         var hand = (cards ?? Array.Empty<ReplayVisibleCardState>())
             .Where(item => string.Equals(item.Zone, "Hand", StringComparison.OrdinalIgnoreCase)
-                           && (string.IsNullOrWhiteSpace(perspectivePlayerId)
-                               || string.Equals(item.OwnerPlayerId, perspectivePlayerId, StringComparison.Ordinal)))
+                           && !string.IsNullOrWhiteSpace(perspectivePlayerId)
+                           && string.Equals(item.OwnerPlayerId, perspectivePlayerId, StringComparison.Ordinal))
             .OrderBy(item => item.Order)
             .ThenBy(item => item.CardInstanceId, StringComparer.Ordinal)
             .ToList();
+        // Partial placement evidence cannot stand in for a hand or invalidate the entire battle scene.
+        if(hand.Any(c=>!c.HasMeasuredLayout||string.IsNullOrEmpty(c.CardInstanceId)||!descriptors.ContainsKey(c.DescriptorId??"")))hand.Clear();
         var nextHash = ReplayCanonicalJson.Sha256(hand);
         if (string.Equals(nextHash, stateHash, StringComparison.Ordinal)) return;
         try

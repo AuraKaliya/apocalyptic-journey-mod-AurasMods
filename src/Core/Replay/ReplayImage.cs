@@ -123,10 +123,10 @@ namespace Aura.Core.Replay
             }
             int footer=height-pad-3*size;Rectangle(pad,footer-4,width-pad*2,1,track);
             var fact=picture.Fact;
-            Label(fact.Kind+"    "+fact.Source+"    "+fact.ExecutorId+" → "+(fact.After?.Name??fact.TargetId??""),
+            Label("战斗结算　"+(fact.After?.Name==fact.TargetId?"":fact.After?.Name??""),
                 pad,footer,width-pad,ink);
             Label("损血 "+fact.HealthLost+"    破盾 "+fact.ShieldAbsorbed+"    有效治疗 "+fact.EffectiveHeal,pad,footer+size,width-pad,muted);
-            Label(fact.OperationId+"  "+fact.StepId,pad,footer+size*2,width-pad,muted);
+            Label("本时刻没有可还原的战场画面",pad,footer+size*2,width-pad,muted);
             font.RequestCharactersInTexture(string.Concat(words.SelectMany(w=>w.Text).Distinct()),size);
             if(dirty||atlas.Length==0)ReadAtlas();
             foreach(var caption in words)Draw(caption);

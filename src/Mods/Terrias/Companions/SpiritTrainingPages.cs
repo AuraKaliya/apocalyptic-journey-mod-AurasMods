@@ -18,7 +18,8 @@ internal sealed partial class SpiritPages
     private void Profile(ArchiveLine row)
     {
         var view=Read(dev.PreviewLoadout(Collection,row.Key,Deployment));
-        var basis=Read(((IEquipmentChangeApi)dev).PreviewUnequipped(Collection,Deployment,row.Key));
+        var changes=dev as IEquipmentChangeApi??throw new InvalidOperationException("当前版本不支持属性预览。");
+        var basis=Read(changes.PreviewUnequipped(Collection,Deployment,row.Key));
         string title=SpiritDisplay(row);
         nav.Sheet(()=>{
             var s=new ArchiveSheet(title+" · 出战资料","意图与被动");
@@ -34,7 +35,8 @@ internal sealed partial class SpiritPages
                 foreach(string key in skills.EquippedIntents.Append(skills.Passive))
                 {
                     var a=skills.Abilities.FirstOrDefault(x=>x.Id==key);
-                    if(a!=null)s.Right.Text(a.Name+"　魔能 "+a.Cost+"　冷却 "+a.Cooldown+"\n"+a.Description);
+                    if(a!=null)s.Right.Text((key==skills.Passive?"被动　"+a.Name:
+                        a.Name+"　魔能 "+a.Cost+"　冷却 "+a.Cooldown)+"\n"+a.Description);
                 }
             }
             return s;
@@ -50,32 +52,12 @@ internal sealed partial class SpiritPages
                 ??throw new InvalidOperationException("原精灵已不在收藏中。");
             var skills=Read(training.GetTraining(Collection,row.Key));
             var view=Read(dev.PreviewLoadout(Collection,row.Key,Deployment));
-            var rules=Read(dev.GetRules(Collection)).ToDictionary(x=>x.Id,x=>x.Rule);
-            var s=new ArchiveSheet(display+" · 基础成长","训练效果与能力解锁");
+            var s=new ArchiveSheet(display+" · 成长","能力解锁");
             s.Left.Text("受影响对象　"+display+" · Lv."+skills.Level+" · 资质 "+row.Facets.GetValueOrDefault("资质","—")+" · "+row.Facets.GetValueOrDefault("星级","—")+"★");
             s.Left.Text("状态　"+lockStatus+" · "+partyStatus);
             s.Left.Text("当前出战属性　生命 "+view.Attributes.Health+"　攻击 "+view.Attributes.Attack+"　护甲 "+view.Attributes.Defense);
-            s.Right.Text("训练现值与预期变化");
-            foreach(var (ruleKey,title) in new[]{("Vitality","耐力"),("Strength","攻击")})
-            {
-                string key="Terrias/"+ruleKey;
-                int count=member.Training.GetValueOrDefault(key);
-                var rule=rules.GetValueOrDefault(key);
-                string delta=rule!=null?SpiritArchive.FixedStats(rule,1):"";
-                string effect=rule==null?"":string.Join("　",new[]{
-                    ("生命",view.Attributes.Health,rule.Attributes.Health),
-                    ("攻击",view.Attributes.Attack,rule.Attributes.Attack),
-                    ("护甲",view.Attributes.Defense,rule.Attributes.Defense)}
-                    .Where(x=>x.Item3!=0).Select(x=>x.Item1+" "+x.Item2+" → "+(x.Item2+x.Item3)));
-                s.Left.Button(title+"训练　"+count+" → "+(count+1)+(delta.Length==0?"":"（"+delta+"）"),()=>
-                    nav.Finish(dev.Train(Collection,member.Id,member.Revision,key,Intent()),"训练已保存。"),true);
-                s.Right.Text(title+"训练　次数 "+count+" → "+(count+1)+(effect.Length==0?"":"　"+effect));
-            }
             s.Left.Button("调整意图和被动",()=>Abilities(nav,training,row.Key,display,lockStatus));
             s.Left.Button("分配本源",()=>Origins(row));
-            s.Left.Text("捕获赠礼　每只精灵各领取一次（不占用训练次数）");
-            foreach(var (key,label,part) in new[]{("TenacityFlower","勋绩之花","花"),("TenacityPlume","昭武翎羽","羽")})
-                s.Left.Button("领取"+label+"（"+part+"位）",()=>nav.Finish(dev.GrantEquipment(Collection,"Terrias/"+key,"capture-kit/"+member.OriginalCapture+"/"+key),"赠礼已入仓，同一原件只发放一次。"),true);
             s.Right.Text("能力解锁进度");
             foreach(var node in skills.UnlockPlan.OrderBy(x=>x.Stage))
                 s.Right.Text("Lv."+node.RequiredLevel+"　"+(skills.Abilities.FirstOrDefault(a=>a.Id==node.Ability)?.Name??"未知能力")
@@ -107,10 +89,18 @@ internal sealed partial class SpiritPages
             if(!string.IsNullOrEmpty(currentKey)&&byId.TryGetValue(currentKey,out var current))
                 s.Right.Text("当前装配　"+current.Name+(position<0?"":"　魔能 "+current.Cost+"　冷却 "+current.Cooldown)+"\n"+current.Description);
             else s.Right.Text("当前装配　空位");
-            foreach(string key in position<0?model.LearnedPassives:model.LearnedIntents)
+            var choices=position<0?model.LearnedPassives:model.LearnedIntents;
+            var equipped=model.EquippedIntents.ToList();
+            bool emptySlot=position>=equipped.Count;
+            if(emptySlot&&!choices.Any(key=>!model.EquippedIntents.Contains(key)&&byId.GetValueOrDefault(key)?.Available==true))
+                s.Right.Text("暂无其他已学意图，习得新意图后可在此装配。");
+            foreach(string key in choices)
             {
+                int occupied=position<0?0:equipped.IndexOf(key)+1;
+                if(emptySlot&&occupied>0)continue;
                 if(!byId.TryGetValue(key,out var ability)||!ability.Available){s.Right.Text(Name(key)+"　来源不可用");continue;}
-                s.Right.Choice(key==currentKey,ability.Name+(position<0?"":"　魔能 "+ability.Cost+"　冷却 "+ability.Cooldown),()=>
+                string swap=occupied>0&&key!=currentKey?"与意图 "+occupied+" 互换　":"";
+                s.Right.Choice(key==currentKey,swap+ability.Name+(position<0?"":"　魔能 "+ability.Cost+"　冷却 "+ability.Cooldown),()=>
                     nav.Finish(position<0?training.EquipPassive(Collection,id,model.Revision,key,op):
                         training.EquipIntent(Collection,id,model.Revision,position,key,op),"装配已保存。"),true);
                 s.Right.Text(ability.Description);

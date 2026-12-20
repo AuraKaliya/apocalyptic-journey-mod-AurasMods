@@ -80,6 +80,7 @@ internal sealed partial class NativeMediaSignals
         return p!=null&&!p.Sent&&ReferenceEquals(current,this)&&owner.HasLocalPlayer&&owner.LocalPlayer.Id==action.Actor&&
             scopes.IsLive(action.Battle)&&battle.Equals(action.Battle)&&ReferenceEquals(RoleTable.Instance,action.Role)&&action.Role.Id==action.Actor&&
             ReferenceEquals(action.Role.Career,p.Career)&&ReferenceEquals(FightManager.Instance,p.Fight)&&!p.Fight.IsFake&&!FightUI.IsReset&&
+            p.Fight.fightType is not (FightType.Win or FightType.Loss or FightType.Escape)&&
             ReferenceEquals(UIManager.Instance?.GetUI<FightUI>("FightUI"),p.Page)&&ReferenceEquals(FightPlayer.Instance?.Status,p.Body)&&ReferenceEquals(p.Source.Self,p.Body);
     }
     private void ShowOriginalSkill(NativeSkill action)
@@ -87,7 +88,7 @@ internal sealed partial class NativeMediaSignals
         if(!SameSkill(action)||action.Proof is not {Returned:true,ConfirmedSubject:string subject} p)return;
         p.Sent=true;
         careers.ConfirmedFormSkill(action.FormUse);
-        media.NativeSignal(action.Battle,PresentationSlot.SkillScene,subject,action.Operation,"confirmed-skill");
+        media.NativeSignal(action.Battle,PresentationSlot.SkillScene,subject,action.Operation,"confirmed-skill",LocalCareer());
         RoleVoice(action.Battle,PresentationSubjects.SkillVoice(action.Definition),action.Operation);
     }
     private static void ObserveSkillSelection(ScriptExecutor __instance,List<IDataConfig> __1,ref Action<List<IDataConfig>> __2)

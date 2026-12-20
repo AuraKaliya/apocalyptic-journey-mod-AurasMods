@@ -1,0 +1,143 @@
+{
+  "revision": 4,
+  "status": "storyboard",
+  "title": "命运的选择",
+  "duration": 2800,
+  "hero": "Hold",
+  "identity": "career_1/careercard_1",
+  "form": "default",
+  "receipt": "SelectedDeckCardEnteredHand",
+  "accent": "#edb9ff",
+  "continuousHand": "left",
+  "armCrop": [0.183, 0.429, 0.71, 0.571],
+  "anchor": "阿米莉娅用左手握住棱晶，屈肘收至胸前，再从胸前向画面左侧展掌。左肩的交叉绑带始终在画面右侧。",
+  "branch": "选中的牌实际进入手牌后才播放。选牌取消、牌库为空或未能入手时不播放。",
+  "notes": "五张牌始终以牌背示人。中央一张靠近镜头，金边亮起，其余四张退暗。",
+  "references": [
+    [
+      "../Invocation.png",
+      "锁定脸型、帽子、教堂和起手构图",
+      "Keep this silver-haired sorceress, her indigo hat and chapel. Her near shoulder with crossed dark bands is on screen right."
+    ],
+    [
+      "Hold.png",
+      "左臂屈肘，掌中棱晶与星坠分开",
+      "Bend her left elbow below the wrist. Show the back of the fist, prism tip visible above it, separate from the star necklace."
+    ],
+    [
+      "Release.png",
+      "左臂从胸前伸出，视线移向牌阵",
+      "Trace her left sleeve from the banded shoulder across the front of her dress to the extended palm. Keep her other arm down."
+    ]
+  ],
+  "library": [
+    [
+      "../../../../../Resources/Media/Scenes/Roles/1/skill_cg.png",
+      "身份与原服装"
+    ],
+    [
+      "Faces.png",
+      "正面、专注与闭眼侧面"
+    ],
+    [
+      "Prism.png",
+      "八面棱晶、星坠、袖口与帽饰"
+    ],
+    [
+      "../Invocation.png",
+      "教堂、光线与持物比例"
+    ],
+    [
+      "Verso.png",
+      "分镜专用装饰牌背"
+    ]
+  ],
+  "summary": "A witch draws a floating prism to her heart in her left hand, then reaches across her body to release it.",
+  "sound": "A crystalline tick, a hush under the closed hand, one flutter of paper, then silence.",
+  "camera": "Keep camera side fixed. The crossed bands stay on screen right. Track the unbroken sleeve to the star cuff through the wrist turn. No mirror, handoff, cards, text or overlay.",
+  "motion": "左肩带动上臂，肘部下沉再前送，星纹袖口随腕向左上方舒展。棱晶与胸前的星坠分开。",
+  "poses": [
+    {
+      "id": "Watch",
+      "start": 0,
+      "guide": 0,
+      "image": "../Invocation.png",
+      "beat": "凝视棱晶",
+      "action": "左掌向上，视线落在悬浮的棱晶上。",
+      "cue": "Watch the prism above her open left palm.",
+      "focus": [
+        0.431,
+        0.565
+      ]
+    },
+    {
+      "id": "Grasp",
+      "start": 450,
+      "guide": 790,
+      "image": "Catch.png",
+      "beat": "拢指握住",
+      "action": "左腕内转，拇指抵住切面，四指拢向棱晶。",
+      "cue": "Turn the left wrist inward. Catch the prism in her palm, thumb on one facet as her fingers close around it.",
+      "focus": [
+        0.439,
+        0.59
+      ]
+    },
+    {
+      "id": "Heart",
+      "start": 1050,
+      "guide": 1230,
+      "image": "Hold.png",
+      "beat": "收至胸前",
+      "action": "左肘下沉，收拳至星坠旁，闭眼低头。",
+      "cue": "Fold the left elbow. Bring her fist to her chest, back of the hand toward camera. Close eyes and pause.",
+      "focus": [
+        0.588,
+        0.589
+      ]
+    },
+    {
+      "id": "Cast",
+      "start": 1400,
+      "guide": 1890,
+      "image": "Release.png",
+      "beat": "展掌放牌",
+      "action": "睁眼，左臂从胸前伸出，五张牌随展掌飞出。",
+      "cue": "Open her eyes. Extend the left elbow across the torso, smoothly roll the forearm palm up toward screen left, then release the prism.",
+      "focus": [
+        0.313,
+        0.521
+      ],
+      "overlay": "fan"
+    },
+    {
+      "id": "Select",
+      "start": 1950,
+      "guide": 2260,
+      "image": "Release.png",
+      "beat": "金边亮起",
+      "action": "一张牌背向前浮起，另外四张退暗。",
+      "cue": "Hold the extended left palm steady. Track a single point of light with her gaze.",
+      "focus": [
+        0.245,
+        0.251
+      ],
+      "overlay": "reveal"
+    },
+    {
+      "id": "Settle",
+      "start": 2500,
+      "guide": 2740,
+      "image": "Rest.png",
+      "beat": "归入手牌",
+      "action": "左腕缓缓落下，指尖放松，光迹飞向手牌。",
+      "cue": "Lower her left wrist slightly, soften her fingers and smile as the prism fades to a spark.",
+      "focus": [
+        0.303,
+        0.621
+      ],
+      "overlay": "return"
+    }
+  ],
+  "cardBack": "Verso.png"
+}

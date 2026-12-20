@@ -27,6 +27,13 @@ internal static partial class MorningFlowChecks
         WhiteStone(respond);
         PrayerReduction(respond, OldGuide, 8, 7);
         PrayerReduction(respond, "", 4, 4);
+        var partial = new Turn(respond) { RejectCap = true };
+        partial.Seed(Pouch, 8, 9);
+        partial.Guide(OldGuide);
+        partial.Send(CareerMoment.Skill, Prayer);
+        partial.FinishChoice("copy-a");
+        Require(partial.SkillResult == CareerEffectState.Failed && partial.Grants.SequenceEqual(new[] { OldGuide }) &&
+            partial.Cooldown(Prayer) == 2 && partial.BuffCap(Pouch) == 9, "partial pouch failure confirmed a skill or removed prior benefits");
         EmptyGuidance(respond);
         OrderedGuidance(respond);
         SeatCopyCosts();
@@ -74,11 +81,11 @@ internal static partial class MorningFlowChecks
         string expectedGrant = oldGuide.Length == 0 ? Score : oldGuide;
         t.Send(CareerMoment.Skill, Prayer);
         t.Send(CareerMoment.Skill, Prayer);
-        Require(t.Pending && t.Grants.SequenceEqual(new[] { expectedGrant }) && t.Rolls.Count == 0 &&
+        Require(t.SkillEffects==1&&t.SkillResult==null&&t.Pending && t.Grants.SequenceEqual(new[] { expectedGrant }) && t.Rolls.Count == 0 &&
             t.BuffCap(Pouch) == 9 && t.Buff(Pouch) == black, "prayer refilled or reduced the pouch before the pending choice");
         t.FinishChoice("copy-a");
         t.InOrder("give/" + expectedGrant, "choose", "guide/" + NewGuide, "cap/" + Pouch + "=7");
-        Require(t.BuffCap(Pouch) == 7 && t.Buff(Pouch) == after && t.Buff(Clock) == 3 &&
+        Require(t.SkillResult==CareerEffectState.Completed&&t.BuffCap(Pouch) == 7 && t.Buff(Pouch) == after && t.Buff(Clock) == 3 &&
             t.Buff(Light) == 0 && t.Cooldown(Prayer) == 2 && t.CooldownWrites == 1, "incorrect prayer clipping or duplicate cooldown");
     }
 
@@ -91,7 +98,7 @@ internal static partial class MorningFlowChecks
         t.WriteText("指引牌名", "previous-name");
         t.Piles.Clear();
         t.Send(CareerMoment.Skill, Prayer);
-        Require(!t.Pending && t.Grants.SequenceEqual(new[] { OldGuide }) && t.ReadText("指引牌") == "" &&
+        Require(t.SkillResult==CareerEffectState.Completed&&!t.Pending && t.Grants.SequenceEqual(new[] { OldGuide }) && t.ReadText("指引牌") == "" &&
             t.ReadText("指引原件") == "" && t.ReadText("指引牌名") == "" && t.Notices.Contains("响应星空的指引"),
             "a confirmed empty pool must write an empty guide after granting the old one");
         t.Piles.Add(t.Card("new-copy", NewGuide));
@@ -199,7 +206,7 @@ internal static partial class MorningFlowChecks
         if (!test) throw new InvalidOperationException("Morning flow: " + message);
     }
 
-    private partial class Turn : ICareerGuidanceTurn, ICareerEffectQueueTurn, ICardSelectionTurn, ICareerBuffLimits, ICareerStackGainTurn
+    private partial class Turn : ICareerGuidanceTurn, ICareerSkillEffectTurn, ICardSelectionTurn, ICareerBuffLimits, ICareerStackGainTurn
     {
         private readonly Action<ICareerTurn> respond;
         private readonly Dictionary<string, (int Level, int Cap)> buffs = new();
@@ -276,8 +283,10 @@ internal static partial class MorningFlowChecks
             if (definition == Clock) Send(CareerMoment.BuffChanged, Clock);
         }
         public void SetBuffCap(string definition, int maximum) { if (HasBuff(definition)) buffs[definition] = (Buff(definition), maximum); }
+        internal bool RejectCap;
         public int ReduceBuffCap(string definition, int amount, int minimum = 1)
         {
+            if (RejectCap) throw new InvalidOperationException("cap rejected");
             if (!HasBuff(definition)) return 0;
             int cap = Math.Min(BuffCap(definition), Math.Max(minimum, BuffCap(definition) - amount));
             SetBuffCap(definition, cap);
