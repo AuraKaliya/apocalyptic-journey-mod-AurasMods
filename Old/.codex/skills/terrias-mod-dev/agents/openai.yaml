@@ -1,4 +1,0 @@
-interface:
-  display_name: "Terrias Mod Dev"
-  short_description: "Develop Terrias content, mechanics and localized data."
-  default_prompt: "Use $terrias-mod-dev to develop Terrias content with current C# entry points and aligned Data/Text."

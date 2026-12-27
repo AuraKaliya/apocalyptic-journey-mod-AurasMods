@@ -1,4 +1,0 @@
-interface:
-  display_name: "Terrias Architecture Dev"
-  short_description: "Review C# boundaries, hooks and native execution routing."
-  default_prompt: "Use $terrias-architecture-dev to review or change Terrias architecture and validate the affected native boundaries."

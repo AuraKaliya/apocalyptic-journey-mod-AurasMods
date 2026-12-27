@@ -1,4 +1,0 @@
-interface:
-  display_name: "Terrias Event Dev"
-  short_description: "Author story and map events with aligned behavior and text."
-  default_prompt: "Use $terrias-event-dev to develop Terrias event rows and their C# behavior with correct map isolation."

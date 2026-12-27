@@ -1,7 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <ManagedPath Condition="'$(ManagedPath)' == ''">$(MSBuildThisFileDirectory)host/Managed</ManagedPath>
-    <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>$(MSBuildThisFileDirectory)../build</ArtifactsPath>
-  </PropertyGroup>
-</Project>

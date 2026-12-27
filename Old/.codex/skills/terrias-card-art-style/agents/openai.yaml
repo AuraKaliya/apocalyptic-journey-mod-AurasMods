@@ -1,4 +1,0 @@
-interface:
-  display_name: "Witch Card And Relic Art"
-  short_description: "Draw card art through an approved benchmark and four stages."
-  default_prompt: "Use $terrias-card-art-style to preserve existing benchmark approvals and create card or relic art through the four required stages."

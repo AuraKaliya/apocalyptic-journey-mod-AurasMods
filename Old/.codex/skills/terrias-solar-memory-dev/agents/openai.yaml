@@ -1,4 +1,0 @@
-interface:
-  display_name: "Terrias Solar Memory Dev"
-  short_description: "Develop mode preparation, routing and final role commit."
-  default_prompt: "Use $terrias-solar-memory-dev to develop Solar Memory with guarded map content and player-scoped preparation."

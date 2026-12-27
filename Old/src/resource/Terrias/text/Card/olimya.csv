@@ -1,3 +1,0 @@
-"Id","是否完成","Type","Note","Name","Name_en","Name_zh-Hant","Name_ja","Description","Description_zh-Hant","Description_en","Description_ja"
-"唯一标识","FALSE","类型","备注","名称","Name","名稱","名称","描述","描述","Description","説明"
-"*olimya_golden_touch","TRUE","职业技能","奥莉米娅","点金","Golden Touch","點金","黄金の手","对一名敌人施加{Terrias_terrias_olimya_goldenized}，持续1回合。","對一名敵人施加{Terrias_terrias_olimya_goldenized}，持續1回合。","Apply {Terrias_terrias_olimya_goldenized} to one enemy for 1 turn.","敵1体に{Terrias_terrias_olimya_goldenized}を1ターン付与する。"
