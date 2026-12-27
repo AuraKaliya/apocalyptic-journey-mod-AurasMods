@@ -256,6 +256,8 @@ internal static class ResourcePanelChecks
             Require(Options().Length==1,"Name and provider query failed.");
             Press(Option("Nightfall").Key);var obsolete=current();
             Require(Node("Media").Resource=="PanelArt/Dusk"&&Value(portrait)==null&&Node("ResourceConfirm").Enabled,"Draft image failed to preview independently.");
+            Press("ResourceSearch","absent-349");
+            Require(Has("Empty")&&Has("FilteredSelection")&&!Node("ResourceConfirm").Enabled,"Confirm was enabled for an invisible resource.");
             Press("ResourceSearch","");
             Require(current().Root.DetailBackKey=="Back"&&!Has("Rail")&&Option("Nightfall").Selected&&Node("Media").Resource=="PanelArt/Dusk","Clearing search discarded a draft.");
             NoIds();Press("Back");world.Views.Language="zh-CN";
@@ -306,7 +308,7 @@ internal static class ResourcePanelChecks
             Press("Category/system");Press("Open/page:presets");Press("SavePreset");Press("SaveName","暮色");Press("ConfirmName");Press("Back");
             Press("Category/extensions");Press(Key("Select",portrait));Press("ResourceReset");Press("ResourceConfirm");Press(Key("Toggle",show));
             Press("Category/system");Press("Open/page:presets");
-            Press(current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text=="暮色").Key);Press("PresetLoad");
+            Press(current().Components.Values.Single(c=>c.Resource=="detail.selection/Catalog"&&c.Text.StartsWith("暮色\n",StringComparison.Ordinal)).Key);Press("PresetLoad");
             Require(Node("Pick/"+portrait).Selected&&Node("Pick/"+show).Selected,"Preset did not include the two pending changes.");
             world.Views.Language="en";
             Require(Node("Pick/"+portrait).Text.Contains("Sunrise → Nightfall"),"Preset preview did not resolve the current locale.");

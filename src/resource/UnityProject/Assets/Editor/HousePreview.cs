@@ -132,16 +132,23 @@ namespace Aura.Gui.Editor
                 }
                 var cat=PlaceEntry("CharacterWitch",CompanionEntrances.Keeper,CompanionEntrances.Warehouse,1);
                 var home=PlaceEntry("Gate",CompanionEntrances.House,CompanionEntrances.Cottage,10);
+                var gate=HouseEntranceView.PlaceGate(actors["Gate"],canvas.gameObject,null,"特瑞厄斯",()=>clicked+=100);
+                var plate=gate.transform.Find("Destination");
+                plate.GetComponentInChildren<TMP_Text>(true).enabled=false;
+                var title=SceneSurface.Child(plate,"LocalFont").gameObject.AddComponent<Text>();
+                title.font=font;title.raycastTarget=false;title.fontSize=28;title.alignment=TextAnchor.MiddleCenter;
+                title.rectTransform.sizeDelta=new Vector2(201,54);title.color=new Color32(255,230,172,255);
+                title.text="特瑞厄斯";
                 var output=Directory.CreateDirectory(Path.GetFullPath(Path.Combine(Application.dataPath,"../../../../build/gui/House"))).FullName;
                 void Capture(string file,int width,int height,int offset)
                 {
                     Render(canvas,width,height,Path.IsPathRooted(file)?file:"House/"+file,()=>{
                         canvas.scaleFactor=Mathf.Min(width/3289f,height/1734f);
                         foreach(var layer in layers)layer.rect.anchoredPosition=layer.origin+Vector2.right*offset*layer.speed;
-                        if(file is "Shore" or "Cottage")
+                        if(file is "Shore" or "Cottage" or "Terrius")
                         {
                             Canvas.ForceUpdateCanvases();canvas.worldCamera.Render();
-                            var target=file=="Shore"?cat:home;
+                            var target=file=="Shore"?cat:file=="Terrius"?gate:home;
                             var rect=(RectTransform)target.transform;
                             var data=new PointerEventData(events)
                             {
@@ -152,6 +159,12 @@ namespace Aura.Gui.Editor
                             var face=target.targetGraphic;
                             Debug.Log($"[LibraryGUI] {file} hit {data.position} ready={target.IsActive()} depth={face.depth} active={face.isActiveAndEnabled} cull={face.canvasRenderer.cull} in={RectTransformUtility.RectangleContainsScreenPoint(rect,data.position,canvas.worldCamera)} target={face.raycastTarget} graphic={face.Raycast(data.position,canvas.worldCamera)} hits="+string.Join(",",hits.Select(h=>h.gameObject.name)));
                             Check(hits.Count>0&&hits[0].gameObject==target.gameObject,"Missing entrance hit on "+file);
+                            if(target==gate)
+                            {
+                                data.position=RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,plate.position);
+                                hits.Clear();canvas.GetComponent<GraphicRaycaster>().Raycast(data,hits);
+                                Check(hits.Count>0&&hits[0].gameObject==gate.gameObject,"World caption is not clickable.");
+                            }
                         }
                     });
                 }
@@ -189,12 +202,15 @@ namespace Aura.Gui.Editor
                 Check(home.transform.Find("Plate").GetComponent<CanvasRenderer>()?.materialCount>0&&
                     cat.transform.Find("FootShadow").GetComponent<CanvasRenderer>()?.materialCount>0,"Caption or shadow missing.");
                 home.OnPointerExit(pointer);Run(.1f);
+                Capture("Terrius",1920,1080,0);
                 Capture("Home",1600,900,0);Capture("Wide",2520,1080,0);
+                gate.gameObject.SetActive(false);
                 cat.Advance(0,true,false);home.Advance(0,true,false);
                 Check(!cat.gameObject.activeSelf&&!reflections["CharacterWitch"].transform.GetChild(0).gameObject.activeSelf&&
                     !home.IsInteractable()&&!home.targetGraphic.raycastTarget,"Dialogue visibility");
                 Capture("Dialogue",1440,810,550);
                 cat.Advance(0,false,true,-438);home.Advance(0,false,true);
+                gate.gameObject.SetActive(true);
                 Check(cat.gameObject.activeSelf&&cat.FootX<=-438-90,"Pending actor clearance");
                 float first=cat.FootX,min=first,max=first;
                 for(int i=0;i<1200;i++)
@@ -213,6 +229,12 @@ namespace Aura.Gui.Editor
                 Check(!home.targetGraphic.raycastTarget,"A covered entrance must release the pointer.");
                 cat.OnPointerDown(pointer);cat.Advance(0,true,false);cat.Advance(0,false,true);
                 cat.OnPointerUp(pointer);cat.OnPointerClick(pointer);Check(clicked==11,"Interrupted old press");
+                gate.OnPointerDown(pointer);gate.OnBeginDrag(pointer);gate.OnPointerUp(pointer);gate.OnPointerClick(pointer);
+                Check(clicked==11,"Dragging the gate must not trigger world selection.");
+                gate.OnPointerDown(pointer);gate.OnPointerUp(pointer);gate.OnPointerClick(pointer);
+                Check(clicked==111&&!gate.KeyboardActivation,"World gate pointer activation");
+                gate.OnSubmit(new BaseEventData(events));
+                Check(clicked==211&&gate.KeyboardActivation,"World gate submit");
                 var shield=SceneSurface.Child(canvas.transform,"Book").gameObject.AddComponent<HouseBookShield>();
                 var paper=SceneSurface.Child(shield.transform,"Paper");
                 Check(ExecuteEvents.GetEventHandler<IDragHandler>(paper.gameObject)==shield.gameObject&&

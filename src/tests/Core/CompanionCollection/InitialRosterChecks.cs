@@ -10,7 +10,7 @@ using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using Witch.Mod;
+using Aura.Core.Api.Settings;
 
 namespace Aura.Companions.Tests;
 
@@ -37,7 +37,6 @@ internal static partial class InitialRosterChecks
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 File.Copy(Path.Combine(original,from),path,true);
             }
-            Include("Configuration.json","Configuration.json");
             Include("GUI/Sources/SpiritWarehouse/WishOpening.mp4","Resources/GUI/WishOpening.mp4");
             foreach(string file in Directory.EnumerateFiles(Path.Combine(original,"Resources","Companions"),"*",SearchOption.AllDirectories))
             {
@@ -53,8 +52,7 @@ internal static partial class InitialRosterChecks
         var method=assembly.GetType("Terrias.Companions.SpiritProgression",true)!
             .GetMethod("Register",BindingFlags.NonPublic|BindingFlags.Static)!;
         var register=(Func<ICoreSession,Result<Unit>>)method.CreateDelegate(typeof(Func<ICoreSession,Result<Unit>>));
-        var config=JsonConvert.DeserializeObject<ModConfigurationData>(File.ReadAllText(Path.Combine(package,"Configuration.json")))!;
-        Check((bool)JToken.FromObject(config.ExtensionData[Setting]),"the shipped switch is enabled by default");
+        Action<bool>? setGrant=null;
 
         Dictionary<string,JToken> Rows(string path,string section)=>
             JObject.Parse(File.ReadAllText(Path.Combine(directory,path)))[section]!.ToDictionary(row=>(string)row["nativeEnemyId"]!,StringComparer.Ordinal);
@@ -65,11 +63,7 @@ internal static partial class InitialRosterChecks
         var enemies=(GameConfigData)Activator.CreateInstance(typeof(GameConfigData),true)!;
         foreach(string id in profiles.Keys)enemies.dataDic.Add(id,new Dictionary<string,string>
             {["Id"]=id,["Name"]=id,["Animation"]="Enemy/"+id,["Hp"]="100",["Attack"]="8",["Defend"]="3"});
-        var configs=NativeMap<string,ModConfigurationData>("modOwnConfigurationByDirectory");
         var tables=NativeMap<DataType,GameConfigData>("_tables");
-        string key=package.Replace('\\','/');
-        configs.Add(key,config);
-        try
         {
             tables.Add(DataType.Enemy,enemies);
             try
@@ -126,6 +120,8 @@ internal static partial class InitialRosterChecks
                 Open(2,"owner",(collection,startup,training,_)=>
                 {
                     Read(startup.GetStatus(Collection));
+                    setGrant!(false);
+                    Read(startup.GetStatus(Collection));
                     var reopened=Read(collection.GetCollection(Collection));
                     Check(reopened.Revision.Equals(prior!.Revision)&&reopened.Individuals.Count==58&&
                         prior.Individuals.Select(x=>x.Id).ToHashSet().SetEquals(reopened.Individuals.Select(x=>x.Id)),
@@ -137,14 +133,13 @@ internal static partial class InitialRosterChecks
                         typeof(ICompanionTrainingApi).GetMethod("SetElement")==null&&typeof(CompanionTrainingView).GetProperty("AvailableElements")==null,
                         "reopening preserves the learned loadout and the immutable birth element");
                 });
-                config.ExtensionData[Setting]=false;
                 Open(3,"second",(collection,startup,_,_)=>
                 {
                     Read(startup.GetStatus(Collection));
                     var disabled=Read(collection.GetCollection(Collection));
                     Check(disabled.Owner.Id=="second"&&disabled.Individuals.Count==0&&disabled.ReservedSlots==0,
                         "a new player who disabled the grant has an empty collection");
-                    config.ExtensionData[Setting]=true;
+                    setGrant!(true);
                     Read(startup.GetStatus(Collection));
                     var enabled=Read(collection.GetCollection(Collection));
                     Check(enabled.Individuals.Count==58&&!enabled.Individuals.Select(x=>x.Id).Intersect(prior!.Individuals.Select(x=>x.Id)).Any(),
@@ -153,7 +148,6 @@ internal static partial class InitialRosterChecks
             }
             finally{tables.Remove(DataType.Enemy);}
         }
-        finally{configs.Remove(key);}
 
         void Open(int generation,string owner,Action<ICompanionCollectionApi,ICompanionRosterBootstrapApi,ICompanionTrainingApi,ICompanionCarryApi> verify)
         {
@@ -165,12 +159,28 @@ internal static partial class InitialRosterChecks
                 // Any collection mutation first reconciles outstanding artifact orders for this native profile.
                 profile.PlayerId=owner;
                 world.Scopes.LocalPlayer=new OwnerRef(OwnerKind.Player,owner);
+                world.Settings.RefreshProfile();
                 world.Content.AddPackage("Terrias",assembly.GetName().Version!,package,files);
                 var session=world.Bind("Terrias","Runtime");
                 var collection=Read(session.GetService<ICompanionCollectionApi>());
                 Read(collection.RegisterCollection(new CompanionCollectionDefinition("Spirits",int.MaxValue,6)));
                 var draw=warehouse?new WarehouseDraw(Read(session.GetService<ICompanionEquipmentDrawApi>())):null;
                 Read(register(new BirthFixture(session,profiles,elements){Draw=draw}));
+                var preferences=Read(session.GetService<ISettingsApi>());
+                var operations=Read(session.GetService<IOperationApi>());
+                var scope=world.Scopes.Root;
+                SettingSnapshot Grant()=>Read(preferences.GetEffectiveSetting("Terrias/"+Setting,scope));
+                Check(Grant().EffectiveJson=="true","the provider setting is enabled by default");
+                setGrant=enabled=>
+                {
+                    var shown=Grant();
+                    var tx=Read(operations.BeginOperation(new OperationRequest(scope,Guid.NewGuid().ToString("N"),
+                        world.Scopes.LocalPlayer,"Fixture.Grant"))).Transaction!;
+                    Read(preferences.SetPlayerOverride(tx,shown.Key,shown.Revision,enabled?"true":"false"));
+                    Check(Read(operations.Commit(tx)).Status==OperationStatus.Committed &&
+                        Grant().EffectiveJson==(enabled?"true":"false"),"stored and reread personal grant setting");
+                };
+                if(owner=="second")setGrant(false);
                 if(bag||warehouse)CheckBag(world,session,repository,collection,draw);
                 else verify(collection,Read(session.GetService<ICompanionRosterBootstrapApi>()),
                     Read(session.GetService<ICompanionTrainingApi>()),Read(session.GetService<ICompanionCarryApi>()));
@@ -195,6 +205,7 @@ internal static partial class InitialRosterChecks
         public ProviderId Provider=>session.Provider;
         public ModuleId Module=>session.Module;
         internal WarehouseDraw? Draw;
+        private bool reentryChecked;
         public Result<T> GetService<T>() where T:class=>Draw!=null&&typeof(T)==typeof(ICompanionEquipmentDrawApi)?
             Result<T>.Success((T)(object)Draw):typeof(T)==typeof(ICompanionTrainingApi)
             ?Result<T>.Success((T)(object)this):session.GetService<T>();
@@ -207,6 +218,16 @@ internal static partial class InitialRosterChecks
         }
         public Result<CompanionBirthProfile> GetBirthProfile(string collection,string species,string variant)
         {
+            if(!reentryChecked)
+            {
+                reentryChecked=true;
+                var status=Read(session.GetService<ICompanionRosterBootstrapApi>()).GetStatus(collection);
+                Check(!status.IsSuccess&&status.Error.Code==CoreErrorCode.Conflict,"recursive bootstrap was not blocked");
+                var entries=Read(session.GetService<ICompanionCollectionApi>());
+                Read(entries.GetCollection(collection));
+                var rejected=entries.RegisterCollection(new CompanionCollectionDefinition("ShouldNotExist",1));
+                Check(!rejected.IsSuccess&&rejected.Error.Code==CoreErrorCode.NotAuthorized,"birth callback can register a collection");
+            }
             var profile=profiles[species];
             var intent=Read(Read(session.GetService<ICompanionIntentApi>()).GetProfile(collection,species,variant));
             if(intent.Id!=(string?)profile["profileId"])throw new InvalidDataException("No intent profile for "+species);

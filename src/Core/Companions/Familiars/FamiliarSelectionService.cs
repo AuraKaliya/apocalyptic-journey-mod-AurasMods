@@ -275,7 +275,7 @@ namespace Aura.Core.Companions
         }
         private Result<Revision> Save(SessionAccess owner,FamiliarSpecies s,Revision? expected)
         {
-            var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+            var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(s==null||!Key(s.Id)||!Key(s.Partner)||!s.Partner.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||
                 s.ArchivePlan!=null&&(!Key(s.ArchivePlan)||!TrainingCatalog.Name(s.ArchiveName))||!Key(s.Blessing)||s.Placeholder&&!s.Blessing.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid source, Partner or Bless.");

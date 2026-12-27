@@ -39,11 +39,11 @@
 <image id="ArtColumbinaFeast" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/ColumbinaFeast.png"/>
 <image id="ArtLoneerFeast" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/LoneerFeast.png"/>
 <image id="ArtWuNaFeast" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/WuNaFeast.png"/>
-<image id="Artmeal1" width="1672" height="941" xlink:href="../../../../AuraTools/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png"/>
-<image id="Artmeal2" width="1672" height="941" xlink:href="../../../../AuraTools/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png"/>
-<image id="Artmeal3" width="1672" height="941" xlink:href="../../../../AuraTools/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png"/>
-<image id="Artmeal5" width="1672" height="941" xlink:href="../../../../AuraTools/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png"/>
-<image id="Artmeal6" width="1672" height="941" xlink:href="../../../../AuraTools/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png"/>
+<image id="Artmeal1" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png"/>
+<image id="Artmeal2" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png"/>
+<image id="Artmeal3" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png"/>
+<image id="Artmeal5" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png"/>
+<image id="Artmeal6" width="1672" height="941" xlink:href="../../../../Terrias/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png"/>
 <clipPath id="Area1"><rect x="0" y="0" width="12" height="52" fill="#fff"/></clipPath>
 <clipPath id="Area2"><rect x="12" y="0" width="696" height="52" fill="#fff"/></clipPath>
 <clipPath id="Area3"><rect x="708" y="0" width="12" height="52" fill="#fff"/></clipPath>

@@ -9,7 +9,7 @@ using Aura.Core.Api.Operations;
 namespace Aura.Core.Api.Content
 {
     public enum ContentKind { Card, Role, CardPack, Buff, Relic, Blessing, Difficulty, Enemy, EnemyIntent, Map, Event, Keyword, Text, Career, Partner, Enchantment, BattlePartner=32 }
-    public enum ContentSource { Game, Package, Registered, Unknown }
+    public enum ContentSource { Game, Package, Registered, Unknown, Workshop }
     public enum CatalogDeclarationKind { Definition, CardOverride, Resource }
 
     /// <summary>Native IDs and display names may change independently of this provider-owned identity.</summary>

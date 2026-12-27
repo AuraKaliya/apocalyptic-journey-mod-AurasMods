@@ -81,7 +81,7 @@ namespace AuraTools.Presentation
                 });
                 if(!button.IsSuccess)return Result<Unit>.Failure(button.Error);
             }
-            var subscription = workshop.ObserveAvailable(() => { if(visible&&kind==WorkKind.Card){InvalidateCollection();if(page is Page.Releases or Page.Library or Page.Welcome)Refresh();}else if(visible&&page==Page.Releases)Refresh(); });
+            var subscription = workshop.ObserveAvailable(() => { if(kind==WorkKind.Card){InvalidateCollection();if(visible)Refresh();}else if(visible&&page==Page.Releases)Refresh(); });
             if (!subscription.IsSuccess) return Result<Unit>.Failure(subscription.Error);
             watch = subscription.Value;
             return Result<Unit>.Success(Unit.Value);
@@ -138,10 +138,19 @@ namespace AuraTools.Presentation
             if (kind==WorkKind.PixelEmoji && (key == "New" || key.StartsWith("Open/", StringComparison.Ordinal)))
             {
                 if (dirty) return Message("请先保存当前草稿，或在作品信息中放弃编辑。");
+                if(key=="New"&&newId.Trim().Length==0)return Message("请先为表情取名。");
                 var opened = workshop.OpenDraft(kind, key == "New" ? "w"+Guid.NewGuid().ToString("N") : key.Substring(5), key == "New");
                 if (!opened.IsSuccess) return Fault(opened.Error);
                 if(key=="New"){opened.Value.Content.Name=newId.Trim();newId="";}
                 return ActivateDraft(opened.Value);
+            }
+            if (kind==WorkKind.PixelEmoji && page==Page.Releases && key.StartsWith("CopyExample/",StringComparison.Ordinal))
+            {
+                if (dirty) return Message("请先保存当前草稿。");
+                int i=browser.FindIndex(entry=>ReleaseKey(entry)==key.Substring("CopyExample/".Length));
+                if (i<0 || workshop is not IWorkshopExamples api) return Message("案例已变化，请重新选择。");
+                var copy=api.CopyExample(browser[i]);
+                return copy.IsSuccess?ActivateDraft(copy.Value,"已复制，副本尚未保存。"):Fault(copy.Error);
             }
             if (key.StartsWith("Favorite/", StringComparison.Ordinal) || key.StartsWith("Unfavorite/", StringComparison.Ordinal))
             {

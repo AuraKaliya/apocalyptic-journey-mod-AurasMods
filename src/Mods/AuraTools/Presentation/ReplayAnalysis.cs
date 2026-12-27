@@ -35,6 +35,7 @@ namespace AuraTools.Presentation
         private readonly List<RandomEvidenceItem> choices=new List<RandomEvidenceItem>();
         private readonly List<AnalysisLogItem> history=new List<AnalysisLogItem>();
         private string note="";
+        private readonly SimulationBoard board=new();
         private bool showTech;
         internal bool Active=>model!=null;
         internal ReplayAnalysis(IReplayApi replay,ISimulationApi simulations){this.replay=replay;this.simulations=simulations;}
@@ -83,11 +84,12 @@ namespace AuraTools.Presentation
                 };
             }
 
+            registerButton("ToggleAnalysisTech",()=>showTech=!showTech);
             var headerLines=new List<ViewComponent>{
                 GuiControls.Heading("AnalysisTitle","隔离试算与实战对照"),
                 GuiControls.Row("AnalysisSummary",
                     Text("能量 "+current.Power+" · 手牌 "+current.Hand.Count+" · 抽牌堆 "+current.DrawCount+" · 弃牌堆 "+current.DiscardCount),
-                    Btn("ToggleAnalysisTech",showTech?"收起技术详情":"展开技术详情",()=>showTech=!showTech,GuiActionRole.Switch,showTech))};
+                    GuiControls.DetailDisclosure("ToggleAnalysisTech","技术详情",showTech))};
             if(note.Length>0)headerLines.Add(Text(note));
             var header=new ViewComponent("AnalysisHeader",ComponentKind.Column,children:headerLines);
 
@@ -105,62 +107,52 @@ namespace AuraTools.Presentation
                     Text(unitStatus)));
             }
 
-            leftItems.Add(GuiControls.Section("TargetQueueHeading","假设目标（按消耗顺序点选）"));
-            leftItems.Add(Text("点选下方当前单位可按顺序追加假设目标，试算时将按排列顺序依次消耗。"));
-            if(input.Count==0)leftItems.Add(Text("当前未指定假设目标。"));
-            else
+            IEnumerable<ViewComponent> Assumptions()
             {
-                for(int i=0;i<input.Count;i++)
+                var queue=new List<ViewComponent>();
+                queue.Add(Text("按顺序添加假设目标，仅在规则需要时消耗。"));
+                if(input.Count==0)queue.Add(Text("当前未指定假设目标。"));
+                else
                 {
-                    string targetId=input[i];
-                    leftItems.Add(Text((i+1)+". "+ResolveUnitName(current,targetId)));
+                    for(int i=0;i<input.Count;i++)
+                    {
+                        string targetId=input[i];
+                        queue.Add(Text((i+1)+". "+SimulationBoard.UnitName(current,targetId)));
+                    }
                 }
-            }
-            leftItems.Add(GuiControls.Row("TargetQueueActions",
-                Btn("UndoTarget","移除末位目标",()=>{if(input.Count>0)input.RemoveAt(input.Count-1);},enabled:input.Count>0),
-                Btn("ClearTargets","清空假设目标",()=>input.Clear(),enabled:input.Count>0)));
+                if(input.Count>0)queue.Add(GuiControls.Row("TargetQueueActions",
+                    Btn("UndoTarget","移除末位目标",()=>{if(input.Count>0)input.RemoveAt(input.Count-1);},enabled:input.Count>0),
+                    Btn("ClearTargets","清空假设目标",()=>input.Clear(),enabled:input.Count>0)));
 
-            bool anyUnitButton=false;
-            for(int i=0;i<current.Units.Count;i++)
-            {
-                var unit=current.Units[i];
-                if(!unit.Active)continue;
-                anyUnitButton=true;
-                string unitId=unit.InstanceId;
-                leftItems.Add(Btn("PickTarget"+i,"追加目标 · "+SafeText(unit.Name,"未命名单位")+"（"+SideName(unit.Side)+"）",()=>input.Add(unitId)));
-            }
-            if(!anyUnitButton)leftItems.Add(Text("当前没有可点选的存活单位。"));
-
-            if(choices.Count==0)leftItems.Add(Text("这两个检查点间没有获准读取的随机结果。"));
-            else
-            {
-                for(int i=0;i<choices.Count;i++)
+                bool anyUnitButton=false;
+                for(int i=0;i<current.Units.Count;i++)
                 {
-                    var observed=choices[i];
-                    if(observed.Targets.Length>0)
-                        leftItems.Add(Btn("Evidence"+i,"按顺序采用记录目标 · "+observed.ReadableText,()=>input.AddRange(observed.Targets)));
-                    else
-                        leftItems.Add(Text("记录随机结果："+observed.ReadableText));
+                    var unit=current.Units[i];
+                    if(!SimulationBoard.RandomTarget(unit))continue;
+                    anyUnitButton=true;
+                    string unitId=unit.InstanceId;
+                    queue.Add(Btn("PickTarget"+i,"追加 "+SimulationBoard.UnitName(current,unitId),()=>input.Add(unitId)));
                 }
-            }
+                if(!anyUnitButton)queue.Add(Text("当前没有可点选的敌人。"));
 
-            leftItems.Add(GuiControls.Section("HandHeading","手牌与合法出牌动作"));
+                if(choices.Count==0)queue.Add(Text("这两个检查点间没有获准读取的随机结果。"));
+                else
+                {
+                    for(int i=0;i<choices.Count;i++)
+                    {
+                        var observed=choices[i];
+                        if(observed.Targets.Length>0&&observed.Targets.All(id=>current.Units.Any(u=>u.InstanceId==id&&SimulationBoard.RandomTarget(u))))
+                            queue.Add(Btn("Evidence"+i,"采用记录目标 · "+string.Join(" → ",observed.Targets.Select(id=>SimulationBoard.UnitName(current,id))),()=>input.AddRange(observed.Targets)));
+                        else
+                            queue.Add(Text("记录随机结果："+observed.ReadableText));
+                    }
+                }
+
+                return queue;
+            }
             var actions=simulations.ListCandidates(model);
             if(!actions.IsSuccess)leftItems.Add(Text(actions.Error.Message));
-            else
-            {
-                if(actions.Value.Count==0)leftItems.Add(Text("当前视角没有合法出牌动作。"));
-                for(int i=0;i<actions.Value.Count;i++)
-                {
-                    var play=actions.Value[i];
-                    var card=current.Hand.First(h=>h.InstanceId==play.CardInstance);
-                    string cardName=SafeText(card.Name,"未命名卡牌");
-                    string target=play.TargetInstance==null?"根据规则选取目标":ResolveUnitName(current,play.TargetInstance);
-                    leftItems.Add(Btn("Sim"+i,cardName+" → "+target+"（门槛 "+card.RequiredPower+" · 实扣 "+card.ChargedPower+"）",()=>Step(play,cardName),GuiActionRole.Primary));
-                }
-            }
-            foreach(var card in current.Hand.Where(h=>h.UnavailableReason!=null))
-                leftItems.Add(Text(SafeText(card.Name,"未命名卡牌")+"（门槛 "+card.RequiredPower+"）· 不可用："+card.UnavailableReason));
+            else leftItems.AddRange(board.Draw(current,actions.Value,registerButton,Step,input.Count,Assumptions));
 
             var rightItems=new List<ViewComponent>{GuiControls.Section("CompareHeading","可对照的实战与结果")};
             if(original!=null)
@@ -213,7 +205,7 @@ namespace AuraTools.Presentation
             if(step.UsedRandomInputs.Count>0)
                 history.Add(new AnalysisLogItem("本步消耗假设目标："+string.Join("、",step.UsedRandomInputs.Select(id=>ResolveObjectName(before,step.Snapshot,id))),
                     "本步随机输入　"+string.Join("、",step.UsedRandomInputs)));
-            input.RemoveRange(0,step.UsedRandomInputs.Count);current=step.Snapshot;
+            board.Reset();input.RemoveRange(0,step.UsedRandomInputs.Count);current=step.Snapshot;
             CompareOriginal(before,step,play);
         }
         private static string SafeText(string? value,string fallback)=>string.IsNullOrWhiteSpace(value)?fallback:value!;
@@ -296,6 +288,6 @@ namespace AuraTools.Presentation
             note=original==null?"已对齐实战结束检查点，本段后续缺少可对照的出牌。":"当前可见状态已对齐，可继续对照下一次原行动。";
         }
         public void Dispose()
-        {if(model!=null)simulations.CloseSimulation(model);model=null;current=null;start=null;playback=null;original=null;input.Clear();choices.Clear();history.Clear();note="";showTech=false;}
+        {if(model!=null)simulations.CloseSimulation(model);board.Reset();model=null;current=null;start=null;playback=null;original=null;input.Clear();choices.Clear();history.Clear();note="";showTech=false;}
     }
 }

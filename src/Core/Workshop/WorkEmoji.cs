@@ -39,26 +39,29 @@ namespace Aura.Core.Workshop
             network.PresentationReceived += ReceiveEmoji;
             network.MembershipChanged += EmojiRoomChanged;
             network.Ticked += ReleaseFinishedAnimations;
-            if (catalog.NativeGame) presenter = new WorkEmojiPresenter(EmojiAllowed, () => network.CurrentMembership, exact =>
+        }
+
+        // The player content boundary is attached after construction of the settings and network services.
+        internal void AttachNativeEmoji()
+        {
+            if (!catalog.NativeGame || presenter!=null || emojiNetwork is not {} network) return;
+            presenter = new WorkEmojiPresenter(EmojiAllowed, () => network.CurrentMembership, exact =>
             {
                 var original = Read(exact);
                 if (original.IsSuccess) return original.Value.Release.Content.Art;
                 Diag.For(log, "work.emoji-skipped")?.Write(("release", exact), ("reason", original.Error.Message));
                 return null;
             });
-            if(presenter!=null)
-            {
-                resetEmojiRoom=presenter.RoomChanged;
-                invalidateEmojiTiles=presenter.InvalidateTiles;
-                presenter.Favorites=()=>{
-                    var items=Favorites(storage);
-                    return items.IsSuccess?items.Value.Where(EmojiVersion):Array.Empty<PublishedResourceRef>();
-                };
-                presenter.Send=reference=>{
-                    var result=SendEmoji(storage,reference);
-                    if(!result.IsSuccess)Witch.UI.UIManager.Instance?.ShowTip(result.Error.Message);
-                };
-            }
+            resetEmojiRoom=presenter.RoomChanged;
+            invalidateEmojiTiles=presenter.InvalidateTiles;
+            presenter.Favorites=()=>{
+                var items=Favorites(storage);
+                return items.IsSuccess?items.Value.Where(EmojiVersion):Array.Empty<PublishedResourceRef>();
+            };
+            presenter.Send=reference=>{
+                var result=SendEmoji(storage,reference);
+                if(!result.IsSuccess)Witch.UI.UIManager.Instance?.ShowTip(result.Error.Message);
+            };
         }
 
         private void EmojiRoomChanged(NetworkMembership room)
@@ -101,9 +104,12 @@ namespace Aura.Core.Workshop
             return result;
         }
 
+        private bool CurrentEmoji(PublishedResourceRef reference) =>
+            catalog.ResourceStore.Active(reference.Id) is { IsSuccess:true } active && active.Value.Identity.Equals(reference);
+
         private bool EmojiVersion(PublishedResourceRef reference)
         {
-            if(available.TryGetValue(reference,out var kind))return kind==WorkKind.PixelEmoji;
+            if(available.TryGetValue(reference,out var kind))return kind==WorkKind.PixelEmoji && Read(reference).IsSuccess;
             var store=catalog.ResourceStore;
             return (!store.HasWorkRoom||store.IsVerifiedRoomRoot(reference))&&store.Dependency(reference).IsSuccess&&
                 Read(reference) is {IsSuccess:true,Value.Release.Kind:WorkKind.PixelEmoji};

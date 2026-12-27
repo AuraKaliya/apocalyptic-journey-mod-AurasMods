@@ -56,7 +56,7 @@ internal sealed partial class MediaService
     }
     private sealed partial class Api:ICharacterOrbitApi
     {
-        public Result<Revision> RegisterCharacterOrbit(CharacterOrbitDefinition definition,Revision? expected=null)=>world.RegisterOrbit(actor,definition,expected);
+        public Result<Revision> RegisterCharacterOrbit(CharacterOrbitDefinition definition,Revision? expected=null)=>RegisterTheme(()=>world.RegisterOrbit(actor,definition,expected));
         public Result<Unit> WithdrawCharacterOrbit(string localId,Revision expected)
         {
             var permission=actor.CheckControl();if(!permission.IsSuccess)return permission;

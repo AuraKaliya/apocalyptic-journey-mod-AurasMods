@@ -40,6 +40,9 @@ namespace Aura.Core.Presentation
             }
         }
 
+        internal static bool HasDifference(Row row)=>row.Entry.Differences.Count!=0||
+            row.Cells.Any(c=>c.State is "不同" or "待重启" or "缺失" or "未核实");
+
         internal readonly IReadOnlyList<string> Members;
         internal readonly IReadOnlyList<Row> Rows;
 
@@ -64,8 +67,7 @@ namespace Aura.Core.Presentation
                 rows.Add(new Row(entry, details.PackageDisplayName(entry), cells));
             }
             // Sort with all members before taking a page. Paging cannot recategorize a package.
-            return new RoomComparison(members, rows.OrderByDescending(row =>
-                row.Entry.Differences.Count != 0 || row.Cells.Any(c => c.State is "不同" or "待重启" or "缺失" or "未核实")).ToArray());
+            return new RoomComparison(members, rows.OrderByDescending(HasDifference).ToArray());
         }
 
         /// <summary>Short first-screen status. Comparison rules and differences remain in RoomPackageDetails and the planner.</summary>

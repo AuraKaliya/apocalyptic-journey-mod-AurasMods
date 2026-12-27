@@ -56,6 +56,16 @@ namespace Aura.Core.Companions.Collection
         internal Result<CompanionCollectionFile> RosterFile(OwnerRef who)=>Open(who);
         internal int Capacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Capacity:0;
         internal bool Declared(string collection)=>definitions.ContainsKey(collection);
+        internal bool Holds(SessionAccess owner,CompanionCollectionRegistration handle)=>
+            definitions.TryGetValue(handle.Collection,out var d)&&d.Handle==handle&&d.Holders.Contains(owner);
+        internal Action<SessionAccess,CompanionCollectionRegistration>? Withdrawn;
+        private void ReleaseHolder(SessionAccess owner,Definition item)
+        {
+            if(!item.Holders.Remove(owner))return;
+            string id=item.Handle.Collection;
+            if(item.Holders.Count==0&&definitions.TryGetValue(id,out var current)&&current==item)definitions.Remove(id);
+            Withdrawn?.Invoke(owner,item.Handle);
+        }
         internal int CarryCapacity(string collection)=>definitions.TryGetValue(collection,out var d)?d.Handle.CarryCapacity:0;
         internal Result<CaptureFileEvidence> PrepareIndividual(OwnerRef owner,string collection,string capture,string target,string species)
         {
@@ -79,22 +89,22 @@ namespace Aura.Core.Companions.Collection
             internal Api(CompanionCollectionService service,SessionAccess actor){this.service=service;this.actor=actor;}
             public Result<CompanionCollectionRegistration> RegisterCollection(CompanionCollectionDefinition definition)
             {
-                var control=actor.CheckControl();if(!control.IsSuccess)return Result<CompanionCollectionRegistration>.Failure(control.Error);
+                var control=actor.CheckContentControl();if(!control.IsSuccess)return Result<CompanionCollectionRegistration>.Failure(control.Error);
                 if(definition==null||string.IsNullOrWhiteSpace(definition.LocalId)||definition.LocalId.Length>100||definition.LocalId.IndexOfAny(new[]{'/','\\'})>=0||definition.LocalId.Any(char.IsControl)||definition.Capacity<0||
                     definition.CarryCapacity<0||definition.CarryCapacity>128||definition.CarryCapacity>definition.Capacity)
                     return Result<CompanionCollectionRegistration>.Failure(CoreErrorCode.InvalidInput,"A named collection and a nonnegative capacity are required.");
                 var id=actor.Provider.Value+"/"+definition.LocalId;
                 if(service.definitions.TryGetValue(id,out var prior)&&(prior.Capacity!=definition.Capacity||prior.Handle.CarryCapacity!=definition.CarryCapacity))return Result<CompanionCollectionRegistration>.Failure(CoreErrorCode.Conflict,"The capacity differs from the active declaration.");
                 if(prior==null){prior=new Definition(id,definition.Capacity,definition.CarryCapacity);service.definitions.Add(id,prior);}
-                if(prior.Holders.Add(actor))actor.OnClose(()=>{prior.Holders.Remove(actor);if(prior.Holders.Count==0&&service.definitions.TryGetValue(id,out var current)&&current==prior)service.definitions.Remove(id);});
+                if(prior.Holders.Add(actor))actor.OnClose(()=>service.ReleaseHolder(actor,prior));
                 return Result<CompanionCollectionRegistration>.Success(prior.Handle);
             }
             public Result<Unit> WithdrawCollection(CompanionCollectionRegistration registration)
             {
                 var check=actor.CheckControl();if(!check.IsSuccess)return check;
-                if(registration==null||!service.definitions.TryGetValue(registration.Collection,out var item)||!ReferenceEquals(item.Handle,registration)||!item.Holders.Remove(actor))
+                if(registration==null||!service.definitions.TryGetValue(registration.Collection,out var item)||!ReferenceEquals(item.Handle,registration)||!item.Holders.Contains(actor))
                     return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Only an active holder can withdraw its registration.");
-                if(item.Holders.Count==0)service.definitions.Remove(registration.Collection);return Result<Unit>.Success(Unit.Value);
+                service.ReleaseHolder(actor,item);return Result<Unit>.Success(Unit.Value);
             }
             public Result<CompanionCollectionSnapshot> GetCollection(string id)
             {

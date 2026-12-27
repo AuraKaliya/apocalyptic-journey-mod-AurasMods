@@ -27,14 +27,15 @@ internal sealed partial class LoneerMorning
         if(registry.IsSuccess && logger.IsSuccess && registry.Value.Register(new LogEventSpec(
             "score.progress","Terrias.Characters.Loneer",LogCategory.Business,LogLevel.Debug,
             new[]{new LogField("position",LogFieldType.Count),new LogField("progress",LogFieldType.Count),
-                new LogField("completed",LogFieldType.Flag),new LogField("play",LogFieldType.Identifier)})).IsSuccess)
+                new LogField("completed",LogFieldType.Flag),new LogField("play",LogFieldType.Identifier)}).WithSystemAlias("洛奈尔")).IsSuccess)
             diagnostics=logger.Value;
     }
     internal const string Career="Terrias_loneer_loneer";
     private const string Row="Terrias_terrias_",Prayer=Career+"_morning_star_prayer",Pack=Row+"cardpack_morning_star_overture";
     private const string Light=Row+"starlight",Bless=Row+"star_blessing",Resonance=Row+"resonance",Score=Row+"star_score",
-        Clock=Row+"miracle_clock",Pouch=Row+"star_stone_pouch",Stage=Row+"star_stage",RelicPouch=Row+"relic_star_stone_pouch",
+        Pouch=Row+"star_stone_pouch",Stage=Row+"star_stage",RelicPouch=Row+"relic_star_stone_pouch",
         WitchScore=Row+"witch_star_score",Seal="启明星",Guide="指引牌",Derived="衍生牌",Vow="buff_VowPower";
+    internal const string Clock=Row+"miracle_clock";
     private static readonly string[] Regular={"star_map","blank_star_score","meter_rewrite","prewritten_measure","star_orbit_transpose","rest_mark","morning_star_stage","star_score_echo",
         "reverse_formula","morning_star_afterglow","omen_transfer","all_beings_aspect","all_beings_wish","all_beings_ferry","morning_star_elegy"};
     private static readonly string[] Overtures={"stellar_overture_start","stellar_overture_sustain","stellar_overture_turn","stellar_overture_close"};
@@ -126,7 +127,7 @@ internal sealed partial class LoneerMorning
                 if(t.HasCareer&&t.Cooldown(Prayer)>0)t.SetCooldown(Prayer,t.Cooldown(Prayer)-1);
                 TickClock(t);
                 t.SetBattleValue("OneCost",0);EquipmentRound(t);
-                string prelude=t.ReadText("伏谱");t.WriteText("伏谱","");
+                string prelude=t.ReadText(PreludeKey);t.WriteText(PreludeKey,"");
                 foreach(char note in prelude)t.Give(NoteCard(note));break;
             case CareerMoment.RoundEnded:EquipmentEnd(t);break;
             case CareerMoment.RoundDrawn:if(t.OwnsRelic(Row+"black_sun_cross"))t.AddBuff(Vow,Curses(t,true).Length);break;
@@ -146,8 +147,8 @@ internal sealed partial class LoneerMorning
                 if(t.HasBuff(Row+"star_clay_doll_trait"))Starlight(t,1);
                 break;
             case CareerMoment.BuffCleared:
-                if(t.Definition==Score)t.WriteText("星谱","");
-                if(t.Definition==Clock){t.SetBattleValue(ClockLevel,0);t.WriteText("时钟","");}
+                if(t.Definition==Score)t.WriteText(ScoreKey,"");
+                if(t.Definition==Clock){t.SetBattleValue(ClockLevel,0);t.WriteText(ClockKey,"");}
                 break;
             case CareerMoment.BuffChanged:
                 if(t.Definition==Clock&&t.ReadBattleValue(ClockTickInProgress)==0)ObserveClock(t);

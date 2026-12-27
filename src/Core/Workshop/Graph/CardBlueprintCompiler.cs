@@ -156,7 +156,8 @@ internal static class CardBlueprintCompiler
         result.ExecutedNodes.UnionWith(used);
         foreach(var entry in entries.Where(n=>!rules.Any(rule=>rule.Id==n.Id)))result.ExecutedNodes.Remove(entry.Id);
         if(rules.Count==0)Error(entries.Length==1?entries[0].Id:"","请连接至少一条有实际行为的入口流程。");
-        foreach(var n in g.Nodes.Where(n=>!used.Contains(n.Id)&&n.Kind!=CardNodeKind.Note))result.Warnings.Add(new(){NodeId=n.Id,Message=string.Format(System.Globalization.CultureInfo.InvariantCulture, "未参与执行：{0}", CardNodeCatalog.Title(n))});
+        foreach(var n in g.Nodes.Where(n=>!used.Contains(n.Id)&&n.Kind!=CardNodeKind.Note))
+            result.Warnings.Add(new(){NodeId=n.Id,UnusedNode=true,Message=string.Format(System.Globalization.CultureInfo.InvariantCulture, "未参与执行：{0}", CardNodeCatalog.Title(n))});
         return rules;
     }
 }

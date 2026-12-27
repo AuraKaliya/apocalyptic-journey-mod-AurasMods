@@ -107,6 +107,7 @@ internal sealed partial class PersonalMarketService : IDisposable
                 !SameNode(visit))return null;
             return visit.Rebind(room.Generation);
         }
+        var original=pendingReceipt;
         StopWatching();
         displayed.Clear();saleButtons.Clear();replica=null;settledSale=null;detail="";
         arrival.Reset();
@@ -120,17 +121,21 @@ internal sealed partial class PersonalMarketService : IDisposable
         {
             authority=Rebind(authority);local=Rebind(local);
             if(local==null)receiptIntent="";
-            else CloseEntryMap();
+            else
+            {
+                if(original!=null&&CurrentReceipt(original,receiptIntent))pendingReceipt=original;
+                CloseEntryMap();
+            }
             // The membership directory is sent before this callback rebinds the host visit.
             if(authority!=null)network.ProjectionChanged(ShelfChannel);
         }
         Changed();
     }
-    private DateTime nextArrivals;
+    private TimeSpan nextArrivals;
     private void PrepareArrivals()
     {
-        if(!NetworkServer.active || authority==null || DateTime.UtcNow<nextArrivals || !Current(authority))return;
-        nextArrivals=DateTime.UtcNow.AddSeconds(1);
+        if(!NetworkServer.active || authority==null || RuntimeClock.Elapsed<nextArrivals || !Current(authority))return;
+        nextArrivals=RuntimeClock.AfterSeconds(1);
         try
         {
             var save=GameSaveManager.GetNowSave();if(save?.roleTable==null)return;
@@ -159,7 +164,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     private static bool ValidId(string id)=>!string.IsNullOrWhiteSpace(id) && id.Length<=180 && !id.Any(char.IsControl);
     private Result<Revision> Store(SessionAccess owner,PersonalMarket spec,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(spec==null || !ValidId(spec.Id) || !ValidId(spec.MapRow) || !ValidId(spec.Destination) ||
             spec.CardPacks.Any(id=>!ValidId(id)) || spec.RelicRarities.Any(n=>n<0) || spec.Slots<1 || spec.Slots>24 ||
             spec.CardPrice<0 || spec.RelicPrice<0 || spec.RefreshPrice<0||spec.Buyback is { } buy&&(buy.CardGold<0||buy.RelicGold<0))
@@ -215,6 +220,7 @@ internal sealed partial class PersonalMarketService : IDisposable
     {
         var save=GameSaveManager.GetNowSave();
         if(save?.GameVars==null)throw new InvalidDataException("原冒险存档尚未就绪。");
+        NativeWriteReceipt.Check(save);
         string field="Aura.Market.Catalog/1/"+key;
         placed[key]=rules;
         if(save.GameVars.ContainsKey(field))return;
@@ -223,12 +229,11 @@ internal sealed partial class PersonalMarketService : IDisposable
     }
     private static void Write(SaveInfo save,string field,string value)
     {
-        bool had=save.GameVars.TryGetValue(field,out var old);
-        try{save.GameVars[field]=value;NativeAdventureSave.Write(save);}
-        catch{if(had)save.GameVars[field]=old;else save.GameVars.Remove(field);throw;}
+        NativeWriteReceipt.Commit(save,()=>{},()=>{},(field,value));
     }
     private MarketCatalog Catalog(SaveInfo save,string key)
     {
+        NativeWriteReceipt.Check(save);
         string field="Aura.Market.Catalog/1/"+key;
         save.GameVars.TryGetValue(field,out var raw);
         var c=raw==null?null:JsonConvert.DeserializeObject<MarketCatalog>(raw);
@@ -300,7 +305,7 @@ internal sealed partial class PersonalMarketService : IDisposable
             if(v!=null && row!=null && MarketCatalog.Read(row,"Id")==placed[v.Key].MapRow && MarketCatalog.Read(row,"NodeId")==node)
             {
                 authority=v;EnsureCatalog(v.Key,placed[v.Key]);
-                nextArrivals=DateTime.MinValue;PrepareArrivals();
+                nextArrivals=TimeSpan.MinValue;PrepareArrivals();
             }
         }
         network.ProjectionsChanged();
@@ -356,12 +361,12 @@ internal sealed partial class PersonalMarketService : IDisposable
     private ViewComponent Render(ViewContext context)
     {
         if(local!=null&&!local.Dismissed&&local.Scope.Equals(context.Scope)&&Interrupted)
-            return new MarketPage{Status="连接中断，重新连接后继续核对原单。",Busy=true}.Publish();
+            return new MarketPage{MarketKey=local.Key,Status="连接中断，重新连接后继续核对原单。",Busy=true}.Publish();
         if(local==null || !local.EntryReady || !local.Scope.Equals(context.Scope) || !Current(local) || local.Dismissed)
             return new ViewComponent("Hidden",ComponentKind.Hidden);
         displayed.Clear();saleButtons.Clear();
         WatchInventory();
-        var page=new MarketPage{Visit=local.Lease};
+        var page=new MarketPage{Visit=local.Lease,MarketKey=local.Key};
         try
         {
             var offer=watched==null?null:Visible(local);
@@ -389,7 +394,7 @@ internal sealed partial class PersonalMarketService : IDisposable
         catch(Exception error)
         {
             Log(error);displayed.Clear();saleButtons.Clear();
-            page=new MarketPage{Status="货架暂时不可用，请稍后再试。"};
+            page=new MarketPage{MarketKey=local.Key,Status="货架暂时不可用，请稍后再试。"};
         }
         if(page.Confirm==null)selectedSale="";
         return page.Publish();

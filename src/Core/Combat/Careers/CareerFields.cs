@@ -23,7 +23,21 @@ namespace Aura.Core.Combat.Careers
         {
             public string Nonce="",Room="",AdventureId="";public long Membership;
             public OpeningFacts? Opening;
-            public BattleFieldSnapshot State=new BattleFieldSnapshot("","",0,0);
+            public long Activation;
+            public FieldFeedback Feedback;
+            public FieldDisplayValues Display;
+            internal void Change(BattleFieldSnapshot next)
+            {
+                if(next.Revision!=State.Revision)
+                {
+                    if(next.Field!=State.Field)Activation=next.Revision;
+                    Feedback=new FieldFeedback{Round=Feedback.Round,Revision=next.Revision};
+                }
+                State=next;
+            }
+            // The snapshot is immutable. Populating an existing empty instance would silently discard the host values.
+            [JsonProperty(ObjectCreationHandling=ObjectCreationHandling.Replace)]
+            public BattleFieldSnapshot State=null!;
         }
         private sealed class FieldFact
         {
@@ -51,6 +65,9 @@ namespace Aura.Core.Combat.Careers
         private long fieldRegistration;
         private static readonly BattleFieldSnapshot NoField=new BattleFieldSnapshot("","",0,0);
         internal ICareerWorldApi BindWorld(SessionAccess actor)=>new WorldReader(this,actor);
+        internal FieldDisplayValues FieldDisplay(string field)=>
+            fieldRules.TryGetValue(field,out var rule)?new FieldDisplayValues{Provider=rule.Provider,Maximum=rule.Spec.Maximum,
+                Percent=rule.Spec.Effects?.HealPercentPerStack??0,Bonus=rule.Spec.Effects?.AtMaximumAmount??0}:default;
         private sealed partial class WorldReader:ICareerWorldApi
         {
             private readonly CareerRuleService world;private readonly SessionAccess owner;
@@ -80,7 +97,7 @@ namespace Aura.Core.Combat.Careers
         }
         private Result<Revision> DefineField(SessionAccess owner,CareerFieldDefinition spec,Revision? expected)
         {
-            var access=owner.CheckControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
+            var access=owner.CheckContentControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
             if(spec==null||!ValidFieldEffects(spec.Effects)||!ValidId(spec.Field)||!ValidId(spec.Version)||spec.Maximum<1||spec.Maximum>100000||
                 !declarations.TryGetValue(spec.Career,out var career)||career.Provider!=owner.Provider.Value||!career.Handlers.ContainsKey(owner)||
                 !career.Spec.Buffs.Contains(spec.Field))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"A battle field must match an owned native career and buff.");
@@ -101,6 +118,7 @@ namespace Aura.Core.Combat.Careers
             if(expected.HasValue&&(old==null||old.Version!=expected.Value.Value))return Result<Revision>.Failure(CoreErrorCode.StaleRevision,"Field declaration changed.");
             if(old!=null&&(old.Provider!=owner.Provider.Value||old.Signature!=signature&&!expected.HasValue))return Result<Revision>.Failure(CoreErrorCode.Conflict,"Field declaration differs. Use an explicit update.");
             if(old==null||old.Signature!=signature)fieldRules[spec.Field]=old=new FieldRule{Spec=spec,Provider=owner.Provider.Value,Signature=signature,Version=++fieldRegistration};
+            if(expected.HasValue&&IsFieldAuthority)sendFieldFeedback=true;
             if(old.Holders.Add(owner))
             {
                 var registered=old;
@@ -113,7 +131,7 @@ namespace Aura.Core.Combat.Careers
             fieldRules.Remove(field.Spec.Field);
             if(!IsFieldAuthority)return;
             foreach(var s in fieldSlots.Where(k=>k.Value.State.Field==field.Spec.Field).ToArray())
-            {s.Value.State=new BattleFieldSnapshot("","",0,s.Value.State.Revision+1);fieldDirty.Add(s.Key);}
+            {s.Value.Change(new BattleFieldSnapshot("","",0,s.Value.State.Revision+1));fieldDirty.Add(s.Key);}
             network.ProjectionsChanged();
         }
         private bool IsFieldAuthority=>network.CurrentMembership.Connected?network.CurrentMembership.IsHost:system.IsAuthority;
@@ -139,16 +157,20 @@ namespace Aura.Core.Combat.Careers
                 Result<BattleFieldSnapshot>.Failure(CoreErrorCode.SourceUnavailable,"Waiting for the original host battlefield.");
         }
         private static string FieldKey(string actor,string action,int step)=>AtomicFileStore.Key(JsonConvert.SerializeObject(new{actor,action,step}));
+        internal static bool ValidFieldProjection(BattleFieldSnapshot? state)=>
+            state is {Field:not null,Source:not null,Revision:>=0}&&
+            (state.Field.Length==0?state.Stacks==0:state.Stacks is >=1 and <=100000);
         private void ConfigureFields()
         {
             cards.NativeActionBegan+=CaptureFieldCard;cards.RecordPayment+=OnPublicFieldCard;cards.RecordPayment+=GearPayment;cards.NativeHandEntered+=ActualHandEntry;cards.NativePileReceived+=ActualPileEntry;ConfirmedMediaSkill+=OnFieldSkill;
             cards.ReadOriginalHandCondition=(battle,play)=>fieldOwners.TryGetValue((battle,play),out var original)&&original.HandCondition;
             ConfigureFieldWrites();ConfigureFieldSkills();ConfigureBenefits();ConfigureClaims();ConfigureRanks();ConfigureOriginEvidence();ConfigureGearFrames();ConfigureForms();ConfigurePersonalRecords();
-            fieldProjection=network.RegisterMemberProjection("Combat.CareerFields.v1",(scope,member)=>
+            fieldProjection=network.RegisterMemberProjection(FieldChannel,(scope,member)=>
             {
                 if(scope.Kind!=ScopeKind.Battle)return new Dictionary<string,string>();
                 var slot=FieldSlot(scope);var rows=appliedFields.Where(x=>x.Key.Scope.Equals(scope)&&x.Value.Actor==member&&x.Value.Room==slot.Room&&x.Value.Membership==slot.Membership)
                     .ToDictionary(x=>x.Key.Key,x=>JsonConvert.SerializeObject(x.Value),StringComparer.Ordinal);
+                slot.Display=FieldDisplay(slot.State.Field);
                 rows["current"]=JsonConvert.SerializeObject(slot);return rows;
             },(scope,delta)=>
             {
@@ -158,9 +180,16 @@ namespace Aura.Core.Combat.Careers
                     if(p.Key=="current")
                     {
                         var value=JsonConvert.DeserializeObject<Slot>(p.Value!);
-                        if(value!=null&&value.State!=null&&value.Room==room.RoomId&&value.Membership==room.Generation&&Guid.TryParseExact(value.Nonce,"N",out _)&&
-                            (!fieldSlots.TryGetValue(scope,out var old)||old.Nonce!=value.Nonce||old.State.Revision<=value.State.Revision))
-                        {fieldSlots[scope]=value;fieldDirty.Add(scope);}
+                        if(value!=null&&ValidFieldProjection(value.State)&&value.Room==room.RoomId&&value.Membership==room.Generation&&Guid.TryParseExact(value.Nonce,"N",out _)&&
+                            (!fieldSlots.TryGetValue(scope,out var old)||old.Nonce!=value.Nonce||old.State.Revision<value.State.Revision||
+                             old.State.Revision==value.State.Revision&&old.Feedback.Sequence<=value.Feedback.Sequence))
+                        {
+                            fieldSlots[scope]=value;
+                            if(old==null||old.Nonce!=value.Nonce||old.State.Revision!=value.State.Revision)fieldDirty.Add(scope);
+                            else if(value.Feedback.Sequence!=old.Feedback.Sequence||value.Display.Maximum!=old.Display.Maximum||
+                                value.Display.Provider!=old.Display.Provider||value.Display.Percent!=old.Display.Percent||
+                                value.Display.Bonus!=old.Display.Bonus)FieldFeedbackVersion++;
+                        }
                     }
                     else
                     {
@@ -246,7 +275,7 @@ namespace Aura.Core.Combat.Careers
             var outcome=FieldChange(before,rule,trigger,out var after);
             var recipient=(scope,slot.Room,slot.Membership,actor);fieldOffered.TryGetValue(recipient,out long previous);
             long sequence=checked(previous+1);
-            slot.State=after;var application=new FieldApplication(action,step,trigger.Definition,before,after,outcome,sequence);
+            slot.Change(after);var application=new FieldApplication(action,step,trigger.Definition,before,after,outcome,sequence);
             var fact=new FieldFact{Actor=actor,Room=slot.Room,Membership=slot.Membership,Ordinal=sequence,Id=key,Career=rule.Spec.Career,Signature=rule.Signature,Application=application};
             fieldOffered[recipient]=fact.Ordinal;
             appliedFields[(scope,key)]=fact;if(actor==scopes.LocalPlayer.Id)fieldInbox[(scope,key)]=fact;
@@ -284,6 +313,11 @@ namespace Aura.Core.Combat.Careers
                 var turn=new Turn(this,owner.Active,targets?.Card??owner.Executor,CareerMoment.FieldResolved,owner.Definition,0,null,owner.Source,LiveOriginal){OriginalFieldTargets=targets};
                 try{owner.Reaction(turn);}catch(Exception e){Diag.For(log, "career.field-completion-failed")?.Write(("action", app.Action), ("reason", e.GetBaseException()));}
                 finally{turn.Closed=true;fieldDelivery=old;}
+            }
+            if(sendFieldFeedback)
+            {
+                sendFieldFeedback=false;
+                network.ProjectionChanged(FieldChannel);
             }
             foreach(var scope in fieldDirty.ToArray())
             {

@@ -1,7 +1,10 @@
 {
   "ModName": "AuraTools",
   "ModAuthor": "Aura",
-  "ModDescription": "AuraTools 工具 MOD · 重构开发版",
+  "ModDescription": "让旅途更随心的妙妙工具！从【设置 → 妙妙工具】搜索并开启喜欢的功能。\n\n自定义开局牌组和遗物，给角色换装，调整卡牌外观、音乐与音效，或在【卡牌工坊】亲手做一张牌。\n\n想回看战斗？请提前开启【对局记录 → 数据记录】，将记录级别设为【完整】，从下一场战斗开始生效。",
+  "IconPath": "Icon.png",
+  "WorkshopVisibility": "Public",
+  "WorkshopTags": ["配置", "工具", "美化"],
   "Enabled": true,
   "Dependencies": [],
   "MustSame": true

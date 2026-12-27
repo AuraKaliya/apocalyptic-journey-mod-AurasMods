@@ -254,7 +254,7 @@ function crown(c,n){
 }
 
 async function run(){
-  const back=shot==='Amilia'?await loadImage(path.join(root,'src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png')):null
+  const back=shot==='Amilia'?await loadImage(path.join(root,'src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png')):null
   const base=fs.openSync(file('Base.rgba'),'r')
   const facet=shot==='Crown'?fs.openSync(file('Facet.rgba'),'r'):null
   const modes=['Action','Final']

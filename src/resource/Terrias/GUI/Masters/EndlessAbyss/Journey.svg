@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900">
+  <title>无尽深渊 · 旅途与馈赠分件</title>
+  <defs>
+    <linearGradient id="Bronze" x2="0" y2="1">
+      <stop stop-color="#fff3bd"/><stop offset=".2" stop-color="#ce904c"/><stop offset=".48" stop-color="#ffe8a6"/><stop offset=".75" stop-color="#be813b"/><stop offset="1" stop-color="#f4cb89"/>
+    </linearGradient>
+    <linearGradient id="Stone" x2="0" y2="1"><stop stop-color="#172e43"/><stop offset=".33" stop-color="#0c192e"/><stop offset="1" stop-color="#100f22"/></linearGradient>
+    <linearGradient id="Malachite" x2="0" y2="1"><stop stop-color="#59b6a8"/><stop offset=".12" stop-color="#277571"/><stop offset=".65" stop-color="#0c494f"/><stop offset="1" stop-color="#082439"/></linearGradient>
+    <linearGradient id="Dusk" x2="0" y2="1">
+      <stop stop-color="#05091b" stop-opacity=".73"/><stop offset=".33" stop-color="#081429" stop-opacity=".25"/><stop offset=".68" stop-color="#07142a" stop-opacity=".59"/><stop offset=".84" stop-color="#08091d" stop-opacity=".91"/><stop offset="1" stop-color="#060914"/>
+    </linearGradient>
+    <linearGradient id="Shade" x2="0" y2="1"><stop stop-color="#0e1629" stop-opacity="0"/><stop offset=".49" stop-color="#0e1629" stop-opacity=".12"/><stop offset=".84" stop-color="#0e192e" stop-opacity=".92"/><stop offset="1" stop-color="#0d192e"/></linearGradient>
+    <linearGradient id="Light"><stop stop-color="#d3af7b" stop-opacity="0"/><stop offset=".27" stop-color="#edae6a"/><stop offset=".5" stop-color="#ffe9aa"/><stop offset=".73" stop-color="#edae6a"/><stop offset="1" stop-color="#d3af7b" stop-opacity="0"/></linearGradient>
+    <radialGradient id="Haze"><stop stop-color="#63412b" stop-opacity=".35"/><stop offset=".47" stop-color="#12172b" stop-opacity=".76"/><stop offset="1" stop-color="#0c1328" stop-opacity="0"/></radialGradient>
+    <radialGradient id="Bloom"><stop stop-color="#ffe1a5" stop-opacity=".55"/><stop offset=".35" stop-color="#ec921d" stop-opacity=".27"/><stop offset="1" stop-color="#e88d22" stop-opacity="0"/></radialGradient>
+    <path id="Plate" d="M18 2H126L142 18V126L126 142H18L2 126V18Z"/>
+    <path id="Spark" d="M0-16L3-3 13 0 3 3 0 16 -3 3 -13 0 -3-3Z" fill="#ffedb8"/>
+    <g id="Corner" fill="url(#Bronze)"><path d="M6 35V18L18 6H35L21 10 10 21Z"/><path d="M12 12L16 4 4 16Z"/></g>
+    <g id="Inlay">
+      <use xlink:href="#Corner"/><use xlink:href="#Corner" transform="translate(144 0) scale(-1 1)"/>
+      <use xlink:href="#Corner" transform="translate(0 144) scale(1 -1)"/><use xlink:href="#Corner" transform="translate(144 144) scale(-1 -1)"/>
+    </g>
+    <g id="Compass">
+      <circle r="36" fill="url(#Bloom)"/><circle r="19" fill="none" stroke="#efb866" stroke-width="1.5"/>
+      <path d="M-15-15L0-8 15-15 8 0 15 15 0 8 -15 15 -8 0Z" fill="#b4824c" stroke="#fde0a1"/>
+      <path d="M0-30L6-6 32 0 6 6 0 30 -6 6 -32 0 -6-6Z" fill="url(#Bronze)" stroke="#ffe6a9"/>
+      <path d="M0 0V-30L6-6ZM0 0H32L6 6ZM0 0V30L-6 6ZM0 0H-32L-6-6Z" fill="#fff8d2"/>
+      <use xlink:href="#Spark" transform="scale(.55)"/>
+    </g>
+    <g id="Quill">
+      <path fill="url(#Bronze)" d="M0 0Q-64 7 -140 0L-32 -4 -22 -13Z M-17 -5Q-43 -17 -63 -16L-42 -6ZM-42 -5Q-65 -21 -91 -18L-70 -6Z M-18 5Q-56 17 -70 14L-49 6Z"/>
+      <path d="M-120 0L-102 -5 -87 0 -102 5Z" fill="#a76d3a" stroke="#ffe8b2"/>
+      <use xlink:href="#Spark" transform="translate(-103 0) scale(.48)"/>
+    </g>
+  </defs>
+  <image xlink:href="Artwork/Pilgrimage.png" width="1600" height="900"/>
+  <g id="Sunset">
+    <rect width="1600" height="900" fill="url(#Dusk)"/>
+    <ellipse cx="800" cy="100" rx="610" ry="165" fill="url(#Haze)"/>
+    <g fill="none" stroke="#ffdfa6" opacity=".27">
+      <circle cx="800" cy="470" r="765"/><circle cx="800" cy="470" r="754" stroke-dasharray="1 6" stroke-width="3"/>
+      <path d="M28 70L70 28H242M1358 28H1530L1572 70M28 830L70 872H242M1358 872H1530L1572 830"/>
+    </g>
+  </g>
+  <g id="North" transform="translate(800 0)">
+    <path d="M-506 77H-146V79H-506ZM146 77H506V79H146Z" fill="url(#Light)"/>
+    <path d="M-260 78L-55 32H55L260 78M-221 78L-45 32M45 32L221 78" fill="none" stroke="#c89860" opacity=".7"/>
+    <path d="M-312 63L-68 21H68L312 63" fill="none" stroke="#ffdc93" opacity=".5" stroke-dasharray="1 5"/>
+    <use xlink:href="#Quill" transform="translate(-361 78)"/><use xlink:href="#Quill" transform="translate(361 78) scale(-1 1)"/>
+    <use xlink:href="#Quill" transform="translate(-27 31) scale(.52)"/><use xlink:href="#Quill" transform="translate(27 31) scale(-.52 .52)"/>
+    <use xlink:href="#Spark" transform="translate(303 78) scale(.47)"/><use xlink:href="#Spark" transform="translate(-303 78) scale(.47)"/>
+    <use xlink:href="#Compass" transform="translate(0 31) scale(.89)"/>
+  </g>
+  <g id="Tablet" transform="translate(170 180)">
+    <use xlink:href="#Plate" fill="url(#Stone)" stroke="#050819" stroke-width="4"/>
+    <use xlink:href="#Plate" fill="none" stroke="url(#Bronze)" stroke-width="1.65"/>
+    <path d="M20 7H124L137 20V124L124 137H20L7 124V20Z" fill="none" stroke="#b19c79" opacity=".42"/>
+    <use xlink:href="#Inlay"/>
+  </g>
+  <g id="Gilt" transform="translate(170 180)">
+    <use xlink:href="#Plate" fill="none" stroke="#ffdb82" stroke-width="3.5"/>
+    <path d="M20 7H124L137 20V124L124 137H20L7 124V20Z" fill="none" stroke="#ffe9a9" opacity=".78"/>
+    <use xlink:href="#Inlay"/>
+  </g>
+  <g id="Ribbon" transform="translate(256 176)">
+    <path d="M6 5H52V67L29 55 6 67Z" fill="url(#Malachite)" stroke="url(#Bronze)" stroke-width="3"/>
+    <path d="M11 6V58L29 49 47 58V6" fill="none" stroke="#dbb469"/>
+    <path d="M1 6L5 1H53L57 6 53 9H5Z" fill="url(#Bronze)"/>
+    <path d="M17 29L26 38 42 20" fill="none" stroke="#fff5bb" stroke-width="5"/>
+  </g>
+  <g id="Seal" transform="translate(230 250)"><use xlink:href="#Compass"/></g>
+  <g id="Separator" transform="translate(800 338)">
+    <rect x="-132" y="-.75" width="264" height="1.5" fill="url(#Light)"/>
+    <path d="M-15 0L0-6 15 0 0 6Z" fill="#0d2936" stroke="url(#Bronze)"/>
+    <use xlink:href="#Spark" transform="scale(.55)"/>
+  </g>
+  <g id="ReadingShade" transform="translate(570 500)"><rect width="460" height="184" fill="url(#Shade)"/></g>
+  <g id="Accord" transform="translate(800 810)">
+    <use xlink:href="#Quill" transform="translate(-109 0) scale(.65 1)"/><use xlink:href="#Quill" transform="translate(109 0) scale(-.65 1)"/>
+    <path d="M-131 0L-113 -33H113L131 0 113 33H-113Z" fill="url(#Malachite)" stroke="url(#Bronze)" stroke-width="3.5"/>
+    <path d="M-123 0L-109 -27H109L123 0 109 27H-109Z" fill="none" stroke="#ffe0a8"/>
+    <use xlink:href="#Spark" transform="translate(-87 0) scale(.56)"/><use xlink:href="#Spark" transform="translate(87 0) scale(.56)"/>
+    <path fill="#f6ce8e" d="M-13 -32L0 -38 13 -32 0 -27ZM-13 32L0 38 13 32 0 27Z"/>
+  </g>
+  <g id="Wash" transform="translate(0 900)"><rect width="1600" height="900" fill="#05091b" opacity=".51"/></g>
+</svg>

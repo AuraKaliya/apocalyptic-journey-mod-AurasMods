@@ -26,17 +26,17 @@ namespace Aura.Gui.Editor
         {
             string path=ExampleIllustrations[index].file;
             bool feast=int.TryParse(path,out _);
-            source=feast?"AuraTools":"Terrias";
+            source="Terrias";
             if(path=="blazing_crown_collapse")return "Terrias/ModResource/Images/Card/Terrias/"+path+".png";
-            return feast?"AuraTools/Resources/Media/Scenes/Feast/Roles/career_"+path+"/feast_cg.png":
+            return feast?"Terrias/Resources/Media/Scenes/Feast/Roles/career_"+path+"/feast_cg.png":
                 "Terrias/Resources/Media/Scenes/"+path+".png";
         }
         static string PortraitPath(string address)=>address switch
         {
             "game:sprite/CareerImage/HeroBeta"=>"Terrias/Resources/Characters/Wuna/CareerPortrait.png",
-            "AuraTools/Alternate"=>"AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
-            "TestArt/SkinOne"=>"AuraTools/Resources/Media/Skins/career_1/summer_cool/Character.png",
-            "TestArt/SkinTwo"=>"AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
+            "PaletteLab/Alternate"=>"Terrias/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
+            "TestArt/SkinOne"=>"Terrias/Resources/Media/Skins/career_1/summer_cool/Character.png",
+            "TestArt/SkinTwo"=>"Terrias/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
             _=>null
         };
 
@@ -59,12 +59,14 @@ namespace Aura.Gui.Editor
                 map["ResourceName"].Text=ExampleIllustrations[preview].title;
                 map["ResourceSource"].Text=source;
             }
+            if(file=="MediaSkill"&&map.TryGetValue("PreviewImage",out var still)&&still.Resource=="TestArt/SkillStill")
+                still.Example=Illustration(0,out _);
             if(!file.StartsWith("Role",StringComparison.Ordinal))return;
             foreach(var part in map.Values)
             {
                 if(part.Kind=="Image")part.Example=PortraitPath(part.Resource);
                 if(part.Key=="SkinSource/Original")part.Text="Terrias";
-                if(part.Text=="TestArt")part.Text="AuraTools";
+                if(part.Text=="TestArt")part.Text="Terrias";
             }
         }
 

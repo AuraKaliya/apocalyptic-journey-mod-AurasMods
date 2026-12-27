@@ -69,6 +69,7 @@ internal sealed class CardCompileIssue
     public string PortId { get; set; } = "";
     public string EdgeId { get; set; } = "";
     public bool BlocksConnection { get; set; }
+    public bool UnusedNode { get; set; }
     public CardRuleTrigger? TargetConflictAt { get; set; }
     public string Message { get; set; } = "";
     public override string ToString() => Message;

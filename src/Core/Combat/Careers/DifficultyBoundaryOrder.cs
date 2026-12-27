@@ -42,7 +42,7 @@ internal sealed partial class CareerRuleService
     private readonly Dictionary<FightManager,OriginalBoundary> boundaryEncounters=new();
     private readonly Dictionary<string,string> boundaryIssues=new(StringComparer.Ordinal);
     private readonly Dictionary<string,BoundaryOrder> unsignedBoundaryResults=new(StringComparer.Ordinal);
-    private DateTime nextBoundary;
+    private TimeSpan nextBoundary;
     private static string BoundaryAnchor(SaveInfo save,FightManager fight)
     {
         var node=save.mapTree?.currentNode;string progress="";
@@ -164,8 +164,8 @@ internal sealed partial class CareerRuleService
     }
     private void TickBoundary()
     {
-        if(!IsFieldAuthority||DateTime.UtcNow<nextBoundary||WalletNative.CurrentSave() is not SaveInfo save||RoleTable.Instance is not RoleTable role||role.Id!=scopes.LocalPlayer.Id)return;
-        nextBoundary=DateTime.UtcNow.AddSeconds(1);
+        if(!IsFieldAuthority||RuntimeClock.Elapsed<nextBoundary||WalletNative.CurrentSave() is not SaveInfo save||RoleTable.Instance is not RoleTable role||role.Id!=scopes.LocalPlayer.Id)return;
+        nextBoundary=RuntimeClock.AfterSeconds(1);
         foreach(var entry in save.GameVars.Where(e=>e.Key.StartsWith(ShockPrefix,StringComparison.Ordinal)).ToArray())
         {
             try

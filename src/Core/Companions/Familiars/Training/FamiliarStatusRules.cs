@@ -20,7 +20,7 @@ internal sealed partial class FamiliarSelectionService
     private long statusRevision;
     private Result<Revision> SaveReaction(SessionAccess owner,FamiliarStatusReaction spec,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||!Key(spec.Version)||
             !Enum.IsDefined(typeof(FamiliarStatusReactionKind),spec.Rule)||!Key(spec.ObservedStatus)||!Key(spec.GrantedStatus)||spec.OriginalGrant==null||
             spec.OriginalGrant.Length!=0&&(!PlanId(spec.OriginalGrant)||!spec.OriginalGrant.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal))||

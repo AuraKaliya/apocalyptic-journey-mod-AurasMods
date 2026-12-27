@@ -27,6 +27,9 @@ internal static class PresetPanelChecks
     // Use the real fifth tab, its actual input bindings, and the same provider-bound file service as the module.
     internal static void Run(RoundServices world,ICoreSession ui,string root,Func<ViewHost.Instance> current)
     {
+        Require(FileSelection.IsCancelled(new CoreError(CoreErrorCode.SourceUnavailable,"User cancelled","selection.cancelled",null,null))&&
+            !FileSelection.IsCancelled(new CoreError(CoreErrorCode.SourceUnavailable,"已取消选择。")),
+            "A translated cancellation must remain distinct from a file read error.");
         var runtime=world.Scopes.Root;
         var owner=world.Scopes.LocalPlayer;
         var manager=Ok(ui.GetService<ISystemFileManagementApi>());
@@ -39,18 +42,19 @@ internal static class PresetPanelChecks
         string PathFor(string name)=>Path.Combine(root,SystemFileStore.Relative("AuraTools",Id(name)));
         string? Value(string key)=>Ok(settings.GetEffectiveSetting(key,runtime)).PlayerJson;
         ViewComponent Node(string key)=>current().Components[key];
-        void Press(string key,string? value=null)
+        void Press(string key,string? value=null,[System.Runtime.CompilerServices.CallerLineNumber]int number=0)
         {
-            Ok(world.Views.Input(current(),key,value));
+            var action=world.Views.Input(current(),key,value);
+            Require(action.IsSuccess,action.IsSuccess?"":number+" / "+key+" / "+action.Error.Message+" / "+string.Join(", ",current().Components.Keys.Where(k=>k.StartsWith("Preset"))));
             if(key.StartsWith("Category/",StringComparison.Ordinal))
                 foreach(var k in current().Components.Keys.Where(k=>k.StartsWith("Fold/",StringComparison.Ordinal)).ToArray())
                     if(!current().Components[k].Selected)Ok(world.Views.Input(current(),k));
         }
         void Back(){Require(current().Root.DetailBackKey=="Back"&&current().Root.DetailLayout.HasValue&&!current().Components.ContainsKey("Rail"),"Preset page lost its native back target or retained the settings directory.");Press("Back");}
         void Open()=>Press("Open/page:presets");
-        ViewComponent Row(string name)=>current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text==name);
+        ViewComponent Row(string name)=>current().Components.Values.Single(c=>c.Resource=="detail.selection/Catalog"&&c.Text.Split('\n')[0]==name);
         void Select(string name)=>Press(Row(name).Key);
-        void Copy(string name){Press("PresetCopy");Press("CopyName",name);Press("ConfirmName");}
+        void Copy(string name){Press("PresetManage");Press("PresetCopy");Press("CopyName",name);Press("ConfirmName");}
         void Recreate(string name,string from)
         {
             var old=Entry(name);var source=Entry(from);
@@ -86,7 +90,13 @@ internal static class PresetPanelChecks
         Require(!current().Components.ContainsKey("PresetDelete")&&!current().Components.ContainsKey("PresetName"),
             "The list exposed management actions or a shared editing field.");
 
+        Press("PresetQuery","不匹配的方案");Require(current().Components.ContainsKey("PresetNoMatch")&&!current().Components.Values.Any(c=>c.Resource=="detail.selection/Catalog"),"Empty search exposed a stale preset.");
+        Press("PresetQuery","轻");Require(Row("轻装").Selected&&current().Root.DetailBackKey=="PresetQuery","Search lost selection or clear action.");
+        Press("PresetQuery","");
         Select("轻装");
+        Require(current().Components.ContainsKey("PresetManage")&&!current().Components.ContainsKey("PresetDelete"),"Preset selection exposed deletion.");
+        Press("PresetManage");
+        CardStudioChecks.Capture(current().Root,"PresetMenu");
         Require(Node("SelectedName").Text=="轻装"&&Node("PresetDelete").ActionRole==GuiActionRole.Danger,
             "The selected original is not named on its management page.");
         Press("PresetRename");
@@ -101,10 +111,10 @@ internal static class PresetPanelChecks
         Require(!same.IsSuccess&&same.Error.Code==CoreErrorCode.InvalidInput&&Node("RenameName").Text=="轻装"&&Entry("轻装").IsReadable,
             "The first draft was committed after the second edit restored the original.");
         Press("RenameName","取消的名称");Back();
-        Require(Node("Detail/page:presets/Selected").Resource=="PresetRename"&&List().Length==1&&Entry("轻装").IsReadable,
+        Require(Node("Detail/page:presets/Selected").Resource=="PresetManage"&&List().Length==1&&Entry("轻装").IsReadable,
             "Back committed a rename or lost the triggering action.");
-        Press("PresetCopy");Require(Node("CopyName").Text=="","Copy inherited a rename draft.");
-        Press("CopyName","备用");Press("ConfirmName");Select("备用");Press("PresetLoad");Back();Press("PresetRename");Press("RenameName","轻装");
+        Press("PresetManage");Press("PresetCopy");Require(Node("CopyName").Text=="","Copy inherited a rename draft.");
+        Press("CopyName","备用");Press("ConfirmName");Select("备用");Press("PresetLoad");Back();Press("PresetManage");Press("PresetRename");Press("RenameName","轻装");
         var duplicate=world.Views.Input(current(),"ConfirmName");
         Require(!duplicate.IsSuccess&&duplicate.Error.Code==CoreErrorCode.Conflict&&List().Length==2&&Node("RenameName").Text=="轻装",
             "A conflicting rename overwrote a preset or discarded the draft.");
@@ -137,7 +147,7 @@ internal static class PresetPanelChecks
         Press("Pick/"+replays);Press("Apply/Personal");Press("CloseDetail");
         Require(!world.Choices.Pending&&Value(logs)==null&&Value(replays)==null&&Value(queue)==null,
             "Restoring retention defaults changed the preset confirmation workflow.");
-        Open();Select("保留数量");Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"delete"));Back();
+        Open();Select("保留数量");Press("PresetManage");Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"delete"));Back();
         Press(current().Components.Keys.Single(k=>k.StartsWith("Toggle/"+personal+"@",StringComparison.Ordinal)));
         Press("Category/extensions");
         Press(current().Components.Keys.Single(k=>k.StartsWith("Edit/"+shared+"@",StringComparison.Ordinal)),"7");
@@ -162,7 +172,7 @@ internal static class PresetPanelChecks
             "Personal confirmation changed another group or lost its receipt.");
         Back();
         Require(Node("Detail/page:presets/Library").Resource=="ResumePreview","Resumed preview returned to a different preset.");
-        Select("出发");Press("PresetRename");Back();Back();Press("ResumePreview");
+        Select("出发");Press("PresetManage");Press("PresetRename");Back();Back();Press("ResumePreview");
         Require(current().Components.ContainsKey("Result/Personal")&&!current().Components.ContainsKey("Pick/"+personal),
             "Opening a naming form cleared a committed group or made it writable again.");
         Press("Apply/Host");Require(Value(shared)==null,"Host confirmation did not apply the original reset.");
@@ -183,7 +193,7 @@ internal static class PresetPanelChecks
             "Resume silently rebound an obsolete preview to a file with the same name.");
         world.Views.Language="zh-CN";
 
-        Select("出发");Press("PresetCopy");Press("CopyName","过期副本");Recreate("出发","轻装");
+        Select("出发");Press("PresetManage");Press("PresetCopy");Press("CopyName","过期副本");Recreate("出发","轻装");
         world.Views.Language="en";
         var staleCopy=world.Views.Input(current(),"ConfirmName");
         Require(!staleCopy.IsSuccess&&staleCopy.Error.Code==CoreErrorCode.StaleRevision&&!List().Any(i=>i.Document=="过期副本"),
@@ -194,20 +204,20 @@ internal static class PresetPanelChecks
         var staleUpdate=world.Choices.Input(update,"update");
         Require(!staleUpdate.IsSuccess&&staleUpdate.Error.Code==CoreErrorCode.StaleRevision&&Entry("出发").Revision.Value==1,
             "A stale overwrite confirmation updated the replacement file.");
-        Back();Select("出发");Press("PresetDelete");
+        Back();Select("出发");Press("PresetManage");Press("PresetDelete");
         var dialog=world.Choices.Active!;
         Require(dialog.Definition.Destructive&&dialog.Definition.DialogMessage!.Contains("出发")&&
             !dialog.Definition.AllowInspection&&!dialog.Definition.AllowReselect&&dialog.Definition.CanCancel&&
             dialog.Definition.Options.Select(o=>o.Id).SequenceEqual(new[]{"cancel","delete"}),
             "Delete did not offer one safe default followed by the destructive action.");
         Ok(world.Choices.Input(dialog,null));
-        Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"cancel"));
+        Press("PresetManage");Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"cancel"));
         Require(Entry("出发").IsReadable,"Cancel or native back deleted a preset.");
-        Press("PresetDelete");dialog=world.Choices.Active!;Recreate("出发","轻装");
+        Press("PresetManage");Press("PresetDelete");dialog=world.Choices.Active!;Recreate("出发","轻装");
         var staleDelete=world.Choices.Input(dialog,"delete");
         Require(!staleDelete.IsSuccess&&staleDelete.Error.Code==CoreErrorCode.StaleRevision&&Entry("出发").IsReadable,
             "A stale delete removed a rebuilt file.");
-        Back();Select("出发");Press("PresetDelete");dialog=world.Choices.Active!;
+        Back();Select("出发");Press("PresetManage");Press("PresetDelete");dialog=world.Choices.Active!;
         world.Views.Navigation!.HideSettings();world.Choices.Tick();
         Require(!world.Choices.Pending&&!world.Choices.Input(dialog,"delete").IsSuccess&&Entry("出发").IsReadable,
             "A closed page retained a destructive confirmation.");
@@ -219,7 +229,7 @@ internal static class PresetPanelChecks
         ((JArray)known["payload"]!["modules"]!).Add(new JObject{["moduleId"]="Other",["payload"]=new JObject{["stamp"]=42}});
         File.WriteAllText(PathFor("轻装"),known.ToString());
         Ok(world.Views.Navigation.Settings());Open();
-        Press(current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text.StartsWith("出发",StringComparison.Ordinal)).Key);
+        Press(current().Components.Values.Single(c=>c.Resource=="detail.selection/Catalog"&&c.Text.StartsWith("出发",StringComparison.Ordinal)).Key);
         Require(current().Components.ContainsKey("Unreadable")&&!current().Components.ContainsKey("PresetLoad")&&
             !current().Components.ContainsKey("PresetRename")&&!current().Components.ContainsKey("PresetCopy"),
             "Unreadable presets could be loaded or copied.");
@@ -232,7 +242,7 @@ internal static class PresetPanelChecks
         foreach(string name in new[]{"轻装","保留模块"})
             Require((int?)JObject.Parse(File.ReadAllText(PathFor(name)))["payload"]!["modules"]![1]!["payload"]!["stamp"]==42,
                 "Updating or duplicating a preset stripped the other module.");
-        Select("保留模块");Press("PresetLoad");Back();Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"delete"));
+        Select("保留模块");Press("PresetLoad");Back();Press("PresetManage");Press("PresetDelete");Ok(world.Choices.Input(world.Choices.Active!,"delete"));
         Require(!current().Components.ContainsKey("ResumePreview"),"Deleted original could still be previewed.");
         Back();
         void ToggleLibrary()=>Press(current().Components.Keys.Single(k=>k.StartsWith("Toggle/AuraTools/Tools.Presets@",StringComparison.Ordinal)));
@@ -362,6 +372,11 @@ internal static class PresetPanelChecks
                     tool.Components["RoleImage/hero"].Resource=="PresetArt/Second",
                     "The role gallery must use the current role skin instead of an unrelated portrait.");
             else if(key==parameters)Require(tool.Root.Key=="CardVisual"&&tool.Components["SubSlot.CardMaterial"].Selected&&tool.Components.ContainsKey("CardDirectory")&&tool.Components.ContainsKey("VisualControls"),"The parameter shortcut did not open the visual editor on its material layer.");
+            else if(key=="Core/Media.Voice")Require(tool.Root.DetailLayout==GuiDetailLayout.Resources&&
+                tool.Components["MediaBody"].Kind==ComponentKind.SplitColumns&&tool.Components["Candidates"].Kind==ComponentKind.Scroll&&
+                tool.Components["PreviewPane"].Resource=="detail.media-stage"&&tool.Components["Effective"].Text.Length!=0&&
+                !tool.Components.ContainsKey("Objects")&&!tool.Components.ContainsKey("United")&&!tool.Components.ContainsKey("Save"),
+                "An empty voice library should expose its state without fake targets or actions.");
             else Require(tool.Root.DetailLayout==GuiDetailLayout.Resources&&tool.Components["Compare"].Kind==ComponentKind.SplitColumns&&
                 tool.Components["Subject"].Text=="通用"&&tool.Components["Subject"].ActionRole==GuiActionRole.Choice&&tool.Components["Effective"].Text.Length>0&&
                 tool.Components["Objects"].Kind==ComponentKind.Scroll&&tool.Components["Candidates"].Kind==ComponentKind.Scroll&&
@@ -379,8 +394,12 @@ internal static class PresetPanelChecks
         Press("Open/page:presets");Press("SavePreset");Press("SaveName","角色外观");Press("ConfirmName");
         Write(ui,world.Scopes.Root,world.Scopes.LocalPlayer,(art,Quote("PresetArt/First")),(note,Quote("旧留言")),
             (subjects,Quote("{}")),(parameters,Quote("{}")));
-        Press(current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text=="角色外观").Key);
+        Press(current().Components.Values.Single(c=>c.Resource=="detail.selection/Catalog"&&c.Text.StartsWith("角色外观\n",StringComparison.Ordinal)).Key);
         Press("PresetLoad");
+        Press("Bulk/Personal");
+        Require(!current().Components["Apply/Personal"].Enabled&&!current().Components["Pick/"+art].Selected,"Bulk clear retained applicable rows.");
+        Press("Bulk/Personal");
+        Require(current().Components["Apply/Personal"].Enabled&&current().Components["Pick/"+art].Selected,"Bulk selection omitted an editable item.");
         string Change(string key)=>current().Components["Pick/"+key].Text;
         Require(Change(art).Contains("初雪 → 春日")&&!Change(art).Contains("PresetArt/"),"Distinct portraits lost their registered display names.");
         Require(Change(subjects).Contains("1 个对象")&&Change(parameters).Contains("1 个参数")&&
@@ -433,7 +452,7 @@ internal static class PresetPanelChecks
             SetRoom(1,2);
             Press("Open/page:presets");Press("SavePreset");Press("SaveName","房间");Press("ConfirmName");
             SetRoom(3,2);Write(ui,lobby,player,(personal,"true"));
-            Press(current().Components.Values.Single(c=>c.ActionRole==GuiActionRole.Choice&&c.Text=="房间").Key);
+            Press(current().Components.Values.Single(c=>c.Resource=="detail.selection/Catalog"&&c.Text.StartsWith("房间\n",StringComparison.Ordinal)).Key);
             Press("PresetLoad");
             Require(Has("Pick/"+first)&&!Has("Pick/"+second),"Initial host preview included an unchanged field.");
             Press("Apply/Personal");Press("Apply/Host");
@@ -444,7 +463,7 @@ internal static class PresetPanelChecks
                 !current().Components["Apply/Host"].Enabled&&Has("Result/Personal")&&!Has("Pick/"+personal),
                 "Replanning kept a resolved change, silently selected a new one, or discarded the personal result.");
             Press("Pick/"+second);Press("Apply/Host");
-            Press("Back");Press("PresetDelete");Ok(guest.Choices.Input(guest.Choices.Active!,"delete"));
+            Press("Back");Press("PresetManage");Press("PresetDelete");Ok(guest.Choices.Input(guest.Choices.Active!,"delete"));
             Require(!Has("ResumePreview")&&Has("RetryShared"),"Deleting the source also discarded an in-flight request.");
             Press("RetryShared");
             Require(commands.Count==3&&commands[2]==commands[1],"Retry issued a different request.");

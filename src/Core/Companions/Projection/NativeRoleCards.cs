@@ -36,7 +36,7 @@ internal sealed partial class CompanionProjectionService
             foreach(var line in new[]{config.Vars.GetValueOrDefault("Tag",config.data.GetValueOrDefault("Tag","")),config.Vars.GetValueOrDefault("SpecialTag","")})
                 foreach(var t in (line??"").Split(new[]{',','|',';','，','；',' ','\t','\r','\n'},StringSplitOptions.RemoveEmptyEntries))tags.Add(t);
         }
-        card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");
+        card.Retain=tags.Contains("Retain");
         card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||tags.Contains("Annihilation")||card.Config?.Vars.GetValueOrDefault("NeedRemove","False")=="True";
         card.Recycle=tags.Contains("Recycle");card.Ouroboros=tags.Contains("Ouroboros");card.Combo=tags.Contains("Combo");
     }
@@ -75,12 +75,7 @@ internal sealed partial class CompanionProjectionService
         var cfg=card.Config;
         return cfg?.Vars.TryGetValue(name,out var value)==true&&!string.IsNullOrEmpty(value)?value:cfg?.data.GetValueOrDefault(name,"")??"";
     }
-    // Keep the original package spelling readable without tying new providers to that package.
-    private static string ProjectionOption(RoleDeckCard card,string name)
-    {
-        string current=RoleOption(card,"Projection"+name);
-        return current.Length!=0?current:RoleOption(card,"TerriasProjection"+name);
-    }
+    private static string ProjectionOption(RoleDeckCard card,string name)=>RoleOption(card,"Projection"+name);
     private static bool NeedsRoleTarget(RoleDeckCard card)
     {
         string mode=ProjectionOption(card,"TargetMode").ToLowerInvariant();
@@ -209,13 +204,16 @@ internal sealed partial class CompanionProjectionService
         }
         else
         {
-            if(card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"PreUseScript",frame);
+            // Instant's native use callback bypasses the ordinary PreUseScript.
+            bool timed=IsTimedTemplate(card.Tags.Contains("Instant"),frame.SeatCard?.Effect?.Kind,frame.SeatCard?.Form!=null);
+            if(!timed&&card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"PreUseScript",frame);
             int count=(int)Math.Clamp((long)(frame.Actor.dynamicVariables.TryGetValue("UseCount",out float uses)?uses:1)+RoleInteger(card.Config.Vars,"ExUseCount"),1,256);
             frame.Actor.dynamicVariables["UseCount"]=1;
             for(int i=0;i<count&&frame.Live();i++)
             {
                 frame.EffectStep=i+1;
                 frame.SkippedStep=null;
+                if(timed){DelaySeatTemplate(card,frame);frame.Results.FinishStep(null);continue;}
                 if(card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"UseScript",frame);
                 if(!RunSeatCardEffect(card,frame))RunNativeRoleScript(card.Config,"UseScript",frame);
                 frame.Results.FinishStep(frame.SkippedStep);

@@ -20,7 +20,7 @@ internal sealed partial class RuntimeDiagnostics
         internal Severity Game = Severity.Warning;
         internal int RegularMiB = 128, TraceMiB = 256;
         internal Severity Minimum = Severity.Info;
-        internal string Name = "AuraTools-{date}.log", Stack = "ErrorsOnly", Owner = "", PrivateFile = "";
+        internal string Name = "{mod}-{date}.log", Stack = "ErrorsOnly", Owner = "", PrivateFile = "";
         internal int Capacity = 1024, Interval = 1000, Retained = 10;
         internal readonly HashSet<string> Types = new(StringComparer.OrdinalIgnoreCase);
         internal readonly HashSet<string> Include = new(StringComparer.OrdinalIgnoreCase), Exclude = new(StringComparer.OrdinalIgnoreCase);
@@ -61,7 +61,7 @@ internal sealed partial class RuntimeDiagnostics
         Add("Stack", "文件日志调用栈", SettingValueKind.Text, "ErrorsOnly", choices: new[] { "Off", "ErrorsOnly", "All" });
         Add("IncludeCommands", "只记录这些指令标签（逗号分隔）", SettingValueKind.Text, "");
         Add("ExcludeCommands", "排除这些指令标签（逗号分隔）", SettingValueKind.Text, "");
-        Add("FileName", "本机日志文件名", SettingValueKind.Text, "AuraTools-{date}.log");
+        Add("FileName", "本机日志文件名", SettingValueKind.Text, "{mod}-{date}.log");
         Add("Capacity", "文件日志队列容量", SettingValueKind.Integer, 1024, 128, 65536);
         Add("Interval", "写盘间隔（毫秒）", SettingValueKind.Integer, 1000, 100, 10000);
         Add("Retained", "保留本人日志文件数", SettingValueKind.Integer, 10, 1, 50);
@@ -106,7 +106,7 @@ internal sealed partial class RuntimeDiagnostics
             Enabled = Read("Enabled", true), Performance = Read("Performance", false), Unity = Read("Unity", false), Commands = Read("Commands", false),
             Minimum = Enum.TryParse(Read("Minimum", "Info"), true, out Severity level) ? level : Severity.Info,
             Stack = Read("Stack", "ErrorsOnly"), Capacity = Read("Capacity", 1024), Interval = Read("Interval", 1000),
-            Retained = Read("Retained", 10), Name = Read("FileName", "AuraTools-{date}.log"),
+            Retained = Read("Retained", 10), Name = Read("FileName", "{mod}-{date}.log"),
             Owner = diagnosticOwner?.HasLocalPlayer == true ? diagnosticOwner.LocalPlayer.Id : ""
         };
         foreach (string type in new[] { "Log", "Warning", "Error", "Exception", "Assert" }) if (Read("Unity" + type, type != "Log")) next.Types.Add(type);
@@ -119,7 +119,7 @@ internal sealed partial class RuntimeDiagnostics
             catch (Exception ex) when (ex is System.IO.InvalidDataException or System.IO.IOException or ArgumentException or UnauthorizedAccessException)
             {
                 error = ex.GetType().Name;
-                next.Name = "AuraTools-{date}.log";
+                next.Name = "{mod}-{date}.log";
                 try { next.PrivateFile = DetailFile(next); }
                 catch (Exception fallback) when (fallback is System.IO.InvalidDataException or System.IO.IOException or ArgumentException or UnauthorizedAccessException)
                 { error += " " + fallback.GetType().Name; }

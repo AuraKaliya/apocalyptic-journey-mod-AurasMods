@@ -16,17 +16,56 @@ internal sealed partial class WorkshopPanel
     private int originFilter;
     private bool statusConfirm;
     private string sourceAtPreview="",previousStatus="";
-    private Result<Unit> OpenStates()
+    // Each picker freezes the active declarations. Resolve the implementation only
+    // for visible rows, once each, and compare again at the actual selection.
+    private readonly Dictionary<string,string> visibleSources=new(StringComparer.Ordinal);
+    private bool LoadStatusCatalog()
     {
         var result=Trials.StatusCatalog(graphLocale);
-        if(!result.IsSuccess)return Message("状态目录暂不可用，原引用已保留。");
+        if(!result.IsSuccess)return false;
         statusMeta.Clear();
+        visibleSources.Clear();
         foreach(var row in result.Value)statusMeta[row.Item.NativeId!]=row;
-        statusCandidates=statusMeta.Values.Select(s=>s.Item).OrderBy(s=>s.Name,StringComparer.CurrentCulture).ToArray();
-        Inspect(GraphPane.States);
+        statusCandidates=statusMeta.Values.Select(s=>s.Item).OrderBy(s=>s.Name,StringComparer.CurrentCulture)
+            .ThenBy(s=>s.NativeId,StringComparer.Ordinal).ToArray();
         statusQuery="";statePage=originFilter=0;statusConfirm=false;statusChosen=null;
+        return true;
+    }
+    private Result<Unit> OpenStates()
+    {
+        if(!LoadStatusCatalog())return Message("状态目录暂不可用，原引用已保留。");
+        Inspect(GraphPane.States);
         return Refresh();
     }
+    private int PrepareStatusPage()
+    {
+        var matches=statusCandidates.Where(MatchStatus).ToArray();
+        displayedStatuses.Clear();statePage=ClampPage(statePage,matches.Length);
+        int start=statePage*PageSize;
+        for(int i=start;i<Math.Min(start+PageSize,matches.Length);i++)
+        {
+            var row=matches[i];string id=row.NativeId!;
+            if(!visibleSources.ContainsKey(id)&&workshop is IWorkshopExchangeApi api)
+            {
+                var source=api.CurrentStatusSource(id);
+                visibleSources[id]=source.IsSuccess?source.Value:"";
+            }
+            displayedStatuses.Add(i.ToString(),row);
+        }
+        return matches.Length;
+    }
+    private bool StatusStillCurrent(ContentSnapshot shown)
+    {
+        string id=shown.NativeId!;
+        if(!visibleSources.TryGetValue(id,out var stamp)||stamp.Length==0||workshop is not IWorkshopExchangeApi api)return false;
+        var current=ResolveStatus(id);
+        return current!=null&&current.Id.Equals(shown.Id)&&current.Revision.Equals(shown.Revision)&&
+            api.CurrentStatusSource(id) is {IsSuccess:true} source&&source.Value==stamp;
+    }
+    private ViewComponent StatusPager(string prefix,int count)=>Line("StatePages",
+        Command(prefix+"StatesPrev","上一页",statePage>0),
+        Label("Center/Page",(statePage+1)+" / "+Math.Max(1,(count+PageSize-1)/PageSize)),
+        Command(prefix+"StatesNext","下一页",(statePage+1)*PageSize<count));
     private int Origin(ContentSnapshot item)=>statusMeta.TryGetValue(item.NativeId!,out var row)?
         row.Origin==ArtworkOrigin.Mod?3:row.Origin==ArtworkOrigin.Dlc?2:1:0;
     private string SourceLabel(ContentSnapshot item)=>Origin(item) switch{1=>"游戏本体",2=>"DLC",_=>StatusOwner(item)+(item.PackageVersion==null?"":"   "+item.PackageVersion)};
@@ -72,25 +111,21 @@ internal sealed partial class WorkshopPanel
                     Hint("Preserve","本次仅修改当前编辑。已保存的作品、已制作的实牌与已发布版本保持原样。"),
                     Command("S/Reselect","重新选择"),Line("Decide",Command("B/Back","取消替换"),GuiControls.Primary("S/Apply","确认替换"))));
         }
-        var matches=statusCandidates.Where(MatchStatus).ToArray();
-        displayedStatuses.Clear();statePage=ClampPage(statePage,matches.Length);
+        int count=PrepareStatusPage();
         var left=Stack("SourceFilter","Sheet",new[]{46,48,48,48,48,80,-1,44,44},Head("Origins","状态来源"),
             Tab("S/Any","全部来源",originFilter==0),Tab("S/Game","游戏本体",originFilter==1),Tab("S/Dlc","DLC",originFilter==2),
-            Tab("S/Mod","MOD",originFilter==3),Hint("CandidateCount","找到 "+matches.Length+" 个状态"),
+            Tab("S/Mod","MOD",originFilter==3),Hint("CandidateCount","找到 "+count+" 个状态"),
             Hint("CompareNames","同名状态的来源和效果可能不同。请核对后选择。"),
             Command("S/References","查找原引用",selected.StatusId.Length>0),Command("B/Back","返回蓝图"));
-        int index=0;
         var rows=new List<ViewComponent>();
-        foreach(var c in matches.Skip(statePage*PageSize).Take(PageSize))
+        foreach(var (id,c) in displayedStatuses)
         {
-            string id=(index++).ToString();displayedStatuses.Add(id,c);
             rows.Add(Band("StatusOption/"+id,"QueueRow",new[]{56,-3,-4},StatusIcon(c,"StatusIcon/"+id),
                 GraphAction("B/State/"+id,c.Name,true,c==statusChosen),Hint("Owner/"+id,SourceLabel(c))));
         }
         if(rows.Count==0)rows.Add(Hint("NoMatching","暂无匹配的状态，原引用保持不变。"));
         var results=Stack("StatusResults","Sheet",new[]{47,-1,46},GuiControls.Search("B/StateSearch",statusQuery,"搜索名称、别名、说明或来源"),
-            GuiControls.List("StatusList/"+statePage,rows),Line("StatePages",Command("B/StatesPrev","上一页",statePage>0),
-            Label("Center/Page",(statePage+1)+" / "+Math.Max(1,(matches.Length+PageSize-1)/PageSize)),Command("B/StatesNext","下一页",(statePage+1)*PageSize<matches.Length)));
+            GuiControls.List("StatusList/"+statePage,rows),StatusPager("B/",count));
         var detail=Stack("StatusSummary","Sheet",new[]{44,53,62,46,102,51,-1,58,48},Head("Original","原状态"),
             Label("Old/Original",original),Hint("StatusSource",origin),Head("Candidate","当前候选"),
             statusChosen!=null?Line("SelectedStatus",StatusIcon(statusChosen,"CurrentStatusIcon"),Label("Center/Candidate",statusChosen.Name)):Hint("NoChoice","请选择一个状态。"),
@@ -114,13 +149,10 @@ internal sealed partial class WorkshopPanel
         if(op=="Reselect"){statusConfirm=false;return Refresh();}
         if(op=="References")return Navigate("Refs","",graph);
         var node=graph.Nodes.FirstOrDefault(n=>n.Id==selectedNode);
-        if(node==null||statusChosen is not {} choice||workshop is not IWorkshopExchangeApi exchange)return Message("请选择有效的状态。");
-        var resolved=ResolveStatus(choice.NativeId!);
-        var versionNow=exchange.CurrentStatusSource(choice.NativeId!);
-        if(resolved==null||!resolved.Id.Equals(choice.Id)||!resolved.Revision.Equals(choice.Revision)||!versionNow.IsSuccess)
-            return Message("状态来源发生变化，请重新打开目录。");
-        if(op=="Compare"){statusConfirm=true;previousStatus=node.StatusId;sourceAtPreview=versionNow.Value;return Refresh();}
-        if(op!="Apply"||!statusConfirm||previousStatus!=node.StatusId||sourceAtPreview!=versionNow.Value)return Message("原引用或来源已变化，请重新核对。");
+        if(node==null||statusChosen is not {} choice)return Message("请选择有效的状态。");
+        if(!StatusStillCurrent(choice))return Message("状态来源发生变化，请重新打开目录。");
+        if(op=="Compare"){statusConfirm=true;previousStatus=node.StatusId;sourceAtPreview=visibleSources[choice.NativeId!];return Refresh();}
+        if(op!="Apply"||!statusConfirm||previousStatus!=node.StatusId||sourceAtPreview!=visibleSources[choice.NativeId!])return Message("原引用或来源已变化，请重新核对。");
         var refs=draft!.Content.OriginalReferences;
         var saved=refs.FirstOrDefault(r=>r.Kind=="PublishedStatus"&&r.Id==choice.NativeId);
         if(saved!=null&&node.StatusId!=choice.NativeId&&saved.ObservedVersion!=sourceAtPreview&&graph.Nodes.Any(n=>n.StatusId==choice.NativeId))

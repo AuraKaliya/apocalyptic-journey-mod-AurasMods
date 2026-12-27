@@ -43,7 +43,13 @@ namespace Aura.Gui.Editor
                 {
                     StartRoute=>StartOverview,
                     "Open/tool:AuraTools/Media.Skin"=>"RoleOverview",
+                    "Open/tool:AuraTools/Media.Scenery"=>"FieldSettingsMoon",
                     "Open/tool:AuraTools/Media.Frame"=>"VisualCards",
+                    "Open/tool:AuraTools/Media.Sound"=>"MediaMusic",
+                    "Open/tool:AuraTools/Media.CardSound"=>"MediaEffects",
+                    "Open/tool:AuraTools/Media.Voice"=>"MediaVoice",
+                    "Open/tool:AuraTools/Media.Scene"=>"MediaSkill",
+                    "Open/tool:AuraTools/Media.CardScene"=>"MediaCard",
                     "Open/tool:AuraTools/PixelEmoji"=>"EmojiHome",
                     "Open/page:records"=>"Settings-records",
                     "Open/page:logs"=>LogEntry(),
@@ -79,6 +85,7 @@ namespace Aura.Gui.Editor
                 if(detail=="SourceDirectory"&&sourceQuery.Length!=0){sourceQuery="";Draw();return;}
                 if(detail is "MaterialOverview" or "MaterialSecond"&&materialQuery.Length!=0){materialQuery="";Draw();return;}
                 detail=detail switch {"MaterialPreview"=>lastGrid,
+                    "MediaPicker"=>"MediaEffects","MediaOptions"=>"MediaMusic","MediaVoiceSettings"=>"MediaVoice",
                     "MaterialOverview" or "MaterialSecond" or "MaterialSounds" or "MaterialSoundChoice"=>"SourceDirectory",
                     _ when detail.StartsWith("Role",StringComparison.Ordinal)&&detail!="RoleOverview"=>"RoleOverview",_=>""};
                 Draw();
@@ -121,6 +128,18 @@ namespace Aura.Gui.Editor
                 On("Close",()=>{detail="";Draw();});
                 On("CloseMaterials",()=>{detail="";Draw();});
                 On("Back",ReturnDetail);
+                if(name.StartsWith("FieldSettings",StringComparison.Ordinal)){FieldControls(name);return;}
+                if(name.StartsWith("Media",StringComparison.Ordinal)&&nodes.ContainsKey("PlaybackTools"))
+                {
+                    // Real captured views, without any player device, preference write or network request.
+                    if(name is "MediaMusic" or "MediaOptions")
+                        On("ShowOptions",()=>Launch(name=="MediaOptions"?"MediaMusic":"MediaOptions"));
+                    if(name is "MediaVoice" or "MediaVoiceSettings")
+                        On("ShowOptions",()=>Launch(name=="MediaVoiceSettings"?"MediaVoice":"MediaVoiceSettings"));
+                    if(name is "MediaEffects" or "MediaPicker")
+                        On("Objects",()=>Launch(name=="MediaEffects"?"MediaPicker":"MediaEffects"));
+                    return;
+                }
                 if(!MediaExample(name))DetailState(name);
                 if(name=="SourceDirectory")
                 {
@@ -157,7 +176,7 @@ namespace Aura.Gui.Editor
                 }
                 if(name is "RoleInitial" or "RoleSelection" or "RoleOptions" or "RoleMap" or "RoleBattle")
                 {
-                    On("Pick/AuraTools/Alt",()=>Launch("RoleSelection"));
+                    On("Pick/PaletteLab/Alt",()=>Launch("RoleSelection"));
                     On("SkinTab/立绘",()=>Launch("RoleSelection"));
                     On("SkinTab/动作",()=>Launch("RoleOptions"));
                     On("SkinTab/地图形象",()=>Launch("RoleMap"));

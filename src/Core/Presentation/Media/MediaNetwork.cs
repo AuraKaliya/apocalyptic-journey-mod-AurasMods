@@ -32,6 +32,7 @@ namespace Aura.Core.Presentation.Media
         }
         private sealed class RemoteSkin
         {
+            internal ScopeKind Kind;
             internal string Room="",Career="";
             internal long Generation;
             internal Asset[] Candidates=Array.Empty<Asset>();
@@ -441,7 +442,15 @@ namespace Aura.Core.Presentation.Media
                 lastBroadcastSkin=null;
                 BroadcastSkinPacket(scope,"skin-clear",prior.Career,Array.Empty<Asset>());
             }
-            if(scope.Kind==ScopeKind.Battle){remoteSkins.Clear();knownMemberCareers.Clear();}
+            // A faster peer can already have offered its chest appearance before
+            // the local battle finishes. Never withdraw that newer offer here.
+            foreach(var pair in remoteSkins.Where(p=>p.Value.Kind==scope.Kind).ToArray())remoteSkins.Remove(pair.Key);
+            if(scope.Kind==ScopeKind.Battle)knownMemberCareers.Clear();
+        }
+        internal void EndChestSkin(ScopeRef scope)
+        {
+            if(lastBroadcastSkin is {} prior&&prior.Scope.Equals(scope))SyncLocalRoleSkin(scope,"");
+            foreach(var pair in remoteSkins.Where(p=>p.Value.Kind==scope.Kind).ToArray())remoteSkins.Remove(pair.Key);
         }
         private void ResyncRoleSkin()
         {
@@ -452,7 +461,7 @@ namespace Aura.Core.Presentation.Media
             if(string.IsNullOrEmpty(playerId))return;
             if(knownMemberCareers.TryGetValue(playerId,out var prior)&&prior==career)return;
             knownMemberCareers[playerId]=career;
-            if(remoteSkins.TryGetValue(playerId,out var skin)&&skin.Career!=career)
+            if(remoteSkins.TryGetValue(playerId,out var skin)&&skin.Kind==NativeScope().Kind&&skin.Career!=career)
             {
                 remoteSkins.Remove(playerId);
                 RemoteFallbackObserved?.Invoke(playerId,"character-changed");
@@ -497,7 +506,7 @@ namespace Aura.Core.Presentation.Media
             var room=network.CurrentMembership;
             if(!room.Connected||!owner.HasLocalPlayer||!scopes.IsLive(scope)||string.IsNullOrEmpty(playerId)||string.IsNullOrEmpty(career))
                 return Array.Empty<Asset>();
-            if(!remoteSkins.TryGetValue(playerId,out var skin)||skin.Room!=room.RoomId||skin.Generation!=room.Generation)
+            if(!remoteSkins.TryGetValue(playerId,out var skin)||skin.Kind!=scope.Kind||skin.Room!=room.RoomId||skin.Generation!=room.Generation)
                 return Array.Empty<Asset>();
             if(skin.Career!=career)
             {
@@ -581,14 +590,15 @@ namespace Aura.Core.Presentation.Media
                 return;
             if(wire.Kind=="skin-clear")
             {
-                remoteSkins.Remove(packet.PlayerId);
+                if(remoteSkins.TryGetValue(packet.PlayerId,out var prior)&&prior.Kind==wire.ScopeKind)remoteSkins.Remove(packet.PlayerId);
                 signals?.RefreshBindings(MediaRefresh.Roles);
                 return;
             }
             if(wire.Kind=="skin")
             {
                 if(wire.Slot!=PresentationSlot.RoleSkin||!Subject(wire.Career)||wire.Career=="*"||wire.Candidates.Length==0)return;
-                remoteSkins[packet.PlayerId]=new RemoteSkin{Room=wire.Room,Generation=wire.Generation,Career=wire.Career,Candidates=wire.Candidates};
+                if(wire.ScopeKind is not (ScopeKind.Battle or ScopeKind.Adventure))return;
+                remoteSkins[packet.PlayerId]=new RemoteSkin{Kind=wire.ScopeKind,Room=wire.Room,Generation=wire.Generation,Career=wire.Career,Candidates=wire.Candidates};
                 signals?.RefreshBindings(MediaRefresh.Roles);
                 return;
             }

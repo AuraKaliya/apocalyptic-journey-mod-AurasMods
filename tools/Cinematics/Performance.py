@@ -12,7 +12,7 @@ SCRIPT=Path(__file__).resolve()
 OUT=GALLERY.with_name("Performance")
 LOG=REPORTS.with_name("Performance")
 W,H,N=1024,576,48
-VERSO=ROOT/"src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png"
+VERSO=ROOT/"src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png"
 
 
 def convert(args):

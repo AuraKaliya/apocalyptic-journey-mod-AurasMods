@@ -13,7 +13,7 @@ namespace Aura.Core.Adventure.Modes
     {
         internal const string Applied="Aura.Core.Opening.Applied";
         private const string Progress="Aura.Core.Opening.Progress";
-        private const string Sync="Aura.Core.Opening.RoleSync";
+        internal const string Sync="Aura.Core.Opening.RoleSync";
         internal static void Stamp(RoleTable role,OpeningOrder order)
         {
             if(!HasSeal(role,order))return;
@@ -32,7 +32,7 @@ namespace Aura.Core.Adventure.Modes
             actual=(string)row[2]!;return (long)row[1]!;
         }
         internal static bool CurrentReceipt(RoleTable role,OpeningOrder order)=>HasSeal(role,order)&&
-            ReadStamp(role,order,out var actual)>0&&actual==Actual(role,order);
+            ReadStamp(role,order,out var actual)>0&&actual==Actual(role,order,expected:actual);
         internal sealed class Steps
         {
             public string Signature="",Last="",Witness="";
@@ -58,7 +58,22 @@ namespace Aura.Core.Adventure.Modes
         private static string Fingerprint(OpeningBaseline state,OpeningOrder order,string? skip=null)=>OpeningOrder.Hash(new object[]{
             order.Signature,order.Player,state.NativeState,state.Career,state.Chosen,state.Caps,state.OriginValues,state.Deck,state.Reserve,state.Enchantments,
             state.Blessings.Where(a=>a.Instance!=skip).ToArray(),state.Extraordinary});
-        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null)=>Fingerprint(OpeningBaseline.Read(role,skip,order.OperationSuffix),order,skip);
+        internal static string Actual(RoleTable role,OpeningOrder order,string? skip=null,string? expected=null)
+        {
+            var baseline=OpeningBaseline.Read(role,skip,order.OperationSuffix);
+            string current=Fingerprint(baseline,order,skip);
+            // A pre-upgrade final receipt must still identify the same proof on
+            // the host and on the beneficiary before the order is committed.
+            if(expected==null&&skip==null&&role.SpecialVarMap.TryGetValue(Applied+order.OperationSuffix,out var seal)&&seal==order.Signature)
+                expected=Read(role,order)?.Last;
+            if(expected!=null&&current!=expected)
+                foreach(string legacy in OpeningBaseline.NativeDigests(role,skip,order.OperationSuffix).Skip(1))
+                {
+                    baseline.NativeState=legacy;
+                    if(Fingerprint(baseline,order,skip)==expected)return expected;
+                }
+            return current;
+        }
         internal static Steps? Read(RoleTable role,OpeningOrder order)
         {
             if(!role.SpecialVarMap.TryGetValue(Progress+order.OperationSuffix,out string raw))return null;
@@ -74,7 +89,7 @@ namespace Aura.Core.Adventure.Modes
             var body=JObject.FromObject(steps);
             role.SpecialVarMap[Progress+steps.OperationSuffix]=new JObject{["steps"]=body,["digest"]=OpeningOrder.Hash(body)}.ToString(Formatting.None);
         }
-        private static string StepKey(OpeningOrder order,int step)=>step==0?OpeningOrder.Hash(new object[]{order.Signature,"deck",order.ReplaceDeck,order.Cards}):
+        internal static string StepKey(OpeningOrder order,int step)=>step==0?OpeningOrder.Hash(new object[]{order.Signature,"deck",order.ReplaceDeck,order.Cards}):
             step<=4?OpeningOrder.Hash(new object[]{order.Signature,OpeningBaseline.Names[step-1],order.OriginAdds[step-1]}):
             OpeningOrder.Hash(new object[]{order.Signature,"blessing",order.Blessings[step-5]});
         internal static bool HasSeal(RoleTable role,OpeningOrder order)
@@ -111,17 +126,30 @@ namespace Aura.Core.Adventure.Modes
                 old.Enchantments.Any(p=>!current.ContainsKey(p.Key)&&(!settled||reserve.Length!=0||!replaceable.Contains(p.Key))))
                 return Gap("开局原件的镶嵌关系已被其他操作改变。");
             int prefix=0;while(prefix<desired.Length&&prefix<role.cardList.Count&&Match(OpeningAsset.Read(role.cardList[prefix]),desired[prefix]))prefix++;
-            for(int i=prefix;i<desired.Length;i++)role.cardList.Insert(i,desired[i].Create(DataType.Card));
+            for(int i=prefix;i<desired.Length;i++)
+            {
+                var card=desired[i].Create(DataType.Card);
+                NativeModes.MarkPreparedCard(role,order,card);
+                role.cardList.Insert(i,card);
+            }
             while(role.cardList.Count>desired.Length)role.cardList.RemoveAt(role.cardList.Count-1);
             if(role.UnCardList.Count!=0)role.UnCardList.Clear();
             foreach(var id in replaceable)NativeEnchantmentBindings.ForgetMapping(role,id);
             role.CardTopCount=Math.Max(role.CardTopCount,role.cardList.Count);role.CardBottomCount=Math.Min(role.CardBottomCount,role.cardList.Count);
-            role.MaxAlCardCount=Math.Min(role.MaxAlCardCount,role.UnCardList.Count);
+            // The native limit may include UselessWis or another active modifier.
+            // Replacing the contents of the reserve does not change its capacity.
             return Same(role.cardList.Select(OpeningAsset.Read).ToArray(),desired)?AdventureModeService.Ok():Gap("原生牌组没有收到预定的全部物理牌。");
         }
         private static readonly ConditionalWeakTable<RoleTable,HashSet<string>> Scheduled=new ConditionalWeakTable<RoleTable,HashSet<string>>();
+        internal static void RetireCallbacks(RoleTable role,OpeningOrder order)
+        {
+            if(Scheduled.TryGetValue(role,out var waiting))
+                waiting.RemoveWhere(key=>key.StartsWith(order.Signature+"/",StringComparison.Ordinal));
+        }
+        internal static bool AwaitingChild(Steps? state)=>state is {Began:true,Issued:true}&&
+            state.Waiting.Any(id=>!state.Children.ContainsKey(id));
         private static string CallbackKey(OpeningOrder order,Steps state,string id)=>order.Signature+"/"+state.Step+"/"+id;
-        private static void ObserveThresholds(RoleTable role,OpeningOrder order,Steps state,string[] original)
+        internal static void ObserveThresholds(RoleTable role,OpeningOrder order,Steps state,string[] original)
         {
             var scheduled=Scheduled.GetOrCreateValue(role);
             foreach(var id in role.ExtraordinaryBlessings.Except(original,StringComparer.Ordinal))
@@ -134,7 +162,7 @@ namespace Aura.Core.Adventure.Modes
         private static Result<Unit> SettleChildren(RoleTable role,OpeningOrder order,OriginWriteJournal? journal=null)
         {
             var state=Read(role,order)!;
-            if(!state.Issued||state.Witness!=Actual(role,order))return Gap("原生步骤的执行回执与当前角色不同。");
+            if(!state.Issued||state.Witness!=Actual(role,order,expected:state.Witness))return Gap("原生步骤的执行回执与当前角色不同。");
             var scheduled=Scheduled.GetOrCreateValue(role);
             foreach(var id in state.Waiting)
             {
@@ -165,7 +193,7 @@ namespace Aura.Core.Adventure.Modes
             if(!state.Issued)
             {
                 int after=checked(state.OriginStart+delta);
-                if(role.VarsMap[name]!=state.OriginStart||Actual(role,order)!=state.Last)return Gap("本源施加前的角色已变更　"+name);
+                if(role.VarsMap[name]!=state.OriginStart||Actual(role,order,expected:state.Last)!=state.Last)return Gap("本源施加前的角色已变更　"+name);
                 int cap=role.GetVarUpperBound(name);
                 if(after>cap)return Gap("当前原生上限不足以完成原分配　"+name);
                 var markers=role.ExtraordinaryBlessings.ToArray();
@@ -180,37 +208,45 @@ namespace Aura.Core.Adventure.Modes
         internal static NativeBlessing? BeginMilestone(RoleTable role,OpeningOrder order,ScriptExecutor executor,string script)
         {
             if(script!="OwnScript"||executor?.dataConfig==null)return null;
-            var state=Read(role,order);
-            if(state==null||!state.Began||state.Step<1||!role.blessingConfigs.Any(b=>ReferenceEquals(b,executor.dataConfig)))return null;
-            var item=executor.dataConfig;
-            bool selected=state.Step>=5&&state.Step<5+order.Blessings.Length&&order.Blessings[state.Step-5].Instance==item.InstanceID&&
-                order.Blessings[state.Step-5].Definition==executor.Id;
-            if(selected?state.Issued:!state.Issued||!state.Waiting.Contains(executor.Id)||state.Children.ContainsKey(executor.Id)||
-                state.Known.Contains(item.InstanceID)||!role.ExtraordinaryBlessings.Contains(executor.Id))return null;
-            var expected=selected?state.Last:state.Witness;
-            return Actual(role,order,item.InstanceID)==expected?new NativeBlessing(role,order,state,executor.Id,item.InstanceID,selected):null;
+            return BeginBlessing(role,order,executor.dataConfig,executor.Id);
         }
-        internal static void EndMilestone(NativeBlessing receipt)
+        internal static NativeBlessing? BeginBlessing(RoleTable role,OpeningOrder order,IDataConfig item,string id)
+        {
+            var state=Read(role,order);
+            if(state==null||!state.Began||state.Step<1||!role.blessingConfigs.Any(b=>ReferenceEquals(b,item)))return null;
+            bool selected=state.Step>=5&&state.Step<5+order.Blessings.Length&&order.Blessings[state.Step-5].Instance==item.InstanceID&&
+                order.Blessings[state.Step-5].Definition==id;
+            if(selected?state.Issued:!state.Issued||!state.Waiting.Contains(id)||state.Children.ContainsKey(id)||
+                state.Known.Contains(item.InstanceID)||!role.ExtraordinaryBlessings.Contains(id))return null;
+            var expected=selected?state.Last:state.Witness;
+            return Actual(role,order,item.InstanceID,expected)==expected?new NativeBlessing(role,order,state,id,item.InstanceID,selected):null;
+        }
+        internal static void EndMilestone(NativeBlessing receipt)=>FinishBlessing(receipt,RoleTable.Instance);
+        internal static void FinishBlessing(NativeBlessing receipt,RoleTable? live)
         {
             var current=Read(receipt.Role,receipt.Order);
-            if(current==null||!current.Began||current.Step!=receipt.State.Step||!ReferenceEquals(receipt.Role,RoleTable.Instance))return;
+            if(current==null||!current.Began||current.Step!=receipt.State.Step||!ReferenceEquals(receipt.Role,live)||
+                (receipt.Selected?current.Issued:current.Children.ContainsKey(receipt.Definition)))return;
             ObserveThresholds(receipt.Role,receipt.Order,current,receipt.Markers);
             if(receipt.Selected)current.Issued=true;
             else current.Children[receipt.Definition]=receipt.Instance;
             current.Witness=Actual(receipt.Role,receipt.Order);Write(receipt.Role,current);
         }
-        private static Result<Unit> Grant(RoleTable role,OpeningOrder order,Steps state)
+        private static Result<Unit> Grant(RoleTable role,OpeningOrder order,Steps state,OriginWriteJournal? journal)
         {
             var expected=order.Blessings[state.Step-5];
             var prior=role.blessingConfigs.Where(b=>b.InstanceID==expected.Instance).ToArray();
             if(prior.Length>1||prior.Any(b=>!Match(OpeningAsset.Read(b),expected)))return Gap("原生祝福物理身份发生冲突。");
             if(prior.Length==0&&!state.Issued)
             {
-                if(Actual(role,order)!=state.Last)return Gap("祝福发放前状态已改变，保留现场核对原操作。");
+                if(Actual(role,order,expected:state.Last)!=state.Last)return Gap("祝福发放前状态已改变，保留现场核对原操作。");
                 // The game's give(bless, id) writes to this same live collection. Its synchronous OwnScript can change other fields.
-                role.blessingConfigs.Add(expected.Create(DataType.Bless));
+                if(journal!=null&&!OriginWriteJournal.Available)return Gap("阈值祝福观察器尚未就绪。");
+                var item=expected.Create(DataType.Bless);
+                journal?.EnterBlessing(role,state,expected.Instance);
+                role.blessingConfigs.Add(item);
             }
-            return SettleChildren(role,order);
+            return SettleChildren(role,order,journal);
         }
         internal static Result<Unit> Apply(RoleTable role,OpeningOrder order,OriginWriteJournal? journal=null)
         {
@@ -225,19 +261,19 @@ namespace Aura.Core.Adventure.Modes
             if(state==null)
             {
                 string baseline=Fingerprint(order.Before,order);
-                if(Actual(role,order)!=baseline)return Gap("受理后原生角色已被另一操作修改，保留原件等待对账。");
+                if(Actual(role,order,expected:baseline)!=baseline)return Gap("受理后原生角色已被另一操作修改，保留原件等待对账。");
                 state=new Steps{Signature=order.Signature,Last=baseline,OperationSuffix=order.OperationSuffix};Write(role,state);
             }
             while(state.Step<5+order.Blessings.Length)
             {
                 if(!state.Began)
                 {
-                    if(Actual(role,order)!=state.Last)return Gap("上一个原生步骤之后出现了独立的角色变更。");
+                    if(Actual(role,order,expected:state.Last)!=state.Last)return Gap("上一个原生步骤之后出现了独立的角色变更。");
                     state.Known=role.blessingConfigs.Select(b=>b.InstanceID).ToArray();
                     state.Began=true;state.OriginStart=state.Step>=1&&state.Step<=4?role.VarsMap[OpeningBaseline.Names[state.Step-1]]:0;
                     Write(role,state);
                 }
-                var result=state.Step==0?ReplaceDeck(role,order):state.Step<=4?Origin(role,order,state,journal):Grant(role,order,state);
+                var result=state.Step==0?ReplaceDeck(role,order):state.Step<=4?Origin(role,order,state,journal):Grant(role,order,state,journal);
                 if(!result.IsSuccess)return result;
                 state=Read(role,order)!;
                 state.Receipts.Add(StepKey(order,state.Step));state.Step++;state.Last=Actual(role,order);

@@ -104,7 +104,7 @@ internal sealed partial class WorkshopPanel
             Head("Settings","发布设置"),Label("SavedName","作品名称　　 "+WorkName(work.Content)),
             Band("VersionField","Line",new[]{110,-1,-1},Label("Number","发布版本"),BookInput("Version",releaseVersion,"完整版本号"),Hint("Last",last==null?"首次发布":"上次发布  "+last.Reference.Version)),
             Band("SignatureField","Line",new[]{110,-1,192},Label("SignatureTitle","公开署名"),BookInput("PublicSignature",signature,"公开署名，可留空"),Hint("Anonymous","可选 · 留空匿名")),
-            Band("PublicNotes","Line",new[]{110,-1},Label("Public","发布说明"),BookInput("PublicNote",notes,"公开的更新说明")),
+            Band("PublicNotes","Line",new[]{110,-1},Label("Public","发布说明"),GuiControls.MultilineInput("PublicNote","公开的更新说明",notes)),
             Head("Purpose","发布用途"),Line("Admission",Tab("ShareOnly",Purpose(false),!pool),Tab("InPool",Purpose(true),pool)),
             Label(pool?"Warn/Impact":"Hint/Impact",pool?"参与联机同步，也可能出现在奖励和商店中。":"参与联机同步，不进入普通奖励和商店。"),
             Head("Rights","其他玩家的权限"),
@@ -120,7 +120,7 @@ internal sealed partial class WorkshopPanel
         bottom.Add(Command("CancelPublish","取消"));
         bottom.Add(GuiControls.Primary("ConfirmPublish","确认发布 "+releaseVersion,valid&&allowed.IsSuccess&&canVersion&&notes.Length<=512&&signature.Length<=32));
         return Band("ReleasePage","Plain",new[]{-54,-46},left,Stack("ReleaseOptions","Sheet",
-            new[]{41,39,47,47,54,38,48,43,38,48,45,60,46},details.ToArray()));
+            new[]{41,39,47,47,114,38,48,43,38,48,45,60,46},details.ToArray()));
     }
 
     private ViewComponent VersionShelf()
@@ -174,9 +174,9 @@ internal sealed partial class WorkshopPanel
         var selected=rows.FirstOrDefault(r=>r.Reference.Equals(selectedRemote))??rows.FirstOrDefault();
         selectedRemote=selected?.Reference;
         var list=rows.Select(r=>Tab("Remote/"+ReleaseKey(r.Reference),r.Content.Name+"　·　"+r.Reference.Version,r==selected)).ToList();
-        if(list.Count==0)list.Add(Hint("EmptyRemote","当前暂无其他作者的作品。"));
-        var left=Stack("Shared","Sheet",new[]{48,-1},GuiControls.Search("Lookup",lookup,"搜索作品名或提供者"),GuiControls.List("RemoteList",list));
-        if(selected==null)return Band("Publications","Plain",new[]{-3,-7},left,Label("Center/None","请在完成房间核对后查看。"));
+        if(list.Count==0)list.Add(Hint("EmptyRemote",!found.IsSuccess?"暂时无法读取房间作品。":lookup.Trim().Length>0?"没有匹配的作品。":"当前暂无其他作者的作品。"));
+        var left=Stack("Shared","Sheet",new[]{48,-1},GuiControls.Search("Lookup",lookup,"搜索作品名或公开署名"),GuiControls.List("RemoteList",list));
+        if(selected==null)return Band("Publications","Plain",new[]{-3,-7},left,Label("Center/None",found.IsSuccess&&lookup.Trim().Length>0?"清空搜索或尝试其他名称。":"请在完成房间核对后查看。"));
         var card=selected.Content;
         if(showGraph&&selected.Policy.Permission!=CardPermission.GameOnly&&card.Blueprint!=null)return GraphReview(card.Blueprint,card.Name,false);
         bool copy=selected.Policy.Permission!=CardPermission.GameOnly;

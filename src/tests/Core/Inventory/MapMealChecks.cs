@@ -27,16 +27,33 @@ internal static class MapMealChecks
         Require(rows.Route(duplicate,true,false).Error.Length!=0&&rows.Route(withdrawn,true,false).Error.Length!=0&&
             rows.Route(Item(),true,false).Error.Length!=0,"Ambiguous, already removed or stale inventory references were accepted.");
 
+        foreach(bool entering in new[]{true,false,true})
+        {
+            var room=new LocalMealCursor(5,63);
+            int portions=1;
+            room.Advance(63,_=>{
+                if(!NativeInventoryHost.MealAllowed(false,entering,entering,true))return false;
+                portions++;return true;
+            });
+            Require(portions==6,"A click during the reveal must finish the same rest, including on re-entry.");
+        }
+        Require(!NativeInventoryHost.MealAllowed(false,true,true,false)&&
+            !NativeInventoryHost.MealAllowed(false,true,false,true)&&!NativeInventoryHost.MealAllowed(true,false,false,true)&&
+            !NativeInventoryHost.MealAllowed(true,true,true,true),"A new request or a departing room bypassed the curtain guard.");
         var batch=new LocalMealCursor(13,9);
         var seen=new List<int>();
         bool Eat(int index){seen.Add(index);return index!=0&&index!=2;}
         Require(batch.Advance(9,Eat)&&seen.SequenceEqual(Enumerable.Range(0,11)),"The whole batch must complete on the click, skipping missing portions.");
-        Require(batch.Advance(128,Eat)&&seen.Count==11,"A completed meal was replayed.");
+        Require(batch.Advance(128,Eat)&&seen.Count==11&&batch.Feedback()=="","A completed meal was replayed or misreported.");
+        var partial=new LocalMealCursor(4,8);
+        partial.Advance(8,i=>i%2==0);
+        Require(partial.Feedback()=="已享用 3 份，未执行 2 份。","Skipped portions must not be presented as delivered.");
         var interrupted=new LocalMealCursor(12,12);
         Require(interrupted.Advance(0,Eat)&&interrupted.Advance(12,Eat)&&seen.Count==11,"A disabled batch resumed.");
         var failed=new LocalMealCursor(2,2);
         try{failed.Advance(2,_=>throw new ApplicationException("Native action failed."));}
         catch(ApplicationException){}
         Require(failed.Advance(2,Eat)&&seen.Count==11,"A failed meal was issued to the native action twice.");
+        Require(failed.Feedback()=="已享用 1 份，未执行 1 份，另有 1 份结果待核对。","Unknown consumption must be distinct from a skipped portion.");
     }
 }

@@ -80,6 +80,16 @@ internal sealed partial class MediaService
     internal Result<CardMaterialValues> MaterialValues(SessionAccess actor,ScopeRef scope,string subject,string id,CardTryOn? trial=null)
     {
         var guard=actor.CheckRead(scope);if(!guard.IsSuccess)return Result<CardMaterialValues>.Failure(guard.Error);
+        if(actor.HasLocalPlayer&&Name(subject)&&id==VisualScope.Recommended)
+        {
+            var trialStyle=new CardTryOn(subject,subject,layers:new Dictionary<PresentationSlot,string?>
+                {{PresentationSlot.CardMaterial,VisualScope.Recommended}});
+            var proposed=Choices(scope,PresentationSlot.CardMaterial,subject,null,trial:trialStyle);
+            if(!proposed.IsSuccess)return Result<CardMaterialValues>.Failure(proposed.Error);
+            if(proposed.Value.Effective is not {} effect||effect==VisualScope.Recommended)
+                return Fail<CardMaterialValues>(CoreErrorCode.SourceUnavailable,"当前对象没有可调整的推荐特效。");
+            id=effect;
+        }
         if(!actor.HasLocalPlayer||!Name(subject)||!Name(id)||!definitions.TryGetValue(id,out var declaration)||declaration.Spec.CardMaterial is not CardMaterialStyle m||
             declaration.Spec.Subject!="*"&&declaration.Spec.Subject!=subject)return Fail<CardMaterialValues>(CoreErrorCode.SourceUnavailable,"当前视角或材质声明不存在。");
         var state=preferences.GetEffectiveSetting(cardMaterialField,scope);if(!state.IsSuccess)return Result<CardMaterialValues>.Failure(state.Error);
@@ -139,14 +149,22 @@ internal sealed partial class MediaService
             return rows.Value.Count==0?settings.ClearPlayerOverride(transaction,world.cardMaterialField,original.Revision):
                 settings.SetPlayerOverride(transaction,world.cardMaterialField,original.Revision,JsonConvert.SerializeObject(rows.Value.ToString(Formatting.None)));
         }
-        public Result<CardMaterialValues> GetCardMaterialValues(ScopeRef scope,string subject,string presentation)=>world.MaterialValues(actor,scope,subject,presentation);
+        public Result<CardMaterialValues> GetCardMaterialValues(ScopeRef scope,string subject,string presentation)
+        {
+            var values=world.MaterialValues(actor,scope,subject,presentation);
+            if(!values.IsSuccess)return values;
+            var choices=GetPresentationChoices(scope,PresentationSlot.CardMaterial,subject);
+            if(choices.IsSuccess)values.Value.PreviewedSource=choices.Value.Options.FirstOrDefault(p=>p.Id==values.Value.Presentation);
+            return values;
+        }
         public Result<StepId> StageCardMaterialValue(IStagingContext transaction,CardMaterialValues original,string property,float? value)
         {
             if(transaction==null||original==null||!actor.HasLocalPlayer||original.Player!=actor.LocalPlayer.Id||!transaction.Scope.Equals(original.Scope))
                 return Fail<StepId>(CoreErrorCode.NotAuthorized,"当前个人档、作用域或参数预览已改变。");
             var guard=world.operations.ValidateStaging(actor,transaction);if(!guard.IsSuccess)return Result<StepId>.Failure(guard.Error);
             var now=GetCardMaterialValues(original.Scope,original.Subject,original.Presentation);if(!now.IsSuccess)return Result<StepId>.Failure(now.Error);
-            if(now.Value.Revision.Value!=original.Revision.Value||now.Value.DeclarationVersion!=original.DeclarationVersion)
+            if(now.Value.Revision.Value!=original.Revision.Value||now.Value.DeclarationVersion!=original.DeclarationVersion||
+                value.HasValue&&!now.Value.MatchesSource(original))
                 return Fail<StepId>(CoreErrorCode.StaleRevision,"材质声明或本人参数已更新。");
             var p=now.Value.Parameters.FirstOrDefault(x=>x.Property==property);
             if(p==null||value.HasValue&&(!Finite(value.Value)||value.Value<p.Minimum||value.Value>p.Maximum))

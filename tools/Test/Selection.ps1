@@ -33,8 +33,13 @@ function Select-TestCases {
     Assert-TestCatalog $Catalog
     $unmatched=[Collections.Generic.List[string]]::new()
     $matched=@{}
+    $resources=if($Paths.Count -and 'content-ownership' -in $Catalog.Name){Get-ResourceTestBindings}else{@{}}
     foreach ($path in $Paths) {
         foreach($c in $Catalog) {
+            if ($c.Name -in $resources[$path]) {
+                $matched[$c.Id]=@($matched[$c.Id]) + $path
+                continue
+            }
             foreach ($pattern in $c.Inputs) {
                 if ($path -like $pattern) {
                     $matched[$c.Id]=@($matched[$c.Id]) + $path
@@ -62,7 +67,13 @@ function Select-TestCases {
     })
     $covered=@{}
     foreach($c in $picked){
-        if(!$c.Manual){foreach($path in $c.Matches){$covered[$path]=$true}}
+        if($c.Manual){continue}
+        foreach($path in $c.Matches){
+            # Source files still need a consumer test. A structural pass alone must not
+            # convert missing behavior coverage into a successful -Changed run.
+            if ($c.Name -eq 'content-ownership' -and $path -match '^src/(Core|Foundation|Mods|resource/UnityProject/Assets)/.*\.cs$') {continue}
+            $covered[$path]=$true
+        }
     }
     foreach($path in $Paths){if(!$covered.ContainsKey($path)){$unmatched.Add($path)}}
     [pscustomobject]@{Selected=$picked;Unmatched=$unmatched.ToArray();PrimaryCount=$primary.Count}

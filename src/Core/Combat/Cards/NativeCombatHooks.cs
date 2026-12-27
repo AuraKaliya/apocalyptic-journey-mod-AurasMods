@@ -21,10 +21,10 @@ namespace Aura.Core.Combat.Cards
         {
             internal CommonCardItem Item=null!;
             internal CombatCardService.PlayAttempt? Play;
-            internal bool Overlay,HadOnce,InPayment,PaidObserved,AcceptanceReported;
+            internal bool Overlay,HadOnce,InPayment,AcceptanceReported;
             internal string? Once;
-            internal int Before,Argument;
             internal Delegate[] DelayedBaseline=Array.Empty<Delegate>();
+            internal Action? EarlyCallbacks;
             internal PaidContinuation? Prelude;
             internal PaidContinuation? TimelockSource;
         }
@@ -51,8 +51,6 @@ namespace Aura.Core.Combat.Cards
             ModHookRegistry.AddAfter("AttackCardItem.TrueUse",Finished);
             ModHookRegistry.AddBefore("CardItem.get_Tags",AfterPriceRead);
             ModHookRegistry.AddAfter("CommonCardItem.TryUse",AfterTry);
-            ModHookRegistry.AddBefore("FightPlayer.set_CurPowerCount",BeforePayment);
-            ModHookRegistry.AddAfter("FightPlayer.set_CurPowerCount",AfterPayment);
             ModHookRegistry.AddBefore("CardItem.RunScript",BeforeEffect);
             ModHookRegistry.AddAfter("CardItem.RunScript",AfterEffect);
             ModHookRegistry.AddBefore("NarrationManager.Play",ObserveFullDraw);
@@ -74,6 +72,7 @@ namespace Aura.Core.Combat.Cards
         }
         internal void Detach()
         {
+            pickerHooks?.UnpatchAll(PickerPatch);pickerHooks=null;
             paidHooks?.UnpatchAll(PaidPatch);paidHooks=null;
             propertyHooks?.UnpatchAll(PropertyPatch);propertyHooks=null;
             if(ReferenceEquals(current,this))current=null;
@@ -92,7 +91,8 @@ namespace Aura.Core.Combat.Cards
         private static void Call(Action<NativeCombatCards> action)
         {var h=current;if(h==null)return;try{action(h);}catch(Exception e){Diag.For(h.world.Log, "combat.card-native-failed")?.Write(("reason", e.GetBaseException()));}}
         internal bool PlayInProgress=>attempts.Count!=0||heldPlay!=null;
-        private NativeAttempt? Active(CardItem? item=null)=>attempts.Count!=0&&(item==null||ReferenceEquals(attempts.Peek().Item,item))?attempts.Peek():null;
+        // Only an omitted item selects the top attempt. A destroyed Unity view still has its own identity.
+        private NativeAttempt? Active(CardItem? item=null)=>attempts.Count!=0&&(item is null||ReferenceEquals(attempts.Peek().Item,item))?attempts.Peek():null;
         private static void Starting(ModHookContext c)=>Call(h=>
         {
             if(!(c.Target is CommonCardItem item))return;
@@ -162,23 +162,17 @@ namespace Aura.Core.Combat.Cards
                 h.world.ObservePayment(play,Aura.Core.Api.Capabilities.CardSignalKind.PlayAccepted);
             }
         });
-        private static void BeforePayment(ModHookContext c)=>Call(h=>
+        // Only the debit in TryUse belongs to this card. Action listeners can also
+        // write energy and the patched caller no longer has a stable stack-frame name.
+        private static void WriteCardDebit(FightPlayer player,int before,int debit,CommonCardItem item)
         {
-            var a=h.Active();if(a?.Play==null || !a.InPayment || a.PaidObserved || !(c.Target is FightPlayer fp) || c.Arguments.Length==0)return;
-            int before=fp.CurPowerCount;int value=(int)c.Arguments[0];
-            // Other listeners may change energy during Action. Only the write issued directly by TryUse is its debit.
-            if(value!=before-a.Play.Cost.Debit || !InNativePayment())return;
-            a.Before=before;a.Argument=value;a.PaidObserved=true;
-        });
-        private static bool InNativePayment()
-        {
-            var frames=new System.Diagnostics.StackTrace().GetFrames();
-            if(frames==null)return false;
-            var caller=frames.Select(f=>f.GetMethod()).SkipWhile(m=>m?.DeclaringType!=typeof(FightPlayer) || m.Name!="set_CurPowerCount").Skip(1).FirstOrDefault();
-            return caller?.DeclaringType==typeof(CommonCardItem) && caller.Name.EndsWith("TryUse",StringComparison.Ordinal);
+            var attempt=current?.Active(item);
+            player.CurPowerCount=unchecked(before-debit);
+            if(attempt is not { InPayment:true,Play:{ Paid:false } play } || play.Cost.Debit!=debit)return;
+            Call(host=>{
+                if(ReferenceEquals(host.Active(item),attempt))host.world.Paid(play,before,player.CurPowerCount);
+            });
         }
-        private static void AfterPayment(ModHookContext c)=>Call(h=>
-        {var a=h.Active();if(a?.Play!=null && a.PaidObserved && !a.Play.Paid && c.Target is FightPlayer fp)h.world.Paid(a.Play,a.Before,fp.CurPowerCount);});
         private static void BeforeEffect(ModHookContext c)=>Call(h=>
         {if(c.Arguments.Length==0)return;
          h.ObserveScript(c.Target as CardItem,c.Arguments[0] as string);
@@ -247,15 +241,15 @@ namespace Aura.Core.Combat.Cards
                         if(SameScope())h.world.CancelPaidAction(p,"延迟脚本执行前，原战斗主体或目标已失效。");
                         ReleaseSlot();
                     }
-                    queue[i]=(entry.Item1,BindTimelock(Live,FirstUse,()=>WithTarget(action),ExpireUnsettled));
+                    queue[i]=(entry.Item1,BindTimelock(Live,FirstUse,()=>h.world.ReplayTimedGrant(p,()=>WithTarget(action)),ExpireUnsettled));
                     h.claimedDelays.Add(queue[i].Item2,new object());
                 }
             try{h.world.Finish(p);}finally{if(pendingVisualSteps==0||!p.Finished)h.world.EndVisual(p);}
             h.world.Pump();
         }
         // timekeeper_8 and timekeeper_13 can deliberately invoke the same slot twice. Replays
-        // execute in their caller's action context; the original paid operation settles once.
-        private static Action BindTimelock(Func<bool> live,Action first,Action repeat,Action expireUnsettled)
+        // settle no additional payment or pending slot. A grant still has one new effect.
+        internal static Action BindTimelock(Func<bool> live,Action first,Action repeat,Action expireUnsettled)
         {
             bool claimed=false,retired=false;
             return ()=>

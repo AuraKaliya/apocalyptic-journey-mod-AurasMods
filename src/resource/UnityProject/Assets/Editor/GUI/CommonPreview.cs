@@ -58,6 +58,8 @@ namespace Aura.Gui.Editor
                     if (page is "Presets" or "Settings" or "ToolCards") Render(camera, canvas, "Core" + page, 1024, 936);
                     else Render(camera, canvas, page == "Dialogs" ? "CoreDialogs" : "CoreCommon");
                 }
+                foreach(Transform child in root.transform)child.gameObject.SetActive(false);
+                PreviewPicker(camera,canvas,library,temporary);
             }
             finally
             {
@@ -198,7 +200,8 @@ namespace Aura.Gui.Editor
                 bool proof=text.transform.parent.TryGetComponent<CardDisplay>(out _)&&
                     !text.GetComponentInParent<InventoryLayout>(true);
                 bool galleryTile=text.transform.parent.name.StartsWith("Studio.ArtPick/",StringComparison.Ordinal);
-                if(text.enableAutoSizing&&(proof||galleryTile||text.GetComponentInParent<InventoryLayout>(true)||text.GetComponentInParent<Aura.Core.Presentation.SceneSurface>(true)))
+                if(text.enableAutoSizing&&(proof||galleryTile||text.GetComponentInParent<InventoryLayout>(true)||text.GetComponentInParent<Aura.Core.Presentation.SceneSurface>(true)||
+                    text.GetComponentInParent<CardPickerSurface>(true)))
                 {
                     label.resizeTextForBestFit=true;
                     label.resizeTextMinSize=Mathf.RoundToInt(text.fontSizeMin);

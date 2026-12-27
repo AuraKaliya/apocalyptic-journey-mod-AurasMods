@@ -36,8 +36,7 @@ internal sealed partial class MediaPanel
             subjects=subjects.GroupBy(x=>RoleGroup(x.Key)).Select(group=>group.OrderByDescending(x=>x.Key==returnRole).ThenBy(x=>x.Key).First())
                 .ToDictionary(x=>x.Key,x=>x.Value);
         }
-        var ordered=subjects.Select(p=>(p.Key,Value:section==PresentationSlot.RoleSkin?
-                BundledRoleSkins.SubjectTitle(p.Key,p.Value,language):p.Value))
+        var ordered=subjects
             .OrderBy(pair=>pair.Value,StringComparer.Ordinal)
             .ThenBy(pair=>pair.Key,StringComparer.Ordinal).ToArray();
         var counts=ordered.GroupBy(pair=>pair.Value).ToDictionary(g=>g.Key,g=>g.Count());
@@ -59,15 +58,15 @@ internal sealed partial class MediaPanel
 
     private ViewComponent GeneralButton()
     {
-        actions["Subject"]=_=>Target("*");
+        actions["Subject"]=_=>{subjectQuery="";subjectGeneration++;subjectPage=0;Target("*");};
         return GuiControls.Choice("Subject",General,subject=="*"&&slot!=PresentationSlot.RoleSkin);
     }
 
     private (string Id,string Name)[] Filter((string Id,string Name)[] source,int size)
     {
         string query=subjectQuery.Trim();
-        var filtered=query.Length==0?source:source.Where(s=>s.Name.Contains(query,StringComparison.OrdinalIgnoreCase)||
-            s.Id.Contains(query,StringComparison.OrdinalIgnoreCase)||slot==PresentationSlot.RoleSkin&&formTitles.Any(pair=>RoleGroup(s.Id)==RoleGroup(pair.Key)&&pair.Value.Contains(query,StringComparison.OrdinalIgnoreCase))).ToArray();
+        var filtered=GuiDirectory.Filter(source,query,x=>x.Name,x=>slot==PresentationSlot.RoleSkin?
+            x.Id+" "+string.Join(" ",formTitles.Where(pair=>RoleGroup(x.Id)==RoleGroup(pair.Key)).Select(pair=>pair.Value)):x.Id);
         subjectPage=Math.Min(subjectPage,Math.Max(0,(filtered.Length-1)/size));
         return filtered;
     }
@@ -85,7 +84,7 @@ internal sealed partial class MediaPanel
             Button(prefix+"Prev",T("上一页","上一頁","Previous","前へ"),()=>Change(-1),number>0),
             GuiControls.Label(prefix+"Page",(number+1)+" / "+pages),
             Button(prefix+"Next",T("下一页","下一頁","Next","次へ"),()=>Change(1),number+1<pages)};
-        return subjects&&slot==PresentationSlot.RoleSkin?GuiControls.DetailLine(prefix+"Pages","detail.pages",buttons):
+        return (subjects&&slot==PresentationSlot.RoleSkin||!subjects&&slot is {} channel&&IsPlaybackPage(channel))?GuiControls.DetailLine(prefix+"Pages","detail.pages",buttons):
             GuiControls.TableRow(prefix+"Pages",buttons);
     }
 
@@ -192,13 +191,15 @@ internal sealed partial class MediaPanel
         return new ViewComponent("RoleOverview",ComponentKind.Scroll,children:collection,resource:focus);
     }
 
-    private ViewComponent ObjectList((string Id,string Name)[] subjects)
+    private ViewComponent ObjectList((string Id,string Name)[] subjects,out bool activeSubject)
     {
         var rows=new List<ViewComponent>{
             GuiControls.Section("Subjects",T("应用对象","套用對象","Apply to","適用先")),
             SearchSubjects(false),GeneralButton()};
         var filtered=Filter(subjects,SubjectsPerPage);
-        foreach(var (id,name) in filtered.Skip(subjectPage*SubjectsPerPage).Take(SubjectsPerPage))
+        var visible=filtered.Skip(subjectPage*SubjectsPerPage).Take(SubjectsPerPage).ToArray();
+        activeSubject=subject=="*"?subjectQuery.Trim().Length==0:visible.Any(s=>s.Id==subject);
+        foreach(var (id,name) in visible)
         {
             string key="Registered/"+id;
             rows.Add(GuiControls.Choice(key,name,id==subject));

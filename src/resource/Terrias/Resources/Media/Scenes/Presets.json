@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "signals": [
+    {
+      "id": "Focus",
+      "title": "集火",
+      "target": "Enemy"
+    },
+    {
+      "id": "Break",
+      "title": "破盾",
+      "target": "Enemy"
+    },
+    {
+      "id": "Spare",
+      "title": "留手",
+      "target": "Enemy"
+    },
+    {
+      "id": "Guard",
+      "title": "保护",
+      "target": "Ally"
+    },
+    {
+      "id": "Heal",
+      "title": "治疗",
+      "target": "Ally"
+    },
+    {
+      "id": "Wait",
+      "title": "等等我",
+      "target": "Self"
+    },
+    {
+      "id": "Ready",
+      "title": "可以行动",
+      "target": "Self"
+    },
+    {
+      "id": "End",
+      "title": "准备结束",
+      "target": "Self"
+    }
+  ],
+  "templates": [
+    {
+      "scene": "Shop",
+      "title": "橱窗",
+      "components": [
+        {
+          "key": "Keeper",
+          "title": "店主",
+          "x": 34,
+          "y": 12,
+          "scale": 104
+        },
+        {
+          "key": "Shelves",
+          "title": "货架",
+          "x": -38,
+          "y": 4,
+          "scale": 96
+        },
+        {
+          "key": "Bag",
+          "title": "背包",
+          "x": 24,
+          "y": 10,
+          "scale": 94
+        },
+        {
+          "key": "Refresh",
+          "title": "刷新",
+          "x": -40,
+          "y": 14,
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "scene": "Rest",
+      "title": "围炉",
+      "components": [
+        {
+          "key": "Party",
+          "title": "队伍",
+          "x": 96,
+          "y": -42,
+          "scale": 108
+        },
+        {
+          "key": "Visitor",
+          "title": "来客",
+          "x": -72,
+          "y": -50,
+          "scale": 94
+        },
+        {
+          "key": "Emoji",
+          "title": "表情",
+          "x": 64,
+          "y": -36,
+          "scale": 100
+        }
+      ]
+    },
+    {
+      "scene": "Preparation",
+      "title": "星幕",
+      "components": [
+        {
+          "key": "Sky",
+          "title": "云层",
+          "x": 0,
+          "y": -48,
+          "scale": 111
+        },
+        {
+          "key": "Pillars",
+          "title": "石柱",
+          "x": -52,
+          "y": 4,
+          "scale": 106
+        },
+        {
+          "key": "Statue",
+          "title": "雕像",
+          "x": 0,
+          "y": 62,
+          "scale": 112
+        },
+        {
+          "key": "Mountain",
+          "title": "远山",
+          "x": -100,
+          "y": 22,
+          "scale": 110
+        },
+        {
+          "key": "Fish",
+          "title": "游鱼",
+          "x": -128,
+          "y": 64,
+          "scale": 100
+        },
+        {
+          "key": "Party",
+          "title": "队伍",
+          "x": 0,
+          "y": -42,
+          "scale": 95
+        }
+      ]
+    }
+  ]
+}

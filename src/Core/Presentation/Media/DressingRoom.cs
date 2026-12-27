@@ -21,6 +21,15 @@ internal sealed partial class MediaService
     internal bool CanDress=>DrawerChoices?.HasPendingInput!=true&&(DrawerEnabled?.Invoke()??true);
     private sealed partial class Api
     {
+        public Result<string> InheritedOutfit(ScopeRef scope,string subject)
+        {
+            var guard=actor.CheckRead(scope);
+            if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
+            if(!actor.HasLocalPlayer||!Subject(subject)||subject=="*")
+                return Fail<string>(CoreErrorCode.InvalidInput,"请选择要试穿的角色。");
+            return world.InheritedOutfit(scope,subject) is {} id?Result<string>.Success(id):
+                Fail<string>(CoreErrorCode.SourceUnavailable,"无法读取继承的皮肤。");
+        }
         public Result<IDisposable> RegisterDressingRoom(Func<bool> enabled,Action<string> manage)
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<IDisposable>.Failure(guard.Error);

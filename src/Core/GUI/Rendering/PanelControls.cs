@@ -172,7 +172,8 @@ internal sealed partial class UnityViewHost
             glyphFeedback.Refresh(node.Selected,node.Waiting);
             return glyphFeedback;
         }
-        bool standalone=node.ActionRole==GuiActionRole.Switch&&!button.transform.parent.TryGetComponent<AdaptiveSettingsRow>(out _);
+        bool standalone=node.ActionRole==GuiActionRole.Switch&&!button.transform.parent.TryGetComponent<AdaptiveSettingsRow>(out _)&&
+            !button.transform.parent.TryGetComponent<LabeledControlRow>(out _);
         if(node.ActionRole!=GuiActionRole.Switch||standalone)
             DetailLayout.MeasureCaption(button.gameObject,label);
         var kind=FeedbackKind.Button;
@@ -234,6 +235,7 @@ internal sealed partial class UnityViewHost
                 {
                     var face=node.ControlSlot==ViewComponent.Slot.Close?ControlFace.Close:
                         node.ControlSlot==ViewComponent.Slot.Back?ControlFace.DetailBack:
+                        node.Resource=="detail.selection/Catalog"?ControlFace.DetailEntry:
                         node.Resource=="detail.disclosure"?ControlFace.DetailDisclosure:
                         node.Resource=="detail.link"?ControlFace.DetailLink:node.ActionRole==GuiActionRole.Danger?
                         ControlFace.Danger:primary?ControlFace.Primary:ControlFace.Ordinary;

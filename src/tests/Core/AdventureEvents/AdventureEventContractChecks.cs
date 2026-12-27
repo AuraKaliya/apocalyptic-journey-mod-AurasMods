@@ -13,21 +13,31 @@ using Aura.Core.State.Transactions;
 
 namespace Aura.Adventure.Tests
 {
-    internal static class AdventureEventContractChecks
+    internal static partial class AdventureEventContractChecks
     {
         private sealed class Window : IEventWindow
         {
             internal int Gold=20,Calls;
             internal Action? OnRun;
-            public string Definition=>"event_test";
+            internal Action<EventOption>? Script;
+            internal Action<string>? Press;
+            internal string Entry="",Exit="";
+            public string Definition {get;set;}="event_test";
             public string Node=>"1/1";
-            public string Save=>"profile-run";
+            public string Save {get;set;}="profile-run";
             public int Wallet=>Gold;
+            public bool IsChoosing {get;set;}=true;
+            public bool Ended=>!IsChoosing;
+            public bool HasPlainEntry=>Entry.Length==0;
+            public void PrepareEntry(){IsChoosing=false;}
+            public bool IsPlainExit(EventOption option)=>NativeEventScript.IsPlainExit(option,
+                new Dictionary<string,string>{{"2Script",Exit},{"EntryScript",Entry}},new Dictionary<string,string>{{"Choice2","1"}});
             public EventOption[] Options()=>Enumerable.Range(1,4).Select(i=>new EventOption("Game/"+i,"原生"+i,nativeIndex:i)).ToArray();
             public IEnumerable<int> NativeBranches()=>new[]{1,2,3,4};
             public bool HasBranch(string branch)=>branch=="event_shop";
-            public void Run(EventOption option){Gold-=option.Gold;Calls++;OnRun?.Invoke();}
-            public void Show(EventPageModel model,Action<string> choose){}
+            public void Run(EventOption option){Gold-=option.Gold;Calls++;Script?.Invoke(option);OnRun?.Invoke();}
+            public void Show(EventPageModel model,Action<string> choose){Press=choose;}
+            public void BindOriginal(EventPageModel model,Action<string> choose){Press=choose;}
             public void FinishTeam(){Calls++;}
             public void Notify(string message){}
             public void Enter(){Calls++;}
@@ -80,6 +90,7 @@ namespace Aura.Adventure.Tests
             var restored=new AdventureEventService(scopes,registry,operations,network,root,Console.WriteLine,()=>"profile-run");
             Check(Ok(restored.Bind(actor).GetChoiceReceipt(adventure,receipt.Operation)).WalletAfter==17,"receipt recovered from the same save after service restart");
             restored.Close();network.Close();actor.Close();
+            CheckContinuations(root);
         }
     }
 }

@@ -34,7 +34,7 @@ namespace Aura.Content.Tests
             PublicationRace(Path.Combine(fixtureRoot,"release-race"),sameBytes:false);
             PublicationRace(Path.Combine(fixtureRoot,"repeated-release"),sameBytes:true);
             var log=new List<string>();
-            var world=new ContentCatalog(Path.Combine(fixtureRoot,"ModData"),log.Add);
+            var world=new ContentCatalog(PlayerDataRoot(fixtureRoot),log.Add);
             var scopes=new ScopeCatalog("catalog-contract",1,log.Add);
             scopes.Released+=world.CloseScope;
             var a=new SessionAccess(scopes,"AtlasA","Main",log.Add);
@@ -146,6 +146,13 @@ namespace Aura.Content.Tests
             Console.WriteLine("content checks passed: native IDs, source, scope guards, field composition, immutable snapshots, both resource policies and historical bytes.");
         }
 
+        private static string PlayerDataRoot(string root) =>
+            ModuleRound.DataDirectory(new DirectoryInfo(Path.Combine(root,"game_Data","Mods")),true);
+
+        private static readonly string[] PrivatePaths = {
+            "ModData/Drafts/private", "ModsData/AuraCore/private.bin", "Resources/mOdDaTa/private.bin", "Resources/Drafts/private.bin"
+        };
+
         private static void CheckResources(ContentCatalog world,ScopeCatalog scopes,SessionAccess a,SessionAccess a2,SessionAccess b,string root)
         {
             var api=world.BindResources(a); var other=world.BindResources(b); var extra=world.BindResources(a2);
@@ -207,7 +214,8 @@ namespace Aura.Content.Tests
             Check(AtomicFileStore.ReadUtf8(Ok(api.ReadPublished(blueRef,scopes.Root)))=="blue","readonly cached bytes");
             var falseDigest=D("Mismatch",v1,"Resources/skin.bin","wrong",ResourceSyncPolicy.SyncFromHost);
             Reject(api.RegisterResource(falseDigest),CoreErrorCode.Conflict);
-            Reject(api.RegisterResource(D("Private",v1,"ModData/Drafts/private","blue",ResourceSyncPolicy.SyncFromHost)),CoreErrorCode.SourceUnavailable);
+            foreach(var path in PrivatePaths)
+                Reject(api.RegisterResource(D("Private",v1,path,"blue",ResourceSyncPolicy.SyncFromHost)),CoreErrorCode.SourceUnavailable);
             Reject(api.RegisterResource(D("Entry",v1,"Scripts/Entry.dll","blue",ResourceSyncPolicy.SyncFromHost)),CoreErrorCode.SourceUnavailable);
             Reject(api.RegisterResource(new ResourceDescriptor("Work",ResourceKind.AuthoredCard,v1,"Resources/skin.bin",blue.Sha256,ResourceSyncPolicy.SyncFromHost)),CoreErrorCode.InvalidInput);
             var absent=new PublishedResourceRef(aId,new Version(9,0,0),blue.Sha256);
@@ -215,6 +223,12 @@ namespace Aura.Content.Tests
             Reject(failure,CoreErrorCode.SourceUnavailable);
             Check(failure.Error.RelatedIds.Contains(absent.ToString()),"dependency failure identifies exact missing release");
             var pinnedFile=Ok(world.ResolveFile(a,"AtlasA/Skin",scopes.Root));
+            var shared=Path.Combine(root,"game_Data","ModsData","AuraCore","Cache","Resources");
+            Check(pinnedFile==Path.Combine(shared,"Blobs",blue.Sha256+".bin") &&
+                Directory.EnumerateFiles(Path.Combine(shared,"Manifests"),"*.json").Any() &&
+                Ok(other.ResolveResource(aId,scopes.Root)).Identity.Equals(blueRef) &&
+                AtomicFileStore.ReadUtf8(Ok(other.ReadPublished(blueRef,scopes.Root)))=="blue",
+                "A different provider discovers and reads the owner's edition through the shared Core store");
             var source=Path.Combine(root,"Installed_A","Resources","skin.bin");
             File.WriteAllText(source,"tampered");
             var unavailable=Ok(other.GetPublishedManifest(scopes.Root));
@@ -234,7 +248,11 @@ namespace Aura.Content.Tests
             var again=Ok(api.RegisterResource(blue));
             Check(Ok(other.GetPublishedManifest(scopes.Root)).Entries.Count==3,"declaration reinstatement restores dependent");
             Ok(api.Unregister(again,again.Revision)); Ok(other.Unregister(hd,hd.Revision)); Ok(other.Unregister(hb,hb.Revision));
-            var reopened=new ContentCatalog(Path.Combine(root,"ModData"),_=>{});
+            var reopened=new ContentCatalog(PlayerDataRoot(root),_=>{});
+            var observer=reopened.BindResources(b);
+            Check(File.Exists(pinnedFile) && !Ok(observer.GetCandidates(hero,scopes.Root)).Entries.Any() &&
+                !Ok(observer.GetActiveResources(scopes.Root)).Entries.Any(),
+                "Retained bytes alone must not restore an active provider or selectable original");
             Check(Ok(reopened.BindResources(a).ReadPublished(blueRef,scopes.Root)).SequenceEqual(AtomicFileStore.Utf8("blue")) &&
                 Ok(reopened.BindResources(a).GetPublishedManifest(scopes.Root)).Entries.Count==0,"archived exact bytes survive restart without inventing a publishing source");
             AddPackage(reopened,root,"AtlasA","Installed_A_Upgraded","blue","green",new Version(2,0,0));
@@ -304,7 +322,7 @@ namespace Aura.Content.Tests
             var path=Path.Combine(root,folder);
             var files=new Dictionary<string,PublishedFile>(StringComparer.OrdinalIgnoreCase);
             foreach (var input in new[] { ("Resources/skin.bin",skin,"resource"),("Resources/second.bin",second,"resource"),
-                ("ModData/Drafts/private",skin,"resource"),("Scripts/Entry.dll",skin,"entry") })
+                ("Scripts/Entry.dll",skin,"entry") }.Concat(PrivatePaths.Select(p=>(p,skin,"resource"))))
             {
                 var target=Path.Combine(path,input.Item1);
                 var bytes=AtomicFileStore.Utf8(input.Item2);

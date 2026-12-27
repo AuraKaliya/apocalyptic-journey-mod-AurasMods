@@ -14,27 +14,11 @@ namespace Aura.Gui.Editor
         public static void ExportLayout()
         {
             if(!Application.isBatchMode)throw new InvalidOperationException("Use Build-Gui.ps1 -Task Preview");
-            EditorSceneManager.OpenScene(Scene,OpenSceneMode.Single);
-            var guide=Object.FindAnyObjectByType<ArchiveLayoutPreview>();
-            var canvas=guide.GetComponent<Canvas>();
-            guide.GetComponent<CanvasScaler>().enabled=false;
-            Render(canvas,856,936,"ArchiveLayout",guide.Draw);
-            EditorSceneManager.OpenScene(BookScene,OpenSceneMode.Single);
-            var preview=Object.FindAnyObjectByType<SpiritBookPreview>();
-            preview.GetComponent<CanvasScaler>().enabled=false;
-            foreach(SpiritBookPreview.Spread spread in Enum.GetValues(typeof(SpiritBookPreview.Spread)))
-                Render(preview.GetComponent<Canvas>(),1920,1080,"Spirit"+spread,()=>preview.Draw(spread));
-            Render(preview.GetComponent<Canvas>(),1920,1080,"SpiritChangeEquipment",
-                ()=>preview.Draw(SpiritBookPreview.Spread.Inventory,true));
-            foreach(string name in new[]{"Character","Familiar"})
-            {
-                EditorSceneManager.OpenScene("Assets/Preview/"+name+"Archive.unity",OpenSceneMode.Single);
-                var profile=Object.FindAnyObjectByType<SpiritBookPreview>();
-                profile.GetComponent<CanvasScaler>().enabled=false;
-                var sections=name=="Character"?CharacterSections:FamiliarSections;
-                for(int i=0;i<sections.Length;i++)
-                    Render(profile.GetComponent<Canvas>(),1920,1080,name+sections[i],()=>profile.DrawProfile(i));
-            }
+            EditorSceneManager.OpenScene(CharacterScene,OpenSceneMode.Single);
+            var profile=Object.FindAnyObjectByType<CharacterBookPreview>();
+            profile.GetComponent<CanvasScaler>().enabled=false;
+            for(int i=0;i<CharacterSections.Length;i++)
+                Render(profile.GetComponent<Canvas>(),1920,1080,"Character"+CharacterSections[i],()=>profile.DrawProfile(i));
         }
         static void Render(Canvas canvas,int width,int height,string name,Action draw)
         {

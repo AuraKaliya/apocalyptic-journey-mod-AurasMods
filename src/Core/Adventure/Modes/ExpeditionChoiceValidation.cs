@@ -17,7 +17,7 @@ namespace Aura.Core.Adventure.Modes
                 return all.Length>=3&&all.Length<=32&&all.All(o=>o!=null&&Id(o.Id)&&!string.IsNullOrWhiteSpace(o.Title)&&o.Title.Length<=240&&
                     o.Effects.Count(e=>e!=null&&(e.Kind==ExpeditionEffect.ChooseRelic||e.Kind==ExpeditionEffect.RemoveCardTag||e.Kind==ExpeditionEffect.EnchantCard))<=1&&
                     o.Effects.Count>=1&&o.Effects.Count<=8&&o.Effects.All(e=>e!=null&&Enum.IsDefined(typeof(ExpeditionEffect),e.Kind)&&
-                        e.Amount>=1&&e.Amount<=100000&&e.PressureIfNoTarget>=0&&e.PressureIfNoTarget<=100&&
+                        (!e.IndependentPack||!hazard&&e.Kind==ExpeditionEffect.GivePackCard)&&e.Amount>=1&&e.Amount<=100000&&e.PressureIfNoTarget>=0&&e.PressureIfNoTarget<=100&&
                         (e.Kind==ExpeditionEffect.GiveGold||e.Kind==ExpeditionEffect.RaiseMaxHealth||e.Amount<=32)&&
                         (e.Definition==null||Id(e.Definition))&&
                         (e.Kind!=ExpeditionEffect.MarkRandomCards&&e.Kind!=ExpeditionEffect.RemoveCardTag&&e.Kind!=ExpeditionEffect.EnchantCard&&e.Kind!=ExpeditionEffect.GivePackCard||!string.IsNullOrEmpty(e.Definition))&&

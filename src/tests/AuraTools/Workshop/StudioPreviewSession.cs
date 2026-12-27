@@ -17,6 +17,7 @@ using Aura.Core.Simulation;
 using Aura.Core.State.Files;
 using Aura.Core.State.Transactions;
 using Aura.Core.Workshop;
+using Aura.Foundation.Storage;
 using Newtonsoft.Json.Linq;
 
 namespace Aura.Content.Tests;
@@ -27,6 +28,25 @@ internal sealed class StudioPreviewSession : ICoreSession, IDisposable
 {
     private readonly ScopeCatalog scopes;
     private readonly SessionAccess access;
+    private readonly SessionAccess templates;
+
+    internal static SessionAccess RegisterTemplates(ScopeCatalog scopes,ContentCatalog content,WorkKind kind=WorkKind.Card)
+    {
+        DirectoryInfo? repo=new DirectoryInfo(Directory.GetCurrentDirectory());
+        while(repo!=null&&!File.Exists(Path.Combine(repo.FullName,"AuraMods.sln")))repo=repo.Parent;
+        if(repo==null)throw new InvalidDataException("Missing workshop fixture repository.");
+        string root=Path.Combine(repo.FullName,"src","resource","Terrias");
+        var files=Directory.EnumerateFiles(Path.Combine(root,"Resources","Workshop"),"*.json").ToDictionary(
+            f=>"Resources/Workshop/"+Path.GetFileName(f),
+            f=>new PublishedFile(f,"resource",new FileInfo(f).Length,AtomicFileStore.Digest(File.ReadAllBytes(f))));
+        if(content.PackageRoot("Terrias")==null)content.AddPackage("Terrias",new Version(1,0,0),root,files);
+        var holder=new SessionAccess(scopes,"Terrias","Workshop.Examples",_=>{});
+        var api=content.BindResources(holder);
+        foreach(var pair in files.Where(p=>Path.GetFileName(p.Key).StartsWith(kind==WorkKind.Card?"Card.":"Emoji.",StringComparison.Ordinal)))
+            Take(api.RegisterResource(WorkshopExamples.Describe(
+            Path.GetFileNameWithoutExtension(pair.Key),kind,new Version(1,0,0),pair.Value.Digest)));
+        return holder;
+    }
     private readonly ViewHost views;
     private readonly ContentCatalog content;
     private readonly ChoiceRouter choices;
@@ -70,19 +90,32 @@ internal sealed class StudioPreviewSession : ICoreSession, IDisposable
             scopes.Open(ScopeKind.Battle,adventure,OwnerRef.System,"preview");
         }
         workshop=new WorkshopService(root,scopes,content,files,operations,simulation,Log);
-        if(sample is "CardStudioStatuses" or "CardStudioReplacement" or "CardStudioScene")
+        if(sample is "CardStudioStatuses" or "CardStudioReplacement" or "CardStudioScene" or "CardStudioPracticeStatuses" or "CardStudioStatusPaging" or "CardStudioRebind")
         {
             var table=new Aura.Tests.ContentTableFixture();
             string[] names={"灼烧","余烬","寒意","易伤","破甲","守护","虚弱","回响"};
             string[] descriptions={"回合结束时受到等同层数的伤害。","下一次攻击额外造成 2 点伤害。","行动开始时减少 1 层。","下一次受到的伤害增加。","失去 2 点护盾。","抵挡下一次攻击。","下一次攻击伤害降低。","重复上一个效果。"};
             for(int i=0;i<names.Length;i++)table.AdditionalRows.Add(new NativeDefinition(ContentKind.Buff,"sampleBuff"+i,ContentSource.Game,"Game",
                 Aura.Tests.ContentTableFixture.Fields("Id","sampleBuff"+i,"Name",names[i],"Description",descriptions[i])));
+            if(sample is "CardStudioStatusPaging" or "CardStudioRebind")
+                for(int i=0;i<101;i++)
+                    table.AdditionalRows.Add(new NativeDefinition(ContentKind.Buff,"sampleBuffPage"+i,ContentSource.Game,"Game",
+                        Aura.Tests.ContentTableFixture.Fields("Id","sampleBuffPage"+i,"Name","测试状态"+i.ToString("D3"),"Alias","试验匹配","Description","批量状态")));
             content.AttachNative(table);
             workshop.AttachStatusSource(id=>id.StartsWith("sampleBuff",StringComparison.Ordinal)?new string('b',64):null);
+        }
+        else if(sample=="CardStudioTemplates")
+        {
+            var table=new Aura.Tests.ContentTableFixture();
+            table.AdditionalRows.Add(new NativeDefinition(ContentKind.Buff,"buff_burn",ContentSource.Game,"Game",
+                Aura.Tests.ContentTableFixture.Fields("Id","buff_burn","Name","灼烧")));
+            content.AttachNative(table);
+            workshop.AttachStatusSource(id=>id=="buff_burn"?new string('b',64):null);
         }
         var api=workshop.Bind(access);
         var media=new StudioPreviewMedia(loadImage);
         content.AddPackage("AuraTools",new Version(1,0,0),root,new Dictionary<string,PublishedFile>());
+        templates=RegisterTemplates(scopes,content);
         workshop.RecoverProfile();
         var collection=new StudioCollectionExamples(api,media,content);
         services=new object[]{collection,access,views.Bind(access),content.Bind(access),choices.Bind(access),media,
@@ -116,6 +149,8 @@ internal sealed class StudioPreviewSession : ICoreSession, IDisposable
         }
         catch(Exception error){Dispose();throw new InvalidDataException(sample+" / "+error.Message,error);}
     }
+
+    internal void ChangeStatusSource()=>workshop.AttachStatusSource(id=>new string('c',64));
 
     public void Enter()
     {
@@ -181,6 +216,7 @@ internal sealed class StudioPreviewSession : ICoreSession, IDisposable
     {
         bound=null;
         panel.Dispose();
+        templates.Close();
         access.Close();
         views.Close();
         choices.Close();

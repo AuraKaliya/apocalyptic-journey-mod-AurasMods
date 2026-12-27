@@ -26,7 +26,7 @@ internal sealed partial class NativeModes
     private readonly Dictionary<string,(FightManager Fight,object Epoch)> deckPiles=new(StringComparer.Ordinal);
     private readonly HashSet<string> drawingCopies=new(StringComparer.Ordinal);
     private string deckArchive="";
-    private DateTime pollDeckOrders;
+    private TimeSpan pollDeckOrders;
     private string DeckDirectory(string save,string player)=>AtomicFileStore.Resolve(World.FinaleRoot,
         "exp/intents/"+AtomicFileStore.Key(save+"\n"+player).Substring(0,20));
     private static string DeckFile(string dir,string id)=>Path.Combine(dir,id.Substring(0,32)+".json");
@@ -77,9 +77,9 @@ internal sealed partial class NativeModes
     }
     internal void TickDeckOrders()
     {
-        if(World.IsRemote||DateTime.UtcNow<pollDeckOrders||!World.HostAccess.HasLocalPlayer||
+        if(World.IsRemote||RuntimeClock.Elapsed<pollDeckOrders||!World.HostAccess.HasLocalPlayer||
             RoleTable.Instance is not RoleTable role||!role.IsStarted||World.CurrentSave.Length==0||WalletNative.CurrentSave()==null)return;
-        pollDeckOrders=DateTime.UtcNow.AddSeconds(1);
+        pollDeckOrders=RuntimeClock.AfterSeconds(1);
         try
         {
             string dir=DeckDirectory(World.CurrentSave,role.Id);ReadDeckOrders(dir,World.CurrentSave,role.Id);

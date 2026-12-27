@@ -57,32 +57,38 @@ namespace Aura.Core.Adventure.Modes
         private const string ChoiceColumn="Aura.Core.Expedition.Decisions";
         private ExpeditionDecision[] replicaChoices=Array.Empty<ExpeditionDecision>();
         private string seenChoices="";
-        private DateTime pollDecisions;
-        private ExpeditionChoiceBook ChoiceBook(ExpeditionFloor f)
+        private TimeSpan pollDecisions;
+        private ExpeditionChoiceBook? lastBook;
+        private string? lastBookText;
+        private ExpeditionChoiceBook ChoiceBook(ExpeditionFloor f,bool edit=false)
         {
             var save=GameSaveManager.GetNowSave();
             if(World.IsRemote||save?.GameVars==null||World.CurrentSave!=f.Save)throw new InvalidOperationException("原房主的存档不可读。");
-            return save.GameVars.TryGetValue(ChoiceColumn,out var json)?ExpeditionChoiceBook.Read(json,f):ExpeditionChoiceBook.Empty(f);
+            NativeWriteReceipt.Check(save);
+            if(!save.GameVars.TryGetValue(ChoiceColumn,out var json))return ExpeditionChoiceBook.Empty(f);
+            if(lastBook==null||lastBook.Run!=f.Run||lastBook.Mode!=f.Mode||lastBook.Save!=f.Save||lastBookText!=json)
+            {
+                lastBook=ExpeditionChoiceBook.Read(json,f);lastBookText=json;
+            }
+            return edit?lastBook.ForEdit():lastBook;
         }
         private void PersistDecisions(ExpeditionFloor f,ExpeditionChoiceBook book,int pressureAdd=0,int evolve=0)
         {
             var save=GameSaveManager.GetNowSave();
             if(World.IsRemote||save==null||f.Run!=book.Run||World.CurrentSave!=f.Save||installedPlan?.ModeId!=f.Mode)throw new InvalidOperationException("原房主的存档不能确认。");
             int before=f.Pressure,earlier=f.Evolution;
-            save.GameVars.TryGetValue(ChoiceColumn,out var original);save.GameVars.TryGetValue(ExpeditionKey,out var oldFloor);
+            NativeWriteReceipt.Check(save);
             string text;
             try
             {
                 f.Pressure=checked(before+pressureAdd);f.Evolution=checked(earlier+evolve);
                 text=JsonConvert.SerializeObject(f,Formatting.None);
-                save.GameVars[ExpeditionKey]=text;save.GameVars[ChoiceColumn]=book.Encode();
-                NativeAdventureSave.Write(save);
+                NativeWriteReceipt.Commit(save,()=>{},()=>{},(ExpeditionKey,text),(ChoiceColumn,book.Encode()));
             }
             catch
             {
                 f.Pressure=before;f.Evolution=earlier;
-                if(original==null)save.GameVars.Remove(ChoiceColumn);else save.GameVars[ChoiceColumn]=original;
-                if(oldFloor==null)save.GameVars.Remove(ExpeditionKey);else save.GameVars[ExpeditionKey]=oldFloor;
+                cachedFloor=null;cachedFloorText="";lastBook=null;lastBookText=null;
                 throw;
             }
             cachedFloorText=text;cachedFloor=f;World.PublishFinale();
@@ -94,7 +100,7 @@ namespace Aura.Core.Adventure.Modes
             int growth=hazard&&floor.Floor>=installedPlan.Expedition.EndlessFloor?policy.EndlessPressurePerVictory:0;
             var row=ExpeditionDecision.Create(floor,key,member,hazard?policy.Hazards:policy.Milestones,needed,growth,Stamp(installedPlan),position);
             if(book.Rows.ContainsKey(row.Id))return false;
-            row.AwaitingPackOffer=!hazard&&row.Pool.Any(option=>option.Terms.Any(term=>term.Kind==ExpeditionEffect.GivePackCard));
+            row.AwaitingPackOffer=!hazard&&row.Pool.Any(option=>option.Terms.Any(term=>term.Kind is ExpeditionEffect.GivePackCard or ExpeditionEffect.ChooseRelic));
             book.Rows.Add(row.Id,row);
             return true;
         }
@@ -103,7 +109,7 @@ namespace Aura.Core.Adventure.Modes
             var plan=installedPlan;var policy=plan?.Expedition?.Choices;
             if(policy==null||World.IsRemote||AuthorityFinale()!=null)return;
             var members=World.VerifiedFinaleMembers();if(members.Length==0)return;
-            var book=ChoiceBook(f);bool changed=false;
+            var book=ChoiceBook(f,true);bool changed=false;
             if(!f.PressureSeeded)
             {
                 int pressure=policy.InitialPressure-f.Pressure;
@@ -120,11 +126,17 @@ namespace Aura.Core.Adventure.Modes
                 var current=row.Hazard?(hazards??=policy.Hazards.Select(ExpeditionOffer.Freeze).ToArray()):
                     (milestones??=policy.Milestones.Select(ExpeditionOffer.Freeze).ToArray());
                 changed|=row.RefreshUnapproved(release,current,ExpeditionGrant.PublishedCard);
+                if(row.CanReselect&&row.Source==release&&members.Contains(row.Owner)&&row.Picks.Count==1&&
+                    AdventureModeService.OriginalExpeditionRole(row.Owner) is {IsStarted:true} owner&&ExpeditionGrant.Identified(owner))
+                {
+                    if(LostTarget(row,owner,row.Owner==World.LocalMember))
+                    {row.ReturnUnapproved();changed=true;}
+                }
             }
-            if(book.Rows.Values.Any(d=>d.Floor<f.Floor&&d.Hazard&&!d.SharedApplied))
+            if(!World.CanTravelOpening(true,out _)||ExpeditionProgress.Shock(book.Rows.Values,members,f.Floor)!=null)
             {if(changed)PersistDecisions(f,book);return;}
             if(f.Floor<plan!.Expedition!.EndlessFloor)changed|=AddDecision(book,f,"floor","",true);
-            if(f.Floor>=policy.FirstMilestone)
+            if(f.Floor>=policy.FirstMilestone&&ExpeditionProgress.Shock(book.Rows.Values,members,f.Floor)==null)
                 foreach(string member in members)changed|=AddDecision(book,f,"milestone",member,false);
             if(changed)PersistDecisions(f,book);
         }
@@ -135,7 +147,7 @@ namespace Aura.Core.Adventure.Modes
                 node.Floor<h.installedPlan.Expedition.EndlessFloor)return;
             var f=h.ReadFloor();
             if(f?.Visited==null||EncounterStamp(f)!=OpeningEquivalent(f,node))return;
-            var book=h.ChoiceBook(f);string key="victory."+node.Position+"."+node.Destination;
+            var book=h.ChoiceBook(f,true);string key="victory."+node.Position+"."+node.Destination;
             if(h.AddDecision(book,f,key,"",true,node.Position))h.PersistDecisions(f,book);
         }
         private static string OpeningEquivalent(ExpeditionFloor f,ExpeditionEncounter encounter)=>Aura.Foundation.Storage.AtomicFileStore.Key(f.Save+"\n"+f.Mode+"\n"+JsonConvert.SerializeObject(encounter));
@@ -143,10 +155,8 @@ namespace Aura.Core.Adventure.Modes
         {
             var f=ReadFloor();if(installedPlan?.Expedition?.Choices==null)return false;
             if(f==null)return true;
-            if(World.IsRemote)return replicaChoices.Any(d=>d.Hazard&&!d.SharedApplied||d.Accepted&&d.Members.Contains(World.LocalMember)&&!d.Proofs.ContainsKey(World.LocalMember));
-            CreateFloorDecisions(f);
-            var present=World.VerifiedFinaleMembers();
-            return ChoiceBook(f).Rows.Values.Any(d=>d.Hazard&&!d.SharedApplied||d.Accepted&&present.Any(id=>d.Members.Contains(id)&&!d.Proofs.ContainsKey(id)));
+            if(!World.IsRemote)CreateFloorDecisions(f);
+            return LocalProgress(f).Pending;
         }
         internal ExpeditionDecision[] LocalExpeditionRows()
         {
@@ -154,29 +164,59 @@ namespace Aura.Core.Adventure.Modes
             var f=ReadFloor();if(f==null)return Array.Empty<ExpeditionDecision>();
             return World.IsRemote?replicaChoices:ProjectExpeditionRows(ChoiceBook(f),f,World.LocalMember);
         }
-        private static ExpeditionDecision[] ProjectExpeditionRows(ExpeditionChoiceBook book,ExpeditionFloor f,string member)=>
-            book.Rows.Values.Where(d=>d.VisibleTo(member)&&(d.Floor==f.Floor||d.Reselect||d.Hazard&&!d.SharedApplied||d.Accepted&&d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))&&
+        private ExpeditionDecision[] ProjectExpeditionRows(ExpeditionChoiceBook book,ExpeditionFloor f,string member)
+        {
+            var shock=ExpeditionProgress.Shock(book.Rows.Values,World.VerifiedFinaleMembers(),f.Floor);
+            return book.Rows.Values.Where(d=>(shock==null||shock==d||d.Accepted)&&d.VisibleTo(member)&&(d.Floor==f.Floor||d.Reselect||d.Hazard&&!d.SharedApplied||d.Accepted&&d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))&&
                 (!d.SharedApplied||d.Members.Contains(member)&&!d.Proofs.ContainsKey(member))).OrderBy(d=>d.Floor).ThenBy(d=>d.Position)
-                .ThenByDescending(d=>d.Hazard).ThenBy(d=>d.Id,StringComparer.Ordinal).Select(d=>
+                .ThenByDescending(d=>d.Hazard).ThenBy(d=>d.Id,StringComparer.Ordinal).Select(d=>MemberDecision(d,member)).ToArray();
+        }
+        internal static ExpeditionDecision MemberDecision(ExpeditionDecision decision,string member)
+        {
+            if(string.IsNullOrEmpty(member)||!decision.VisibleTo(member))throw new InvalidOperationException("不能读取其他玩家的选择。");
+            var copy=JObject.FromObject(decision).ToObject<ExpeditionDecision>()!;
+            void KeepOwn<T>(Dictionary<string,T> rows)
             {
-                var copy=JObject.FromObject(d).ToObject<ExpeditionDecision>()!;
-                foreach(var other in copy.Proofs.Keys.Where(id=>id!=member).ToArray()){copy.Proofs.Remove(other);copy.Missing.Remove(other);}
-                foreach(var other in copy.OriginalRoles.Keys.Where(id=>id!=member).ToArray()){copy.OriginalRoles.Remove(other);copy.ExpectedMissing.Remove(other);copy.Checkpoints.Remove(other);copy.Approvals.Remove(other);}
-                if(copy.Approvals.TryGetValue(member,out var approved)){approved.Last=null;approved.Observed.Clear();}
-                return copy;
-            }).ToArray();
+                foreach(var other in rows.Keys.Where(id=>id!=member).ToArray())rows.Remove(other);
+            }
+            KeepOwn(copy.Proofs);KeepOwn(copy.Missing);KeepOwn(copy.OriginalRoles);
+            KeepOwn(copy.ExpectedMissing);KeepOwn(copy.Checkpoints);KeepOwn(copy.Approvals);
+            if(copy.Approvals.TryGetValue(member,out var approved)){approved.Last=null;approved.Observed.Clear();}
+            copy.CostKeys=null;
+            return copy;
+        }
         internal void ProjectExpeditionChoices(string recipient,IDictionary<string,string> values)
         {
             if(ActiveExpedition()!=this||World.IsRemote||installedPlan?.Expedition?.Choices==null)return;
-            var f=ReadFloor();if(f!=null)values["expedition.choices"]=JsonConvert.SerializeObject(ProjectExpeditionRows(ChoiceBook(f),f,recipient));
+            var f=ReadFloor();if(f==null)return;
+            var book=ChoiceBook(f);var status=Progress(f,book);
+            status.Rows=ProjectExpeditionRows(book,f,recipient);
+            status.Deferred=book.DeferredFor(recipient);
+            if(status.Deferred.Length!=0)
+            {
+                status.DeferredKey=DeferredKey(f,recipient,status.Deferred);
+                status.DeferredAllowed=deferredConsent.Allowed(recipient,status.DeferredKey);
+            }
+            if(status.Stage=="shock"&&status.Rows.Any(r=>r.Id==readyOrder)&&readyCosts.TryGetValue(recipient,out var key))
+                status.ReadyKey=key;
+            ExpeditionProjection.Write(status,values);
         }
         internal void ReceiveExpeditionChoices(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
-            if(!World.IsRemote||scope.Kind!=ScopeKind.Adventure||!delta.TryGetValue("expedition.choices",out var json))return;
+            if(!World.IsRemote||scope.Kind!=ScopeKind.Adventure||!delta.TryGetValue(ExpeditionProjection.Header,out var json))return;
             replicaChoicesScope=null;
-            var all=json==null?Array.Empty<ExpeditionDecision>():JsonConvert.DeserializeObject<ExpeditionDecision[]>(json)??Array.Empty<ExpeditionDecision>();
-            var f=ReadFloor();if(f==null||all.Any(d=>!d.Valid(f.Run,f.Save,f.Mode)||!d.VisibleTo(World.LocalMember)))return;
-            replicaChoices=all;if(json!=null)replicaChoicesScope=scope;
+            if(json==null)
+            {
+                remoteProgress=new ExpeditionProgress();replicaChoices=Array.Empty<ExpeditionDecision>();
+                pendingRoleGrant=false;LocalChoiceCount=0;
+                return;
+            }
+            var progress=ExpeditionProjection.Read(json,delta);
+            if(progress==null)return;
+            var all=progress.Rows;
+            var f=ReadFloor();if(f==null||all.Any(d=>!d.Valid(f.Run,f.Save,f.Mode)||!d.VisibleTo(World.LocalMember))||
+                progress.Deferred==null||progress.Deferred.Any(card=>card==null||!card.ValidFor(World.LocalMember)))return;
+            remoteProgress=progress;replicaChoices=all;replicaChoicesScope=scope;
         }
         internal Result<Unit> ChangeExpeditionChoice(string actor,ExpeditionAnswer a,bool write)
         {
@@ -186,19 +226,29 @@ namespace Aura.Core.Adventure.Modes
                 if(ActiveExpedition()!=this||World.IsRemote||installedPlan?.Expedition?.Choices==null||f==null||AuthorityFinale()!=null||
                     !World.VerifiedFinaleMembers().Contains(actor)||a?.Order?.Length!=64||a.Intent?.Length!=64||a.Target==null||a.Target.Length>220)
                     return AdventureModeService.No(CoreErrorCode.ScopeClosed,"原房间、存档或目标不可用。");
-                var book=ChoiceBook(f);
+                var book=ChoiceBook(f,true);
                 if(!book.Rows.TryGetValue(a.Order,out var row))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"原选择未找到。");
+                if(a.Action=="deferred-exit")return ChangeDeferredConsent(f,book,actor,a,write);
+                if(!row.Accepted&&!row.SharedApplied)
+                {
+                    var members=World.VerifiedFinaleMembers();
+                    var shock=ExpeditionProgress.Shock(book.Rows.Values,members,f.Floor);
+                    if(!World.CanTravelOpening(true,out _)||shock!=null&&shock!=row||!row.Hazard&&Progress(f,book).Stage!="milestone")
+                        return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成首图整备和队伍震荡。");
+                }
+                if(a.Action=="ready")return ObserveMapReturn(row,actor,a,write);
                 if(a.Action=="pack-offer")return StorePersonalOffer(f,book,row,actor,a,write);
                 if(row.AwaitingPackOffer)return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"正在等候受益人生成本次卡包奖励。");
+                if(a.Action=="review-offer")return ReviewPersonalOffer(f,book,row,actor,a,write);
                 if(a.Action=="prepare"||a.Action=="checkpoint"||a.Action=="complete")return VerifyRecipient(f,book,row,actor,a,write);
                 if(!row.CanControl(actor,World.LocalMember)||
                     row.Floor!=f.Floor&&!((row.Hazard||row.Reselect)&&!row.SharedApplied&&row.Floor<f.Floor))
                     return AdventureModeService.No(CoreErrorCode.NotAuthorized,"该玩家无权改变原选项。");
-                if(row.Revision!=a.Revision||row.Accepted)return AdventureModeService.No(CoreErrorCode.StaleRevision,"原选择已变更，请重新读取。");
+                if(row.Revision!=a.Revision||row.Accepted||row.SharedApplied||row.Hazard&&a.Target.Length>0)return AdventureModeService.No(CoreErrorCode.StaleRevision,"原选择已变更，请重新读取。");
                 if(a.Intent!=OpeningOrder.Hash(new object[]{row.Id,a.Revision,a.Action,a.Slot,a.Target,actor}))
                     return AdventureModeService.No(CoreErrorCode.InvalidInput,"该意图与原选择不匹配。");
                 var role=AdventureModeService.OriginalExpeditionRole(actor);
-                if(role==null||role.Id!=actor||!role.IsStarted)return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"原生角色未就绪。");
+                if(role==null||role.Id!=actor||!role.IsStarted||!ExpeditionGrant.Identified(role))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"原生角色未就绪。");
                 bool Own=true;
                 bool Available(string id)=>row.Hazard||ExpeditionGrant.Available(row.Pool.Single(p=>p.Id==id),role,actor==World.LocalMember);
                 if(!row.Hazard&&a.Action=="confirm"&&row.Picks.Count==1)
@@ -208,11 +258,20 @@ namespace Aura.Core.Adventure.Modes
                 if(error.Length!=0)return AdventureModeService.No(CoreErrorCode.InvalidInput,error);
                 if(row.Accepted)
                 {
+                    var roles=new Dictionary<string,RoleTable>(StringComparer.Ordinal);
                     foreach(var id in row.Members)
                     {
                         var original=AdventureModeService.OriginalExpeditionRole(id);
                         if(original?.Id!=id||!original.IsStarted||book.Rows.Values.Any(d=>d.Id!=row.Id&&d.Accepted&&d.Members.Contains(id)&&!d.Proofs.ContainsKey(id)))
                             return AdventureModeService.No(CoreErrorCode.Conflict,"原角色尚未就绪，或其上一笔实际回执尚在收集。");
+                        roles[id]=original;
+                    }
+                    if(row.Hazard)
+                    {
+                        if(!ClearMap()||roles.Values.Any(role=>!ReadyForCosts(row,role)))
+                            return AdventureModeService.No(CoreErrorCode.Conflict,"请等全员退出战后奖励并核对装备和主牌组。");
+                        row.CostKeys=roles.ToDictionary(pair=>pair.Key,pair=>ExpeditionGrant.CostKey(row,pair.Value),StringComparer.Ordinal);
+                        row.TeamMissing=row.TeamPenalty(row.Members,(member,option)=>ExpeditionGrant.MissingFor(roles[member],option.Terms));
                     }
                 }
                 if(write)PersistDecisions(f,book);
@@ -235,21 +294,27 @@ namespace Aura.Core.Adventure.Modes
             d.Members.Contains(World.LocalMember)&&!d.Proofs.ContainsKey(World.LocalMember));
         internal void TickDecisions()
         {
-            if(ActiveExpedition()!=this||installedPlan?.Expedition?.Choices==null||DateTime.UtcNow<pollDecisions)return;
-            pollDecisions=DateTime.UtcNow.AddMilliseconds(300);
+            if(ActiveExpedition()!=this||installedPlan?.Expedition?.Choices==null||RuntimeClock.Elapsed<pollDecisions)return;
+            pollDecisions=RuntimeClock.AfterMilliseconds(300);
             try
             {
                 World.ObserveChoiceReceipt();
                 var f=ReadFloor();if(f==null)return;
                 var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
-                if(!World.IsRemote&&view!=null&&OwnsView(view))CreateFloorDecisions(f);
-                if(view!=null&&OwnsView(view))SettleExpeditionGrants(f);
+                if(!World.IsRemote&&view!=null&&OwnsView(view)&&view.isActiveAndEnabled&&World.EncounterBattle==null)CreateFloorDecisions(f);
+                if(view!=null&&OwnsView(view)&&ClearMap())
+                {
+                    SettleExpeditionGrants(f);
+                    SettleDeferredCards(f);
+                }
             }catch(Exception e){ExpeditionProblem(e);}
             // A failed settlement must not hide its source decision or unlock the original role.
             try
             {
                 var local=LocalExpeditionRows();LocalChoiceCount=local.Length;pendingRoleGrant=HasRoleGrant(local);
-                CapturePersonalOffer(local);
+                ReportMapReturn(local);
+                if(ClearMap())CapturePersonalOffer(local);
+                RefreshExpeditionPanel(local);
                 string fingerprint=OpeningOrder.Hash(local.Select(d=>new {d.Id,d.Revision,d.SharedApplied,Done=d.Proofs.ContainsKey(World.LocalMember)}).ToArray());
                 if(seenChoices!=fingerprint){seenChoices=fingerprint;World.expeditionChoices?.Notice();}
             }catch(Exception e){pendingRoleGrant=true;ExpeditionProblem(e);}

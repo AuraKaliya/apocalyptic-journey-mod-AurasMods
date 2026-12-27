@@ -41,6 +41,8 @@ namespace Aura.Core.Adventure.Modes
         {
             foreach(var card in chapterArt.ToArray())if(card!=null)card.Retire();
             chapterArt.Clear();
+            foreach(var frame in frames.ToArray())if(frame!=null)frame.Retire();
+            frames.Clear();
         }
         private void AttachChapters()
         {
@@ -51,15 +53,22 @@ namespace Aura.Core.Adventure.Modes
                 patches.Patch(target,prefix:after?null:hook,postfix:after?hook:null);
             }
             Hook(typeof(MapSelectUI),"Start",nameof(OpenChapterView));
+            Hook(typeof(MapSelectUI),"Start",nameof(FinishChapterView),true);
+            Hook(typeof(EventUI),"Chicked",nameof(CanChooseStory));
+            Hook(typeof(MapSelectUI),"DataUpdate",nameof(ChapterTitle),true);
+            AttachChapterFrames();
             Hook(typeof(MapSelectUI),"SendNode",nameof(WriteChapter));
-            Hook(typeof(MapSelectUI),"SetNodes",nameof(WriteChapter));
+            Hook(typeof(MapSelectUI),"SetNodes",nameof(SelectFreeCells));
             Hook(typeof(MapSelectUI),"ReadyToSelect",nameof(WriteChapter));
+            Hook(typeof(MapSelectUI),"ShowMap",nameof(BeforePeerChapter));
             Hook(typeof(MapSelectUI),"ShowMap",nameof(ShowChapter),true);
             Hook(typeof(MapSelectUI),"TryContinue",nameof(CanLeaveChapter));
             Hook(typeof(MapSelectUI),"ApplySyncedNodeData",nameof(CopyMapRow));
             Hook(typeof(MapManager),"SelectMapOnServer",nameof(SelectChapterOnHost));
             Hook(typeof(MapManager),"ApplyMapSyncAndShow",nameof(ReceiveChapter));
             Hook(typeof(MapManager),"UserCode_CmdNextMap",nameof(LoadChapter));
+            Hook(typeof(MapManager),"UserCode_CmdAnnounceEventWait",nameof(CompleteChapterEvent),true);
+            Hook(typeof(MapManager),"InvokeUserCode_CmdEventWait",nameof(ObserveChapterExit));
             Hook(typeof(NormalMapManager),"ReadyToChangeMap",nameof(ContinueChapter));
             AttachFinale();
         }
@@ -71,12 +80,20 @@ namespace Aura.Core.Adventure.Modes
         private static FixedRouteNode[] Slots(ModeRoute route,int level)=>route.Nodes.Where(n=>n.Chapter==level/6).ToArray();
         internal static Result<Unit> ValidateRouteFiles(ModeRoute route)
         {
-            foreach(var slot in route.Nodes)if(NativeRow(slot)==null)
-                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The native chapter map or its destination is unavailable: "+slot.Map+" / "+slot.Content);
+            foreach(var slot in route.Nodes)
+            {
+                if(NativeRow(slot)==null)
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The native chapter map or its destination is unavailable: "+slot.Map+" / "+slot.Content);
+                if(slot.Seal is RouteSeal seal&&NativeRow(new FixedRouteNode(slot.Chapter,slot.Position,RouteNodeKind.Story,seal.Map,seal.Content))==null)
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"The sealed chapter destination is unavailable: "+seal.Map);
+            }
             var tables=Singleton<GameConfigManager>.Instance;
             bool Has(DataType type,string id)=>tables?.AllowedRow(type,id)!=null;
             foreach(var b in route.Encounters)
             {
+                if(current?.chapterFramesUnavailable==true&&tables.AllowedRow(DataType.Enemy,b.Enemy) is {} actor&&
+                    actor.TryGetValue("Animation",out var source)&&source.StartsWith("Mods/",StringComparison.Ordinal))
+                    return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"此游戏版本尚未接入自定义战斗地图图像。");
                 if(!Has(DataType.Enemy,b.Enemy)||!Has(DataType.Buff,b.Trait))
                     return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Missing native encounter actor or trait: "+b.Enemy+" / "+b.Trait);
                 foreach(var a in b.Actions)if(!Has(DataType.EnemyCard,a.Card))
@@ -96,30 +113,51 @@ namespace Aura.Core.Adventure.Modes
         private static Dictionary<string,string>? NativeRow(FixedRouteNode slot)
         {
             var tables=Singleton<GameConfigManager>.Instance;
-            var row=tables?.GetTable(DataType.Map)?.GetOneById(slot.Map);
+            var row=tables.AllowedRow(DataType.Map,slot.Map);
             string kind=slot.Kind==RouteNodeKind.Story?"Event":"Fight";
             if(row==null||!row.TryGetValue("Type",out var actual)||actual!=kind||
-                tables!.GetTable(slot.Kind==RouteNodeKind.Story?DataType.Event:DataType.Level)?.GetOneById(slot.Content)==null)return null;
+                tables.AllowedRow(slot.Kind==RouteNodeKind.Story?DataType.Event:DataType.Level,slot.Content)==null)return null;
             return new Dictionary<string,string>(row,StringComparer.Ordinal){["NodeId"]=slot.Content};
         }
-        private static Dictionary<int,(FixedRouteNode Slot,Dictionary<string,string> Row)>? ReadRows(NativeModes host)
+        private sealed class ChapterPlan
         {
-            var world=host.boundMap;var plan=host.installedPlan;
-            if(world==null||plan?.Spec.Route==null)return null;
-            var result=new Dictionary<int,(FixedRouteNode,Dictionary<string,string>)>();
-            foreach(var slot in Slots(plan.Spec.Route,world.Level))
+            internal readonly ChapterLayout Layout;
+            internal readonly Dictionary<int,Dictionary<string,string>> Rows=new();
+            internal ChapterPlan(ChapterLayout layout)
             {
-                var row=NativeRow(slot);
-                if(row==null)
-                {
-                    string reason="章节节点缺少原生定义　"+slot.Map+" / "+slot.Content;
-                    if(reason!=host.chapterError){host.chapterError=reason;Diag.For(host.World.Log, "mode.route-unavailable")?.Write(("mode", plan.ModeId), ("reason", reason));}
-                    return null;
-                }
-                result.Add(slot.Position,(slot,row));
+                Layout=layout;
+                foreach(var cell in layout.Cells)if(cell.Visible is FixedRouteNode slot)
+                    Rows.Add(cell.Position,NativeRow(slot)??throw new InvalidOperationException("章节节点缺少原生定义　"+slot.Map+" / "+slot.Content));
             }
-            host.chapterError=null;
-            return result;
+        }
+        private ChapterPlan? ResolveChapter()
+        {
+            var route=installedPlan?.Spec.Route;
+            if(boundMap==null||route==null)return null;
+            try
+            {
+                int chapter=boundMap.Level/6;
+                bool reveal=route.Nodes.Any(n=>n.Chapter==chapter&&n.Seal!=null)&&ChapterLayout.CanReveal(LocalFinale()?.Stage);
+                var plan=new ChapterPlan(new ChapterLayout(route,chapter,GameSaveManager.GetValue<int>(GameVar.ExLockDes),
+                    GameSaveManager.GetValue<int>(GameVar.ExDeleteDes),reveal));
+                chapterError=null;
+                return plan;
+            }
+            catch(Exception error){ChapterFailure(error);return null;}
+        }
+        private void ChapterFailure(Exception error)
+        {
+            string reason=error.GetBaseException().Message;
+            if(reason==chapterError)return;
+            chapterError=reason;
+            Diag.For(World.Log,"mode.route-unavailable")?.Write(("mode",installedPlan!.ModeId),("reason",error.GetBaseException()));
+        }
+        private static void ChapterTitle(MapSelectUI __instance)
+        {
+            if(CurrentRoute(out var h) is not ModeRoute route||!h!.OwnsView(__instance))return;
+            int chapter=h.boundMap!.Level/6;
+            if(chapter>=0&&chapter<route.ChapterNames.Count&&__instance.transform.Find("Title/Text/text")?.GetComponent<TMPro.TMP_Text>() is TMPro.TMP_Text label)
+                label.text=route.ChapterNames[chapter].Resolve(Globals.Language);
         }
         private static void OpenChapterView(MapSelectUI __instance)
         {
@@ -128,14 +166,57 @@ namespace Aura.Core.Adventure.Modes
                 map?.ModeMapManager?.MapTree is not MapTree tree||h.World.CaptureLifetime() is not AdventureModeService.ModeLifetime life)return;
             if(!h.chapterViews.TryGetValue(__instance,out _))h.chapterViews.Add(__instance,new ChapterView(life,map,tree));
         }
+        private static void FinishChapterView(MapSelectUI __instance)
+        {
+            if(!NetworkServer.active)ShowChapter(__instance);
+        }
+        // Mirror can deliver a chapter before the independent Core mode projection.
+        // Defer only an exact registered chapter on this connection. A new map,
+        // different packet or replacement window cannot inherit the pending draw.
+        private sealed class PeerChapter
+        {
+            internal readonly MapManager Map;
+            internal readonly string[] Maps,Targets;
+            internal readonly NetworkConnection Connection;
+            internal PeerChapter(MapManager map)
+            {Map=map;Maps=map.mapList;Targets=map.mapData;Connection=NetworkClient.connection;}
+        }
+        private readonly ConditionalWeakTable<MapSelectUI,PeerChapter> pendingChapters=new();
+        private static bool BeforePeerChapter(MapSelectUI __instance)
+        {
+            var h=current;var map=MapManager.Instance;
+            if(h==null||!h.IsRemote||map==null||NetworkClient.connection==null||
+                !ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),__instance))return true;
+            h.pendingChapters.Remove(__instance);
+            if(CurrentRoute(out _) is ModeRoute route)
+            {
+                if(ChapterLayout.MatchesWire(route,map.mapList,map.mapData)&&!h.OwnsView(__instance))
+                {h.chapterViews.Remove(__instance);OpenChapterView(__instance);}
+                return true;
+            }
+            if(!h.World.SaveIdentityPlans().Any(plan=>plan.Spec.Route is {} candidate&&ChapterLayout.MatchesWire(candidate,map.mapList,map.mapData)))return true;
+            h.pendingChapters.Add(__instance,new PeerChapter(map));
+            return false;
+        }
+        private void ResumePeerChapter(MapManager map,ModePlan plan)
+        {
+            if(!IsRemote||plan.Spec.Route is not ModeRoute route)return;
+            var view=UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI");
+            if(view==null||!pendingChapters.TryGetValue(view,out var draw))return;
+            pendingChapters.Remove(view);
+            if(ReferenceEquals(draw.Map,map)&&ReferenceEquals(draw.Connection,NetworkClient.connection)&&
+                ReferenceEquals(draw.Maps,map.mapList)&&ReferenceEquals(draw.Targets,map.mapData)&&
+                ChapterLayout.MatchesWire(route,map.mapList,map.mapData))view.ShowMap();
+        }
         private bool OwnsView(MapSelectUI view)=>view!=null&&view.isActiveAndEnabled&&
             ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),view)&&chapterViews.TryGetValue(view,out var original)&&
             World.Owns(original.Life)&&ReferenceEquals(boundMap,original.Map)&&ReferenceEquals(original.Tree,boundMap?.ModeMapManager?.MapTree);
         private static bool CanLeaveChapter(MapSelectUI __instance)
         {
-            if(CurrentRoute(out var h)==null)return true;
+            if(current is {} receiver&&receiver.pendingChapters.TryGetValue(__instance,out _))return false;
+            if(CurrentRoute(out var h) is not ModeRoute route||!Slots(route,h!.boundMap!.Level).Any())return true;
             if(!h!.OwnsView(__instance))return false;
-            if(ReadRows(h)!=null)return true;
+            if(h.ResolveChapter() is ChapterPlan plan&&(!NetworkServer.active||h.ApplyChapter(__instance,plan,__instance.GetNodes())))return true;
             UIManager.Instance?.ShowTip(h!.chapterError??"章节资源尚未就绪。");return false;
         }
         private static void SetNode(NativeModes host,MapTree.Node node,FixedRouteNode spec,Dictionary<string,string> row)
@@ -152,37 +233,40 @@ namespace Aura.Core.Adventure.Modes
         }
         private static void WriteChapter(MapSelectUI __instance)
         {
-            if(CurrentRoute(out var host)==null||!host!.OwnsView(__instance)||!NetworkServer.active||GameSaveManager.GetNode()==null)return;
-            var nodes=__instance.GetNodes();
-            if(nodes==null||nodes.Length!=6)return;
-            var rows=ReadRows(host!);
-            if(rows==null)return;
-            foreach(var p in rows)
-            {
-                var node=nodes[p.Key];if(node==null)continue;
-                bool matched=Matches(node,p.Value.Slot);
-                SetNode(host!,node,p.Value.Slot,p.Value.Row);host!.FixedVisual(__instance,p.Value.Slot,node,matched);
-            }
+            if(CurrentRoute(out var host) is not ModeRoute route||!host!.OwnsView(__instance)||!NetworkServer.active||
+                !Slots(route,host.boundMap!.Level).Any()||GameSaveManager.GetNode()==null)return;
+            if(host.ResolveChapter() is ChapterPlan plan)
+                host.ApplyChapter(__instance,plan,__instance.GetNodes());
         }
         private static void ShowChapter(MapSelectUI __instance)
         {
-            if(CurrentRoute(out var host)==null||!host!.OwnsView(__instance))return;
+            if(CurrentRoute(out var host) is not ModeRoute route||!host!.OwnsView(__instance))return;
+            ChapterTitle(__instance);
             if(NetworkServer.active){WriteChapter(__instance);return;}
-            var manager=host!.boundMap!;
+            var manager=host.boundMap!;
             if(manager.mapList?.Length!=6||manager.mapData?.Length!=6)return;
-            foreach(var slot in Slots(host.installedPlan!.Spec.Route!,manager.Level))
+            // Peers render exactly the identity received from the authority, including a seal.
+            foreach(var declared in Slots(route,manager.Level))
             {
+                var slot=declared;
+                if(declared.Seal is RouteSeal seal&&manager.mapList[declared.Position]==seal.Map)
+                    slot=new FixedRouteNode(declared.Chapter,declared.Position,RouteNodeKind.Story,seal.Map,seal.Content,seal.Icon);
                 if(manager.mapList[slot.Position]!=slot.Map||manager.mapData[slot.Position]!=slot.Content)continue;
                 var grid=__instance.transform.Find("Map/NodeContent");
                 if(grid==null||grid.childCount<=slot.Position)continue;
                 var visible=grid.GetChild(slot.Position).Find("Content")?.GetComponentsInChildren<MapItem>()
                     .LastOrDefault(i=>i!=null&&i.gameObject.activeSelf&&Matches(i.node,slot));
-                if(visible!=null)host.FixedVisual(__instance,slot,visible.node,true);
+                if(visible!=null)host.TryFixedVisual(__instance,slot,visible.node,true);
             }
         }
         private static bool Matches(MapTree.Node? node,FixedRouteNode slot)=>node?.data!=null&&
             node.data.TryGetValue("Id",out var id)&&id==slot.Map&&node.data.TryGetValue("NodeId",out var target)&&target==slot.Content;
-        private void FixedVisual(MapSelectUI ui,FixedRouteNode slot,MapTree.Node node,bool reuseNative)
+        private void TryFixedVisual(MapSelectUI ui,FixedRouteNode slot,MapTree.Node node,bool reuseNative,bool locked=true)
+        {
+            try{FixedVisual(ui,slot,node,reuseNative,locked);}
+            catch(Exception error){FrameError(slot.Map,error);}
+        }
+        private void FixedVisual(MapSelectUI ui,FixedRouteNode slot,MapTree.Node node,bool reuseNative,bool locked=true)
         {
             int position=slot.Position;
             var grid=ui.transform.Find("Map/NodeContent");
@@ -190,6 +274,13 @@ namespace Aura.Core.Adventure.Modes
             var cell=grid.GetChild(position);var content=cell.Find("Content");if(content==null)return;
             string kind=node.data["Type"]+"Prefab",id=node.data["Id"]+"/"+node.data["NodeId"]+"/"+slot.MapArt;
             var blank=content.Find("Null");
+            if(locked)
+            {
+                blank?.gameObject.SetActive(false);
+                var frame=cell.Find("Frame");var chain=ui.transform.Find("Chain");
+                if(frame!=null&&chain!=null&&!frame.Cast<Transform>().Any(c=>c.name.StartsWith("Chain",StringComparison.Ordinal)))
+                    UnityEngine.Object.Instantiate(chain.gameObject,frame).SetActive(true);
+            }
             var prefab=ui.transform.Find("MapSelect/"+kind);if(prefab==null)return;
             // ShowMap schedules the previous objects for destruction before adding the current row.
             // Match the newest live MapItem, not the old marker that still exists until end of frame.
@@ -199,66 +290,85 @@ namespace Aura.Core.Adventure.Modes
             var same=reusable!=null?reusable.GetComponent<ChapterCard>():null;
             if(same==null||same.Source!=id)
             {
+                var obj=reusable!=null?reusable.gameObject:UnityEngine.Object.Instantiate(prefab.gameObject,content);
+                try
+                {
+                    obj.transform.localScale=Vector3.one;obj.SetActive(true);
+                    if(reusable==null){var item=obj.GetComponent<MapItem>()??obj.AddComponent<MapItem>();item.Init(node);}
+                }
+                catch
+                {
+                    if(reusable==null){obj.SetActive(false);UnityEngine.Object.Destroy(obj);}
+                    throw;
+                }
                 foreach(var prior in candidates)if(!ReferenceEquals(prior,reusable))
                 {
                     prior.GetComponent<ChapterCard>()?.Retire();
                     prior.gameObject.SetActive(false);UnityEngine.Object.Destroy(prior.gameObject);
                 }
-                var obj=reusable!=null?reusable.gameObject:UnityEngine.Object.Instantiate(prefab.gameObject,content);
-                obj.transform.localScale=Vector3.one;obj.SetActive(true);
-                if(reusable==null){var item=obj.GetComponent<MapItem>()??obj.AddComponent<MapItem>();item.Init(node);}
                 // ShowMap and SpecialShow assume an exact Start/EventPrefab always has a matching
                 // End/FightPrefab. A fixed route may have two events. Use the normal MapItem cleanup.
                 obj.name=kind+"(AuraChapter)";
-                if(obj.GetComponent<ObjectGroup>() is ObjectGroup input)input.blocksRaycasts=false;
+                if(obj.GetComponent<ObjectGroup>() is ObjectGroup input)input.blocksRaycasts=!locked;
                 same=obj.GetComponent<ChapterCard>()??obj.AddComponent<ChapterCard>();
-                same.Bind(id,slot.MapArt,World.RouteMedia,World.Log,chapterArt);
+                bool icon=installedPlan?.Spec.Route?.Nodes.Any(n=>n.Seal?.Map==slot.Map)==true;
+                same.Bind(id,slot.MapArt,World.RouteMedia,World.Log,chapterArt,icon);
             }
             // SetNodes reads the displayed control. Keep the correct saved node and its cursor after native view reconstruction.
             var card=same.GetComponent<MapItem>();if(card!=null)card.node=node;
             blank?.gameObject.SetActive(false);
-            var frame=cell.Find("Frame");var chain=ui.transform.Find("Chain");
-            if(frame!=null&&chain!=null&&!frame.Cast<Transform>().Any(c=>c.name.StartsWith("Chain",StringComparison.Ordinal)))
-                UnityEngine.Object.Instantiate(chain.gameObject,frame).SetActive(true);
+            if(!locked&&card!=null){card.hasSelected=true;blank?.SetAsLastSibling();}
         }
         private static void CopyMapRow(MapTree.Node __0)
         {
-            if(__0?.data!=null&&CurrentRoute(out _) is ModeRoute route&&__0.data.TryGetValue("Id",out string id)&&route.Nodes.Any(n=>n.Map==id))
+            if(__0?.data!=null&&CurrentRoute(out _) is ModeRoute route&&__0.data.TryGetValue("Id",out string id)&&route.Nodes.Any(n=>n.Map==id||n.Seal?.Map==id))
                 __0.data=new Dictionary<string,string>(__0.data,StringComparer.Ordinal);
         }
-        private static void CorrectWire(NativeModes host,string[] maps,string[] data)
+        private static bool CorrectWire(NativeModes host,string[] maps,string[] data)
         {
-            if(maps?.Length!=6||data?.Length!=6)return;
-            var rows=ReadRows(host);if(rows==null)return;
-            foreach(var p in rows){maps[p.Key]=p.Value.Slot.Map;data[p.Key]=p.Value.Slot.Content;}
+            if(!Slots(host.installedPlan!.Spec.Route!,host.boundMap!.Level).Any())return true;
+            if(maps?.Length!=6||data?.Length!=6||host.ResolveChapter() is not ChapterPlan plan)return false;
+            foreach(var cell in plan.Layout.Cells)if(cell.Visible is FixedRouteNode slot)
+            {maps[cell.Position]=slot.Map;data[cell.Position]=slot.Content;}
+            return true;
         }
-        private static void SelectChapterOnHost(MapManager __instance,string[] __0,string[] __1,bool __2,NetworkConnectionToClient __3)
+        private static bool SelectChapterOnHost(MapManager __instance,string[] __0,string[] __1,bool __2,NetworkConnectionToClient __3)
         {
-            if(CurrentRoute(out var h)==null||!ReferenceEquals(__instance,h!.boundMap)||!NetworkServer.active)return;
-            if(__3!=null&&NetworkServer.localConnection!=null&&__3!=NetworkServer.localConnection)return;
-            CorrectWire(h,__0,__1);
+            if(CurrentRoute(out var h)==null||!ReferenceEquals(__instance,h!.boundMap)||!NetworkServer.active)return true;
+            if(__3!=null&&__3!=NetworkServer.localConnection)return false;
+            return CorrectWire(h,__0,__1);
         }
-        private static void ReceiveChapter(MapManager __instance,string[] __0,string[] __1)
+        private static bool ReceiveChapter(MapManager __instance,string[] __0,string[] __1)
         {
-            if(CurrentRoute(out var h)==null||!ReferenceEquals(__instance,h!.boundMap))return;
+            if(CurrentRoute(out var h)==null||!ReferenceEquals(__instance,h!.boundMap))return true;
             // A late packet may belong to the previous six slots. Only the sender rewrites route identities.
-            if(NetworkServer.active)CorrectWire(h,__0,__1);
+            return !NetworkServer.active||CorrectWire(h,__0,__1);
         }
         private static bool LoadChapter(MapManager __instance)
         {
-            if(CurrentRoute(out var h)==null||!NetworkServer.active||!ReferenceEquals(__instance,h!.boundMap))return true;
-            var node=__instance.ModeMapManager.MapTree?.currentNode;if(node==null)return true;
-            var rows=ReadRows(h);
-            if(rows==null){UIManager.Instance?.ShowTip(h.chapterError??"章节资源尚未就绪。");return false;}
-            if(rows.TryGetValue(__instance.Level%6,out var fixedNode))
-            {if(!h.AllowFinaleNode(fixedNode.Slot))return false;
-             SetNode(h,node,fixedNode.Slot,fixedNode.Row);Diag.For(h.World.Log, "mode.route-enter")?.Write(("mode", h.installedPlan!.ModeId), ("level", __instance.Level), ("content", fixedNode.Slot.Content));}
+            if(CurrentRoute(out var h) is not ModeRoute route||!NetworkServer.active||!ReferenceEquals(__instance,h!.boundMap)||!Slots(route,__instance.Level).Any())return true;
+            if(h.ReadPendingEvent()!=null||!h.World.CanTravelOpening(true,out _))return false;
+            MapTree.Node node;
+            try{node=SavedCell(GameSaveManager.GetNode(),__instance.Level);}
+            catch(Exception error){h.ChapterFailure(error);UIManager.Instance?.ShowTip(h.chapterError);return false;}
+            if(h.ResolveChapter() is not ChapterPlan plan)
+            {UIManager.Instance?.ShowTip(h.chapterError??"章节资源尚未就绪。");return false;}
+            var cell=plan.Layout.Cells[__instance.Level%6];
+            if(cell.Declared is FixedRouteNode slot)
+            {
+                if(cell.Sealed){UIManager.Instance?.ShowTip("此处仍有封印。");return false;}
+                if(!h.AllowFinaleNode(slot))return false;
+                SetNode(h,node,slot,plan.Rows[cell.Position]);
+                h.RememberEvent(slot);
+                Diag.For(h.World.Log, "mode.route-enter")?.Write(("mode", h.installedPlan!.ModeId), ("level", __instance.Level), ("content", slot.Content));
+            }
+            __instance.ModeMapManager.MapTree.currentNode=node;
             return true;
         }
         private static bool ContinueChapter(NormalMapManager __instance)
         {
             if(CurrentRoute(out var h) is not ModeRoute route||h!.installed is not ModeManagerProxy proxy||!ReferenceEquals(proxy.Base,__instance))return true;
-            if(h.HandledFinaleMap(__instance))return false;
+            if(h.ResumeChapterEvent(__instance)||h.HandledFinaleMap(__instance))return false;
             int level=__instance.Level;
             if(RoleTable.Instance==null||RoleTable.Instance.InHighTide||level%12!=11&&level!=29||
                 !route.Nodes.Any(n=>n.Chapter==level/6&&n.Position==level%6))return true;
@@ -270,29 +380,20 @@ namespace Aura.Core.Adventure.Modes
     {
         internal string Source {get;private set;}="";
         private ResourceLease<Sprite>? image;
-        private Renderer? surface;
-        private GameObject? hidden;
-        private MaterialPropertyBlock? before;
-        private Texture? applied;
+        private readonly ChapterSurface art=new();
         private HashSet<ChapterCard>? mounted;
         private Action<string>? log;
 
-        internal void Bind(string id,string? path,MediaService? media,Action<string> write,HashSet<ChapterCard> cards)
+        internal void Bind(string id,string? path,MediaService? media,Action<string> write,HashSet<ChapterCard> cards,bool iconOnly)
         {
             Retire();
             Source=id;
-            if(path==null||media==null||transform.Find("Front/background")?.GetComponent<Renderer>() is not Renderer renderer)return;
+            if(path==null||media==null||transform.Find(iconOnly?"Front/icon":"Front/background")?.GetComponent<Renderer>() is not Renderer renderer)return;
             log=write;
             try
             {
                 image=media.Resources.TableSprite(path);
-                applied=image.Value.texture;
-                surface=renderer;
-                before=new MaterialPropertyBlock();surface.GetPropertyBlock(before);
-                var block=new MaterialPropertyBlock();surface.GetPropertyBlock(block);
-                block.SetTexture("_MainTex",applied);surface.SetPropertyBlock(block);
-                if(transform.Find("Front/icon") is Transform icon&&icon.gameObject.activeSelf)
-                {hidden=icon.gameObject;hidden.SetActive(false);}
+                art.SetSurface(renderer,image.Value.texture,iconOnly);
                 mounted=cards;cards.Add(this);
             }
             catch(Exception error)
@@ -306,23 +407,57 @@ namespace Aura.Core.Adventure.Modes
         {
             mounted?.Remove(this);mounted=null;
             var held=image;image=null;
-            try
-            {
-                if(surface!=null&&before!=null)
-                {
-                    var current=new MaterialPropertyBlock();surface.GetPropertyBlock(current);
-                    if(current.GetTexture("_MainTex")==applied)surface.SetPropertyBlock(before.isEmpty?null:before);
-                }
-                if(hidden!=null&&!hidden.activeSelf)hidden.SetActive(true);
-            }
+            try{art.Retire();}
             catch(Exception error)
             {if(log!=null)Diag.For(log,"mode.chapter-art-restore-failed")?.Write(("node",Source),("reason",error.GetBaseException()));}
-            finally
-            {
-                Source="";surface=null;before=null;applied=null;hidden=null;log=null;
-                held?.Dispose();
-            }
+            finally{Source="";log=null;held?.Dispose();}
         }
         private void OnDestroy()=>Retire();
+    }
+
+    internal sealed class ChapterSurface
+    {
+        private Renderer? surface;
+        private GameObject? hidden;
+        private Material? before,owned;
+        private Vector3? priorScale;
+        private static readonly Vector3 SealScale=new Vector3(128,128,1);
+        // URP uses _BaseMap for the story card. Match MapItem's mainTexture
+        // semantics, leave its shared original alone, and verify before hiding the glyph.
+        internal void SetSurface(Renderer renderer,Texture texture,bool iconOnly)
+        {
+            if(texture==null||renderer.sharedMaterial==null)throw new InvalidOperationException("地图卡面缺少纹理或材质。");
+            var block=new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(block,0);
+            if(block.isEmpty)renderer.GetPropertyBlock(block);
+            if(block.HasTexture("_BaseMap")||block.HasTexture("_MainTex"))throw new InvalidOperationException("当前卡面已有外部图像。");
+            surface=renderer;before=renderer.sharedMaterial;
+            owned=new Material(before){name="Aura.ChapterCard",hideFlags=HideFlags.HideAndDontSave};
+            owned.mainTexture=texture;
+            if(owned.HasProperty("_BaseMap"))owned.SetTexture("_BaseMap",texture);
+            if(owned.HasProperty("_MainTex"))owned.SetTexture("_MainTex",texture);
+            renderer.sharedMaterial=owned;
+            if(renderer.sharedMaterial.mainTexture!=texture)throw new InvalidOperationException("地图卡面写入未生效。");
+            if(iconOnly){priorScale=renderer.transform.localScale;renderer.transform.localScale=SealScale;}
+            else if(renderer.transform.parent?.Find("icon") is Transform icon&&icon.gameObject.activeSelf)
+            {hidden=icon.gameObject;hidden.SetActive(false);}
+        }
+        internal void Retire()
+        {
+            try
+            {
+                if(surface!=null&&owned!=null&&surface.sharedMaterial==owned)
+                {
+                    surface.sharedMaterial=before;
+                    if(priorScale.HasValue&&surface.transform.localScale==SealScale)surface.transform.localScale=priorScale.Value;
+                    if(hidden!=null&&!hidden.activeSelf)hidden.SetActive(true);
+                }
+            }
+            finally
+            {
+                if(owned!=null){if(Application.isPlaying)UnityEngine.Object.Destroy(owned);else UnityEngine.Object.DestroyImmediate(owned);}
+                surface=null;before=null;owned=null;priorScale=null;hidden=null;
+            }
+        }
     }
 }

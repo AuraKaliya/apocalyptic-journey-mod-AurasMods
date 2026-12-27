@@ -43,6 +43,9 @@ internal sealed class MediaResourcePool : IDisposable
 
     internal ResourceLease<MediaFile> Request(string path,bool audio,bool readable=false,bool smallMap=false)
     {
+        // Published files, including the idle shared with InitBound, have no game redirect.
+        if(Path.IsPathFullyQualified(path))
+            return Open(FileIdentity(path,audio),readable,()=>MediaFile.Begin(path,audio,readable,smallMap));
         if(NativeMediaSource.MusicKey(path,out var list,out int index))
         {
             if(!audio||!NativeMediaSource.Canonical(list))throw new InvalidDataException("Invalid native music address.");
@@ -56,7 +59,7 @@ internal sealed class MediaResourcePool : IDisposable
             return Open((audio?"host/audio/":"host/image/")+canonical,false,()=>audio?
                 MediaFile.Borrow(NativeMediaSource.Clip(canonical)):MediaFile.Borrow(NativeMediaSource.Sprite(canonical)));
         }
-        return Open(FileIdentity(path,audio),readable,()=>MediaFile.Begin(path,audio,readable,smallMap));
+        throw new InvalidDataException("Expected a verified media file or game address.");
     }
 
     internal bool AllowsProofImage(string icon)=>catalog.AllowsProofImage(icon);
@@ -67,6 +70,14 @@ internal sealed class MediaResourcePool : IDisposable
             return Request(path,false).Select(file=>file.Picture());
         FileIdentity(path,false);
         return Sprite(Path.GetFileNameWithoutExtension(path),()=>File.ReadAllBytes(path));
+    }
+
+    // InitBound measures transparent edges on the very first frame. Join the same readable
+    // pool entry used by the asynchronous motion loader, even if the map is already loading it.
+    internal ResourceLease<Sprite> RoleFrame(string path,string digest)
+    {
+        if(FileIdentity(path,false)!="image/"+digest)throw new InvalidDataException("Role frame differs from the selected release.");
+        return Image(digest,()=>File.ReadAllBytes(path),true).Select(file=>file.Picture());
     }
 
     internal ResourceLease<Sprite> DraftSprite(Api.Presentation.ViewBitmap picture)

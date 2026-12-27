@@ -12,41 +12,11 @@ namespace Aura.Gui.Preview
 {
     public sealed partial class SpiritWarehousePreview
     {
-        InputField BindInput(string path,string hint,Action<string> changed)
-        {
-            var root=At(window,path);
-            // Use the scene's local font on a transient instance only, like the other preview labels.
-            var original=root.GetComponent<TMP_InputField>();
-            if(original)DestroyImmediate(original);
-            var input=root.gameObject.AddComponent<InputField>();
-            input.targetGraphic=root.GetComponent<Image>();input.targetGraphic.raycastTarget=true;
-            var text=Write(root,"Viewport/Value","");
-            var emptyText=Write(root,"Viewport/Hint",hint,Muted);
-            foreach(var t in new[]{text,emptyText})
-            {
-                t.resizeTextForBestFit=false;t.fontSize=21;t.horizontalOverflow=HorizontalWrapMode.Overflow;
-                t.alignment=TextAnchor.MiddleLeft;
-            }
-            input.textComponent=text;input.placeholder=emptyText;input.characterLimit=path.EndsWith("Input")?12:32;
-            input.customCaretColor=true;input.caretColor=Gold;
-            if(changed!=null)
-            {
-                Active(root,"Icon",true);
-                Show(root,"Icon",Core("Icons/Sprites/SearchLens")).color=Color.white;
-                Write(root,"Clear/Label","×",Gold);
-                var clear=At(root,"Clear");
-                var hit=clear.GetComponent<Image>();hit.raycastTarget=true;
-                if(!clear.TryGetComponent<Button>(out _))clear.gameObject.AddComponent<Button>().targetGraphic=hit;
-                Click(root,"Clear",()=>{input.text="";input.ActivateInputField();});
-                input.onValueChanged.AddListener(value=>changed(value));
-            }
-            return input;
-        }
         void SetupFields()
         {
             find=BindInput("Collection/Search","搜索精灵或元素",s=>{search=s;FindMembers();});
             gearFind=BindInput("Inventory/Shelf/Search","名称、套装或穿戴者",s=>{gearSearch=s;gearId=-1;Paint();});
-            prompt=BindInput("Sheet/Pane/Input","输入预设名称",null);
+            prompt=BindInput("Sheet/Pane/Input","输入预设名称",null,12);
             foreach(string path in new[]{"Collection/","Inventory/Shelf/"})
             {
                 Show(window,path+"Filter/Icon",Mark(6));Show(window,path+"Sort/Icon",Mark(7));

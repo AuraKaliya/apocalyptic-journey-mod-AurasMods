@@ -35,7 +35,7 @@ internal sealed partial class CareerRuleService
     }
     private Result<Revision> SetGaze(SessionAccess owner,CardGainDifficulty d,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         bool Tier(CardGainTier t)=>t!=null&&ValidId(t.Buff)&&t.TemporaryCurseAt.Count<=16&&t.TemporaryCurseAt.All(i=>i>0&&i<=10000)&&
             t.TemporaryCurseAt.Distinct().Count()==t.TemporaryCurseAt.Count&&t.CostAt>=0&&t.CostAt<=10000&&t.EndTurnAt>=0&&t.EndTurnAt<=10000;
         if(d==null||!ValidId(d.LocalId)||!ValidId(d.Version)||!ValidId(d.NativeDifficulty)||d.NextCardCost<0||d.NextCardCost>10000||

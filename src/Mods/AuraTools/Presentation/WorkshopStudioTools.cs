@@ -104,19 +104,18 @@ internal sealed partial class WorkshopPanel
     }
 
     // These recipes share the actual template nodes. An entry belongs to the destination draft.
-    private static readonly int[] Combinations={2,3,4,5,6,7,9,11,12};
     private Result<Unit> InsertCombination(int id,IWorkshopBlueprintEditingApi api)
     {
         if(!Combinations.Contains(id))return Message("请选择节点库中的组合。");
-        var template=BuildTemplate(id);
+        var template=CopyTemplate(id);
         if(!template.IsSuccess)return Fault(template.Error);
-        var graph=template.Value;
+        var graph=template.Value.Content.Blueprint!;
         var entries=graph.Nodes.Where(n=>n.TypeId.StartsWith("entry.",StringComparison.Ordinal))
             .Select(n=>n.Id).ToHashSet(StringComparer.Ordinal);
         graph.Edges.RemoveAll(e=>entries.Contains(e.From)||entries.Contains(e.To));
         graph.Nodes.RemoveAll(n=>entries.Contains(n.Id));
         var encoded=api.CreateFragment(graph);
-        return encoded.IsSuccess?PasteDiagram(encoded.Value,Templates[id]):Fault(encoded.Error);
+        return encoded.IsSuccess?PasteDiagram(encoded.Value,TemplateAt(id).Name):Fault(encoded.Error);
     }
 
     private void DrawPersonalFragments(List<ViewComponent> rows)

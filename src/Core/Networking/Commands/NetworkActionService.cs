@@ -32,9 +32,10 @@ namespace Aura.Core.Networking.Commands
         private bool dispatching,closed,authorityBound;
         private long sequence,revision,directorySequence,lastDirectorySequence;
 
-        internal NetworkActionService(ScopeCatalog scopes,OperationCoordinator operations,Action<string> log)
+        internal NetworkActionService(ScopeCatalog scopes,OperationCoordinator operations,Action<string> log,Func<long>? projectionClock=null)
         {
             this.scopes=scopes;this.operations=operations;this.log=log;
+            this.projectionClock=projectionClock??System.Diagnostics.Stopwatch.GetTimestamp;
             authority=new SessionAccess(scopes,"Core/Networking","Authority",log);
             scopes.Released+=ScopeClosed;
         }
@@ -67,9 +68,13 @@ namespace Aura.Core.Networking.Commands
         {
             lock(tickGate)return tickSnapshot??=ticked?.GetInvocationList()??Array.Empty<Delegate>();
         }
+        // Intervals within this runtime share the transport clock. Never persist its ticks.
+        internal long MonotonicNow=>projectionClock();
         internal void FrameTick()
         {
             if(closed)return;
+            MaintainUploads();
+            RecoverProjections();
             var listeners=tickSnapshot??TickListeners();
             if(listeners.Length==0)return;
             using var timing=Diag.Time(log,"frame.listeners");
@@ -82,7 +87,7 @@ namespace Aura.Core.Networking.Commands
         {
             if(closed)return;closed=true;
             driver?.Detach();driver=null;scopes.Released-=ScopeClosed;SetClient(null);SetServer(false);
-            actions.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;RecordWindowReceived=null;WorkshopReceived=null;ReceiptChanged=null;projections.Clear();
+            actions.Clear();outgoingUploads.Clear();requests.Clear();fifo.Clear();authority.Close();MembershipChanged=null;ConsistencyReceived=null;PresentationReceived=null;RecordWindowReceived=null;WorkshopReceived=null;JourneyReceived=null;ReceiptChanged=null;projections.Clear();
             lock(tickGate){ticked=null;tickSnapshot=null;}
         }
 
@@ -101,10 +106,10 @@ namespace Aura.Core.Networking.Commands
         }
         private sealed class Callback
         {
-            internal readonly Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,object> Decode;
+            internal readonly Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,bool,object> Decode;
             internal readonly Func<object,Result<Unit>> Validate;
             internal readonly Func<IStagingContext,object,Result<string>> Apply;
-            internal Callback(Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,object> decode,Func<object,Result<Unit>> validate,Func<IStagingContext,object,Result<string>> apply)
+            internal Callback(Func<JToken,ScopeRef,Sender,string,string?,long,Func<string,string,bool>,bool,object> decode,Func<object,Result<Unit>> validate,Func<IStagingContext,object,Result<string>> apply)
             {Decode=decode;Validate=validate;Apply=apply;}
         }
         private sealed class Definition
@@ -124,13 +129,31 @@ namespace Aura.Core.Networking.Commands
             internal readonly OwnerRef Player;
             internal readonly ScopeRef Scope;
             internal readonly string Hash,Room,ScopeToken,Intent,Action;
-            internal string? Wire;
-            internal readonly long Submitted = System.Diagnostics.Stopwatch.GetTimestamp();
+            internal string[]? Wire;
+            internal long NextUpload;
+            internal int UploadRetries;
+            internal readonly long Submitted,Generation;
+            internal bool Sending;
             internal NetworkActionReceipt Receipt;
             internal bool HasHostDecision;
-            internal Pending(NetworkTicket ticket,SessionAccess owner,ScopeRef scope,string wire,string hash,string room,string token,string intent,string action)
-            {Ticket=ticket;Owner=owner;Player=owner.LocalPlayer;Scope=scope;Wire=wire;Hash=hash;Room=room;ScopeToken=token;Intent=intent;Action=action;
+            internal Pending(NetworkTicket ticket,SessionAccess owner,ScopeRef scope,string[] wire,string hash,string room,string token,string intent,string action,long submitted,long generation)
+            {Submitted=submitted;Generation=generation;Ticket=ticket;Owner=owner;Player=owner.LocalPlayer;Scope=scope;Wire=wire;Hash=hash;Room=room;ScopeToken=token;Intent=intent;Action=action;
              Receipt=new NetworkActionReceipt(ticket,OperationStatus.Accepted,null,null,0,null,null);}
+            internal void Send(Action<string> send)
+            {
+                if(Wire==null||Sending)return;
+                Sending=true;
+                try
+                {
+                    foreach(var frame in Wire)
+                    {
+                        // Loopback can retire the upload while a callback is executing.
+                        if(Wire==null)break;
+                        send(frame);
+                    }
+                }
+                finally{Sending=false;}
+            }
         }
         private sealed class ServerResult
         {
@@ -159,6 +182,7 @@ namespace Aura.Core.Networking.Commands
         }
         private void ScopeClosed(ScopeRef scope)
         {
+            foreach(var route in routes.Values)route.DiscardUploads(scope,projectionClock());
             foreach(var key in incomingProjections.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())incomingProjections.Remove(key);
             if(excludedLocals.TryGetValue(scope.Kind,out var excluded)&&excluded.Equals(scope))excludedLocals.Remove(scope.Kind);
             if(bindings.TryGetValue(scope.Kind,out var binding)&&binding.Local.HasValue&&binding.Local.Value.Equals(scope))
@@ -170,7 +194,7 @@ namespace Aura.Core.Networking.Commands
         {
             Diag.For(log,"network.command.invalidated")?.Write(("ticket",pending.Ticket.Value),("intent",pending.Intent),("action",pending.Action));
             pending.Receipt=new NetworkActionReceipt(pending.Ticket,OperationStatus.Cancelled,null,pending.Player,0,null,new CoreError(CoreErrorCode.ScopeClosed,reason));
-            pending.Wire=null;
+            RetireWire(pending);
             Deliver(ReceiptChanged,pending.Ticket);
         }
         internal void SetServer(bool active)
@@ -185,7 +209,7 @@ namespace Aura.Core.Networking.Commands
             foreach(var pair in bindings)
                 if(pair.Key!=ScopeKind.Runtime&&pair.Value.Local.HasValue&&scopes.IsLive(pair.Value.Local.Value))
                     excludedLocals[pair.Key]=pair.Value.Local.Value;
-            bindings.Clear();retiredTokens.Clear();incomingProjections.Clear();peerRoom=null;lastDirectorySequence=0;
+            bindings.Clear();retiredTokens.Clear();ClearProjectionBatches();peerRoom=null;lastDirectorySequence=0;
             outbound=send;clientNonce=send==null?null:NetworkCommandWire.NewNonce();
             if(serverRoom==null)Publish(NetworkMembership.Offline);
         }
@@ -208,6 +232,7 @@ namespace Aura.Core.Networking.Commands
                 if((string?)msg["type"]=="presentation-down"){ReceivePeerDown("presentation",msg);return;}
                 if((string?)msg["type"]=="records-down"){ReceivePeerDown("records",msg);return;}
                 if((string?)msg["type"]=="workshop-down"){ReceivePeerDown("workshop",msg);return;}
+                if((string?)msg["type"]=="journey-down"){ReceivePeerDown("journey",msg);return;}
                 if((string?)msg["type"]=="projection"){ReceiveProjection(msg);return;}
                 if((string?)msg["type"]!="receipt"||!requests.TryGetValue((string?)msg["ticket"]??"",out var request)||
                     request.Room!=(string?)msg["room"] || request.ScopeToken!=(string?)msg["scope"] || request.Hash!=(string?)msg["hash"] ||
@@ -222,9 +247,9 @@ namespace Aura.Core.Networking.Commands
                 using var correlation=Diag.Owner(log)?.Correlate(request.Ticket.Value);
                 Diag.For(log,"network.receipt.received")?.Write(("ticket",request.Ticket.Value),("intent",request.Intent),("actor",actual),
                     ("operation",op),("action",request.Action),("status",status),("scope",request.Scope.InstanceId),
-                    ("rttMs",(System.Diagnostics.Stopwatch.GetTimestamp()-request.Submitted)*1000d/System.Diagnostics.Stopwatch.Frequency));
+                    ("rttMs",(projectionClock()-request.Submitted)*1000d/System.Diagnostics.Stopwatch.Frequency));
                 request.HasHostDecision=true;
-                request.Wire=null;
+                RetireWire(request);
                 Deliver(ReceiptChanged,request.Ticket);
             }
             catch(Exception ex){Diag.For(log, "network.reply-rejected")?.Write(("reason", ex.GetBaseException()));}
@@ -240,7 +265,7 @@ namespace Aura.Core.Networking.Commands
                 foreach(var pair in bindings)
                     if(pair.Key!=ScopeKind.Runtime&&pair.Value.Local.HasValue&&scopes.IsLive(pair.Value.Local.Value))
                         excludedLocals[pair.Key]=pair.Value.Local.Value;
-                peerRoom=room;bindings.Clear();retiredTokens.Clear();incomingProjections.Clear();lastDirectorySequence=0;
+                peerRoom=room;bindings.Clear();retiredTokens.Clear();ClearProjectionBatches();lastDirectorySequence=0;
             }
             if(serial<=lastDirectorySequence)return;
             lastDirectorySequence=serial;
@@ -250,6 +275,7 @@ namespace Aura.Core.Networking.Commands
                 bindings.TryGetValue(kind,out var current);
                 if(current!=null&&current.Token!=token)
                 {
+                    foreach(var key in incomingProjections.Keys.Where(k=>k.Scope.Kind==kind).ToArray())incomingProjections.Remove(key);
                     if(current.Local.HasValue&&scopes.IsLive(current.Local.Value))excludedLocals[kind]=current.Local.Value;
                     retiredTokens[kind]=current.Token;bindings.Remove(kind);
                     foreach(var p in requests.Values.Where(v=>v.ScopeToken==current.Token&&v.Receipt.Status==OperationStatus.Accepted))
@@ -287,10 +313,18 @@ namespace Aura.Core.Networking.Commands
                     if(type=="presentation-up"){ReceivePeerUp("presentation",sender,client,msg);return;}
                     if(type=="records-up"){ReceivePeerUp("records",sender,client,msg);return;}
                     if(type=="workshop-up"){ReceivePeerUp("workshop",sender,client,msg);return;}
+                    if(type=="journey-up"){ReceivePeerUp("journey",sender,client,msg);return;}
                     if(!routes.TryGetValue(sender.Player,out var current)||current.Nonce!=client||!current.Sender.StillMember())return;
                     if(type=="projection-refresh"){RefreshProjection(current,msg);return;}
+                    bool fragmented=type=="command-part";
+                    if(fragmented)
+                    {
+                        var complete=ReceiveCommandPart(current,msg);
+                        if(complete==null)return;
+                        msg=complete;type="command";
+                    }
                     if(type!="command"&&type!="query")return;
-                    var response=Decide(sender,msg,type=="query");
+                    var response=Decide(sender,msg,type=="query",fragmented);
                     if(response==null)return;
                     response["client"]=client;response["ticket"]=msg["ticket"]?.DeepClone();
                     if(sender.StillMember())

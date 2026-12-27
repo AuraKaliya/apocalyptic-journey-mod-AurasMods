@@ -22,6 +22,9 @@ namespace Aura.Companions.Tests
                     case "spirit-warehouse":
                         InitialRosterChecks.Run(root,args[2],args[3],warehouse:true);
                         break;
+                    case "familiar-house":
+                        InitialRosterChecks.RunHouse(root,args[2],args[3]);
+                        break;
                     case "initial-roster":
                         InitialRosterChecks.Run(root,args[2],args[3]);
                         break;

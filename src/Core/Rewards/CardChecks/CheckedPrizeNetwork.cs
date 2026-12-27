@@ -22,11 +22,11 @@ internal sealed partial class CheckedCardRewardService
         public CheckedRewardDraw? Draw;
         public PrizeMotion[] Motions=Array.Empty<PrizeMotion>();
     }
-    private sealed class Sent {internal NetworkTicket? Ticket;internal int Attempt;internal DateTime Retry;}
+    private sealed class Sent {internal NetworkTicket? Ticket;internal int Attempt;internal TimeSpan Retry;}
     private readonly Dictionary<string,Sent> outgoing=new();
     private INetworkActionApi sender=null!;
     private IDisposable projection=null!;
-    private DateTime next;
+    private TimeSpan next;
     private void Configure()
     {
         sender=network.Bind(host);
@@ -112,7 +112,7 @@ internal sealed partial class CheckedCardRewardService
         foreach(var pair in payload)
             try{if(pair.Value==null){remote.Remove(pair.Key);continue;}var o=Parse(pair.Key,pair.Value);if(o.Actor==host.LocalPlayer.Id&&o.Host==network.CurrentMembership.HostMember&&o.Save==saveIdentity())remote[o.Id]=o;}
             catch(Exception e){Issue(pair.Key,e);}
-        next=DateTime.MinValue;
+        next=TimeSpan.MinValue;
     }
     private Result<Unit> Verify(string member,Report m,bool apply)
     {
@@ -173,7 +173,7 @@ internal sealed partial class CheckedCardRewardService
         if(!network.CurrentMembership.Connected&&Authority)
         {var local=Verify(host.LocalPlayer.Id,m,true);if(!local.IsSuccess)Issue(m.Id,new InvalidDataException(local.Error.Message));return;}
         string digest=CheckedRewardOrder.Hash(m);if(!outgoing.TryGetValue(digest,out var entry))outgoing[digest]=entry=new Sent();
-        if(DateTime.UtcNow<entry.Retry)return;entry.Retry=DateTime.UtcNow.AddSeconds(1);
+        if(RuntimeClock.Elapsed<entry.Retry)return;entry.Retry=RuntimeClock.AfterSeconds(1);
         if(entry.Ticket!=null)
         {
             var status=sender.GetNetworkResult(entry.Ticket);

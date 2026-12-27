@@ -1,0 +1,415 @@
+{
+  "owner": "Terrias",
+  "theme": "EndlessAbyss",
+  "family": "Adventure",
+  "stage": "UnityMaster",
+  "reference": [
+    1600,
+    900
+  ],
+  "target": [
+    1920,
+    1080
+  ],
+  "version": "0.1.191",
+  "hostBuild": "27493125",
+  "scope": "地图、开局、震荡、个人里程碑、实物选择及撤离的 Unity 母版。示例数据、本机字体和操作仅用于编辑器预览。",
+  "unity": {
+    "version": "6000.0.46f1",
+    "scene": "../../../../UnityProject/Assets/Preview/EndlessAbyss.unity",
+    "menu": "Aura/GUI/无尽深渊",
+    "examples": "../../../../UnityProject/Assets/Preview/EndlessAbyss/Examples.json",
+    "prefabFolder": "../../../../UnityProject/Assets/Terrias/GUI/EndlessAbyss/",
+    "master": "EndlessAbyss.prefab",
+    "prefabs": [
+      "EndlessAbyss",
+      "Map",
+      "Crown",
+      "Resume",
+      "Shock",
+      "Header",
+      "StrategyCard",
+      "Refresh",
+      "Footer",
+      "Journey",
+      "PilgrimHeader",
+      "Milestone",
+      "Boon",
+      "Opening",
+      "Theme",
+      "Spell",
+      "TargetPicker",
+      "Artifact",
+      "Detail",
+      "Departure",
+      "Progress"
+    ],
+    "manifest": "Sprites.json",
+    "previewFonts": [
+      "Noto Serif SC",
+      "SimSun",
+      "Microsoft YaHei",
+      "SimHei",
+      "Arial"
+    ],
+    "previewOnly": true
+  },
+  "origin": "卡框参考原 MOD 的震荡与里程碑卡片。原稿均使用内置 imagegen 制作。",
+  "license": "本项目审阅原稿。游戏本体、玩家实机图及本机字体只在本地对照使用，原件不纳入发布。",
+  "typography": {
+    "title": "Noto Serif SC, SimSun, serif",
+    "body": "Noto Sans SC, Microsoft YaHei, sans-serif",
+    "mapHeading": 27,
+    "mapAction": 22,
+    "shockHeading": 45,
+    "cardHeading": 33,
+    "cardText": 20,
+    "secondary": 17,
+    "confirm": 25
+  },
+  "masters": [
+    {
+      "id": "Map",
+      "path": "Map.svg",
+      "host": "MapSelectUI",
+      "layout": {
+        "MapCrown": [
+          522,
+          7,
+          556,
+          101
+        ],
+        "MapTask": [
+          1366,
+          87,
+          204,
+          60
+        ]
+      },
+      "layers": [
+        "MapCrown",
+        "MapHeading",
+        "MapStage",
+        "MapGaze",
+        "MapEvolution",
+        "MapTask"
+      ]
+    },
+    {
+      "id": "Shock",
+      "path": "Shock.svg",
+      "host": "AbyssMap",
+      "layout": {
+        "frame": [
+          390,
+          585
+        ],
+        "centersX": [
+          400,
+          800,
+          1200
+        ],
+        "top": 150,
+        "refresh": [
+          192,
+          40
+        ],
+        "fold": [
+          1407,
+          38,
+          144,
+          45
+        ],
+        "confirm": [
+          669,
+          776,
+          262,
+          66
+        ]
+      },
+      "layers": [
+        "Veil",
+        "ShockHeading",
+        "Fold",
+        "ShockOptions",
+        "ShockFooter"
+      ],
+      "shared": [
+        "CardFace",
+        "CardRules",
+        "ChooseHalo",
+        "ChoiceMark",
+        "RefreshControl",
+        "SpentControl"
+      ],
+      "alternatives": [
+        "RulesSacrifice",
+        "RulesCrack",
+        "RulesEvolution",
+        "RulesGaze"
+      ]
+    },
+    {
+      "id": "Journey",
+      "path": "Journey.svg",
+      "host": "AbyssMap",
+      "layout": {
+        "stage": [
+          1600,
+          900
+        ],
+        "theme": [
+          202,
+          163
+        ],
+        "card": [
+          196,
+          296
+        ],
+        "reward": [
+          390,
+          585
+        ],
+        "frameTop": 150,
+        "centersX": [
+          400,
+          800,
+          1200
+        ]
+      },
+      "layers": [
+        "Sunset",
+        "North",
+        "Tablet",
+        "Gilt",
+        "Ribbon",
+        "Seal",
+        "Separator",
+        "ReadingShade",
+        "Accord",
+        "Wash"
+      ]
+    }
+  ],
+  "originals": {
+    "hash": "SHA-256",
+    "alpha": "artBounds 为 Alpha ≥ 48 的可见边界，按左、上、宽、高记录。四边计数仅计算该阈值以上的像素。",
+    "scale": "保持原稿比例，独立文字、图案与选择状态。卡框不做九宫格切片。",
+    "generator": "imagegen",
+    "images": [
+      {
+        "id": "GothicFrame",
+        "path": "Artwork/GothicFrame.png",
+        "sha256": "18460c2bad3e27987a7180ff7e8f15acfdf1cefd1b51001f271f1f546a40ded8",
+        "width": 1024,
+        "height": 1536,
+        "artBounds": [
+          81,
+          3,
+          862,
+          1530
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "edit",
+        "reference": "原 MOD · 无尽之渊UI/深渊震荡卡片.png",
+        "prompt": "Use case: precise-object-edit. EDIT the input fantasy card frame into a polished new master of that same subject. The reference image is our original Abyss frame. Create a single tall, front-facing, completely blank, dark fantasy selection CARD with its own dark solid interior and a genuinely TRANSPARENT area outside the silhouette. Portrait, card width approximately two thirds its height. Maintain a narrow transparent margin around the complete outline. Design focus: keep the original's blackened violet metal, blood-red little slit eyes, fang and blackthorn motif. Rebuild the shape in this cleaner edition: slender elegant symmetrical engraved trim of dark steel with restrained aged champagne-gold fillets and hand-painted violet reflected rim light, strongly RECTANGULAR with gently cut corners like a gothic tarot. Keep straight parallel sides, a restrained pointed arched crown centered at the top with one small brilliant red slit eye in it, a few curved ivory fangs pointing inward near the upper corners only. Refined and legible when small. The ornate border is only 6 percent of card width on each side, not massive. The entire interior must be EMPTY very dark midnight-plum indigo velvet with subtle painted texture. Upper 44% of card is a single subtly lighter deep violet alcove with an empty magical dark whirl in its center for illustration to be added later. Lower 56% is a single absolutely clear nearly-black purple blank area for several lines of text to be added later. Separate these zones with one thin antique gold horizontal fillet with pointed tips and a small crimson diamond. Absolutely no words, letters, glyphs, labels, icons, extra lines in bottom half, writing, no illustration or objects in interior. No standalone banner, no attack numbers, no other UI. Rich, precise faceted painterly 2D JRPG game manual style, sharp graphic silhouette, slightly pixelated contours, sharp gold fillet highlights from upper left, not photoreal or plastic. Only ONE blank card in the image, not a row. No background. Do not crop the frame."
+      },
+      {
+        "id": "Gaze",
+        "path": "Artwork/Gaze.png",
+        "sha256": "c63aacb26b847034cdbd93fbaa2adbcf56364563078f86a556c367ba35496207",
+        "width": 1610,
+        "height": 977,
+        "artBounds": [
+          2,
+          1,
+          1606,
+          974
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original painted fantasy relic illustration for the upper window of a gothic roguelike strategy card. One single isolated piece of art on truly transparent background. Square. A sharply legible, bold, theatrical silhouette with an intense luminous core and strong dark outlines to read clearly at 180 px size on midnight purple. Highly crafted hand-painted Japanese dark fantasy game art. Rich 2D faceted brushwork, expressive graphic clusters of angular shadow and restrained pixel-like edge highlights, engraved details concentrated near the focal point, elegant silhouette. Upper left key light. Limited palette of almost-black indigo, cold violet shadows, warm antique champagne-gold edges with ivory glints, saturated vermilion and hot magenta magic. A few large, clearly separate floating shards with sharp readable silhouettes are OK. Center artwork in a compact roughly circular composition occupying 83% of the square. Leave clear alpha on all four sides of every part of the art. No writing, text, numbers, signs, label, frame, border, circle outline, outer badge, medallion, card template, characters, hands or scenery. No floor, no backdrop, no solid background. No photographic realism, no CGI render, no UI button, no general fog, no messy particle field. Subject: THE GAZE OF THE ABYSS. A single huge wide open supernatural horizontal almond-shaped eye looking squarely at viewer, no face. Luminous ruby-red molten iris, bright orange gold corona and a very dark vertical diamond pupil with a sharp upper-left glint. Lids made from blackened violet obsidian metal, elegant black swept fin-shaped spikes stretching left and right, and a few small interlocking inward curving ivory and antique gold fang shapes. A pendant tear-shaped crimson jewel hangs from the center below. Distinct strong horizontal silhouette like a baroque heraldic eye, width 1.65 times height. Restrained pink glow in the iris only. Clean symmetric, ominous and beautiful, not gory, no skin. Keep at least 6% transparent space around the tips."
+      },
+      {
+        "id": "Sacrifice",
+        "path": "Artwork/Sacrifice.png",
+        "sha256": "a1cfa0f67b0b3b4d95dd75a8fc9f4d683eefa7b9f491345e984713ccae9ce057",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          76,
+          6,
+          1097,
+          1233
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original painted fantasy relic illustration for the upper window of a gothic roguelike strategy card. One single isolated piece of art on truly transparent background. Square. A sharply legible, bold, theatrical silhouette with an intense luminous core and strong dark outlines to read clearly at 180 px size on midnight purple. Highly crafted hand-painted Japanese dark fantasy game art. Rich 2D faceted brushwork, expressive graphic clusters of angular shadow and restrained pixel-like edge highlights, engraved details concentrated near the focal point, elegant silhouette. Upper left key light. Limited palette of almost-black indigo, cold violet shadows, warm antique champagne-gold edges with ivory glints, saturated vermilion and hot magenta magic. A few large, clearly separate floating shards with sharp readable silhouettes are OK. Center artwork in a compact roughly circular composition occupying 83% of the square. Leave clear alpha on all four sides of every part of the art. No writing, text, numbers, signs, label, frame, border, circle outline, outer badge, medallion, card template, characters, hands or scenery. No floor, no backdrop, no solid background. No photographic realism, no CGI render, no UI button, no general fog, no messy particle field. Subject: THE SACRIFICE. One treasured ornate antique gilded church chalice, tipped at a slight angle, its broad decorated bowl dramatically shattering into a few distinct levitating gold pieces. The still-intact foot is elegantly splayed. A huge glowing heart-red faceted cut ruby is inlaid in the center of the bowl with a white-hot fracture running down it. From the broken rim bursts a fluid tongue of bright crimson magical flame curving upward with a few pointed garnet embers. Emphasize the gleaming warm GOLD silhouette of the broken chalice against the red fire. No liquid, no gore. Readable at icon scale."
+      },
+      {
+        "id": "Crack",
+        "path": "Artwork/Crack.png",
+        "sha256": "a5bdf87f7800f56d28ece1c96ace1c6d5a5f1855a8e5652b80d6b24167b5a5a0",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          51,
+          88,
+          1157,
+          1086
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original painted fantasy relic illustration for the upper window of a gothic roguelike strategy card. One single isolated piece of art on truly transparent background. Square. A sharply legible, bold, theatrical silhouette with an intense luminous core and strong dark outlines to read clearly at 180 px size on midnight purple. Highly crafted hand-painted Japanese dark fantasy game art. Rich 2D faceted brushwork, expressive graphic clusters of angular shadow and restrained pixel-like edge highlights, engraved details concentrated near the focal point, elegant silhouette. Upper left key light. Limited palette of almost-black indigo, cold violet shadows, warm antique champagne-gold edges with ivory glints, sapphire blue enamel and icy turquoise magic. A few large, clearly separate floating shards with sharp readable silhouettes are OK. Center artwork in a compact roughly circular composition occupying 83% of the square. Leave clear alpha on all four sides of every part of the art. No writing, text, numbers, signs, label, frame, border, circle outline, outer badge, medallion, card template, characters, hands or scenery. No floor, no backdrop, no solid background. No photographic realism, no CGI render, no UI button, no general fog, no messy particle field. Subject: THE RIFT. Two overlapping physical spell cards shown from their ornate backs, floating in midair like a slightly fanned pair of cards, tilted to the right, with bold stepped GOLD borders and inky blue enamel inlay. One huge jagged BRILLIANT CYAN lightning-shaped rift tears the front card vertically apart breaking its top and lower edges. Powerful white-cyan light pours out between two clearly separated halves. A few polygonal gold-edged dark sapphire fragments fly off to each side. The only motif on the backs is a single elegant four-pointed compass star at the center, torn apart by the rift. No suits, no writing. Strong graphic distinction of two cards. Keep at least 6% transparent space around the tips."
+      },
+      {
+        "id": "Evolution",
+        "path": "Artwork/Evolution.png",
+        "sha256": "470cbfab59d6ed28e551d51e1cb973c448349e7327880b2bc9f2bc85df14ada0",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          26,
+          52,
+          1191,
+          1155
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original painted fantasy relic illustration for the upper window of a gothic roguelike strategy card. One single isolated piece of art on truly transparent background. Square. A sharply legible, bold, theatrical silhouette with an intense luminous core and strong dark outlines to read clearly at 180 px size on midnight purple. Highly crafted hand-painted Japanese dark fantasy game art. Rich 2D faceted brushwork, expressive graphic clusters of angular shadow and restrained pixel-like edge highlights, engraved details concentrated near the focal point, elegant silhouette. Upper left key light. Limited palette of almost-black indigo, cold violet shadows, warm antique champagne-gold edges with ivory glints, luminous amethyst and fuchsia magic. A few large, clearly separate floating shards with sharp readable silhouettes are OK. Center artwork in a compact roughly circular composition occupying 83% of the square. Leave clear alpha on all four sides of every part of the art. No writing, text, numbers, signs, label, frame, border, circle outline, outer badge, medallion, card template, characters, hands or scenery. No floor, no backdrop, no solid background. No photographic realism, no CGI render, no UI button, no general fog, no messy particle field. Subject: METAMORPHOSIS. A huge majestic magical moth with symmetrical, swept upwards OPEN WINGS facing the viewer, long trailing forked swallowtail tips. One luminous faceted violet crystalline chrysalis for a body. Four large irregular wing sections in deep purple and brilliant neon lavender-pink with intricate gold filigree veins and burnished gold claw-like tips. Strong luminous rising V silhouette. Its bottom half just emerging from two halves of a split obsidian cocoon, a couple of tiny shards of obsidian floating away from the broken shell. One creature, no separate objects, no human. Intense radiant violet. Keep at least 6% transparent space around the tips."
+      },
+      {
+        "id": "MilestoneFrame",
+        "path": "Artwork/MilestoneFrame.png",
+        "sha256": "971cf4c7aab10dd91db3ffa0bf1df8102c19c76601b2ec18d13ecf3f3c548082",
+        "width": 1024,
+        "height": 1536,
+        "artBounds": [
+          35,
+          9,
+          942,
+          1517
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "edit",
+        "reference": "原 MOD · 无尽之渊UI/里程碑卡片.png 与 Artwork/GothicFrame.png",
+        "prompt": "Use case: precise-object-edit. Design a companion card frame to the SECOND reference, inspired by the FIRST. Output ONE single front-on portrait 2:3 blank fantasy game card, all pixels OUTSIDE the card are transparent. Use the SECOND input for precise silhouette proportions: a slender rectangular card with straight parallel sides and gently chamfered corners, small central crown, width of the card 84% of image, visible full-height card with clear transparent margin all around. Use the FIRST input for fresh theme: golden pilgrimage milestone, narrow elegant bronze-gold fillets wrapping dark slate-blue stone beams with small sprays of gilded laurel, two short ivory pennants fluttering at the upper corners ONLY. A radiant golden four-point compass star at the keystone in the very top center. Slim and tasteful rather than massive. NO eyes, teeth, purple thorns, no red. Exactly like the second reference, place a single horizontal slender antique-gold fillet with a tiny centered gold diamond separating the two zones 44% down from the top. ENTIRE INTERIOR is opaque dark navy and clean blank with NO content. Upper field is a single dark blue-green alcove with a very subtle dim dusky glimmer at the center like a distant starry sky, empty for an object to be added later. Bottom 56% is a clear blank very dark ink-blue velvet area, just enough texture to feel luxurious. No other interior separators. No road or castle, no landscape, no decoration floating inside. Sharp master-quality hand-painted Japanese fantasy roguelike game style, faceted highlights, crisp metal contours, ornate but refined. No text, no letters, no numbers, no UI, logos, labels, signs, additional borders or additional cards. Do not crop any part."
+      },
+      {
+        "id": "RelicGift",
+        "path": "Artwork/RelicGift.png",
+        "sha256": "46b26520469cbe1b12018012c512f6192b2c09ab4ced13fa158e505c14c0829e",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          103,
+          16,
+          1087,
+          1222
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original game-art collectible illustration for the upper alcove of a gothic fantasy roguelike card. One single isolated artwork on genuinely transparent background, square. Readable at 185px against midnight blue. Beautiful high-end Japanese fantasy game manual art, ornate but focused, hand painted with sharply faceted angular shadow clusters and restrained pixel-like glints. Strong graphic dark outline. Rich material contrasts of almost black indigo shadows, burnished antique gold trim, ivory highlights and vibrant color. Upper left rim light. Compact composition covers about 82% of image, center the entire silhouette and leave clear alpha on all four sides. No words, lettering, writing, symbols that look like words, numbers, badge, outer frame, coin border, UI, human, hand, face, scenery, floor, background, photo, 3D render, loose particle fields or mist. Subject: An opulent open shrine-like treasure coffer seen in dramatic three quarter view. Heavy indigo lapis and glowing honey-gold carved mounts set with bright emerald gems. Lid open on a fountain of brilliant golden star light and three hovering crystal shards; a shining golden compass star floats just above the treasure. Convey the joy of finding a relic. No coins spilling on a floor."
+      },
+      {
+        "id": "Visitor",
+        "path": "Artwork/Visitor.png",
+        "sha256": "a4c6aa615161ab6f99f4d841a3717cad8d62184ffc76ee08ff1e12f7e4abb6b6",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          66,
+          26,
+          1103,
+          1196
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original game-art collectible illustration for the upper alcove of a gothic fantasy roguelike card. One single isolated artwork on genuinely transparent background, square. Readable at 185px against midnight blue. Beautiful high-end Japanese fantasy game manual art, ornate but focused, hand painted with sharply faceted angular shadow clusters and restrained pixel-like glints. Strong graphic dark outline. Rich material contrasts of almost black indigo shadows, burnished antique gold trim, ivory highlights and vibrant color. Upper left rim light. Compact composition covers about 82% of image, center the entire silhouette and leave clear alpha on all four sides. No words, lettering, writing, symbols that look like words, numbers, badge, outer frame, coin border, UI, human, hand, face, scenery, floor, background, photo, 3D render, loose particle fields or mist. Subject: One upright ornate midnight purple spell card seen from the back, tilted fifteen degrees, emerging from a luminous violet and periwinkle blue elliptical dimensional portal tilted in perspective. One gleaming gold four-point star centered on its back. A curling sweep of magical blue and lavender starlight wraps around the lower card and trails upward, creating a dynamic diagonal. No other cards, no creature, no deck."
+      },
+      {
+        "id": "Purify",
+        "path": "Artwork/Purify.png",
+        "sha256": "ff027f27a1d71fd975876827b88b241991aab0f1af2332ee1cb80bdb6cdb7d27",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          117,
+          52,
+          1032,
+          1149
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original game-art collectible illustration for the upper alcove of a gothic fantasy roguelike card. One single isolated artwork on genuinely transparent background, square. Readable at 185px against midnight blue. Beautiful high-end Japanese fantasy game manual art, ornate but focused, hand painted with sharply faceted angular shadow clusters and restrained pixel-like glints. Strong graphic dark outline. Rich material contrasts of almost black indigo shadows, burnished antique gold trim, ivory highlights and vibrant color. Upper left rim light. Compact composition covers about 82% of image, center the entire silhouette and leave clear alpha on all four sides. No words, lettering, writing, symbols that look like words, numbers, badge, outer frame, coin border, UI, human, hand, face, scenery, floor, background, photo, 3D render, loose particle fields or mist. Subject: One luminous ivory feather inside a tall curling plume of healing turquoise and mint-green crystal WATER. The fresh silvery white feather sweeps diagonally up to the right in a curving line with gold veins through its blades. A few tiny coals of saturated orange flame on its lower left curl away and dissolve into droplets. Very strong contrast of dominant brilliant turquoise against three little orange embers. Graceful, clearly readable."
+      },
+      {
+        "id": "Extinction",
+        "path": "Artwork/Extinction.png",
+        "sha256": "c8ef2f32f0754259a6b7e804f5980a51b84b6afd6e2da5cb5a76c640bc289e63",
+        "width": 1254,
+        "height": 1254,
+        "artBounds": [
+          98,
+          31,
+          1074,
+          1207
+        ],
+        "borderPixels": 0,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Original game-art collectible illustration for the upper alcove of a gothic fantasy roguelike card. One single isolated artwork on genuinely transparent background, square. Readable at 185px against midnight blue. Beautiful high-end Japanese fantasy game manual art, ornate but focused, hand painted with sharply faceted angular shadow clusters and restrained pixel-like glints. Strong graphic dark outline. Rich material contrasts of almost black indigo shadows, burnished antique gold trim, ivory highlights and vibrant color. Upper left rim light. Compact composition covers about 82% of image, center the entire silhouette and leave clear alpha on all four sides. No words, lettering, writing, symbols that look like words, numbers, badge, outer frame, coin border, UI, human, hand, face, scenery, floor, background, photo, 3D render, loose particle fields or mist. Subject: A single heavy gilded wax seal stamp with large garnet-red carved handle, in three quarter view, floating tilted up-right above a freshly embossed ruby-red wax seal in perspective. The face of that seal has a legible sharp golden flame-shaped sigil. Three fierce tongues of vivid vermilion magical fire sweep up around the seal on both sides. Strong gold surfaces, red crystal refraction and black shadows. Ominous, elegant and powerful."
+      },
+      {
+        "id": "Pilgrimage",
+        "path": "Artwork/Pilgrimage.png",
+        "sha256": "c30079db7e9fbf1fa56cb02068e42c3bc6baffee5664e76bebe32f84812b5b62",
+        "width": 1672,
+        "height": 941,
+        "artBounds": [
+          0,
+          0,
+          1672,
+          941
+        ],
+        "borderPixels": 5222,
+        "owner": "Terrias",
+        "operation": "generate",
+        "prompt": "Use case: stylized-concept. Make an original horizontal WIDE 16:9 panoramic environment illustration, full bleed. Elegant premium Japanese 2D dark-fantasy roguelike game art. A vast abyss, with an ancient golden curving narrow stone arched causeway crossing the chasm from the bottom right foreground winding toward a distant incredibly tall, spired citadel rising on an island above the luminous clouds. Composition CRITICAL: place the tall citadel centered on the LEFT 18 percent of the image width, from y=10 to 50 percent. Backlight the intricate pointed silhouettes of its many slender gothic towers with a sun of molten gold surrounded by a single thin faint golden celestial halo, little star glints on the spires. A sweeping S-shaped road lit bright gold on the edges of worn pale slabs, many elegant arches beneath. Ruined ornate fluted stone pillars and tattered ivory banners at right edge. Mountains like giant spires jut up through the abyss, soft billowing ochre and peach clouds halfway, cinematic lighting and atmospheric perspective. Foreground nearly black indigo, cool navy shadows, sunlit amber-gold highlights, sky at top fades to deep midnight peacock blue with tiny stars. Exquisite sharp angular faceted brushwork, statement shapes, decorative fantasy illustration, read well in a small banner, expressive rimlighting, not photo, not CGI. No letters, no logo, no game interface, no border, no person, no character, no creature, no floating items, no card frames, no buildings in immediate foreground."
+      }
+    ]
+  },
+  "localOnly": {
+    "screen": {
+      "id": "MapRef",
+      "sha256": "23e454b0a046eee9fbf3b95ceb1a122cad059cd0ac6983b44d54e898ab2fd1d8"
+    },
+    "stage": [
+      {
+        "id": "Gallery",
+        "file": "04.png",
+        "sha256": "2c6926d692652c26ab4ff83f9b06810cef9944bd39357bd5ede392e6982768c3"
+      },
+      {
+        "id": "Curtains",
+        "file": "02.png",
+        "sha256": "961ed4aa401e4c1243e8be923fedf55ec47051c5a46e0f45fae325134aad5c5d"
+      }
+    ],
+    "clip": [
+      1373,
+      85,
+      222,
+      96
+    ]
+  }
+}

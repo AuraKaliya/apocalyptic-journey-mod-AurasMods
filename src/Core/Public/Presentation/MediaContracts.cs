@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Globalization;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Operations;
 
@@ -14,6 +15,72 @@ namespace Aura.Core.Api.Presentation
     /// <summary>Slot-level sync configuration policy controlled by Core defaults and AuraTools field overrides.</summary>
     public enum PresentationSlotSyncPolicy { Local, Shareable, FollowDeclaration }
     public enum BattlefieldMotif { None, Embers, Petals, Stars }
+    /// <summary>A light on the distant layer. Thresholds follow the authoritative stack count.</summary>
+    public sealed class BattlefieldGlow
+    {
+        public int X {get;}
+        public int Y {get;}
+        public int Start {get;}
+        public int Flare {get;}
+        public int Peak {get;}
+        public BattlefieldGlow(int x,int y,int start,int flare,int peak)
+        {X=x;Y=y;Start=start;Flare=flare;Peak=peak;}
+    }
+    /// <summary>Localized captions for the three field reactions in the shared element program.</summary>
+    public sealed class BattlefieldReactions
+    {
+        public GuiText Charged {get;}
+        public GuiText Bloom {get;}
+        public GuiText Crystal {get;}
+        public BattlefieldReactions(GuiText charged,GuiText bloom,GuiText crystal)
+        {Charged=charged;Bloom=bloom;Crystal=crystal;}
+    }
+    /// <summary>Fixed status for the shared rule, independent of personal scenery and optional geometry.</summary>
+    public sealed class BattlefieldStatus
+    {
+        public PublishedResourceRef Emblem {get;}
+        public GuiText Title {get;}
+        /// <summary>Up to three lines. {n}, {percent}, {bonus} use the active rule's stacks, heal percentage and cap bonus.</summary>
+        public GuiText Description {get;}
+        public GuiText? MaximumDescription {get;}
+        public string Color {get;}
+        public BattlefieldReactions? Reactions {get;}
+        public BattlefieldStatus(PublishedResourceRef emblem,GuiText title,GuiText description,string color,GuiText? maximumDescription=null,BattlefieldReactions? reactions=null)
+        {Emblem=emblem;Title=title;Description=description;Color=color;MaximumDescription=maximumDescription;Reactions=reactions;}
+    }
+    /// <summary>Anchor on the standing plane or along a foreground edge in design pixels.</summary>
+    public sealed class BattlefieldDetail
+    {
+        public int X {get;}
+        public int Y {get;}
+        public int Size {get;}
+        public BattlefieldDetail(int x,int y,int size){X=x;Y=y;Size=size;}
+    }
+
+    /// <summary>One private scenery sheet. Coordinates use the 1600 x 900 design surface.</summary>
+    public sealed class BattlefieldLayers
+    {
+        public PublishedResourceRef Atlas {get;}
+        public int GroundRow {get;}
+        public BattlefieldGlow? Glow {get;}
+        public bool ReflectiveFloor {get;}
+        public IReadOnlyList<int> MarkCenters {get;}
+        public IReadOnlyList<BattlefieldDetail> Details {get;private set;}=Array.Empty<BattlefieldDetail>();
+        /// <summary>Petal fields open their water flowers in order. Star fields suspend the foreground fragments.</summary>
+        public static BattlefieldLayers Water(PublishedResourceRef atlas,int groundRow,IEnumerable<BattlefieldDetail> anchors)
+        {
+            var details=anchors?.ToArray()??throw new ArgumentNullException(nameof(anchors));
+            if(details.Length==0)throw new ArgumentException("Water scenes need at least one detail.",nameof(anchors));
+            return new BattlefieldLayers(atlas,groundRow,Array.Empty<int>(),reflectiveFloor:true)
+                {Details=Array.AsReadOnly(details)};
+        }
+        public BattlefieldLayers(PublishedResourceRef atlas,int groundRow,IEnumerable<int> markCenters,
+            BattlefieldGlow? glow=null,bool reflectiveFloor=false)
+        {
+            Atlas=atlas;GroundRow=groundRow;Glow=glow;ReflectiveFloor=reflectiveFloor;
+            MarkCenters=Array.AsReadOnly(markCenters.ToArray());
+        }
+    }
     /// <summary>Optional colors, geometry and particle limit attached to an individual published battlefield image.</summary>
     public sealed class BattlefieldAtmosphere
     {
@@ -21,6 +88,12 @@ namespace Aura.Core.Api.Presentation
         public string PrimaryColor {get;}
         public string AccentColor {get;}
         public int ParticleCount {get;}
+        public BattlefieldLayers? Layers {get;private set;}
+        public BattlefieldStatus? Status {get;private set;}
+        public BattlefieldAtmosphere WithStatus(BattlefieldStatus status)=>
+            new BattlefieldAtmosphere(Motif,PrimaryColor,AccentColor,ParticleCount){Layers=Layers,Status=status??throw new ArgumentNullException(nameof(status))};
+        public BattlefieldAtmosphere WithLayers(BattlefieldLayers layers)=>
+            new BattlefieldAtmosphere(Motif,PrimaryColor,AccentColor,ParticleCount){Status=Status,Layers=layers??throw new ArgumentNullException(nameof(layers))};
         public BattlefieldAtmosphere(BattlefieldMotif motif,string primaryColor,string accentColor,int particleCount)
         {Motif=motif;PrimaryColor=primaryColor;AccentColor=accentColor;ParticleCount=particleCount;}
     }
@@ -31,11 +104,24 @@ namespace Aura.Core.Api.Presentation
     public enum PresentationSource { Player, Provider, Native, Unavailable }
     public static class PresentationAssets
     {
+        private const string ScoreAddress="game:music/";
+        /// <summary>Recognize a canonical reference without accessing the host or loading a clip.</summary>
+        public static bool TryNativeMusic(string? value,out string list,out int index)
+        {
+            list="";index=-1;
+            if(value==null||!value.StartsWith(ScoreAddress,StringComparison.Ordinal))return false;
+            int split=value.IndexOf('/',ScoreAddress.Length);
+            if(split<=ScoreAddress.Length||!int.TryParse(value.Substring(split+1),NumberStyles.None,CultureInfo.InvariantCulture,out int track))return false;
+            string name=value.Substring(ScoreAddress.Length,split-ScoreAddress.Length);
+            try { if(NativeMusic(name,track)!=value||name!=name.Trim()||System.IO.Path.HasExtension(name))return false; }
+            catch(ArgumentException) { return false; }
+            list=name;index=track;return true;
+        }
         public static string NativeMusic(string list,int index)
         {
             if(string.IsNullOrWhiteSpace(list)||list.Length>120||list.Any(c=>char.IsControl(c)||c=='/'||c=='\\'||c==':')||list=="."||list==".."||index<0)
                 throw new ArgumentException("A native music list name and positive or zero track index are required.");
-            return "game:music/"+list+"/"+index.ToString(CultureInfo.InvariantCulture);
+            return ScoreAddress+list+"/"+index.ToString(CultureInfo.InvariantCulture);
         }
     }
 
@@ -146,6 +232,20 @@ namespace Aura.Core.Api.Presentation
             PresentationSlot.LowHealthScene=>subject.StartsWith(LowHealthScenePrefix,StringComparison.Ordinal)?subject.Substring(LowHealthScenePrefix.Length):subject,
             _=>null
         };
+        internal static bool TryVoiceEvent(string subject,string? language,out string career,out string suffix)
+        {
+            career=suffix="";
+            if(!subject.StartsWith(Prefix,StringComparison.Ordinal))return false;
+            var end=subject.LastIndexOf('/');
+            if(end<=Prefix.Length)return false;
+            var id=subject.Substring(Prefix.Length,end-Prefix.Length);
+            var label=subject==Selection(id)?new GUI.GuiText("选中","選取","Selection","選択"):
+                subject==LowHealth(id)?new GUI.GuiText("低血量","低血量","Low health","低HP"):
+                subject==Victory(id)?new GUI.GuiText("胜利","勝利","Victory","勝利"):null;
+            if(label==null||id=="skill")return false;
+            career=id;suffix=" · "+label.Resolve(language);
+            return true;
+        }
         internal static bool LocalVocal(string subject)=>subject.StartsWith(Prefix,StringComparison.Ordinal);
     }
     public sealed class PresentationOption
@@ -162,23 +262,23 @@ namespace Aura.Core.Api.Presentation
         public bool CareerPortraitOnly {get;}
         public bool HasLivePortrait {get;}
         public RoleSkinArtwork? LocalArtwork {get;}
-        internal string? CostumeRevision {get;}
+        internal string? DeclarationRevision {get;}
         internal Revision? PortraitRevision {get;}
         /// <summary>Revalidate a previously previewed option, including changes that keep the same still.</summary>
         public bool MatchesSource(PresentationOption? previous) =>
             Available && previous!=null && Id==previous.Id && Resource==previous.Resource &&
             Version==previous.Version && Sha256==previous.Sha256 && FilmRevision==previous.FilmRevision &&
             CareerPortraitOnly==previous.CareerPortraitOnly && Nullable.Equals(PortraitRevision,previous.PortraitRevision) &&
-            CostumeRevision==previous.CostumeRevision;
+            DeclarationRevision==previous.DeclarationRevision;
         public IReadOnlyList<RoleAnimationTrack> Tracks {get;}
         /// <summary>Validated image of this skill option for its detail pane. It is not a selectable take.</summary>
         public PublishedResourceRef? PreviewStill {get;}
         /// <summary>Stable across motion preferences, invalidated if the declaration or any of its sources changes.</summary>
         public string? FilmRevision {get;}
-        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit,bool hasPaper=false,IReadOnlyList<RoleAnimationTrack>? tracks=null,PublishedResourceRef? previewStill=null,string? filmRevision=null,bool careerPortraitOnly=false,bool hasLivePortrait=false,Revision? portraitRevision=null,RoleSkinArtwork? localArtwork=null,string? costumeRevision=null)
+        internal PresentationOption(string id,string title,string resource,string? version,string? hash,bool available,string why,PresentationSyncPolicy syncPolicy=PresentationSyncPolicy.Inherit,bool hasPaper=false,IReadOnlyList<RoleAnimationTrack>? tracks=null,PublishedResourceRef? previewStill=null,string? filmRevision=null,bool careerPortraitOnly=false,bool hasLivePortrait=false,Revision? portraitRevision=null,RoleSkinArtwork? localArtwork=null,string? declarationRevision=null)
         {
             PortraitRevision=portraitRevision;CareerPortraitOnly=careerPortraitOnly;HasLivePortrait=hasLivePortrait;
-            LocalArtwork=localArtwork;CostumeRevision=costumeRevision;
+            LocalArtwork=localArtwork;DeclarationRevision=declarationRevision;
             FilmRevision=filmRevision;PreviewStill=previewStill;HasPaper=hasPaper;Tracks=tracks??Array.Empty<RoleAnimationTrack>();
             Id=id;Title=title;Resource=resource;Version=version;Sha256=hash;Available=available;Reason=why;SyncPolicy=syncPolicy;
         }

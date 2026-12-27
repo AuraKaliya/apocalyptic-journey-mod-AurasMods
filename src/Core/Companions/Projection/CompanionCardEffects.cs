@@ -14,6 +14,16 @@ namespace Aura.Core.Companions
 {
     internal sealed partial class CompanionProjectionService
     {
+        internal Func<string,string,bool,bool>? OwnsCombatRow;
+        private bool OwnsEffect(SessionAccess holder,CompanionCardEffect effect)
+        {
+            if(!holder.IsActive)return false;
+            if(OwnsCombatRow==null)return true;
+            bool Owned(string? card)=>card==null||OwnsCombatRow(holder.Provider.Value,card,false);
+            return Owned(effect.CardDefinition)&&Owned(effect.PairedCard)&&Owned(effect.RoleCardTemplate)&&Owned(effect.BasicRoleAction)&&
+                (effect.RoleVariants==null||effect.RoleVariants.Values.All(Owned))&&
+                (effect.ControlStatus==null||OwnsCombatRow(holder.Provider.Value,effect.ControlStatus,true));
+        }
         private readonly HashSet<(ScopeRef,string,string)> usedCards=new HashSet<(ScopeRef,string,string)>();
         private readonly Dictionary<(ScopeRef Scope,string Signature),CompanionCardEffect> battleCardSources=new Dictionary<(ScopeRef,string),CompanionCardEffect>();
         private readonly Dictionary<(ScopeRef Scope,string Member,string Play),string> localCardSources=new Dictionary<(ScopeRef,string,string),string>();
@@ -22,15 +32,15 @@ namespace Aura.Core.Companions
             if(current.Spec==null||current.Signature.Length==0)return;
             foreach(var b in scopes.OfKind(ScopeKind.Battle))battleCardSources[(b,current.Signature)]=current.Spec;
         }
-        private string? CaptureCompanion(ScopeRef battle,OwnerRef who,string play,string card,string physical)
+        private (string? Source,bool GrantsRole) CaptureCompanion(ScopeRef battle,OwnerRef who,string play,string card,string physical)
         {
             var current=FrozenCarrySource(battle,physical,card);
-            if(current==null&&!cardRules.TryGetValue(card,out current))return null;
+            if(current==null&&(!cardRules.TryGetValue(card,out current)||!current.Holders.Any(h=>OwnsEffect(h,current.Spec))))return default;
             string? proof=IsRoleEffect(current.Spec)?CaptureRoleInput(battle,who,play,physical,current):
                 IsCarryCard(current.Spec)?CaptureCarry(battle,who,play,physical,current):current.Signature;
-            if(proof==null)return null;
+            if(proof==null)return default;
             battleCardSources[(battle,current.Signature)]=current.Spec;localCardSources[(battle,who.Id,play)]=current.Signature;
-            return proof;
+            return (proof,current.Spec.Kind==CompanionCardEffectKind.GrantRoleCard);
         }
         private CompanionCardEffect? IssuedEffect(ScopeRef battle,string card,string signature)
         {
@@ -47,7 +57,7 @@ namespace Aura.Core.Companions
             (p.Kind!=OverflowKind.Named||Named(p.NamedProvider)&&Named(p.NamedId))&&(p.Fallback==null||OverflowValid(p.Fallback,depth+1));
         private Result<Revision> SaveEffect(SessionAccess caller,CompanionCardEffect rule,Revision? expected)
         {
-            var control=caller.CheckControl();if(!control.IsSuccess)return Result<Revision>.Failure(control.Error);
+            var control=caller.CheckContentControl();if(!control.IsSuccess)return Result<Revision>.Failure(control.Error);
             if(rule==null||!Named(rule.CardDefinition)||!rule.CardDefinition.StartsWith(caller.Provider.Value+"_",StringComparison.OrdinalIgnoreCase)||
                 (rule.ControlStatus!=null||rule.MinimumUncontrolledEnemies!=0)&&(rule.Kind!=CompanionCardEffectKind.ControlTarget||
                     rule.MinimumUncontrolledEnemies<1||rule.MinimumUncontrolledEnemies>64||!Named(rule.ControlStatus)||
@@ -58,6 +68,8 @@ namespace Aura.Core.Companions
                 ((rule.Kind!=CompanionCardEffectKind.Summon&&rule.Kind!=CompanionCardEffectKind.DeploySelected)||!ReturnValid(rule.Return,rule.CardDefinition)))
                 return Fail<Revision>(CoreErrorCode.InvalidInput,"A summon effect needs a provider-owned native card and a valid outcome declaration.");
             var key=rule.CardDefinition;string signature=Hash(JsonConvert.SerializeObject(rule));cardRules.TryGetValue(key,out var current);
+            if(!OwnsEffect(caller,rule)||current!=null&&current.Holders.Any(h=>!h.Provider.Equals(caller.Provider)))
+                return Fail<Revision>(CoreErrorCode.NotAuthorized,"投影卡及关联卡牌必须属于同一实际提供者。");
             if(expected.HasValue&&(current==null||!current.Holders.Contains(caller)||!expected.Value.Equals(current.Version)))
                 return Fail<Revision>(CoreErrorCode.StaleRevision,"The current effect is owned by another holder or revision.");
             if(current!=null&&current.Signature!=signature&&!expected.HasValue)return Fail<Revision>(CoreErrorCode.Conflict,"The same card has a different active effect.");
@@ -89,43 +101,97 @@ namespace Aura.Core.Companions
             string? current=Combat.Cards.CombatCardService.CurrentEffectStep;
             if(current==null||!current.StartsWith(play+"/",StringComparison.Ordinal)||!int.TryParse(current.Substring(play.Length+1),
                 System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int step)||step<1)return;
-            if(localRoleInputs.TryGetValue((b,play),out var entry)&&entry.Input.Grant!=play)
+            var spec=IssuedEffect(b,card,source);
+            if(spec==null)return;
+            bool grant=spec.Kind==CompanionCardEffectKind.GrantRoleCard;
+            string key=EffectKey(play,step,grant);
+            if(cardEffects.ContainsKey((b,key)))return;
+            if(grant&&!localRoleInputs.ContainsKey((b,key)))return;
+            if(!grant&&localRoleInputs.TryGetValue((b,play),out var entry))
             {
+                if(entry.Input.State!=null)return;
+                entry.Deadline=ProjectionAfter(30000);
                 try{entry.Input.State=CaptureBattle(b,player,entry);}
-                catch(Exception ex){entry.Finished=true;RoleIssue(play,ex.GetBaseException().Message);return;}
+                catch(Exception ex){entry.Finished=true;RoleIssue(play,"未能取得召唤时的战斗状态。",ex);return;}
             }
-            cardEffects[(b,play)]=new PendingEffect{Player=player.Id,Card=card,Play=play,Target=target??"",Signature=source,Step=step};
+            cardEffects[(b,key)]=new PendingEffect{Player=player.Id,Card=card,Play=play,Target=target??"",Signature=source,Step=step};
         }
-        private void AdvanceEffects(ScopeRef battle)
+        internal enum ReceiptStep { Consume, Wait, Refresh, Expire }
+        internal static ReceiptStep ReceiptPlan(OperationStatus? status,bool localOnly,long now,long deadline,long nextQuery)
+        {
+            // A host decision already present in memory always wins, including at the turn boundary.
+            if(status.HasValue&&status!=OperationStatus.Accepted)return ReceiptStep.Consume;
+            if(localOnly)return ReceiptStep.Wait;
+            if(now>=deadline)return ReceiptStep.Expire;
+            return now<nextQuery?ReceiptStep.Wait:ReceiptStep.Refresh;
+        }
+        private void AdvanceEffects(ScopeRef battle,bool localOnly=false)
         {
             if(cards==null||authority==null||sender==null)return;
-            var published=cards.Bind(authority).GetPublishedPlays(battle);if(!published.IsSuccess)return;
+            Result<IReadOnlyList<PublicCardPlay>>? published=null;
             foreach(var pair in cardEffects.Where(k=>k.Key.Item1.Equals(battle)).ToArray())
             {
-                var p=pair.Value;if(p.After>DateTime.UtcNow.Ticks)continue;
-                if(p.Ticket==null&&localRoleInputs.TryGetValue((battle,p.Play),out var waiting)&&(waiting.Finished||waiting.Deadline<=DateTime.UtcNow))
-                {waiting.Finished=true;cardEffects.Remove(pair.Key);RoleIssue(p.Play,"投影原单已超时，请查看原行动结果。");continue;}
+                var p=pair.Value;
+                if(localOnly&&(p.Ticket==null||!localRoleInputs.ContainsKey(pair.Key)))continue;
+                // A member can be replaced between a failed send and the next poll.
+                // Never rebuild the old paid snapshot as a command in the new room generation.
+                if(p.Ticket==null&&localRoleInputs.TryGetValue(pair.Key,out var waiting)&&
+                    (waiting.Finished||waiting.Room!=room||waiting.Membership!=roomGeneration||waiting.Deadline<=ProjectionNow))
+                {waiting.Finished=true;cardEffects.Remove(pair.Key);RoleIssue(p.Play,"原投影操作已失效，请查看原行动结果。");continue;}
                 if(p.Ticket!=null)
                 {
-                    var receipt=sender.GetNetworkResult(p.Ticket);if(!receipt.IsSuccess||receipt.Value.Status==OperationStatus.Accepted)continue;
-                    if(localRoleInputs.TryGetValue((battle,p.Play),out var open))
+                    var receipt=sender.GetNetworkResult(p.Ticket);
+                    localRoleInputs.TryGetValue(pair.Key,out var pending);
+                    var plan=ReceiptPlan(receipt.IsSuccess?receipt.Value.Status:null,
+                        localOnly||pending==null||pending.Finished||pending.Room!=room||pending.Membership!=roomGeneration,
+                        ProjectionNow,pending?.Deadline??0,p.After);
+                    if(plan==ReceiptStep.Wait)continue;
+                    if(plan==ReceiptStep.Expire)
                     {
-                        if(receipt.Value.Error?.Message==WaitingRoleTable&&!open.Finished&&p.Attempts<6&&DateTime.UtcNow<open.Deadline)
-                        {p.Attempts++;p.Ticket=null;p.After=DateTime.UtcNow.AddMilliseconds(750).Ticks;continue;}
+                        // Stop transmitting and release the turn. Keep the ticket for a late local
+                        // receipt until battle teardown. Delivery still validates the original batch.
+                        pending!.Finished=true;
+                        RoleIssue(p.Play,"投影操作回执尚未确认，已保留原单，未重复执行。");continue;
+                    }
+                    if(plan==ReceiptStep.Refresh)
+                    {
+                        // Query the original ticket. A missing upload may retransmit only
+                        // its frozen parts, never a new action or a new battle sample.
+                        bool priorQuery=p.After!=0;
+                        p.After=ProjectionAfter(1000);
+                        receipt=sender.RefreshNetworkResult(p.Ticket);
+                        if(!receipt.IsSuccess)continue;
+                        if(receipt.Value.Status==OperationStatus.Accepted)
+                        {
+                            if(!priorQuery)continue;
+                            network?.RetryUpload(authority,p.Ticket);
+                            receipt=sender.GetNetworkResult(p.Ticket);
+                            if(!receipt.IsSuccess||receipt.Value.Status==OperationStatus.Accepted)continue;
+                        }
+                    }
+                    if(localRoleInputs.TryGetValue(pair.Key,out var open))
+                    {
+                        if(receipt.Value.Status==OperationStatus.Rejected&&WaitingForRole(receipt.Value.Error)&&
+                            !open.Finished&&open.Room==room&&open.Membership==roomGeneration&&p.Attempts<6&&ProjectionNow<open.Deadline)
+                        {p.Attempts++;p.Ticket=null;p.After=ProjectionAfter(750);continue;}
                         open.Finished=true;
                     }
                     if(receipt.Value.Status==OperationStatus.Committed)ReceiveRoleGrant(battle,p);
                     FinishCarryPlay(battle,p,receipt.Value);
-                    Diag.For(log, "companion.card-receipt")?.Write(("play", p.Play), ("status", receipt.Value.Status), ("reason", receipt.Value.Error?.Message));
-                    if(receipt.Value.Error!=null)Witch.UI.UIManager.Instance?.ShowTip(receipt.Value.Error.Message);
+                    Diag.For(log, "companion.card-receipt")?.Write(("play", p.Play), ("step",p.Step), ("status", receipt.Value.Status), ("reason", receipt.Value.Error?.Message));
+                    if(receipt.Value.Status==OperationStatus.NeedsReconciliation&&open!=null)
+                        RoleIssue(p.Play,"投影操作尚未确认，已停止重复执行。");
+                    else if(receipt.Value.Error!=null)Witch.UI.UIManager.Instance?.ShowTip(receipt.Value.Error.Message);
                     cardEffects.Remove(pair.Key);continue;
                 }
-                if(!published.Value.Any(f=>f.PlayId==p.Play&&f.Player.Id==p.Player&&f.SuccessfulEffectSteps.Contains(p.Step)))continue;
+                if(localOnly||p.After>ProjectionNow)continue;
+                published??=cards.Bind(authority).GetPublishedPlays(battle);
+                if(!published.IsSuccess||!published.Value.Any(f=>f.PlayId==p.Play&&f.Player.Id==p.Player&&f.SuccessfulEffectSteps.Contains(p.Step)))continue;
                 var declared=IssuedEffect(battle,p.Card,p.Signature);
                 if(declared==null)
                 {Diag.For(log, "companion.card-cancelled")?.Write(("play", p.Play), ("reason", "source-changed"));cardEffects.Remove(pair.Key);continue;}
                 var message=new EffectRequest{Card=p.Card,Play=p.Play,Target=p.Target,Signature=p.Signature,Step=p.Step};
-                if(IsRoleEffect(declared)&&localRoleInputs.TryGetValue((battle,p.Play),out var role))message.Role=role.Input;
+                if(IsRoleEffect(declared)&&localRoleInputs.TryGetValue(pair.Key,out var role))message.Role=role.Input;
                 if(IsCarryCard(declared)&&carryPayments.TryGetValue((battle,p.Play),out var carrier))message.Carry=carrier;
                 if(declared.Kind==CompanionCardEffectKind.DeploySelected)
                 {
@@ -135,8 +201,17 @@ namespace Aura.Core.Companions
                     message.Deployment=frozen.Value;
                 }
                 var sent=sender.SubmitNetworkAction(new NetworkActionRequest<EffectRequest>(commandPrefix+"CompanionCard",1,battle,
-                    "effect/"+p.Play+(p.Attempts==0?"":"/"+Invariant(p.Attempts)),message));
-                if(sent.IsSuccess)p.Ticket=sent.Value;else p.After=DateTime.UtcNow.AddMilliseconds(500).Ticks;
+                    "effect/"+pair.Key.Item2+(p.Attempts==0?"":"/retry/"+Invariant(p.Attempts)),message));
+                if(sent.IsSuccess){p.Ticket=sent.Value;p.After=0;}
+                else if(sent.Error.Code is CoreErrorCode.SourceUnavailable or CoreErrorCode.ScopeClosed||
+                    !localRoleInputs.TryGetValue(pair.Key,out var failed))
+                    p.After=ProjectionAfter(500);
+                else
+                {
+                    cardEffects.Remove(pair.Key);
+                    failed.Finished=true;
+                    RoleIssue(p.Play,"投影原单无法提交，已停止重试。",new InvalidOperationException(sent.Error.Message));
+                }
             }
         }
         private Result<Actor> EffectTarget(ScopeRef b,string id)
@@ -154,12 +229,17 @@ namespace Aura.Core.Companions
         private Result<Unit> CheckEffect(NetworkActionContext<EffectRequest> c)
         {
             var p=c.Payload;
-            if(p==null||cards==null||!Named(p.Card)||!Named(p.Play)||IssuedEffect(c.Scope,p.Card,p.Signature) is not CompanionCardEffect original||
-                usedCards.Contains((c.Scope,c.Player.Id,p.Play)))return Fail<Unit>(CoreErrorCode.Conflict,"The original play was consumed or its card effect is unavailable.");
+            if(p==null||cards==null||p.Step<1||!Named(p.Card)||!Named(p.Play)||IssuedEffect(c.Scope,p.Card,p.Signature) is not CompanionCardEffect original||
+                IsRoleEffect(original)!=(p.Role!=null)||
+                usedCards.Contains((c.Scope,c.Player.Id,EffectKey(p.Play,p.Step,original.Kind==CompanionCardEffectKind.GrantRoleCard))))
+                return Fail<Unit>(CoreErrorCode.Conflict,"The original play was consumed or its card effect is unavailable.");
             var published=cards.Bind(authority!).GetPublishedPlays(c.Scope);
             string proof=IsRoleEffect(original)&&p.Role!=null?RoleProof(p.Signature,p.Role):
                 IsCarryCard(original)&&p.Carry!=null?CarryProof(p.Signature,p.Carry):p.Signature;
-            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&f.CompanionSource==proof&&f.CompanionStep==p.Step&&f.SuccessfulEffectSteps.Contains(p.Step)) is not PublicCardPlay play||
+            if(!published.IsSuccess||published.Value.FirstOrDefault(f=>f.Player.Equals(c.Player)&&f.PlayId==p.Play&&f.Definition==p.Card&&
+                f.SuccessfulEffectSteps.Contains(p.Step)&&(original.Kind==CompanionCardEffectKind.GrantRoleCard?
+                    f.CompanionSource==p.Signature&&f.CompanionGrants!=null&&f.CompanionGrants.TryGetValue(p.Step,out var saved)&&saved==proof:
+                    f.CompanionSource==proof&&f.CompanionStep==p.Step)) is not PublicCardPlay play||
                 (play.TargetInstance??"")!=p.Target)return Fail<Unit>(CoreErrorCode.NotAuthorized,"The host has no matching accepted, resolved card play and target.");
             if(UsesTarget(original.Kind)&&(play.TargetGeneration==null||play.TargetGeneration!=OriginalCardTarget(c.Scope,p.Target)))
                 return Fail<Unit>(CoreErrorCode.ScopeClosed,"The selected native unit generation or form changed after this card was played.");
@@ -189,7 +269,8 @@ namespace Aura.Core.Companions
             {
                 var p=c.Payload;var rule=IssuedEffect(c.Scope,p.Card,p.Signature)??throw new InvalidOperationException("Original companion declaration unavailable.");
                 string sourceStep=p.Play+"/"+p.Step.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                if(!usedCards.Add((c.Scope,c.Player.Id,p.Play)))throw new InvalidOperationException("Original card already resolved.");
+                var key=(c.Scope,c.Player.Id,EffectKey(p.Play,p.Step,rule.Kind==CompanionCardEffectKind.GrantRoleCard));
+                if(!usedCards.Add(key))throw new InvalidOperationException("Original card already resolved.");
                 if(IsRoleEffect(rule))ApplyRoleInput(c,rule,sourceStep,stage.Operation);
                 else if(IsCarryCard(rule))ApplyCarryPlay(c,rule,sourceStep,stage.Operation);
                 else if(rule.Kind==CompanionCardEffectKind.Summon||rule.Kind==CompanionCardEffectKind.DeploySelected)

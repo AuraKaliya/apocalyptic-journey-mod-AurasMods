@@ -114,6 +114,9 @@ internal sealed partial class WorkshopPanel
             case "PreviousCard":case "Cancel":
                 PopPlay();return TrialRefresh();
             case "Continue":trialPage="Continue";practiceSearch="";return Refresh();
+            case "Search" when trialPage=="Buffs":statusQuery=value;statePage=0;return Refresh();
+            case "StatesPrev" when trialPage=="Buffs":statePage--;return Refresh();
+            case "StatesNext" when trialPage=="Buffs":statePage++;return Refresh();
             case "Search":practiceSearch=value;return Refresh();
             case "Play" when trialPage=="Continue"&&Trial!=null&&i>=0&&i<trialCandidates.Count:
                 var h=Trial.Position.Snapshot.Hand.FirstOrDefault(x=>x.InstanceId==trialCandidates[i]);
@@ -163,13 +166,13 @@ internal sealed partial class WorkshopPanel
             case "RemoveActor" when actorRow>0:
                 s.Actors.RemoveAt(actorRow);if(actorRow==s.Target)s.Target=-1;else if(actorRow<s.Target)s.Target--;actorRow=0;break;
             case "Buffs":
-                var list=content.ListContributions(new ContentQuery(graphScope,ContentKind.Buff,locale:graphLocale));
-                if(!list.IsSuccess)return Message("当前无法读取状态目录。");
-                statusCandidates=list.Value.Rows.Where(IsNamedStatus).ToArray();
-                practiceSearch="";trialPage="Buffs";break;
-            case "Buff" when trialPage=="Buffs"&&i>=0&&i<trialCandidates.Count:
-                var buff=ResolveStatus(trialCandidates[i]);if(buff==null)return Message("此状态已经失效。");
-                u.Status[trialCandidates[i]]=1;trialPage="Scene";break;
+                if(!LoadStatusCatalog())return Message("当前无法读取状态目录。");
+                trialPage="Buffs";break;
+            case "Buff" when trialPage=="Buffs":
+                if(!displayedStatuses.TryGetValue(i.ToString(),out var buff)||!StatusStillCurrent(buff))
+                    return Message("状态来源发生变化，请返回后重新打开目录。");
+                if(!u.Status.ContainsKey(buff.NativeId!))u.Status[buff.NativeId!]=1;
+                trialPage="Scene";break;
             case "RemoveStatus" when i>=0&&i<u.Status.Count:u.Status.Remove(u.Status.Keys.ElementAt(i));break;
             case "Zone" when i is >=0 and <=2:zone=i;zoneIndex=0;trialPage="Order";break;
             case "Order":zoneIndex=i;break;

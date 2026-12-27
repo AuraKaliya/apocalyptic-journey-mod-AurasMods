@@ -38,7 +38,7 @@ namespace Aura.Gui.Editor
             }
             static GameObject DamageSource()
             {
-                var r=Root("DamageSource",488,44);Hit(r);
+                var r=Root("DamageSource",488,44);
                 Solid(r,"Tile",0,2,40,40,"090623");
                 Art(r,"Icon",2,4,36,36);
                 Label(r,"Name","",53,0,117,44,17,Light,'L',true);
@@ -59,14 +59,13 @@ namespace Aura.Gui.Editor
                     Label(summary,"Value"+i,"",x+70,50,127,52,35,i==0?"FFE6A9":Cream,'L',true);
                     Solid(summary,"Rule"+i,x+204,26,1,68,Line);
                 }
-                var peak=Box(summary,"Peak",448,0,491,120);Hit(peak);
+                var peak=Box(summary,"Peak",448,0,491,120);
                 Emblem(Box(peak,"Mount",20,32,56,56),"PeakMount");
                 Art(peak,"Card",27,39,42,42);
                 Label(peak,"Title","队伍最强一击",90,18,120,36,18,Cream,'L',true);
                 Label(peak,"Value","",90,50,110,52,35,"FFE6A9",'L',true);
-                Label(peak,"Name","",220,22,203,39,18,Cream,'L',true);
-                Label(peak,"Position","",220,60,203,35,16,Muted);
-                Label(peak,"Jump","▶",433,30,46,60,23,Gold,'C');
+                Label(peak,"Name","",220,22,255,39,18,Cream,'L',true);
+                Label(peak,"Position","",220,60,255,35,16,Muted);
                 var list=Box(root,"Standings",0,144,944,423);
                 Action(list,"Players","玩家排名",0,0,135,44,18,true);
                 Action(list,"Roles","角色排名",142,0,128,44,18,true);
@@ -87,25 +86,32 @@ namespace Aura.Gui.Editor
                 Label(all,"Count","",64,51,96,30,15,Muted);
                 var battle=Part("Encounter",Encounter);
                 for(int i=0;i<4;i++)Place(scope,"Battle"+i,battle,173+i*195,50);
-                var solo=Box(root,"Solo",0,158,944,440);HideInitially(solo);
+                var solo=Box(root,"Solo",0,158,944,576);HideInitially(solo);
                 Heading(solo,"Heading","各场表现",0,0,751);
                 Label(solo,"Count","",752,0,192,40,17,Muted,'R');
-                for(int i=0;i<2;i++)
+                var fights=Scroll(solo,"Battles",0,54,932,446);
+                var clip=fights.parent.GetComponent<RectMask2D>();
+                clip.padding=new Vector4(0,-2,0,-2);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(clip);
+                for(int i=0;i<3;i++)
                 {
-                    var tile=Box(solo,"Battle"+i,0,54+139*i,944,124);
+                    var tile=Box(fights,i==2?"Template":"Battle"+i,0,154*i,932,138);
+                    if(i==2)HideInitially(tile);
                     Tile(tile);
-                    Clip(tile,"Crop",13,10,104,104);
+                    Clip(tile,"Crop",13,17,104,104);
                     Art(tile.Find("Crop"),"Enemy",2,2,100,100);
-                    Label(tile,"Name","",130,25,270,45,22,Cream,'L',true);
-                    Label(tile,"Info","",130,66,270,36,17,Muted);
+                    Label(tile,"Name","",130,32,270,45,22,Cream,'L',true);
+                    Label(tile,"Info","",130,73,270,36,17,Muted);
                     for(int j=0;j<3;j++)
                     {
-                        Label(tile,"Title"+j,new[]{"总伤害","最强一击","平均 DPT"}[j],430+155*j,25,142,38,17,Muted);
-                        Label(tile,"Value"+j,"",430+155*j,59,142,40,22,j==2?Gold:Light,'L',true);
+                        Label(tile,"Title"+j,new[]{"总伤害","最强一击","平均 DPT"}[j],430+155*j,32,142,38,17,Muted);
+                        Label(tile,"Value"+j,"",430+155*j,66,142,40,22,j==2?Gold:Light,'L',true);
                     }
                 }
-                Action(solo,"All","本局累计",0,330,94,44,17);
-                Action(solo,"Archive","查看场次信息  ›",802,330,142,44,17);
+                Solid(solo,"Rule",0,518,944,1,Line);
+                Action(solo,"All","本局累计",0,532,114,44,17,true);
+                Action(solo,"Fights","选择战斗  ﹀",374,532,196,44,17);
+                Action(solo,"Archive","查看场次信息  ›",802,532,142,44,17);
                 var detail=Box(root,"Detail",974,0,534,734);Panel(detail);
                 var hero=Clip(detail,"Hero",2,2,530,254);
                 Skin(Box(hero,"Ring",64,-78,458,458),"Decorations/AstralDial","FFFFFF45");
@@ -121,8 +127,7 @@ namespace Aura.Gui.Editor
                     var m=Box(detail,"Metric"+i,21+i*165,257,164,70);
                     Label(m,"Title",new[]{"生命伤害","破盾伤害","个人最强一击"}[i],0,0,164,31,17,Muted,'C');
                     Label(m,"Value","",0,29,164,38,24,i==2?Gold:Cream,'C',true);
-                    if(i==2)Hit(m);
-                    else Solid(m,"Separator",163,5,1,56,Line);
+                    if(i!=2)Solid(m,"Separator",163,5,1,56,Line);
                 }
                 Solid(detail,"Rule",20,336,494,1,Line);
                 Heading(detail,"Sources","伤害来源",25,346,416);
@@ -136,7 +141,7 @@ namespace Aura.Gui.Editor
                 Solid(chart,"Grid",0,39,482,1,"34304A");
                 for(int i=0;i<14;i++)
                 {
-                    var bar=Box(chart,"Turn"+i,i*34,0,34,79);Hit(bar);
+                    var bar=Box(chart,"Turn"+i,i*34,0,34,79);
                     Solid(bar,"Value",6,12,21,64,"9C8BCE");
                     Mark(bar,10,0,13);
                 }

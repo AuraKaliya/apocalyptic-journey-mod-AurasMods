@@ -151,6 +151,7 @@ namespace Aura.Core.Adventure.Modes
             if(World.IsRemote||World.ActiveScope.Kind!=ScopeKind.Adventure||(!ReferenceEquals(ActiveExpedition(),this)&&
                 (CurrentRoute(out var owner)?.Finale==null||!ReferenceEquals(owner,this))))return null;
             var save=GameSaveManager.GetNowSave();if(save==null||installedPlan==null)return null;
+            NativeWriteReceipt.Check(save);
             if(!save.GameVars.TryGetValue(MarkerFor(installedPlan.ModeId),out var json))return null;
             var state=JsonConvert.DeserializeObject<FinalePhase>(json);
             string? endKey=installedPlan.Expedition!=null?"Evacuation":installedPlan.Spec.Route?.Finale?.MainLevel;
@@ -212,7 +213,7 @@ namespace Aura.Core.Adventure.Modes
             try
             {
                 var phase=AuthorityFinale();
-                if(phase!=null&&(phase.Stage=="HiddenReady"||phase.Stage=="HiddenRetry"||phase.Stage=="HiddenLive"))
+                if(phase!=null&&ChapterLayout.CanReveal(phase.Stage))
                 {
                     string admission=ScopeKey()+"/"+phase.Operation;
                     if(phase.Stage=="HiddenLive"&&admitted==admission)return false;
@@ -234,7 +235,9 @@ namespace Aura.Core.Adventure.Modes
                 {
                     if(World.IsRemote)return true;
                     var spec=installedPlan.Spec.Route.Nodes.First(n=>n.Content==(state.Stage=="MainRetry"?installedPlan.Spec.Route.Finale.MainLevel:installedPlan.Spec.Route.Finale.HiddenLevel));
-                    boundMap!.SetLevel(spec.Chapter*6+spec.Position);
+                    int level=spec.Chapter*6+spec.Position;
+                    manager.MapTree.currentNode=SavedCell(GameSaveManager.GetNode(),level);
+                    boundMap!.SetLevel(level);
                     if(FightManager.Instance!=null&&FightManager.Instance.fightType!=FightType.None)FightManager.Instance.ChangeUnit(FightType.None);
                     manager.ShowMapSelect();return true;
                 }
@@ -293,11 +296,11 @@ namespace Aura.Core.Adventure.Modes
             var ui=UIManager.Instance;if(ui==null)return;
             ui.CloseUI("MapSelectUI");ui.CloseUI("BattleRewardsUI");ui.CloseUI("FightUI");ui.CloseUI("EventUI");
         }
-        internal static void FinishDialogue(ScriptExecutor? executor)
+        internal static void FinishDialogue(IScriptExecutor? executor)
         {
             if(executor==null||CurrentRoute(out var h)?.Finale==null||UIManager.Instance?.GetUI<DialogueUI>("DialogueUI") is not DialogueUI ui||
-                !h!.finalPages.TryGetValue(ui,out var page)||!h.World.Owns(page.Lifetime)||page.Last!=executor.Id||
-                !ReferenceEquals(AccessTools.Field(typeof(DialogueUI),"dataConfig").GetValue(ui),executor.dataConfig))return;
+                !h!.finalPages.TryGetValue(ui,out var page)||!h.World.Owns(page.Lifetime)||
+                !OwnsDialogue(executor,OnScreen(ui),page.Last))return;
             try
             {
                 var state=h.LocalFinale();if(state==null||state.Operation!=page.Operation||state.Stage!=page.Stage||state.Run!=page.Run)return;
@@ -313,11 +316,11 @@ namespace Aura.Core.Adventure.Modes
             if(dispatched==dispatch)return;
             var slot=installedPlan!.Spec.Route!.Nodes.First(n=>n.Content==spec.HiddenLevel);
             var row=NativeRow(slot)??throw new InvalidOperationException("The installed hidden encounter is missing.");
-            var node=tree.currentNode??new MapTree.Node("Fight");
+            int depth=slot.Chapter*6+slot.Position;
+            var node=SavedCell(GameSaveManager.GetNode(),depth);
             SetNode(this,node,slot,row);
-            if(node.GetChild(0)==null)node.SetChild(0,new MapTree.Node("null"){NodeDice=node.NodeDice});
-            tree.currentNode=node;GameSaveManager.UpdateNode(node);
-            boundMap.SetLevel(slot.Chapter*6+slot.Position);
+            tree.currentNode=node;
+            boundMap.SetLevel(depth);
             var ids=(boundMap.mapList??Array.Empty<string>()).ToArray();var data=(boundMap.mapData??Array.Empty<string>()).ToArray();
             Array.Resize(ref ids,6);Array.Resize(ref data,6);ids[slot.Position]=slot.Map;data[slot.Position]=slot.Content;
             boundMap.mapList=ids;boundMap.mapData=data;

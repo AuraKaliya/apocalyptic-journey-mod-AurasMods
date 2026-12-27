@@ -7,7 +7,7 @@ namespace Aura.Content.Tests;
 
 internal static class StudioTrialChecks
 {
-    internal static readonly string[] Samples={"Trace","Multi","Scene","Step","Random","Empty","Choice","Partial","Combo","References","Capacity","Compact","Snapshot","Statuses","Replacement"};
+    internal static readonly string[] Samples={"Trace","Multi","Scene","Step","Random","Empty","Choice","Partial","Combo","References","Capacity","Compact","Snapshot","Statuses","Replacement","PracticeStatuses"};
     internal static void Select(StudioPreviewSession session,string sample)
     {
         void Click(string key)=>session.Send(key);
@@ -22,6 +22,7 @@ internal static class StudioTrialChecks
             return;
         }
         Click("Practice");
+        if(sample=="CardStudioPracticeStatuses"){Click("T/Scene");Click("T/Buffs");return;}
         if(sample=="CardStudioSnapshot"){Click("LoadTargets");Click("PreviewBattle");return;}
         if(sample is "CardStudioScene" or "CardStudioRandom" or "CardStudioEmpty" or "CardStudioChoice" or "CardStudioCombo")
         {
@@ -49,7 +50,7 @@ internal static class StudioTrialChecks
     internal static void Run(string root,Assembly runtime)
     {
         var failures=new System.Collections.Generic.List<string>();
-        foreach(var id in Samples)
+        foreach(var id in Samples.Append("StatusPaging").Append("Rebind"))
         {
             try
             {
@@ -57,7 +58,7 @@ internal static class StudioTrialChecks
                 bool Has(string key)=>s.Current.Components.ContainsKey(key);
                 void Check(bool ok){if(!ok)throw new InvalidDataException(id+" / "+s.Current.Components["StudioMessage"].Text+" / "+string.Join(" ",s.Current.Components.Keys.TakeLast(35)));}
                 void Click(string key)=>s.Send(key);
-                CardStudioChecks.Capture(s.Current.Root,"CardStudio"+id);
+                if(id is not ("StatusPaging" or "Rebind"))CardStudioChecks.Capture(s.Current.Root,"CardStudio"+id);
                 switch(id)
                 {
                     case "Trace":case "Multi":case "Compact":case "Empty":
@@ -82,6 +83,28 @@ internal static class StudioTrialChecks
                     case "Snapshot":
                         Check(Has("Warn/Stale")&&s.Current.Components["StudioMessage"].Text.Contains("19 → 17"));
                         Click("LoadTargets");Click("PreviewBattle");Check(s.Current.Components["StudioMessage"].Text.Contains("12 → 10"));break;
+                    case "PracticeStatuses":
+                        Check(Has("T/Buff/0")&&Has("T/StatesPrev"));
+                        s.Send("T/Search","灼烧");Click("T/Buff/0");
+                        Check(s.Current.Components["BuffName/0"].Text=="灼烧");
+                        s.Send("T/Stacks/0","3");Click("T/Buffs");s.Send("T/Search","灼烧");Click("T/Buff/0");
+                        Check(s.Current.Components["T/Stacks/0"].Text=="3");break;
+                    case "Rebind":
+                        Click("More");Click("RebindStatus/0/"+new string('a',64));Check(Has("S/Apply"));
+                        Click("S/Reselect");Check(s.Current.Components["B/StatesPrev"].Enabled);
+                        Click("S/Compare");s.ChangeStatusSource();Click("S/Apply");
+                        Check(Has("S/Apply")&&!Has("Valid"));break;
+                    case "StatusPaging":
+                        Click("Practice");Click("T/Scene");Click("T/Buffs");s.Send("T/Search","试验匹配");
+                        Check(Has("T/Buff/7")&&!Has("T/Buff/8"));
+                        for(int page=0;page<12;page++)Click("T/StatesNext");
+                        Check(Has("T/Buff/100")&&!Has("T/Buff/101")&&!s.Current.Components["T/StatesNext"].Enabled);
+                        Click("T/StatesPrev");Check(!Has("T/Buff/100"));Click("T/StatesNext");
+                        s.Send("T/Search","无此项");Check(Has("Hint/NoCandidates")&&!Has("T/Buff/0"));
+                        s.Send("T/Search","测试状态100");Check(Has("T/Buff/0")&&!Has("T/Buff/1"));
+                        s.ChangeStatusSource();Click("T/Buff/0");Check(Has("T/Search"));
+                        Click("T/Back");Check(!Has("BuffName/0"));Click("T/Buffs");s.Send("T/Search","测试状态100");
+                        Click("T/Buff/0");Check(s.Current.Components["BuffName/0"].Text=="测试状态100");break;
                     case "Scene":
                         s.Send("T/PresetName","受伤的木偶");Click("T/Save");Check(Has("T/Personal/0"));Click("T/Delete");Click("T/Back");Check(Has("T/Personal/0"));break;
                 }

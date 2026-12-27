@@ -31,7 +31,7 @@ namespace Aura.Core.Adventure.Modes
                     if(choices.HasPendingInput)return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成当前输入。");
                     if(Current().Length==0)return AdventureModeService.No(CoreErrorCode.StaleRevision,"本层选项已处理。");
                     visible=c.Scope;Notice();return AdventureModeService.Ok();
-                },c=>c.Scope.Equals(world.ActiveScope)&&world.ExpeditionHost?.LocalChoiceCount>0);
+                },c=>!HasMap&&c.Scope.Equals(world.ActiveScope)&&world.ExpeditionHost?.LocalChoiceCount>0);
             if(!launcher.IsSuccess)throw new InvalidOperationException(launcher.Error.Message);
             var panel=views.RegisterView(new ViewDefinition("ExpeditionDecision","1",ScopeKind.Adventure,
                 new MountSpec(ViewSurface.Overlay,new ViewRect(.17f,.12f,.84f,.88f)),GuiControls.MapTheme,GuiWindowKind.MapWindow,"Close"),Render,(ctx,act)=>
@@ -44,7 +44,7 @@ namespace Aura.Core.Adventure.Modes
         private ExpeditionDecision[] Current()=>world.ExpeditionHost?.LocalExpeditionRows()??Array.Empty<ExpeditionDecision>();
         private static ViewComponent Hidden()=>new ViewComponent("Hidden",ComponentKind.Hidden);
         internal void Notice(){if(overlay!=null)views.Refresh(overlay);}
-        internal void Reset(){visible=null;historyOpen=false;buttons.Clear();order=target=message="";page=0;}
+        internal void Reset(){ResetPanel();visible=null;historyOpen=false;buttons.Clear();order=target=message="";page=0;}
         internal void Result(string original,string detail){if(original==order){message=detail;Notice();}}
         private ViewComponent Render(ViewContext c)
         {
@@ -155,7 +155,10 @@ namespace Aura.Core.Adventure.Modes
                         }
                         canConfirm=pickAvailable&&(!needsTarget?targets.Length==0||targets.Any(t=>t.Id==target):RoleTable.Instance!=null&&targets.Any(t=>t.Id==target));
                     }
-                    footerNodes.Add(Button("Confirm",mayPick?"确认本次选择":"等待房主选择",()=>Submit(d,"confirm",-1,target),
+                    if(mayPick&&RoleTable.Instance is {} recipient&&ExpeditionGrant.Identified(recipient)&&
+                        d.CanSkip(id=>ExpeditionGrant.Available(d.Pool.Single(item=>item.Id==id),recipient,true)))
+                        footerNodes.Add(Button("Skip","无奖励退出",()=>Submit(d,"skip",0,""),role:GuiActionRole.Danger));
+                    else footerNodes.Add(Button("Confirm",mayPick?"确认本次选择":"等待房主选择",()=>Submit(d,"confirm",-1,target),
                         enabled:canConfirm,role:GuiActionRole.Primary));
                 }
                 var rightPane=new ViewComponent("DetailPane",ComponentKind.Column,children:new[]{

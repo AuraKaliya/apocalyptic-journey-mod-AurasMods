@@ -47,6 +47,14 @@ internal static partial class MorningFlowChecks
                 Apply(clearedState,"star_score_echo").OrderedDraws!.SequenceEqual(new[]{1}),"clearing or removing the score lost ordered host history");
         }
         Require(Apply("","witch_star_score").OrderedDraws!.Count==0,"a new battle inherited public history");
+        Require(Apply("SU","stellar_overture_turn").State.StartsWith("T|",StringComparison.Ordinal)&&
+            Apply("SC","meter_rewrite").State.StartsWith("SS|",StringComparison.Ordinal),"third note carries over and rewrite wraps");
+        foreach(var invalid in new[]{"SX","S|2|2|1","S|1|3|1","S|1|1|x"})
+        {
+            bool refused=false;
+            try{Apply(invalid,"witch_star_score");}catch(FormatException){refused=true;}
+            Require(refused,"invalid score must not produce a party draw");
+        }
 
         var t=new ReplayTurn(respond);
         const string resonance="Terrias_terrias_resonance";

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Companions;
+using UnityEngine;
 using Witch.Core;
 
 namespace Aura.Core.Combat.Careers;
@@ -30,7 +32,7 @@ internal static class NativeCareerStatusImage
         if (!CanAct(owner))
             throw new InvalidOperationException("The original local player is unavailable.");
         var buffs = new List<CareerBuffImage>();
-        foreach (var item in owner.GetBuffs() ?? Array.Empty<IBuffItem>())
+        foreach (var item in LiveBuffs(owner))
         {
             var config = item?.buffConfig;
             var type = config == null ? "" : Get(config.dataConfig.data, "Type");
@@ -126,11 +128,50 @@ internal static class NativeCareerStatusImage
         ApplyBuffs(owner,new CareerStatusImage(owner.CurHp,0,owner.Defend,buffs.ToList()),(_,_)=>true,seat:true);
     }
 
+    // GetBuffs walks transforms. Destroyed/replaced icons survive until end of
+    // frame, while the by-id dictionary already names the actual live item.
+    internal static IEnumerable<IBuffItem> LiveBuffs(IStatusManager owner)=>
+        (owner.GetBuffs()??Array.Empty<IBuffItem>()).Where(b=>b?.buffConfig!=null&&ReferenceEquals(owner.GetBuff(b.buffConfig.BuffId),b));
+
+    internal static SortedDictionary<string,int> SeatDisplay(IStatusManager owner)
+    {
+        var result=new SortedDictionary<string,int>(StringComparer.Ordinal);
+        foreach(var item in LiveBuffs(owner))
+            if(item.buffConfig is BuffItemConfig b&&(b.Level>0||b.CanZero&&b.Level==0))result[b.BuffId]=b.Level;
+        return result;
+    }
+
+    internal static void RestoreSeatDisplay(StatusManager owner,IReadOnlyDictionary<string,int> levels)
+    {
+        if(NativeCompanions.SeatBarOf(owner)?.isDisplay!=true)return;
+        // Native UpdateBuff silently drops messages for bodies not yet present.
+        // Repair missing icons only. Never add a level to a newer native value.
+        foreach(var pair in levels)
+            if(owner.GetBuff(pair.Key)==null&&GameConfigManager.Instance.GetOne(DataType.Buff,pair.Key)!=null&&
+                (pair.Value>0||pair.Value==0&&MayKeepZero(pair.Key)))
+                CreateSeatItem(owner,pair.Key,pair.Value,null);
+    }
+
+    // CreateNewBuff rejects level zero even for CanZero. An initial +1 followed
+    // by a decrement would execute the buff and notify observers at a false level.
+    private static void CreateSeatItem(StatusManager owner,string id,int level,CareerBuffImage? saved)
+    {
+        var bar=NativeCompanions.SeatBarOf(owner)??throw new InvalidOperationException("Missing seat buff bar.");
+        var config=new BuffItemConfig(new DataConfig(id,DataType.Buff),owner,bar){level=level};
+        if(level==0&&!config.CanZero||bar.isDisplay!=(saved==null))throw new InvalidOperationException("Invalid seat counter: "+id);
+        if(saved!=null)CopyBuffState(config,saved);
+        var node=UnityEngine.Object.Instantiate(ResourceLoader.Load("UI/BuffItem"),bar.content) as GameObject;
+        if(node==null)throw new InvalidOperationException("Missing native buff item.");
+        node.AddComponent<BuffItem>().Init(config,owner,bar);
+        bar.MarkStatusDisplayDirty();
+        if(!bar.isDisplay)FightManager.Instance.EnqueueEvent(new Fight.ActionCommand.UpdateBuff().Create(config));
+    }
+
     private static void ApplyBuffs(IStatusManager owner, CareerStatusImage target, Func<string, string, bool> supported,bool seat=false)
     {
         // Apply also restores a host-owned OtherPlayer. Reading its current IDs
         // must not require the local player's hand, power, or career.
-        var current = (owner.GetBuffs() ?? Array.Empty<IBuffItem>()).Where(x => x?.buffConfig != null)
+        var current = LiveBuffs(owner)
             .Select(x => x.buffConfig).Where(b => (b.Level > 0||seat&&MayKeepZero(b.BuffId)) && supported(b.BuffId, Get(b.dataConfig.data, "Type")));
         var ids = current.Select(b => b.BuffId).Union(target.Buffs.Keys).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         foreach (var id in ids)
@@ -155,7 +196,12 @@ internal static class NativeCareerStatusImage
             if (owner.GetBuff(id) != null) throw new InvalidOperationException("Buff removal failed: " + id);
             return;
         }
-        if (live == null)
+        if (live == null && seat && saved.Level == 0)
+        {
+            CreateSeatItem((StatusManager)owner,id,0,saved);
+            live=owner.GetBuff(id)?.buffConfig??throw new InvalidOperationException("Counter creation failed: "+id);
+        }
+        else if (live == null)
         {
             // The native config overload skips the generic GetBuff acquisition event.
             // Native Apply/Clear maintain the buff's actual ongoing behavior.
@@ -165,6 +211,17 @@ internal static class NativeCareerStatusImage
             live = owner.GetBuff(id)?.buffConfig;
             if (live == null) throw new InvalidOperationException("Buff creation failed: " + id);
         }
+        var changedVariables=CopyBuffState(live,saved);
+        var beforeLevel = live.Level;
+        live.Level = saved.Level;
+        if (beforeLevel == saved.Level && (created || changedVariables))
+            Singleton<EventCenter>.Instance.EventTrigger(id + "OnLevelChange" + owner.InstanceId);
+        if (owner.GetBuff(id)?.buffConfig?.Level != saved.Level)
+            throw new InvalidOperationException("Buff replacement failed: " + id);
+    }
+
+    private static bool CopyBuffState(IBuffItemConfig live,CareerBuffImage saved)
+    {
         live.UpperBound = saved.UpperBound;
         live.ReducePerTurn = saved.ReducePerTurn;
         live.ReducePerUse = saved.ReducePerUse;
@@ -178,12 +235,7 @@ internal static class NativeCareerStatusImage
             if (!variables.TryGetValue(pair.Key, out var old) || old != pair.Value) changedVariables = true;
             variables[pair.Key] = pair.Value;
         }
-        var beforeLevel = live.Level;
-        live.Level = saved.Level;
-        if (beforeLevel == saved.Level && (created || changedVariables))
-            Singleton<EventCenter>.Instance.EventTrigger(id + "OnLevelChange" + owner.InstanceId);
-        if (owner.GetBuff(id)?.buffConfig?.Level != saved.Level)
-            throw new InvalidOperationException("Buff replacement failed: " + id);
+        return changedVariables;
     }
 
 }

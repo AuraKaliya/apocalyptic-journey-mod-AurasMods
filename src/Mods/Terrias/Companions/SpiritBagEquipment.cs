@@ -182,7 +182,7 @@ internal static partial class SpiritProgression
                 panel.Text(path+"/Key",key);
                 panel.Text(path+"/Change",quote==null?Signed(b-a):a+" → "+b,a>b?Red:Green);
             }
-            foreach(var (label,a,b) in EquipmentBook.Compare(before,after))Stat(label=="能量"?"意图能量":label,a,b);
+            foreach(var (label,a,b) in SpiritArchive.Compare(before,after))Stat(label=="能量"?"意图能量":label,a,b);
             Stat("开场超凡",Opening(before),Opening(after));
             for(int i=0;i<10;i++)panel.Visible(report+"/Stat"+i,i<cells);
             panel.Text(report+"/Heading/Note",cells==0?"出战数值保持不变":quote==null?"含已生效的套装":"下次出战生效");

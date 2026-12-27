@@ -34,7 +34,10 @@ namespace Aura.Core.Adventure.Modes
         public void ReadyToChangeMap(){if(Dispatch(ModeSection.Map,"ReadyToChangeMap").CallBase)Base.ReadyToChangeMap();}
         public void GeneratrMap(){if(Dispatch(ModeSection.Map,"GenerateMap").CallBase)Base.GeneratrMap();}
         public void ShowMapSelect(){if(Dispatch(ModeSection.Map,"ShowMapSelect").CallBase)Base.ShowMapSelect();}
-        public void MapItemInit(MapSelectUI ui){if(Dispatch(ModeSection.Node,"MapItemInit").CallBase)Base.MapItemInit(ui);}
+        public void MapItemInit(MapSelectUI ui)
+        {
+            if(Dispatch(ModeSection.Node,"MapItemInit").CallBase&&!host.InitializeChapter(this,ui))Base.MapItemInit(ui);
+        }
         public void MapUIStart(MapSelectUI ui){if(Dispatch(ModeSection.Map,"MapUIStart").CallBase)Base.MapUIStart(ui);}
         public void CloseMapUI(){if(Dispatch(ModeSection.Map,"CloseMapUI").CallBase)Base.CloseMapUI();}
         public void RpcLoadMap(string type,string id)

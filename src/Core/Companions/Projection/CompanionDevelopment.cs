@@ -35,6 +35,7 @@ namespace Aura.Core.Companions
             string prior=Hash(r.LocalId,r.Collection,r.Name,r.Kind.ToString(),Invariant(r.Attributes.Health),Invariant(r.Attributes.Attack),
                 Invariant(r.Attributes.Defense),Invariant(r.Attributes.Actions),Invariant(r.MaximumLevel),r.Slot??"",r.Set??"",Invariant(r.Pieces),r.Species??"",r.PartnerDefinition??"",r.UseCapturedForm.ToString());
             if(r.EquipmentMaterial!=null)prior=Hash(prior,r.EquipmentMaterial);
+            if(r.AttachedToOwner)prior=Hash(prior,"OwnerAttachment");
             if(r.Growth==null)return prior;
             var growth=JObject.FromObject(r.Growth);if(r.Growth.Ascension==null)growth.Remove(nameof(CompanionGrowthPlan.Ascension));
             return Hash(prior,growth.ToString(Formatting.None));
@@ -45,6 +46,7 @@ namespace Aura.Core.Companions
                 r.MaximumLevel<1||r.MaximumLevel>10000||r.Attributes.Health<0||r.Attributes.Health>100000||r.Attributes.Attack<0||r.Attributes.Attack>10000||
                 r.Attributes.Defense<0||r.Attributes.Defense>10000||r.Attributes.Actions<0||r.Attributes.Actions>20)return false;
             if(r.EquipmentMaterial!=null&&(r.Kind!=CompanionRuleKind.Equipment||!Named(r.EquipmentMaterial)))return false;
+            if(r.AttachedToOwner&&r.Kind!=CompanionRuleKind.Deployment)return false;
             if(r.Growth!=null&&(r.Kind!=CompanionRuleKind.Deployment||!ValidGrowth(r.Growth)))return false;
             if(r.ExistingOnly&&r.Kind is not (CompanionRuleKind.Training or CompanionRuleKind.Equipment))return false;
             return r.Kind switch
@@ -64,7 +66,7 @@ namespace Aura.Core.Companions
         }
         private Result<CompanionRuleRegistration> SaveRule(SessionAccess actor,CompanionRule rule,CompanionRuleRegistration? previous)
         {
-            var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<CompanionRuleRegistration>.Failure(guard.Error);
+            var guard=actor.CheckContentControl();if(!guard.IsSuccess)return Result<CompanionRuleRegistration>.Failure(guard.Error);
             if(!ValidRule(rule))return Fail<CompanionRuleRegistration>(CoreErrorCode.InvalidInput,"Invalid companion progression rule.");
             string key=actor.Provider.Value+"/"+rule.LocalId,signature=Signature(rule);developmentRules.TryGetValue(key,out var row);
             // Issuance policy participates in registration equality, not in settled combat stats.

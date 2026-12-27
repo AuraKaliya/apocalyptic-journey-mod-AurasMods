@@ -44,6 +44,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private NativeOpening? nativeOpening;
         private readonly Dictionary<SaveInfo,string> serializing=new Dictionary<SaveInfo,string>();
+        private TimeSpan nextSaveWarning;
         private const string Signature="Aura.Core.Start",Companion="Aura.Core.Familiar",Grant="Aura.Core.StartSlot";
         private readonly GUI.ModeCards cards;
         internal NativeModes(AdventureModeService w,GUI.ModeCards cards){World=w;this.cards=cards;}
@@ -51,6 +52,7 @@ namespace Aura.Core.Adventure.Modes
         {
             if(ReferenceEquals(current,this))return;current=this;
             World.CurrentMode=Current;World.SaveIdentity=SaveKey;World.IsDefinition=Exists;
+            AttachRoomSaveProjection();
             AttachChapters();
             AttachExpedition();
             AttachBattleRules();
@@ -64,10 +66,13 @@ namespace Aura.Core.Adventure.Modes
             ModHookRegistry.AddAfter("ModeChoiceUI.CreateNewSave",Created);
             ModHookRegistry.AddBefore("ModeChoiceUI.ReturnGame",Resuming);
             AttachSaveFilter();
+            AttachIndexed();
             ModHookRegistry.AddAfter("ModeChoiceUI.RefreshBeforeSaveCache",CacheSavedModes);
+            patches.Patch(AccessTools.Method(typeof(SaveInfo),nameof(SaveInfo.Save)),prefix:new HarmonyMethod(typeof(NativeModes),nameof(RouteSave)));
             ModHookRegistry.AddBefore("SaveInfo.Save",BeforeSave);
             ModHookRegistry.AddAfter("SaveInfo.Save",AfterSave);
             ModHookRegistry.AddBefore("GameServer.StartRole",BeforeStartRole);
+            ModHookRegistry.AddAfter("GameServer.StartRole",ReadyForFirstSave);
             ModHookRegistry.AddAfter("GameEntryUI.SetReady",OrdinaryReadyChanged);
             ModHookRegistry.AddBefore("GameEntryUI.OpenWindow",c=>Call(h=>{
                 if(ReferenceEquals(c.Target,h.OrdinaryWindow()))h.RecheckOwnReady("已重新打开备战，请确认选择后重新准备。");
@@ -99,14 +104,15 @@ namespace Aura.Core.Adventure.Modes
             foreach(var pair in serializing)pair.Key.modeType=pair.Value;serializing.Clear();}
         private static void Call(Action<NativeModes> f){var n=current;if(n==null)return;try{f(n);}catch(Exception e){Diag.For(n.World.Log, "mode.native-rejected")?.Write(("reason", e.GetBaseException()));}}
         internal static string? Attr(SaveInfo? save)=>save==null?null:Identify(save).CustomMode;
-        private SaveIdentityResult Current()
+        private SaveIdentityResult Current()=>SelectedMode()??SaveIdentityResult.FromMode("Normal");
+        internal SaveIdentityResult? SelectedMode()
         {
-            if(needsSelection||IsRemote)return SaveIdentityResult.FromMode("Normal");
+            if(needsSelection||IsRemote)return null;
             var save=GameSaveManager.GetNowSave();
             if(save!=null)return Identify(save);
             if(opening!=null)return SaveIdentityResult.FromMode(opening.ModeId);
             var selected=GameEntryUI.selectedSave;
-            return selected!=null?Identify(selected):SaveIdentityResult.FromMode("Normal");
+            return selected!=null?Identify(selected):null;
         }
         private static string SaveKey()
         {var save=GameSaveManager.GetNowSave();return current?.needsSelection==true||save==null||string.IsNullOrEmpty(save.Name)||string.IsNullOrEmpty(save.CreatedTime)?"":AtomicFileStore.Key(save.Name+"\n"+save.CreatedTime);}
@@ -123,7 +129,7 @@ namespace Aura.Core.Adventure.Modes
             h.World.NewSelection();h.needsSelection=false;
         });
         private static void Creating(ModHookContext c)=>Call(h=>{h.Select(c);h.creatingSlot=c.Arguments.FirstOrDefault() as string;});
-        private static void Resuming(ModHookContext c)=>Call(h=>{h.creatingSlot=null;h.Select(c);if(h.opening!=null)RestoreCache(h.opening.ModeId);});
+        private static void Resuming(ModHookContext c)=>Call(h=>{h.creatingSlot=null;h.Select(c);if(h.opening!=null&&h.seat==null)RestoreCache(h.opening.ModeId);});
         private void Select(ModHookContext context)
         {
             if(IsRemote)return;
@@ -131,6 +137,7 @@ namespace Aura.Core.Adventure.Modes
             ordinaryMenu=null;
             World.NewSelection();ReleaseDispatcher();needsSelection=false;collectingForLaunch=false;
             opening=context.Arguments.FirstOrDefault() is string id?World.Lookup(id):null;restored.Clear();freshlyCreated.Clear();
+            seat=entering!=null&&entering.Store.Mode==opening?.ModeId?entering:null;
         }
         // The no-argument entry forwards to the bool overload. Reconnect goes directly to it.
         private static void ReturningToMenu(ModHookContext c)=>Call(h=>{if(c.Arguments.FirstOrDefault() is bool&&c.Target is GameApp app&&app.HouseItem!=null&&!app.HouseItem.activeSelf)h.World.LeavingRoom();});
@@ -139,6 +146,8 @@ namespace Aura.Core.Adventure.Modes
         internal void ReleaseDispatcher()
         {
             ReleaseChapterArt();
+            World.CancelCue();
+            ResetEventExit();
             UnbindCardCollections();EndCardCracks();confirmedCards.Clear();cacheEvidence.Clear();receivedCardReceipt=null;
             ClearExpedition();
             ReleaseEncounterListeners();
@@ -165,6 +174,49 @@ namespace Aura.Core.Adventure.Modes
             save.GameVars[AdventureModeService.Marker]=p.ModeId;save.modeType=p.Spec.BaseMode;
             if(NetworkServer.active||!NetworkClient.active)LobbyManager.Instance?.SetLobbyModeType(p.Spec.BaseMode);
         }
+        private static bool RouteSave(SaveInfo __instance)
+        {
+            var owner=current;
+            if(owner!=null&&ManagedName(__instance.Name))
+            {
+                try
+                {
+                    var slot=owner.RequireSeat(__instance);
+                    if(slot.Pending&&__instance.roleTable?.Count==0)return false;
+                    NativeAdventureSave.Write(__instance);
+                    owner.nextSaveWarning=default;
+                }
+                catch(Exception e)
+                {
+                    if(RuntimeClock.Elapsed>=owner.nextSaveWarning)
+                    {
+                        owner.nextSaveWarning=RuntimeClock.AfterSeconds(8);
+                        Diag.For(owner.World.Log,"mode.native-save-deferred")?.Write(("reason",e),("save",__instance.Name));
+                        UIManager.Instance?.ShowTip("冒险进度未能保存，请检查存档状态。");
+                    }
+                }
+                return false;
+            }
+            return CanSaveOriginal(__instance);
+        }
+        // Shared by room broadcast and settlement. True means the original is usable,
+        // independently of whether Harmony should run the game's disk writer.
+        private static bool CanSaveOriginal(SaveInfo __instance)
+        {
+            var owner=current;
+            if(NativeWriteReceipt.CanSave(__instance,SaveInfo.Load,out var error))
+            {
+                if(owner!=null)owner.nextSaveWarning=default;
+                return true;
+            }
+            if(owner!=null&&RuntimeClock.Elapsed>=owner.nextSaveWarning)
+            {
+                owner.nextSaveWarning=RuntimeClock.AfterSeconds(8);
+                Diag.For(owner.World.Log,"mode.native-save-deferred")?.Write(("reason",error),("save",__instance.Name));
+                UIManager.Instance?.ShowTip("原冒险记录尚未核实，已暂停保存、同步与结算。请核对原档后重试。");
+            }
+            return false;
+        }
         private static void BeforeSave(ModHookContext c)=>Call(h=>
         {if(c.Target is SaveInfo s && Attr(s) is string id && !h.serializing.ContainsKey(s)){h.serializing.Add(s,s.modeType);s.modeType=id;}});
         private static void AfterSave(ModHookContext c)=>Call(h=>
@@ -177,7 +229,8 @@ namespace Aura.Core.Adventure.Modes
         private static void CacheSavedModes(ModHookContext c)=>Call(h=>
         {
             var plans=RegisteredModes();
-            var slots=ScanMenuSlots(AdventureModeService.Bases.Append("Story").Concat(plans.Select(p=>p.ModeId)),plans,refresh);
+            var slots=ScanMenuSlots(AdventureModeService.Bases.Append("Story").Concat(plans.Where(p=>!h.World.Indexed(p)).Select(p=>p.ModeId)),plans,refresh);
+            foreach(var plan in plans)if(h.World.Indexed(plan))ModeChoiceUI.beforeSave.Remove(plan.ModeId);
             h.nativeMenuStamps.Clear();
             foreach(var slot in slots)
             {
@@ -208,6 +261,7 @@ namespace Aura.Core.Adventure.Modes
             if(p.Spec.BaseMode=="Normal")map.ModeMapManager=new ModeManagerProxy(this,p,parent);
             else {map.ModeMapManager=parent;AttachConcrete(parent.GetType());}
             installed=map.ModeMapManager;installedPlan=p;lifetime=life;boundMap=map;
+            ResumePeerChapter(map,p);
             Diag.For(World.Log, "mode.dispatched")?.Write(("mode", p.ModeId), ("hostBase", parent.GetType().Name), ("level", parent.Level));
         }
         private static void BeforeStartRole(ModHookContext c)=>Call(h=>

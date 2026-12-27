@@ -45,7 +45,7 @@ namespace Aura.Core.Hosting.Bootstrap
             var epoch=Guid.NewGuid().ToString("N");
             var staged=Directory.CreateDirectory(Path.Combine(jobs,epoch)).FullName;
             var steps=new JArray();
-            void Prepare(string relative,byte[]? bytes)
+            void Prepare(string relative,Stream? input,string? after)
             {
                 string path=SafePath(target,relative);
                 string? before=Digest(path);
@@ -53,33 +53,47 @@ namespace Aura.Core.Hosting.Bootstrap
                     throw new InvalidDataException("A local file occupies an incoming release path: "+relative);
                 if(old.TryGetValue(relative,out var prior) && before!=null && !string.Equals(before,prior.Sha256,StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("An installed release file changed locally: "+relative);
-                string? after=null;
-                if(bytes!=null)
+                if(before==after)return;
+                if(input!=null)
                 {
-                    string name=steps.Count.ToString("D6");
-                    using(var output=new FileStream(Path.Combine(staged,name),FileMode.CreateNew,FileAccess.Write,FileShare.None))
-                    {output.Write(bytes,0,bytes.Length);output.Flush(true);}
-                    after=Digest(Path.Combine(staged,name));
+                    string pathInJob=SafePath(staged,steps.Count.ToString("D6"));
+                    using var output=new FileStream(pathInJob,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+                    input.CopyTo(output);output.Flush(true);
                 }
                 steps.Add(new JObject{["path"]=relative,["before"]=before,["after"]=after});
             }
-            foreach(var relative in old.Keys.Union(next.Keys,StringComparer.OrdinalIgnoreCase).OrderBy(s=>s,StringComparer.Ordinal))
+            void PrepareJson(string relative,byte[] bytes)
             {
-                if(next.TryGetValue(relative,out var addition))
-                {
-                    using var input=addition.OpenVerified();
-                    using var buffer=new MemoryStream();input.CopyTo(buffer);Prepare(relative,buffer.ToArray());
-                }
-                else Prepare(relative,null);
+                using var input=new MemoryStream(bytes,false);
+                string after=PackageFile.Digest(input);input.Position=0;
+                Prepare(relative,input,after);
             }
-            Prepare("ModConfig.json",Encoding.UTF8.GetBytes(native.ToString(Formatting.Indented)));
-            Prepare("CorePackage.json",File.ReadAllBytes(PackageFile.ResolveExisting(sourceRoot,"CorePackage.json")));
-            if(!release.IsCurrent())throw new IOException("Workshop release changed while preparing the update.");
-            var journal=new JObject{["epoch"]=epoch,["provider"]=expectedProvider,["target"]=target,["steps"]=steps};
             string pending=Path.Combine(jobs,"pending.json");
-            using(var stream=new FileStream(pending+".new-"+epoch,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-            {byte[] bytes=Encoding.UTF8.GetBytes(journal.ToString(Formatting.None));stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
-            File.Move(pending+".new-"+epoch,pending);
+            try
+            {
+                foreach(var relative in old.Keys.Union(next.Keys,StringComparer.OrdinalIgnoreCase).OrderBy(s=>s,StringComparer.Ordinal))
+                {
+                    if(next.TryGetValue(relative,out var addition))
+                    {
+                        using var input=addition.OpenVerified();
+                        Prepare(relative,input,addition.Sha256);
+                    }
+                    else Prepare(relative,null,null);
+                }
+                PrepareJson("ModConfig.json",Encoding.UTF8.GetBytes(native.ToString(Formatting.Indented)));
+                PrepareJson("CorePackage.json",File.ReadAllBytes(PackageFile.ResolveExisting(sourceRoot,"CorePackage.json")));
+                if(!release.IsCurrent())throw new IOException("Workshop release changed while preparing the update.");
+                var journal=new JObject{["epoch"]=epoch,["provider"]=expectedProvider,["target"]=target,["steps"]=steps};
+                using(var stream=new FileStream(pending+".new-"+epoch,FileMode.CreateNew,FileAccess.Write,FileShare.None))
+                {byte[] bytes=Encoding.UTF8.GetBytes(journal.ToString(Formatting.None));stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
+                File.Move(pending+".new-"+epoch,pending);
+            }
+            catch
+            {
+                // No published journal can depend on these verified inputs yet.
+                ReleaseInputs(jobs,epoch,steps,log);
+                throw;
+            }
             Resume(target,jobs,log);
         }
         internal static BootstrapPackage? FindRelease(string folder,string provider)
@@ -151,18 +165,18 @@ namespace Aura.Core.Hosting.Bootstrap
         {
             string pending=Path.Combine(jobs,"pending.json");
             if(!File.Exists(pending))return;
-            var journal=JObject.Parse(File.ReadAllText(pending));
+            var journal=JObject.Parse(File.ReadAllText(SafePath(jobs,"pending.json")));
             if(!string.Equals((string?)journal["target"],target,StringComparison.OrdinalIgnoreCase) ||
                 !Guid.TryParseExact((string?)journal["epoch"],"N",out var epoch) || !(journal["steps"] is JArray steps))
                 throw new InvalidDataException("Invalid update journal.");
-            string staged=Path.Combine(jobs,epoch.ToString("N"));
+            string staged=SafePath(jobs,epoch.ToString("N"));
             int index=0;
             foreach(var row in steps)
             {
                 string relative=(string)row["path"]!;
                 string output=SafePath(target,relative);
                 string? before=(string?)row["before"],after=(string?)row["after"],now=Digest(output);
-                string input=Path.Combine(staged,(index++).ToString("D6"));
+                string input=SafePath(staged,(index++).ToString("D6"));
                 if(now==after)continue;
                 if(now!=before)throw new IOException("A package path needs reconciliation: "+relative);
                 if(after==null)File.Delete(output);
@@ -170,7 +184,7 @@ namespace Aura.Core.Hosting.Bootstrap
                 {
                     if(Digest(input)!=after)throw new InvalidDataException("Invalid staged release file: "+relative);
                     Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-                    string temporary=Path.Combine(staged,"write.tmp");
+                    string temporary=SafePath(staged,"write.tmp");
                     using(var source=File.OpenRead(input))
                     using(var dest=new FileStream(temporary,FileMode.Create,FileAccess.Write,FileShare.None)){source.CopyTo(dest);dest.Flush(true);}
                     if(File.Exists(output))File.Replace(temporary,output,null);else File.Move(temporary,output);
@@ -184,7 +198,29 @@ namespace Aura.Core.Hosting.Bootstrap
             foreach(var member in actual.Files){using var verified=member.OpenVerified();}
             if(actual.Product!=(string?)journal["provider"])throw new InvalidDataException("Installed package identity changed.");
             File.Move(pending,Path.Combine(staged,"receipt.json"));
+            ReleaseInputs(jobs,epoch.ToString("N"),steps,log);
             log("event=workshop.installed provider="+actual.Product+" core="+actual.CoreVersion+" operation="+epoch.ToString("N"));
+        }
+        private static void ReleaseInputs(string jobs,string epoch,JArray steps,Action<string> log)
+        {
+            // Never remove a job directory or enumerate unowned contents. A receipt
+            // stays useful even when individual inputs were replaced or are locked.
+            for(int i=0;i<steps.Count;i++)
+            {
+                if((string?)steps[i]["after"] is not string expected)continue;
+                try
+                {
+                    string path=SafePath(jobs,epoch+"/"+i.ToString("D6"));
+                    string? actual=Digest(path);
+                    if(actual==null)continue;
+                    if(actual!=expected)throw new InvalidDataException("Staged file changed.");
+                    File.Delete(path);
+                }
+                catch(Exception ex)
+                {
+                    log("event=workshop.staging-retained operation="+epoch+" index="+i+" reason="+ex.GetBaseException().Message);
+                }
+            }
         }
         private static string JobDirectory(string target,bool create=true)
         {
@@ -192,7 +228,7 @@ namespace Aura.Core.Hosting.Bootstrap
             string store=Path.Combine(parent.Parent?.FullName??parent.FullName,"AuraPackageJobs");
             using var sha=SHA256.Create();
             string hash=BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(target.ToUpperInvariant()))).Replace("-","");
-            string result=Path.Combine(store,hash.Substring(0,32));
+            string result=SafePath(store,hash.Substring(0,32));
             if(create)Directory.CreateDirectory(result);
             return result;
         }

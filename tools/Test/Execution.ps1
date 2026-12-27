@@ -111,7 +111,7 @@ function Prepare-TestInputs($Items) {
 
 function Invoke-CaseStep([string]$Step,[string]$Directory,[int]$Expected=0) {
     $arguments=@($assembly,$Step,$Directory)
-    if($item.Name -in 'initial-roster','spirit-bag','spirit-warehouse','records'){$arguments+=$root}
+    if($item.Name -in 'initial-roster','spirit-bag','spirit-warehouse','familiar-house','records','solar-preparation','endless-abyss'){$arguments+=$root}
     if($item.Module){$arguments+="$root/build/bin/$($item.Module).Runtime/$Configuration/netstandard2.1/$($item.Module).Runtime.dll"}
     if($item.Runner -eq 'Networking'){$arguments+="$root/dist/Terrias"}
     if($item.Runner -eq 'Careers'){$arguments+=$root}
@@ -135,9 +135,9 @@ function Invoke-TestSteps($item,[string]$sandbox,[string]$log) {
             Invoke-CaseStep settings $fixture
         } finally { $env:AURA_STUDIO_GALLERY=$saved }
     }
-    if($item.Runner -eq 'Special' -or $item.Name -eq 'unity-studio'){
+    if($item.Runner -eq 'Special' -or $item.Name -in 'unity-studio','tactical-agent'){
         $parameters=@('-NoProfile','-File',"$root/tools/Test/Special.ps1",$item.Name,$sandbox,$GameManagedDir,$DotNet)
-        if($item.Name -in 'unity-resources','unity-studio'){$parameters+=@('-Configuration',$Configuration)}
+        if($item.Name -in 'unity-resources','unity-studio','tactical-agent'){$parameters+=@('-Configuration',$Configuration)}
         if($item.Fixture -eq 'Editor' -and $DesktopSession){$parameters+='-DesktopSession'}
         if($item.Name -eq 'experience' -and $InstalledMods){$parameters+=@('-InstalledMods',$InstalledMods)}
         $result=Invoke-TestProcess $pwsh $parameters $log $Timeout

@@ -200,26 +200,39 @@ internal sealed partial class AdventureModeService
     }
     internal void ReportCardDraw(ScopeRef scope,NativeModes.CardDraw p)
     {
-        pendingDraws[(scope,p.Key)]=(p,null,DateTime.MinValue,0);
+        if(pendingDraws.ContainsKey((scope,p.Key)))return;
+        pendingDraws[(scope,p.Key)]=(p,null,TimeSpan.MinValue,0,ExpeditionMembership);
         PumpCardDraws();
     }
-    private readonly Dictionary<(ScopeRef Scope,string Key),(NativeModes.CardDraw Draw,NetworkTicket? Ticket,DateTime Next,int Attempt)> pendingDraws=new();
+    private readonly Dictionary<(ScopeRef Scope,string Key),(NativeModes.CardDraw Draw,NetworkReceiptPoll? Ticket,TimeSpan Next,int Attempt,string Room)> pendingDraws=new();
     internal void PumpCardDraws()
     {
-        if(!IsRemote||finaleChannel==null)return;
+        if(!IsRemote||finaleChannel==null||pendingDraws.Count==0||transport?.CurrentMembership is not {Connected:true} room)return;
+        string membership=ExpeditionMembership;
         foreach(var pair in pendingDraws.ToArray())
         {
-            var (scope,key)=pair.Key;var (draw,ticket,next,attempt)=pair.Value;
-            if(!scope.Equals(EncounterBattle)||DateTime.UtcNow<next)continue;
+            var (scope,key)=pair.Key;var (draw,ticket,next,attempt,original)=pair.Value;
+            if(original!=membership)
+            {
+                Diag.For(Log,"expedition.card-draw-closed")?.Write(("original",key),("reason","membership-changed"));
+                pendingDraws.Remove(pair.Key);continue;
+            }
+            if(!scope.Equals(EncounterBattle)||RuntimeClock.Elapsed<next)continue;
             if(ticket!=null)
             {
-                var result=finaleChannel.GetNetworkResult(ticket);
-                if(result.IsSuccess&&result.Value.Status==OperationStatus.Committed){pendingDraws.Remove(pair.Key);continue;}
-                if(result.IsSuccess&&result.Value.Status==OperationStatus.Accepted)continue;
+                var result=ticket.Read(finaleChannel,room);
+                if(!result.IsSuccess||result.Value.Status==OperationStatus.Accepted)continue;
+                if(result.Value.Status!=OperationStatus.Rejected)
+                {
+                    if(result.Value.Status!=OperationStatus.Committed)
+                        Diag.For(Log,"expedition.card-draw-closed")?.Write(("original",key),("reason",result.Value.Status));
+                    pendingDraws.Remove(pair.Key);continue;
+                }
             }
             var sent=finaleChannel.SubmitNetworkAction(new NetworkActionRequest<NativeModes.CardDraw>("Core/ExpeditionCardDraw",1,scope,
                 "deck."+key+"."+attempt,draw));
-            pendingDraws[pair.Key]=(draw,sent.IsSuccess?sent.Value:null,DateTime.UtcNow.AddSeconds(1),attempt+1);
+            pendingDraws[pair.Key]=(draw,sent.IsSuccess?new NetworkReceiptPoll(sent.Value,room,RuntimeClock.Elapsed):null,
+                RuntimeClock.AfterSeconds(1),attempt+1,original);
         }
     }
     internal void CloseCardDraws(ScopeRef scope)

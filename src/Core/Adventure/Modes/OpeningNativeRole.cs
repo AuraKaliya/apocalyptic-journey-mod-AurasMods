@@ -19,7 +19,7 @@ namespace Aura.Core.Adventure.Modes
             if(!Mirror.NetworkServer.active||!ReferenceEquals(save,GameSaveManager.GetNowSave())||
                 string.IsNullOrWhiteSpace(save.Name)||Path.GetFileName(save.Name)!=save.Name)
                 throw new InvalidOperationException("当前主机原存档不可写。");
-            string path=AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav");
+            NativeWriteReceipt.Check(save);
             string nativeMode=save.modeType;string json;
             try
             {
@@ -27,7 +27,8 @@ namespace Aura.Core.Adventure.Modes
                 json=JsonConvert.SerializeObject(save,Formatting.Indented);
             }
             finally{save.modeType=nativeMode;}
-            Store(path,save.Name,json);
+            if(!NativeModes.WriteIndexed(save,json))
+                Store(AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav"),save.Name,json);
         }
         internal static void Store(string path,string name,string json)
         {

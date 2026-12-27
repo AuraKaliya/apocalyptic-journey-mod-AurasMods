@@ -1,0 +1,163 @@
+{
+  "tool": "Sound",
+  "source": [
+    {
+      "file": "Stone.wav",
+      "seconds": 12,
+      "caption": {
+        "description": "A high quality fantasy adventure game SFX library sampler on black digital silence, separate and distinct dry isolated close foley one shots, small spaces between sounds, recorded cleanly. No background, no dialogue, no music. Leather boot on hard stone, thick parchment leaf, magic portal whoosh, crystal activation and mirror hit, in that exact order."
+      },
+      "sections": [
+        {
+          "start": 0,
+          "end": 3,
+          "description": "Four short distinct footsteps walking, soft leather boots tapping and scuffing on dry marble flagstones. Separate clean transients."
+        },
+        {
+          "start": 3,
+          "end": 4.6,
+          "description": "One crisp rustling thick parchment page flip with a leather creak."
+        },
+        {
+          "start": 4.6,
+          "end": 7.5,
+          "description": "A breathy airy magical portal whoosh swells, then a rich resonant bass pulse and quickly fades into silence."
+        },
+        {
+          "start": 7.5,
+          "end": 9.4,
+          "description": "A very clear bright glass bell struck once with a short sparkling crystalline decay. Soft, positive confirmation."
+        },
+        {
+          "start": 9.4,
+          "end": 12,
+          "description": "Powerful, punchy heavy strike on a magical mirror, short low boom with brittle crystal shattering and scattering into silence."
+        }
+      ]
+    },
+    {
+      "file": "Wind.wav",
+      "seconds": 14,
+      "caption": {
+        "description": "Continuous gentle airy outdoor ambience on the high stone terrace of a mountain city at dawn. Quiet wind stirring leaves, distant muted waterfall far below, with one or two subtle fluttering and chirping swifts in the middle distance. Airy natural stereo atmosphere. Calm wistful, spacious, constant sound bed, begins and ends with the same level of soft wind and leaves for a seamless loop. Only the environment, no speech, no music, no footsteps."
+      }
+    },
+    {
+      "file": "Water.wav",
+      "seconds": 11,
+      "caption": {
+        "description": "Studio fantasy adventure game foley sound effects. An isolated sequence of distinct sounds on silence, designed for rain puddles, a glowing mirror and a city cathedral. No music or words."
+      },
+      "sections": [
+        {
+          "start": 0,
+          "end": 3.2,
+          "description": "Three separate delicate footsteps splashing in a shallow puddle, little droplets landing softly in the water. Close and very clear."
+        },
+        {
+          "start": 3.2,
+          "end": 6.4,
+          "description": "Magic charging sound effect, a swelling bright crackling crystalline air shimmer, rushing up to a powerful short glassy warm whoosh, falling to silence."
+        },
+        {
+          "start": 6.4,
+          "end": 11,
+          "description": "A single deep bronze cathedral bell strike heard from the courtyard. Warm attack, spacious gently shimmering sustained soft long decay, fading to silence."
+        }
+      ]
+    }
+  ],
+  "columns": [
+    "name",
+    "source",
+    "start",
+    "end",
+    "dBFS"
+  ],
+  "cuts": [
+    [
+      "StoneA",
+      0,
+      0.107,
+      0.475,
+      -5
+    ],
+    [
+      "StoneB",
+      0,
+      0.65,
+      1.015,
+      -5
+    ],
+    [
+      "StoneC",
+      0,
+      1.19,
+      1.59,
+      -5
+    ],
+    [
+      "Page",
+      0,
+      3.12,
+      4.19,
+      -6
+    ],
+    [
+      "Gate",
+      0,
+      4.72,
+      7.31,
+      -3
+    ],
+    [
+      "Chime",
+      0,
+      7.47,
+      9.28,
+      -8
+    ],
+    [
+      "Strike",
+      0,
+      9.414,
+      11.67,
+      -3
+    ],
+    [
+      "Wind",
+      1,
+      0,
+      14,
+      -11
+    ],
+    [
+      "WaterA",
+      2,
+      0.786,
+      1.51,
+      -6
+    ],
+    [
+      "WaterB",
+      2,
+      1.641,
+      2.49,
+      -6
+    ],
+    [
+      "Charge",
+      2,
+      3.2,
+      5.53,
+      -4
+    ],
+    [
+      "Bell",
+      2,
+      6.375,
+      11,
+      -5
+    ]
+  ]
+}

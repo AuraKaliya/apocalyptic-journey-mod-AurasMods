@@ -14,7 +14,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Core.Adventure.Modes
 {
-    internal sealed class OpeningPreparationPanel
+    internal sealed partial class OpeningPreparationPanel
     {
         private static readonly string[] OriginLabels={"力量","幸运","感知","智慧"};
         private readonly AdventureModeService world;
@@ -39,7 +39,7 @@ namespace Aura.Core.Adventure.Modes
         internal void Attach()
         {
             var a=((IGuiSource)views).Gui.Register(new GuiMapEntry("ModeOpeningEntry","继续整备","",10,
-                _=>new GuiEntryState("继续本人的开局整备"),GuiArea.MapAction),ctx=>Open(ctx.Scope),ctx=>world.ShowPreparation(ctx.Scope));
+                _=>new GuiEntryState("继续本人的开局整备"),GuiArea.MapAction),ctx=>Open(ctx.Scope),ctx=>world.expeditionChoices?.HasMap!=true&&world.ShowPreparation(ctx.Scope));
             if(!a.IsSuccess)throw new InvalidOperationException(a.Error.Message);
             var b=views.RegisterView(new ViewDefinition("ModeOpeningPanel","1",ScopeKind.Adventure,
                 new MountSpec(ViewSurface.Overlay,new ViewRect(.13f,.08f,.86f,.92f)),GuiControls.MapTheme,GuiWindowKind.MapWindow,"Close"),Render,Click);
@@ -50,7 +50,9 @@ namespace Aura.Core.Adventure.Modes
         {
             if(choices.HasPendingInput)return AdventureModeService.No(CoreErrorCode.Conflict,"请先完成当前选择。");
             if(!world.LocalPreparationPending(scope))return AdventureModeService.No(CoreErrorCode.SourceUnavailable,"本次模式没有开局整备。");
-            visible=scope;return panel==null?AdventureModeService.Ok():views.Refresh(panel);
+            visible=scope;cachedForm=null;
+            current=world.OpeningIdentity(scope) is string id?editors.GetValueOrDefault(id):null;
+            return RefreshWindow();
         }
         internal void Offer(ScopeRef scope,string save,string member)
         {
@@ -62,15 +64,17 @@ namespace Aura.Core.Adventure.Modes
         {
             if(visible.HasValue&&!world.ShowPreparation(visible.Value)){YieldToStory();return;}
             if(lastNotice==identity)return;lastNotice=identity;
-            if(visible.HasValue&&panel!=null)views.Refresh(panel);
+            cachedForm=null;
+            if(visible.HasValue)RefreshWindow();
         }
         internal void Close()
-        {visible=null;offered="";actions.Clear();key="";revision="";intent="";message="";lastNotice="";cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);}
+        {visible=null;offered="";actions.Clear();key="";revision="";intent="";message="";lastNotice="";cards.Clear();blessings.Clear();Array.Clear(origins,0,origins.Length);
+            var editor=current?.Editor;current=null;cachedForm=null;editorUnavailable=false;ResetEditor(editor);}
         internal bool CanShowStory => !choices.HasPendingInput;
         internal void YieldToStory()
         {
             if(!visible.HasValue)return;
-            visible=null;actions.Clear();if(panel!=null)views.Refresh(panel);
+            visible=null;actions.Clear();cachedForm=null;RefreshWindow();
         }
         private string PathFor()=>AtomicFileStore.Resolve(dataRoot,"OpeningDrafts/"+key+".json");
         private void Store()
@@ -101,10 +105,15 @@ namespace Aura.Core.Adventure.Modes
                 cards.AddRange(body["cards"]!.ToObject<string[]>()!);blessings.AddRange(body["blessings"]!.ToObject<string[]>()!);
                 Array.Copy(values,origins,4);step=Math.Max(0,Math.Min(3,(int)body["step"]!));intent=(string?)body["intent"]??"";
             }
-            catch(Exception ex){damaged=true;message="个人草稿需要核对　"+ex.GetBaseException().Message;}
+            catch(Exception ex)
+            {
+                damaged=true;message="无法读取本人的草稿。重新填写会替换这份草稿。";
+                Diag.For(world.Log,"mode.opening-pending")?.Write(("scope",world.ActiveScope.InstanceId),("reason",ex.GetBaseException()));
+            }
         }
         private ViewComponent Render(ViewContext context)
         {
+            if(current!=null&&!context.View.Equals(current.Registration.Id))return Hidden();
             actions.Clear();if(!visible.Equals(context.Scope)||!world.WantsOpening(context.Scope))return Hidden();
             ViewComponent Button(string id,string text,Action click,bool enabled=true,GuiActionRole role=GuiActionRole.Standard,bool selected=false)
             {
@@ -118,9 +127,10 @@ namespace Aura.Core.Adventure.Modes
                 };
             }
             var headerNodes=new List<ViewComponent>();
-            var footerNodes=new List<ViewComponent>{Button("Close","收起",()=>visible=null),Button("Refresh","重新读取状态",()=>{})};
+            var footerNodes=new List<ViewComponent>{Button("Close","收起",()=>visible=null),
+                Button("Refresh","重新读取状态",()=>{cachedForm=null;message="";world.QueryOpening(context.Scope);})};
             ViewComponent body;
-            var read=api.GetOpening(context.Scope);
+            var read=cachedForm!=null&&current!=null?Result<OpeningForm>.Success(cachedForm):api.GetOpening(context.Scope);
             if(!read.IsSuccess)
             {
                 headerNodes.Add(GuiControls.Heading("Title","开局整备"));
@@ -136,6 +146,13 @@ namespace Aura.Core.Adventure.Modes
                 var invalidBlessings=form.State==OpeningState.Editing
                     ?blessings.Except(form.Blessings.Select(c=>c.Id)).Distinct(StringComparer.Ordinal).ToArray()
                     :Array.Empty<string>();
+                if(current!=null&&!editorUnavailable&&!damaged&&invalidCards.Length==0&&invalidBlessings.Length==0&&RenderEditor(form) is {} page)
+                    return page;
+                cachedForm=null;
+                if(world.OpeningWaiting)
+                    return GuiControls.Workspace("Opening",GuiControls.Heading("Title","开局整备"),
+                        GuiControls.List("Body",new[]{GuiControls.Label("Waiting","已提交整备，正在等待房主确认。")}),
+                        GuiControls.Row("Footer",footerNodes.ToArray()));
                 void AppendInvalidRows(List<ViewComponent> target,string[] ids,bool fromDeck,string keyPrefix)
                 {
                     for(int i=0;i<ids.Length;i++)
@@ -177,7 +194,17 @@ namespace Aura.Core.Adventure.Modes
                     void Advance(){step++;Store();}
                     string stepTitle=step switch{0=>"开局整备 · 开局牌组",1=>"开局整备 · 分配本源",2=>"开局整备 · 开局祝福",_=>"开局整备 · 确认整备"};
                     headerNodes.Add(GuiControls.Heading("Title",stepTitle));
-                    if(step==0||step==2)
+                    if(step==0&&world.OpeningThemes(context.Scope) is {Count:>0} themes)
+                    {
+                        var options=themes.Where(t=>t.Cards.Count==form.Rules.DeckSize&&
+                            (t.RequiredPack==null||form.Packs.Contains(t.RequiredPack,StringComparer.OrdinalIgnoreCase))&&
+                            t.Cards.All(id=>form.Cards.Any(c=>c.Id==id))).ToArray();
+                        headerNodes.Add(GuiControls.Label("PresetHint","选择整套起始牌后，再确认本人的牌组。"));
+                        body=GuiControls.List("Body",options.Select((theme,index)=>Button("Preset/"+index,theme.Title,()=>{
+                            cards.Clear();cards.AddRange(theme.Cards);step=3;Edit();
+                        },role:GuiActionRole.Choice,selected:theme.Cards.SequenceEqual(cards))).ToArray());
+                    }
+                    else if(step==0||step==2)
                     {
                         bool deck=step==0;var picked=deck?cards:blessings;var pool=deck?form.Cards:form.Blessings;
                         int quota=deck?form.Rules.DeckSize:form.Rules.BlessingsPerTier.Values.Sum();
@@ -332,11 +359,15 @@ namespace Aura.Core.Adventure.Modes
         {
             if(visible.Equals(context.Scope)&&action.Key=="Filter"&&step==filterStep&&panel!=null)
             {
-                filter=action.Value??"";candidatePage=0;return views.Refresh(panel);
+                filter=action.Value??"";candidatePage=0;return RefreshWindow();
             }
             if(!visible.Equals(context.Scope)||!actions.TryGetValue(action.Key,out var apply))return AdventureModeService.No(CoreErrorCode.ScopeClosed,"原整备窗口已关闭。");
-            try{apply();}catch(Exception ex){message=ex.GetBaseException().Message;}
-            return panel==null?AdventureModeService.Ok():views.Refresh(panel);
+            try{apply();}catch(Exception ex)
+            {
+                message=AdventureModeService.OpeningNotice(ex.GetBaseException().Message);
+                Diag.For(world.Log,"mode.opening-pending")?.Write(("scope",context.Scope.InstanceId),("reason",ex.GetBaseException()));
+            }
+            return RefreshWindow();
         }
     }
 }

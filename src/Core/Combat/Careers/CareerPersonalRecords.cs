@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Aura.Core.Adventure.Modes;
 using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Hosting;
@@ -33,7 +34,7 @@ internal sealed partial class CareerRuleService
         public List<string> Completed=new();
         public List<RecordChange> Pending=new();
         [JsonIgnore] internal string Path="",FileHash="";
-        [JsonIgnore] internal NetworkTicket? Ticket;
+        [JsonIgnore] internal NetworkReceiptPoll? Ticket;
         [JsonIgnore] internal string TicketFor="",LastReason="";
     }
     private sealed class RecordRequest {public string Actor="",Adventure="",Field="",Operation="",Evidence="";}
@@ -44,7 +45,7 @@ internal sealed partial class CareerRuleService
     private readonly Dictionary<ScopeRef,string> recordAdventureViews=new();
     private readonly Dictionary<(ScopeRef Scope,string Field),string> recordHeadViews=new();
     private IDisposable? recordAdventureLease;
-    private double recordPoll;
+    private TimeSpan recordPoll;
     private static string RecordHash(object value)=>AtomicFileStore.Key(JsonConvert.SerializeObject(value,Formatting.None));
     private static string ContentHash(string? value)=>RecordHash(new[]{value});
     private static string AnchorKey(string field)=>AnchorPrefix+AtomicFileStore.Key(field);
@@ -145,6 +146,7 @@ internal sealed partial class CareerRuleService
             var result=new Dictionary<string,string>();
             if(scope.Kind==ScopeKind.Adventure&&IsFieldAuthority&&GameSaveManager.GetNowSave() is SaveInfo save&&RecordAdventureId(save) is string id&&id.Length>0)
             {
+                NativeWriteReceipt.Check(save);
                 result["save"]=id;
                 PublishMaximumOrders(save,member,result);
                 foreach(var item in save.GameVars.Where(x=>x.Key.StartsWith(AnchorPrefix,StringComparison.Ordinal)))
@@ -182,7 +184,7 @@ internal sealed partial class CareerRuleService
         recordAdventureViews.TryGetValue(adventure,out var actual)?actual:"";
     private void TickPersonalRecords()
     {
-        if(UnityEngine.Time.realtimeSinceStartup<recordPoll)return;recordPoll=UnityEngine.Time.realtimeSinceStartup+.5;
+        if(RuntimeClock.Elapsed<recordPoll)return;recordPoll=RuntimeClock.AfterMilliseconds(500);
         if(!scopes.ProfileReady||!system.HasLocalPlayer||RoleTable.Instance is not RoleTable role||role.Id!=system.LocalPlayer.Id)return;
         var adventures=scopes.OfKind(ScopeKind.Adventure);if(adventures.Count!=1)return;
         string id=PersonalAdventureId(adventures[0]);
@@ -218,20 +220,29 @@ internal sealed partial class CareerRuleService
             return;
         }
         if(!room.Connected||room.LocalMember!=role.Id)return;
-        if(j.Ticket!=null&&j.TicketFor==delta.Operation)
+        if(j.Ticket is {} poll&&j.TicketFor==delta.Operation)
         {
-            var reply=commands.GetNetworkResult(j.Ticket);
-            if(reply.IsSuccess&&reply.Value.Status==OperationStatus.Accepted)return;
+            if(!poll.SameParties(room))return;
+            var reply=poll.Read(commands,room,allowRosterChange:true);
+            if(!scopes.IsLive(scope)||!poll.SameParties(network.CurrentMembership))return;
+            if(!reply.IsSuccess||reply.Value.Status==OperationStatus.Accepted)
+            {
+                // The verified host seal can arrive ahead of the receipt.
+                if(recordHeadViews.TryGetValue((scope,j.Field),out var head)&&
+                    head==delta.Operation+"/"+delta.After){j.Ticket=null;ConfirmRecord(j,role,delta);}
+                return;
+            }
+            if(reply.Value.Status==OperationStatus.Committed){j.Ticket=null;ConfirmRecord(j,role,delta);return;}
+            if(reply.Value.Error!=null)RecordReason(j,delta,reply.Value.Error.Message);
+            if(reply.Value.Status!=OperationStatus.Rejected)return;
             j.Ticket=null;
-            if(reply.IsSuccess&&reply.Value.Status==OperationStatus.Committed){ConfirmRecord(j,role,delta);return;}
-            if(reply.IsSuccess&&reply.Value.Error!=null)RecordReason(j,delta,reply.Value.Error.Message);
         }
         string mark=SignalKey(j.Field);string? prior=Held(role,mark);
         try{role.SpecialVarMap[mark]=JsonConvert.SerializeObject(delta,Formatting.None);PlayerManager.Instance?.CmdSyncRoleTable(role);}
         finally{Put(role,mark,prior);}
         var ticket=commands.SubmitNetworkAction(new NetworkActionRequest<RecordRequest>(system.Provider.Value+"/CommitPersonalCombatRecord",1,scope,
             "rec/"+delta.Operation+"/"+Guid.NewGuid().ToString("N"),request));
-        if(ticket.IsSuccess){j.Ticket=ticket.Value;j.TicketFor=delta.Operation;}
+        if(ticket.IsSuccess){j.Ticket=new NetworkReceiptPoll(ticket.Value,room,RuntimeClock.Elapsed);j.TicketFor=delta.Operation;}
     }
     private void RecordReason(RecordJournal j,RecordChange c,string reason)
     {

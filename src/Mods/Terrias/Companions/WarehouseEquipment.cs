@@ -22,7 +22,7 @@ internal static partial class SpiritProgression
         }
         private string ChangesText(CompanionLoadout before,CompanionLoadout after)
         {
-            var values=EquipmentBook.Compare(before,after).Append((Label:"开场超凡",Before:Opening(before),After:Opening(after)))
+            var values=SpiritArchive.Compare(before,after).Append((Label:"开场超凡",Before:Opening(before),After:Opening(after)))
                 .Where(x=>x.Before!=x.After).Select(x=>x.Label+" "+Diff(x.Before,x.After)).ToList();
             foreach(string id in before.WornInstances.Concat(after.WornInstances).Select(SetId).Distinct())
             {

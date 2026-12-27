@@ -116,6 +116,7 @@ namespace Aura.Core.Presentation
         public RectTransform ToolHost=>(RectTransform)board.transform;
         public bool Browsing=>page.HasBackpack&&!page.Busy&&page.Confirm==null&&!Cursor.Menu;
         public bool CanBrowse=>Ready&&Browsing;
+        public Func<Transform,bool>? OwnsToolFocus {get;set;}
         public long Generation {get;private set;}
         bool binding,narrow,built;
         RectTransform canvas=null!,booth=null!,bag=null!,merchant=null!;
@@ -214,7 +215,7 @@ namespace Aura.Core.Presentation
             string focusKey=focused?.Item?.Identity??"";
             int focusIndex=focused?.Index??-1;
             bool previewed=focusKey!=""&&Cursor.Hover==focusKey;
-            bool outside=selected!=null&&selected.transform.IsChildOf(ToolHost)&&!selectedButton;
+            bool outside=selected!=null&&!selectedButton&&(selected.transform.IsChildOf(ToolHost)||OwnsToolFocus?.Invoke(selected.transform)==true);
             var previous=Cursor.Locked;
             int index=previous!=null&&previous.Section==Cursor.Tab?Array.IndexOf(Cursor.List,previous):-1;
             bool wasAsking=page.Confirm!=null;

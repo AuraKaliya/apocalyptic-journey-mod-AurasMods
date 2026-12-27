@@ -34,6 +34,7 @@ namespace Aura.Core.Adventure.Modes
         }
         private static Dictionary<string,int> Counters(SaveInfo save,ModePlan plan,ModeFinale finale)
         {
+            NativeWriteReceipt.Check(save);
             var found=new Dictionary<string,int>(StringComparer.Ordinal);
             string container=CounterContainer(plan);
             Dictionary<string,int>? original=null;
@@ -50,9 +51,7 @@ namespace Aura.Core.Adventure.Modes
         private static string CounterContainer(ModePlan plan)=>"Aura.Core.ModeCounters."+Aura.Foundation.Storage.AtomicFileStore.Key(plan.Provider+"\n"+plan.Spec.LocalId);
         private static void WriteModeColumn(SaveInfo save,string key,string value)
         {
-            bool had=save.GameVars.TryGetValue(key,out string original);
-            try{save.GameVars[key]=value;NativeAdventureSave.Write(save);}
-            catch{if(had)save.GameVars[key]=original;else save.GameVars.Remove(key);throw;}
+            NativeWriteReceipt.StoreField(save,key,value);
         }
         private void ApplyEncounterRules(ScriptExecutor e,ModeEncounter enemy,EncounterMoment moment,RegistrationFrame? frame=null)
         {

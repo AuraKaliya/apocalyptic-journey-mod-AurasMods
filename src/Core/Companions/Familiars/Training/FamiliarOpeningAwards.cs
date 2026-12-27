@@ -77,7 +77,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private Result<Revision> BindOpening(SessionAccess owner,FamiliarTraitBinding b,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(b==null||!PlanId(b.Plan)||!b.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!TrainingCatalog.Name(b.EffectKind)||
             !TrainingCatalog.Name(b.Version)||!Enum.IsDefined(typeof(FamiliarOpeningBenefit),b.Benefit)||!ValidOpeningOptions(b))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"开场收益必须属于本提供者的具体培养表。");

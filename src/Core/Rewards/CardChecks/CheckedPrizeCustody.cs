@@ -65,7 +65,7 @@ internal sealed partial class CheckedCardRewardService
                     !role.SpecialVarMap.TryGetValue(o.MotionField,out var last)||last!=prior)throw new InvalidDataException("本人存取凭据尚未匹配原物。");
                 long n=p.Motions.Count+1L;var move=new PrizeMotion{Serial=n,Prior=prior,Before=before,After=after,Proof=o.NextMotion(n,prior,after)};
                 p.Motions.Add(move);CheckedRewardJournal.Save(root,p);
-                role.SpecialVarMap[o.MotionField]=move.Proof;observedAssets[target.Asset]=(o,inserted??tracked.Body);next=DateTime.MinValue;
+                role.SpecialVarMap[o.MotionField]=move.Proof;observedAssets[target.Asset]=(o,inserted??tracked.Body);next=TimeSpan.MinValue;
             }
             catch(Exception ex){Issue(o.Id,ex);}
         }

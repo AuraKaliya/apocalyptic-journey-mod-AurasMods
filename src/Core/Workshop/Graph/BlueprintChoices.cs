@@ -6,6 +6,7 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Combat.Cards;
+using Aura.Core.Hosting.Modules;
 using Witch.UI.Window;
 
 namespace Aura.Core.Workshop.Graph;
@@ -108,16 +109,26 @@ public sealed partial class BlueprintExecution
                 selected.Add(pick);return Result<Unit>.Success(Unit.Value);
             }, state=>
             {
+                if(closed)return;
                 if(state.Status==ChoiceStatus.Submitted)runtime.Later(Next);
                 else if(state.Status is ChoiceStatus.Cancelled or ChoiceStatus.Invalidated)runtime.Later(Cancel);
             });
-            if(next.IsSuccess)request=next.Value;else Cancel();
+            if(!next.IsSuccess){Cancel();return;}
+            if(closed)runtime.Scopes.Close(next.Value);else request=next.Value;
         }
         Next();
     }
     private void CancelChoice()
     {
         if(waitingForArrival is { } take){waitingForArrival=null;runtime.Cards.ReleaseBlueprintWait(scope,take.Op,take.Card);}
-        if(request is ScopeRef pending){request=null;runtime.Choices.Cancel(pending);}
+        InvalidateChoice(runtime.Scopes,ref request);
+    }
+    internal static void InvalidateChoice(ScopeCatalog scopes,ref ScopeRef? issued)
+    {
+        // Ending the issuing execution invalidates its interaction even when another
+        // choice or a read-only inspector owns input. The router promotes the next live entry.
+        if(issued is not ScopeRef pending)return;
+        issued=null;
+        scopes.Close(pending);
     }
 }

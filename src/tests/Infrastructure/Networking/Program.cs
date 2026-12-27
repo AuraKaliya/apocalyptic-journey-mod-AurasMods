@@ -54,11 +54,24 @@ namespace Aura.Networking.Tests
             string live=Path.Combine(root,"Game","Mods",directory);
             Require(VerifiedPackageUpdate.RecoverPending(Path.GetDirectoryName(live)!,Console.WriteLine).Contains(live),"Startup did not discover the interrupted job for a disabled package.");
             Require(!VerifiedPackageUpdate.Recover(live,Console.WriteLine),"A completed update replayed twice.");
+            RequireReceipts(root,1);
             var verified=new BootstrapPackage(live);
             foreach(var member in verified.Files){using var input=member.OpenVerified();}
             var native=JObject.Parse(File.ReadAllText(Path.Combine(live,"ModConfig.json")));
             Require((string?)native["ModVersion"]=="3.4.5" && verified.ProductVersion==new Version(3,4,5,0) && (bool?)native["Enabled"]==false &&
                 File.ReadAllText(Path.Combine(root,"Game","ModsData","AuraCore","Player","draft.json"))=="personal draft","Fresh-process recovery damaged release or private state.");
+        }
+        private static void RequireReceipts(string root,int count)
+        {
+            var store=Path.Combine(root,"Game","AuraPackageJobs");
+            var receipts=Directory.GetFiles(store,"receipt.json",SearchOption.AllDirectories);
+            Require(receipts.Length==count&&!Directory.GetFiles(store,"pending.json",SearchOption.AllDirectories).Any(),"Update receipt or pending journal incorrect");
+            foreach(var receipt in receipts)
+            {
+                string job=Path.GetDirectoryName(receipt)!;
+                Require(!Directory.GetFiles(job).Any(f=>Path.GetFileName(f).All(char.IsDigit)),"Completed installation retained numbered inputs");
+                Require((string?)JObject.Parse(File.ReadAllText(receipt))["epoch"]==Path.GetFileName(job),"Wrong receipt origin");
+            }
         }
         private static void TestInstall(string root,string distribution,bool terminateProcess=false,bool missingTarget=false)
         {
@@ -110,13 +123,35 @@ namespace Aura.Networking.Tests
                 throw new Exception("Expected a physical write before interruption.");
             }
             catch(EndOfStreamException){}
+            string pending=Directory.GetFiles(Path.Combine(root,"Game","AuraPackageJobs"),"pending.json",SearchOption.AllDirectories).Single();
+            var interrupted=JObject.Parse(File.ReadAllText(pending));
+            var job=Path.Combine(Path.GetDirectoryName(pending)!,(string)interrupted["epoch"]!);
+            var inputs=Directory.GetFiles(job).Where(f=>Path.GetFileName(f).All(char.IsDigit)).ToArray();
+            Require(inputs.Length>0&&inputs.Length<stock.Files.Count(),"Recovery inputs missing or unchanged release copied wholesale.");
+            string unknown=Path.Combine(job,"owner-note.txt");File.WriteAllText(unknown,"keep");
             Require(writes==1 && VerifiedPackageUpdate.Recover(live,Console.WriteLine),"Interrupted release did not resume.");
             Require(!VerifiedPackageUpdate.Recover(live,Console.WriteLine),"Reopening a finished job repeated the update.");
+            RequireReceipts(root,1);
+            Require(File.ReadAllText(unknown)=="keep","Removed unrelated job contents");
             var actual=new BootstrapPackage(live);
             foreach(var file in actual.Files){using var verified=file.OpenVerified();}
             Require(File.ReadAllBytes(Path.Combine(live,newAsset)).SequenceEqual(asset) && !File.Exists(Path.Combine(live,obsolete)) &&
                 !((bool)JObject.Parse(File.ReadAllText(name))["Enabled"]!) && File.ReadAllText(draft)=="personal draft" &&
                 File.ReadAllText(Path.Combine(live,"notes.txt"))=="keep local file","Package files, native Enabled or private files diverged.");
+            VerifiedPackageUpdate.Apply(live,workshop,"Terrias",line=>Require(!line.StartsWith("event=workshop.file-applied"),"Unchanged reinstall rewrote a file"));
+            RequireReceipts(root,2);
+            incoming["productVersion"]="3.4.6";metadata["ModVersion"]="3.4.6";
+            File.WriteAllText(Path.Combine(workshop,"CorePackage.json"),incoming.ToString(Formatting.None));
+            File.WriteAllText(Path.Combine(workshop,"ModConfig.json"),metadata.ToString());
+            VerifiedPackageUpdate.Apply(live,workshop,"Terrias",Console.WriteLine);
+            RequireReceipts(root,3);
+            actual=new BootstrapPackage(live);
+            Require(actual.ProductVersion==new Version(3,4,6,0),"Second verified update did not install");
+            File.WriteAllText(Path.Combine(live,newAsset),"local change");
+            try{VerifiedPackageUpdate.Apply(live,workshop,"Terrias",Console.WriteLine);throw new Exception("Changed installed asset was overwritten.");}
+            catch(InvalidDataException){}
+            Require(File.ReadAllText(Path.Combine(live,newAsset))=="local change","Local changes were lost");
+            File.WriteAllBytes(Path.Combine(live,newAsset),asset);
             File.WriteAllText(Path.Combine(workshop,newAsset),"changed after publication");
             try{VerifiedPackageUpdate.Apply(live,workshop,"Terrias",Console.WriteLine);throw new Exception("Damaged workshop source was installed.");}
             catch(InvalidDataException){}

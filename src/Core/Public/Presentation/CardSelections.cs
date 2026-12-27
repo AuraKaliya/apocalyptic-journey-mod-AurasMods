@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 
@@ -21,13 +22,36 @@ public sealed class CardSelectionRequest
     public string? CancelLabel { get; }
     public bool CompleteAtLimit { get; }
     public bool SelectFirstShownOnCancel { get; private set; }
+    public bool WaitForPool { get; private set; }
+    /// <summary>Keep a live request queued while the host is still opening its card zones.
+    /// Empty pools complete normally. Scope expiry and evaluation errors still end the request.</summary>
+    public CardSelectionRequest WithPoolWait()
+    {
+        var copy=(CardSelectionRequest)MemberwiseClone();
+        copy.WaitForPool=true;
+        return copy;
+    }
+    public GuiText? LocalizedTitle { get; private set; }
+    public GuiText? Instruction { get; private set; }
+    public GuiText? LocalizedCancel { get; private set; }
+    /// <summary>Local text for the picker. Leaves the record title, cancellation policy and physical choices intact.</summary>
+    public CardSelectionRequest WithPresentation(GuiText title,GuiText instruction,GuiText? cancel=null)
+    {
+        if(cancel!=null&&CancelLabel==null)throw new InvalidOperationException("This choice cannot be cancelled.");
+        var copy=(CardSelectionRequest)MemberwiseClone();
+        copy.LocalizedTitle=title??throw new ArgumentNullException(nameof(title));
+        copy.Instruction=instruction??throw new ArgumentNullException(nameof(instruction));
+        copy.LocalizedCancel=cancel;
+        return copy;
+    }
     /// <summary>For a single choice, explicitly closing returns the first card the player saw.
     /// If that physical card is no longer eligible, present the current pool again.</summary>
     public CardSelectionRequest WithFirstShownOnCancel()
     {
         if(Maximum!=1||CancelLabel==null)throw new InvalidOperationException("A cancellable single choice is required.");
-        return new CardSelectionRequest(Title,Minimum,Maximum,CancelLabel,CompleteAtLimit,Channel,RefreshPool,RequiresBattleDeck)
-            { SelectFirstShownOnCancel=true };
+        var copy=(CardSelectionRequest)MemberwiseClone();
+        copy.SelectFirstShownOnCancel=true;
+        return copy;
     }
     public CardSelectionRequest(string title,int minimum,int maximum,string? cancelLabel=null,bool completeAtLimit=false,string channel="",bool refreshPool=false,bool requiresBattleDeck=false)
     {

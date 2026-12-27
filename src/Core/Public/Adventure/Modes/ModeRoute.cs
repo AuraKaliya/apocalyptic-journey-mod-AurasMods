@@ -2,12 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Registration;
+using Aura.Core.Api.GUI;
 
 namespace Aura.Core.Api.Adventure.Modes
 {
     public enum RouteNodeKind { Story, Encounter }
     public enum EncounterTarget { Actor, Selected, Opponents, Everyone }
     public enum EncounterEffectKind { AddBuff, Damage, Shield, TriggerStartRound, ShieldFromBuffTotal }
+
+    /// <summary>A non-playable destination published in place of the hidden battle until the host admits it.</summary>
+    public sealed class RouteSeal
+    {
+        public string Map { get; }
+        public string Content { get; }
+        public string Icon { get; }
+        public RouteSeal(string map,string content,string icon){Map=map;Content=content;Icon=icon;}
+    }
 
     /// <summary>A position is zero-based within one six-slot chapter of the Normal map.</summary>
     public sealed class FixedRouteNode
@@ -18,8 +28,18 @@ namespace Aura.Core.Api.Adventure.Modes
         public string Map { get; }
         public string Content { get; }
         public string? MapArt { get; }
+        public OpeningStory? BeforeDialogue { get; }
+        public OpeningStory? AfterDialogue { get; }
+        public RouteSeal? Seal { get; }
         public FixedRouteNode(int chapter,int position,RouteNodeKind kind,string map,string content,string? mapArt=null)
-        { Chapter=chapter; Position=position; Kind=kind; Map=map; Content=content; MapArt=mapArt; }
+            :this(chapter,position,kind,map,content,mapArt,null,null,null){}
+        [RegistrationConstructor]
+        public FixedRouteNode(int chapter,int position,RouteNodeKind kind,string map,string content,string? mapArt,
+            OpeningStory? beforeDialogue,OpeningStory? afterDialogue,RouteSeal? seal)
+        {
+            Chapter=chapter; Position=position; Kind=kind; Map=map; Content=content; MapArt=mapArt;
+            BeforeDialogue=beforeDialogue; AfterDialogue=afterDialogue; Seal=seal;
+        }
     }
 
     /// <summary>RequiredStartingBuff is read before any effects in the original native action.
@@ -66,10 +86,16 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<FixedRouteNode> Nodes { get; }
         public IReadOnlyList<ModeEncounter> Encounters { get; }
         public ModeFinale? Finale { get; }
+        public IReadOnlyList<GuiText> ChapterNames { get; }
         public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters=null)
             :this(nodes,encounters,null){}
-        [RegistrationConstructor]
         public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters,ModeFinale? finale)
-        { Nodes=Array.AsReadOnly(nodes.ToArray()); Encounters=Array.AsReadOnly((encounters??Array.Empty<ModeEncounter>()).ToArray()); Finale=finale; }
+            :this(nodes,encounters,finale,null){}
+        [RegistrationConstructor]
+        public ModeRoute(IEnumerable<FixedRouteNode> nodes,IEnumerable<ModeEncounter>? encounters,ModeFinale? finale,IEnumerable<GuiText>? chapterNames)
+        {
+            Nodes=Array.AsReadOnly(nodes.ToArray()); Encounters=Array.AsReadOnly((encounters??Array.Empty<ModeEncounter>()).ToArray());
+            Finale=finale; ChapterNames=Array.AsReadOnly((chapterNames??Array.Empty<GuiText>()).ToArray());
+        }
     }
 }

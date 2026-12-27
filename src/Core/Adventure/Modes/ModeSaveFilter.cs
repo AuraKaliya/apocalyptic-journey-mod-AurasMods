@@ -35,7 +35,10 @@ internal sealed partial class NativeModes
     }
     private static bool ConfirmNativeReplacement(ModeChoiceUI __instance,string __0)
     {
-        var h=current;if(h==null||!IsMenuNative(__0))return true;
+        var h=current;if(h==null)return true;
+        if(h.Managed(__0))return h.entering is {Selected:null} slot&&slot.Store.Mode==__0&&h.Owns(slot)&&
+            __instance.isActiveAndEnabled&&__instance.canClick;
+        if(!IsMenuNative(__0))return true;
         if(!__instance.isActiveAndEnabled||!__instance.canClick||h.IsRemote)return false;
         var saves=SavedModes(__0);
         if(saves.Count==0)return true;
@@ -63,7 +66,10 @@ internal sealed partial class NativeModes
     }
     private static bool VerifyNativeContinue(ModeChoiceUI __instance,string __0)
     {
-        var host=current;if(host==null||!IsMenuNative(__0))return true;
+        var host=current;if(host==null)return true;
+        if(host.Managed(__0))return host.entering is {Selected:not null} slot&&slot.Store.Mode==__0&&host.Owns(slot)&&
+            __instance.isActiveAndEnabled&&__instance.canClick;
+        if(!IsMenuNative(__0))return true;
         if(!__instance.isActiveAndEnabled||!__instance.canClick||host.IsRemote)return false;
         var live=SavedModes(__0);
         if(live.Count==1&&live[0].Valid&&host.nativeMenuStamps.TryGetValue(__0,out var original)&&live[0].Stamp==original)
@@ -85,8 +91,19 @@ internal sealed partial class NativeModes
     {__state=refresh=new RefreshReads();menuReadMode="";}
     private static void EndMenuRefresh(RefreshReads __state)
     {if(__state!=null){menuReadMode=__state.Mode;refresh=__state.Previous;}}
-    private static void BeginMenuRead(string __0,out string? __state)
-    {__state=menuReadMode;menuReadMode=OwnsMenuSlot(__0,RegisteredModes())?"":null;}
+    private static bool BeginMenuRead(string __0,ref SaveInfo __1,ref bool __result,out string? __state)
+    {
+        __state=menuReadMode;
+        if(current is {} host&&host.Managed(__0))
+        {
+            __1=null!;__result=false;
+            if(host.entering is {Selected:{} save} slot&&slot.Store.Mode==__0&&host.Owns(slot)&&ModeChoiceUI.CheckSave(save))
+            {__1=save;__result=true;}
+            return false;
+        }
+        menuReadMode=OwnsMenuSlot(__0,RegisteredModes())?"":null;
+        return true;
+    }
     private static void EndMenuRead(string? __state)=>menuReadMode=__state;
     private static bool ReadMenuFiles(ref List<SaveInfo> __result)
     {
@@ -95,6 +112,7 @@ internal sealed partial class NativeModes
         foreach(var path in SaveFileStorage.GetSavePaths(SaveInfo.SavePath))
         {
             var name=Path.GetFileNameWithoutExtension(path);
+            if(ReservedForImport(name,path))continue;
             var save=ReadPhysical(name);
             if(refresh!=null&&menuReadMode=="")refresh.Files[name]=save;
             if(save!=null&&save.Name==name)saves.Add(save);
@@ -113,20 +131,32 @@ internal sealed partial class NativeModes
         for(int i=prefix.Length;i<name.Length;i++)if(name[i]<'0'||name[i]>'9')return false;
         return true;
     }
-    private static void BeginDelete(string __0,out string? __state)
+    private static bool BeginDelete(string __0,out string? __state)
     {
         __state=menuReadMode;
         var host=current;
         menuReadMode=host!=null&&OwnsMenuSlot(__0,RegisteredModes())?__0:null;
-        if(menuReadMode==null||host==null||host.creatingSlot!=__0)return;
+        if(host!=null&&host.Managed(__0))
+        {
+            if(host.creatingSlot==__0&&host.seat is {Selected:null} slot&&host.Owns(slot)&&slot.Store.Mode==__0&&
+                GameEntryUI.selectedSave is {} selected&&ReferenceEquals(selected,GameSaveManager.GetNowSave()))
+            {
+                host.creatingSlot=null;
+                selected.Name=__0+DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                slot.Selected=selected;
+            }
+            return false;
+        }
+        if(menuReadMode==null||host==null||host.creatingSlot!=__0)return true;
         host.creatingSlot=null;
         var created=GameEntryUI.selectedSave;
-        if(host.IsRemote||created==null||!ReferenceEquals(created,GameSaveManager.GetNowSave())||!OriginalName(created.Name,__0))return;
+        if(host.IsRemote||created==null||!ReferenceEquals(created,GameSaveManager.GetNowSave())||!OriginalName(created.Name,__0))return true;
         // The game assigns a random five-digit filename before deleting the old slot. Keep the new identity distinct even on a collision.
-        if(!Occupied(Path.Combine(SaveInfo.SavePath,created.Name+".sav")))return;
+        if(!Occupied(Path.Combine(SaveInfo.SavePath,created.Name+".sav")))return true;
         long suffix=DateTime.UtcNow.Ticks;
         do{created.Name=__0+(suffix++).ToString(System.Globalization.CultureInfo.InvariantCulture);}
         while(Occupied(Path.Combine(SaveInfo.SavePath,created.Name+".sav")));
+        return true;
     }
     private static void EndDelete(string? __state)=>menuReadMode=__state;
     // Each call to the game's Saves getter deserializes new objects. Filter the list the native delete actually consumes.
@@ -219,6 +249,7 @@ internal sealed partial class NativeModes
         foreach(string path in SaveFileStorage.GetSavePaths(SaveInfo.SavePath))
         {
             var name=Path.GetFileNameWithoutExtension(path);
+            if(ReservedForImport(name,path))continue;
             var save=reads!=null&&reads.Files.TryGetValue(name,out var initial)?initial:ReadPhysical(name);
             bool certain=false;
             string? mode=null;

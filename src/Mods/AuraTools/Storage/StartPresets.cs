@@ -212,6 +212,7 @@ internal sealed partial class ConfiguredStartFile
         if(files is not IPlayerJsonFiles picker)
             return Result<IDisposable>.Failure(CoreErrorCode.CapabilityUnavailable,"当前无法选择预设文件。");
         return picker.ChooseJson(scope,selected=>completed(selected.IsSuccess?ParsePreset(selected.Value.Json):
-            Result<StartProfile>.Failure(selected.Error.Code,selected.Error.Message=="已取消选择。"?"已取消选择。":"无法读取所选预设文件。")));
+            FileSelection.IsCancelled(selected.Error)?Result<StartProfile>.Failure(selected.Error):
+            Result<StartProfile>.Failure(selected.Error.Code,"无法读取所选预设文件。")));
     }
 }

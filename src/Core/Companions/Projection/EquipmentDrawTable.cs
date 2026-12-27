@@ -127,7 +127,7 @@ internal sealed partial class CompanionProjectionService
     }
     private Result<EquipmentDrawRegistration> SaveDraw(SessionAccess actor,EquipmentDrawDefinition spec,EquipmentDrawRegistration? prior)
     {
-        var ok=actor.CheckControl();if(!ok.IsSuccess)return Result<EquipmentDrawRegistration>.Failure(ok.Error);
+        var ok=actor.CheckContentControl();if(!ok.IsSuccess)return Result<EquipmentDrawRegistration>.Failure(ok.Error);
         if(spec==null||!Named(spec.LocalId,80)||spec.LocalId.Contains("/")||!Named(spec.Collection)||!Named(spec.Material)||
             !spec.Material.StartsWith(actor.Provider.Value+"/",StringComparison.Ordinal)||!spec.Table.Id.Provider.Equals(actor.Provider)||!Digest(spec.Table.Sha256))
             return Fail<EquipmentDrawRegistration>(CoreErrorCode.InvalidInput,"祈愿池、材料和发布身份必须可核对。");

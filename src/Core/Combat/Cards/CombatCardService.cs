@@ -118,6 +118,8 @@ namespace Aura.Core.Combat.Cards
             return battle.Costs.SnapshotFixedCost(card);
         }
         internal string? GetBattleCardId(CardItem control)=>native?.KnownControl(control);
+        internal bool CurrentLocalBattle(ScopeRef scope,OwnerRef owner)=>
+            scope.Equals(Current)&&Source is NativeCombatCards source&&source.IsLocalBattle(owner);
         private Result<Battle> Context(SessionAccess access,ScopeRef scope,OwnerRef owner)
         {
             var allowed=access.CheckRead(scope);
@@ -140,12 +142,19 @@ namespace Aura.Core.Combat.Cards
         }
         internal CardBoard Read(Battle battle)
         {var board=Source!.Read(battle.Owner);battle.Costs.Observe(board);battle.Version(board);return board;}
-        private Result<T> Query<T>(SessionAccess access,ScopeRef scope,OwnerRef owner,Func<Battle,CardBoard,Result<T>> body)
+        private Result<T> Query<T>(SessionAccess access,ScopeRef scope,OwnerRef owner,Func<Battle,CardBoard,Result<T>> body,bool distinguishFaults=false)
         {
             var found=Context(access,scope,owner);
             if(!found.IsSuccess)return Result<T>.Failure(found.Error);
             try{return body(found.Value,Read(found.Value));}
-            catch(Exception e){return Result<T>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
+            catch(Exception e)
+            {
+                // An invalid filter or an exception while pricing a card cannot be
+                // fixed by waiting for the native hand to finish opening.
+                var code=distinguishFaults&&e is not NativeCombatCards.HandNotReadyException
+                    ?CoreErrorCode.NeedsReconciliation:CoreErrorCode.SourceUnavailable;
+                return Result<T>.Failure(code,e.GetBaseException().Message);
+            }
         }
         private static CombatCardView View(OwnerRef owner,CardRecord c)=>new CombatCardView(c.Id,c.Definition,owner,c.Zone,
             c.Zone is CardZone.DrawPile or CardZone.BetweenZones?(int?)null:c.Position,c.Tags,c.NativeInstance){InBattleDeck=c.InBattleDeck};
@@ -155,7 +164,7 @@ namespace Aura.Core.Combat.Cards
                 .ThenBy(c=>c.Zone==CardZone.DrawPile?c.Id:"",StringComparer.Ordinal).Select(c=>View(b.Owner,c));
             return new CardZoneSnapshot(b.Scope,b.Owner,new Revision(b.Revision),board.Capacity,board.Cards.Count(c=>c.Zone==CardZone.QueuedHand),board.Turn,visible){BattleDeckComplete=board.RosterComplete};
         }
-        internal Result<CombatCardView[]> SelectionSnapshot(SessionAccess access,ScopeRef scope,Func<CombatCardView,bool> eligible,bool quote,bool requiresBattleDeck)
+        internal Result<CombatCardView[]> SelectionSnapshot(SessionAccess access,ScopeRef scope,Func<CombatCardView,bool> eligible,bool quote,bool requiresBattleDeck,bool waitForPool)
             =>Query(access,scope,access.LocalPlayer,(battle,board)=>{
                 if(requiresBattleDeck&&!board.RosterComplete)return Result<CombatCardView[]>.Failure(CoreErrorCode.SourceUnavailable,"本场卡组有尚未核实的实牌身份。");
                 var snapshot=Snapshot(battle,board);
@@ -168,7 +177,7 @@ namespace Aura.Core.Combat.Cards
                         view.CurrentCost=battle.Costs.Quote(battle.Scope,battle.Owner,board,byId[view.InstanceId],null,snapshot.Revision).Debit;
                 }
                 return Result<CombatCardView[]>.Success(filtered);
-            });
+            },distinguishFaults:waitForPool);
         private static Result<CardCostQuote> Quote(Battle b,CardBoard board,string id,string? intent)
         {
             var card=board.Find(id); if(card==null)return Result<CardCostQuote>.Failure(CoreErrorCode.SourceUnavailable,"Physical card disappeared.");
@@ -194,11 +203,11 @@ namespace Aura.Core.Combat.Cards
         }
         internal CardCostQuote? NativeQuote(string instance,string? intent)
         {var scope=Current;if(!scope.HasValue)return null;var q=Query(host,scope.Value,Player,(b,d)=>Quote(b,d,instance,intent));return q.IsSuccess?q.Value:null;}
-        private static Result<Unit> Playable(CardBoard board,CardRecord? card,CardCostQuote quote,string? target)
+        private static Result<Unit> Playable(CardBoard board,CardRecord? card,CardCostQuote quote,string? target,bool ignoreEnergy=false)
         {
             if(card==null || card.Zone!=CardZone.Hand || !card.Usable || !board.Playable)
                 return CostLedger.Fail(CoreErrorCode.SourceUnavailable,"The physical card or player turn is unavailable.");
-            if(!quote.CanPay)return CostLedger.Fail(CoreErrorCode.InvalidInput,"Insufficient energy for threshold or debit.");
+            if(!ignoreEnergy&&!quote.CanPay)return CostLedger.Fail(CoreErrorCode.InvalidInput,"Insufficient energy for threshold or debit.");
             if(card.NeedsTarget && (target==null || !card.Targets.Contains(target,StringComparer.Ordinal)) || !card.NeedsTarget && target!=null)
                 return CostLedger.Fail(CoreErrorCode.InvalidInput,"A legal visible target is required for this card.");
             return CostLedger.Ok();
@@ -232,6 +241,22 @@ namespace Aura.Core.Combat.Cards
             var steps=frame.Append(point,()=>value,done.Value,operations.RunChild);
             if(!steps.IsSuccess)Diag.For(Log, "combat.card-fact-rejected")?.Write(("point", point.Id), ("reason", steps.Error.Message));
         }
+        private static LegalCardAction[] Actions(Battle b,CardBoard board,OwnerRef owner,string? intent)=>
+            board.Cards.Where(c=>c.Zone==CardZone.Hand).Select(c=>
+            {
+                var q=Quote(b,board,c.Id,intent).Value;
+                var target=c.NeedsTarget?c.Targets.FirstOrDefault():null;
+                var ok=Playable(board,c,q,target);
+                return new LegalCardAction(View(owner,c),q,ok.IsSuccess,c.NeedsTarget,ok.IsSuccess?"":ok.Error.Message,c.Targets)
+                    {EligibleIgnoringEnergy=ok.IsSuccess||!q.CanPay&&Playable(board,c,q,target,true).IsSuccess};
+            }).ToArray();
+
+        // One host read for the entire observation. Neither a mutable board nor a quotation is cached across calls.
+        internal Result<(LegalCardAction[] Actions,CardZoneSnapshot? Zones,bool Unmodified,bool Playable)> ReadSimulation(
+            ScopeRef battle,OwnerRef player,bool zones)=>Query<(LegalCardAction[],CardZoneSnapshot?,bool,bool)>(host,battle,player,(b,x)=>
+                !PriceReady(battle)?Result<(LegalCardAction[],CardZoneSnapshot?,bool,bool)>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost):
+                Result<(LegalCardAction[],CardZoneSnapshot?,bool,bool)>.Success((Actions(b,x,player,null),zones?Snapshot(b,x):null,b.Costs.List().Count==0,x.Playable)));
+
         private sealed partial class Bound:ICombatCardApi
         {
             private readonly CombatCardService world;
@@ -241,9 +266,8 @@ namespace Aura.Core.Combat.Cards
             public Result<CardCostQuote> GetCardCostQuote(ScopeRef scope,OwnerRef owner,string instance,string? intentId=null)=>
                 world.Query(access,scope,owner,(b,x)=>world.PriceReady(scope)?Quote(b,x,instance,intentId):Result<CardCostQuote>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost));
             public Result<IReadOnlyList<LegalCardAction>> GetLegalCardActions(ScopeRef scope,OwnerRef owner,string? intentId=null)=>
-                world.Query(access,scope,owner,(b,x)=>!world.PriceReady(scope)?Result<IReadOnlyList<LegalCardAction>>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost):Result<IReadOnlyList<LegalCardAction>>.Success(x.Cards.Where(c=>c.Zone==CardZone.Hand).Select(c=>
-                {var q=Quote(b,x,c.Id,intentId).Value;var ok=Playable(x,c,q,c.NeedsTarget?c.Targets.FirstOrDefault():null);
-                 return new LegalCardAction(View(owner,c),q,ok.IsSuccess,c.NeedsTarget,ok.IsSuccess?"":ok.Error.Message,c.Targets);}).ToArray()));
+                world.Query(access,scope,owner,(b,x)=>!world.PriceReady(scope)?Result<IReadOnlyList<LegalCardAction>>.Failure(CoreErrorCode.SourceUnavailable,PendingNativeCost):
+                    Result<IReadOnlyList<LegalCardAction>>.Success(Actions(b,x,owner,intentId)));
             public Result<IReadOnlyList<CardCostContribution>> GetCostModifiers(ScopeRef scope,OwnerRef owner)=>world.Query(access,scope,owner,(b,x)=>Result<IReadOnlyList<CardCostContribution>>.Success(b.Costs.List()));
             public Result<IReadOnlyList<CostConsumption>> GetCostConsumption(ScopeRef scope,OwnerRef owner)=>world.Query(access,scope,owner,(b,x)=>Result<IReadOnlyList<CostConsumption>>.Success(b.Costs.Consumption()));
             private Result<StepId> Change(IStagingContext stage,OwnerRef owner,string id,CostModifierSpec? spec,Revision? expected)=>

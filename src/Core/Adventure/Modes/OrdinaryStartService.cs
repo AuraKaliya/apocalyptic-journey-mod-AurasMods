@@ -91,7 +91,9 @@ namespace Aura.Core.Adventure.Modes
         {
             if(IsRemote)return ordinaryReplica?.Valid(Save,player)==true?ordinaryReplica:null;
             var save=GameSaveManager.GetNowSave();
-            if(save?.GameVars==null||!save.GameVars.TryGetValue(OrdinaryKey(player),out var raw))return null;
+            if(save?.GameVars==null)return null;
+            NativeWriteReceipt.Check(save);
+            if(!save.GameVars.TryGetValue(OrdinaryKey(player),out var raw))return null;
             var order=JsonConvert.DeserializeObject<OrdinaryOrder>(raw);
             if(order?.Valid(Save,player)!=true)throw new FormatException("普通开局原单与存档不一致。");
             return order;
@@ -164,8 +166,7 @@ namespace Aura.Core.Adventure.Modes
             order.KeepRevealed(prior);
             order.Digest=order.Identity();
             var save=GameSaveManager.GetNowSave();string key=OrdinaryKey(player);
-            bool existing=save.GameVars.TryGetValue(key,out var raw);save.GameVars[key]=JsonConvert.SerializeObject(order);
-            try{NativeAdventureSave.Write(save);}catch{if(existing)save.GameVars[key]=raw;else save.GameVars.Remove(key);throw;}
+            NativeWriteReceipt.StoreField(save,key,JsonConvert.SerializeObject(order));
             Diag.For(Log, "ordinary-opening.authorized")?.Write(
                 ("player", player), ("save", Save), ("revision", order.Revision),
                 ("operation", order.Digest));

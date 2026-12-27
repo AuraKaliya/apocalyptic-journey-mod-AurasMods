@@ -16,22 +16,26 @@ internal sealed partial class MediaPanel
     private IPictureImport? importing;
     private IDisposable? choosingPicture;
     private PersonalPicture? selectedPicture,frozen;
-    private string materialName="";
+    private string materialName="",pictureType="";
     private float magnify=1,cropX,cropY;
     private bool removePicture,replacePicture;
+    private long pictureRequest;
     private void ReleaseMaterials()
     {
-        choosingPicture?.Dispose();choosingPicture=null;importing?.Dispose();importing=null;
-        selectedPicture=frozen=null;removePicture=replacePicture=false;materialName="";magnify=1;cropX=cropY=0;
+        pictureRequest++;choosingPicture?.Dispose();choosingPicture=null;importing?.Dispose();importing=null;
+        pictureQuery=pictureType="";picturePage=0;selectedPicture=frozen=null;removePicture=replacePicture=false;materialName="";magnify=1;cropX=cropY=0;
     }
     private void ChoosePicture(PictureUse use,bool update)
     {
         if(!CanEdit||pictures==null||choosingPicture!=null)return;
         replacePicture=update;frozen=update?selectedPicture:null;
+        long generation=++pictureRequest;
+        bool completed=false;
         var request=pictures.ChoosePicture(use,use==PictureUse.Portrait?subject:"*",result=>{
+            completed=true;
+            if(generation!=pictureRequest||!open.HasValue){if(result.IsSuccess)result.Value.Dispose();return;}
             choosingPicture=null;
-            if(!open.HasValue){if(result.IsSuccess)result.Value.Dispose();return;}
-            if(!result.IsSuccess){message=result.Error.Message;frozen=null;}
+            if(!result.IsSuccess){message=result.Error.Message;frozen=null;replacePicture=false;}
             else
             {
                 importing=result.Value;magnify=1;cropX=cropY=0;
@@ -40,7 +44,9 @@ internal sealed partial class MediaPanel
             }
             views.Refresh(panel!);
         });
-        if(request.IsSuccess)choosingPicture=request.Value;else message=request.Error.Message;
+        if(!request.IsSuccess){message=request.Error.Message;frozen=null;replacePicture=false;}
+        else if(completed||generation!=pictureRequest)request.Value.Dispose();
+        else choosingPicture=request.Value;
     }
     private static string PictureTitle(PictureUse use)=>use switch{PictureUse.Frame=>"卡框",PictureUse.Paper=>"牌底",PictureUse.Portrait=>"形象",_=>"卡图"};
     private V MaterialWindow(bool skin)
@@ -48,25 +54,58 @@ internal sealed partial class MediaPanel
         void Return(){ReleaseMaterials();missingCache.Clear();visualPage="外观编辑";message="";}
         var result=pictures?.Pictures();
         var library=result?.IsSuccess==true?result.Value.Where(x=>skin?x.Use==PictureUse.Portrait&&x.Subject==subject:x.Use!=PictureUse.Portrait).ToArray():Array.Empty<PersonalPicture>();
-        if(selectedPicture!=null)selectedPicture=library.FirstOrDefault(x=>x.Id==selectedPicture.Id);
-        selectedPicture=frozen??selectedPicture??library.FirstOrDefault();
-        var shown=selectedPicture;
         var uses=skin?new[]{PictureUse.Portrait}:new[]{PictureUse.Illustration,PictureUse.Frame,PictureUse.Paper};
-        var list=new List<V>{G.Section("Mine","本机素材    "+library.Length+" 项")};
-        foreach(var file in library)
-            list.Add(Pick("Select/"+file.Id,PictureTitle(file.Use)+"   ·   "+file.Title,file.Id==shown?.Id,()=>selectedPicture=file,importing==null&&choosingPicture==null));
-        if(library.Length==0)list.Add(L("Empty","尚未导入个人素材。"));
+        var results=GuiDirectory.Filter(library.Where(x=>pictureType==""||PictureTitle(x.Use)==pictureType),pictureQuery,x=>x.Title,x=>PictureTitle(x.Use));
+        picturePage=Math.Min(picturePage,Math.Max(0,results.Length-1)/8);
+        var shownFiles=results.Skip(picturePage*8).Take(8).ToArray();
+        if(importing==null)selectedPicture=frozen??shownFiles.FirstOrDefault(x=>x.Id==selectedPicture?.Id)??shownFiles.FirstOrDefault();
+        var shown=selectedPicture;
+        var list=new List<V>{G.Section("Mine","本机素材    "+results.Length+" 项")};
+        bool browsing=importing==null&&choosingPicture==null;
+        if(browsing)
+        {
+            actions["FindPicture"]=text=>{pictureQuery=text??"";picturePage=0;};
+            list.Add(G.Search("FindPicture",pictureQuery,"搜索素材名称",subjectGeneration));
+            if(!skin)list.Add(selectors.Field("PictureType",pictureType==""?"全部类型":pictureType,
+                ()=>uses.Select(PictureTitle).Prepend("").Select((x,i)=>Pick("PictureType/"+i,x==""?"全部类型":x,pictureType==x,()=>{pictureType=x;picturePage=0;})),language:language));
+        }
+        var available=new Dictionary<PictureUse,Dictionary<string,PresentationOption>>();
+        V? Thumbnail(PersonalPicture file,string slot)
+        {
+            if(!file.Available)return null;
+            var which=file.Use switch{PictureUse.Portrait=>S.RoleSkin,PictureUse.Illustration=>S.CardArtwork,_=>S.CardFrame};
+            string key=file.Use==PictureUse.Paper?VisualScope.Paper(subject):subject;
+            if(!available.TryGetValue(file.Use,out var options))
+            {
+                var state=media.GetPresentationChoices(open!.Value,which,key);
+                available[file.Use]=options=new(StringComparer.Ordinal);
+                if(state.IsSuccess)
+                    foreach(var item in state.Value.Options.Where(o=>o.Available))options[item.Id]=item;
+            }
+            return options.TryGetValue(file.Id,out var choice)?new V(slot,new VisualPose(which,key,choice),file.Title):null;
+        }
+        foreach(var file in shownFiles)
+        {
+            bool chosen=file.Id==shown?.Id;
+            var choice=Pick("Select/"+file.Id,PictureTitle(file.Use)+"   ·   "+file.Title+(file.Available?"":" · 待修复"),chosen,()=>selectedPicture=file,browsing);
+            var image=Thumbnail(file,"Thumb/"+file.Id);
+            list.Add(image==null?choice:H("Candidate/"+file.Id,chosen?"Picked":"Info",new[]{-1,-2},image,choice));
+        }
+        if(results.Length==0)list.Add(L("Empty",result?.IsSuccess!=true?"暂时无法读取个人素材":library.Length==0?"尚未导入个人素材。":"没有匹配的素材。"));
+        if(browsing&&results.Length>8)
+        {
+            list.Add(GuiDirectory.Pages("FilePages",picturePage,results.Length,8));
+            actions["FilePages/Prev"]=_=>picturePage--;
+            actions["FilePages/Next"]=_=>picturePage++;
+        }
         var details=new List<V>();
         var references=new List<string>();
         V preview=L("SelectHint",skin?"支持 PNG 立绘或完整动作包。":"选择 PNG，确认后加入个人素材。");
         if(shown!=null)
         {
             var which=shown.Use switch{PictureUse.Portrait=>S.RoleSkin,PictureUse.Illustration=>S.CardArtwork,_=>S.CardFrame};
-            string key=shown.Use==PictureUse.Paper?VisualScope.Paper(subject):subject;
-            var state=media.GetPresentationChoices(open!.Value,which,key);
-            var choice=state.IsSuccess?state.Value.Options.FirstOrDefault(o=>o.Id==shown.Id&&o.Available):null;
-            preview=choice==null?L("Missing","来源不可用，请重新定位。"):new V("Original",new VisualPose(which,key,choice),shown.Title);
-            var read=(media as IVisualPreferences)?.ReadOverrides(open.Value,which);
+            preview=Thumbnail(shown,"Original")??L("Missing","来源不可用，请重新定位。");
+            var read=(media as IVisualPreferences)?.ReadOverrides(open!.Value,which);
             if(read?.IsSuccess==true)foreach(var pair in read.Value.Where(x=>x.Value==shown.Id))
             {
                 var id=VisualScope.IsPaper(pair.Key)?pair.Key.Substring(7):pair.Key;
@@ -97,10 +136,14 @@ internal sealed partial class MediaPanel
             details.Add(Row("Crop",Button("Left","←",()=>Move(0,-.1f,0)),Button("Up","↑",()=>Move(0,0,.1f)),
                 Button("Down","↓",()=>Move(0,0,-.1f)),Button("Right","→",()=>Move(0,.1f,0))));
             details.Add(Button("SaveMaterial","确认导入",()=>{
-                var imported=source.Save(materialName,replacePicture?frozen:null);
+                if(string.IsNullOrWhiteSpace(materialName)){message="请先填写素材名称。";return;}
+                var imported=source.Save(materialName.Trim(),replacePicture?frozen:null);
                 if(!imported.IsSuccess){message=imported.Error.Message;return;}
-                ReleaseMaterials();selectedPicture=imported.Value;message="已保存个人素材，返回后可试用。";
-            },CanEdit&&materialName.Trim().Length>0,true));
+                ReleaseMaterials();pictureType=pictureQuery="";subjectGeneration++;
+                selectedPicture=imported.Value;
+                var current=pictures?.Pictures();
+                picturePage=current?.IsSuccess==true?Math.Max(0,Array.FindIndex(current.Value.Where(x=>skin?x.Use==PictureUse.Portrait&&x.Subject==subject:x.Use!=PictureUse.Portrait).ToArray(),x=>x.Id==selectedPicture.Id))/8:0;message="已保存个人素材，返回后可试用。";
+            },CanEdit,true));
             details.Add(Button("CancelImport","取消导入",ReleaseMaterials));
         }
         else
@@ -115,7 +158,7 @@ internal sealed partial class MediaPanel
                 details.Add(Button("Delete","移除素材",()=>{frozen=shown;removePicture=true;},CanEdit&&choosingPicture==null));
             }
         }
-        return G.Workspace("PictureLibrary",G.Toolbar("DocumentBar",G.Heading("WindowTitle",skin?"角色皮肤    /    个人素材":"卡牌视觉    /    个人素材"),Button("Back","返回编辑",Return)),
+        return G.Workspace("PictureLibrary",G.Toolbar("DocumentBar",L("WorkTitle",skin?"角色皮肤    /    个人素材":"卡牌视觉    /    个人素材"),Button("Back","返回编辑",Return)),
             H("Album","Line",new[]{-2,-4,-2},D("Library","Sheet",new[]{-1},G.List("Pictures",list)),
                 D("Displayed","Stage",new[]{48,-1},G.Section("FileTitle",importing!=null?materialName:shown?.Title??"预览"),preview),
                 D("Information","Sheet",new[]{-1},G.List("Details",details))),G.Toolbar("UsageHint",L("Notice",message.Length==0?"个人文件只在本机使用。":message)));

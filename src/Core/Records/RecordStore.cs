@@ -375,6 +375,8 @@ namespace Aura.Core.Records
         private RecordJournal? journal;
         private RecordJournal.StreamState? stream;
         internal long Head {get;private set;}
+        // In-memory DPT views retain the host's sequence numbers.
+        internal long FirstSequence {get;private set;}=1;
         internal RecordFact? LatestRound {get;private set;}
         internal long ScoreRevision {get;private set;}
         internal int JourneyRevision {get;private set;}
@@ -579,6 +581,8 @@ namespace Aura.Core.Records
             if(!ValidObservation(value))throw new InvalidDataException("Private observation owner or identity differs from its record.");
             if(Observations.ContainsKey(value.Id))return;
             if(value.Kind==RecordObservationKind.AdventureJournal)JourneyRevision++;
+            // The local roster can arrive after the last score event on a guest.
+            if(value.Kind==RecordObservationKind.BattleMember)ScoreRevision++;
             if(!PersistWrites||!HasArchive)
             {
                 Protect(value.Draw);Observations.Add(value.Id,value);
@@ -611,8 +615,14 @@ namespace Aura.Core.Records
             var key=Identity(f);
             if(identities.TryGetValue(key,out var other)&&other!=seq)throw new InvalidDataException("A fact identity points to two logical sequences.");
             f.Party=Array.AsReadOnly(f.Party.ToArray());if(f.Before!=null)Protect(f.Before);if(f.After!=null)Protect(f.After);Protect(f.Draw);
+            IndexOriginal(seq,value);
+        }
+        // Also used by read-only views of facts already verified and protected by the source book.
+        private void IndexOriginal(long seq,ArchivedFact value)
+        {
+            var f=value.Fact;
             if(!string.IsNullOrEmpty(f.BattleId))battleHeads[f.BattleId]=Math.Max(seq,battleHeads.GetValueOrDefault(f.BattleId));
-            identities[key]=seq;Facts[seq]=value;Head=Math.Max(Head,seq);LastMilliseconds=Math.Max(LastMilliseconds,f.PresentationMilliseconds);
+            identities[Identity(f)]=seq;Facts[seq]=value;Head=Math.Max(Head,seq);LastMilliseconds=Math.Max(LastMilliseconds,f.PresentationMilliseconds);
             if(f.Kind==RecordEventKind.RoundOpened)
             {
                 starts.Add(f);

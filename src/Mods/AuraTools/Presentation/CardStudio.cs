@@ -147,7 +147,7 @@ internal sealed partial class WorkshopPanel
 
     private static string TitleOf(WorkContent c)=>string.IsNullOrWhiteSpace(c.Name)?"未命名卡牌":c.Name;
     private ViewComponent Proof(string key,string? icon=null,PixelArt? sample=null)=>ProofOf(key,draft!,icon,sample);
-    private ViewComponent ProofOf(string key,WorkDraft work,string? icon=null,PixelArt? sample=null)
+    private ViewComponent ProofOf(string key,WorkDraft work,string? icon=null,PixelArt? sample=null,string? templateCaption=null)
     {
         var c=work.Content;
         var art=icon==null&&(sample??c.Art) is {} bitmap&&Editable(bitmap,work.Kind)?
@@ -159,7 +159,7 @@ internal sealed partial class WorkshopPanel
             description=automatic is {IsSuccess:true} ? automatic.Value : "效果尚未完成";
         }
         else if(string.IsNullOrWhiteSpace(description))description="请填写说明";
-        return new ViewComponent(key,new CardProof(TitleOf(c),description,
+        return new ViewComponent(key,new CardProof(TitleOf(c),templateCaption??description,
             c.Cost,c.Rarity,c.Retain,c.Burnout,c.Blueprint?.Targeted==true,icon??c.GameIcon,art,c.Note));
     }
 }

@@ -62,13 +62,13 @@ internal sealed partial class WorkshopPanel
             statusCandidates = Array.Empty<ContentSnapshot>();
             displayedStatuses.Clear();
             statusQuery = "";
-            statePage = 0;statusMeta.Clear();statusChosen=null;statusConfirm=false;originFilter=0;
+            statePage = 0;statusMeta.Clear();visibleSources.Clear();statusChosen=null;statusConfirm=false;originFilter=0;
         }
     }
 
     private void ShowBlueprintIssues(IReadOnlyList<WorkDiagnostic> issues)
     {
-        graphIssues=issues;issueFilter=0;repairNode="";
+        graphIssues=issues;issueFilter=0;pendingRepair=null;
         inspection=Trials.InspectBlueprint(draft!) is {IsSuccess:true} detail?detail.Value:null;
         Inspect(GraphPane.Issues);
     }
@@ -164,10 +164,10 @@ internal sealed partial class WorkshopPanel
             rows.Add(DiagramControls.Template("B/Add/"+node.TypeId,node.Title,DiagramStyle(node)+"."+DiagramIcon(node.TypeId),node.TypeId,!duplicate && graph.Nodes.Count < 1024)
                 .WithHoverTable(new HoverTable(node.Title,new[]{PaletteTitle(node)},new[]{new[]{duplicate ? "该触发入口已在画布中。" : node.Description}})));
         }
-        var builtIns=outlet==null?Combinations.Where(i=>Templates[i].IndexOf(filter.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToArray():Array.Empty<int>();
+        var builtIns=outlet==null?Combinations.Where(i=>TemplateAt(i).Name.IndexOf(filter.Trim(),StringComparison.OrdinalIgnoreCase)>=0).ToArray():Array.Empty<int>();
         void AddCombinations()
         {
-            foreach(var i in builtIns)rows.Add(DiagramControls.Item("B/Extra/Combination/"+i,Templates[i],"group.Layers",graph.Nodes.Count<1024));
+            foreach(var i in builtIns)rows.Add(DiagramControls.Item("B/Extra/Combination/"+i,TemplateAt(i).Name,"group.Layers",graph.Nodes.Count<1024));
         }
         if (matches.Length == 0 && builtIns.Length==0) rows.Add(Label("NoMatches","没有符合条件的节点。"));
         else if (filter.Length != 0)
@@ -249,7 +249,7 @@ internal sealed partial class WorkshopPanel
     private static string IssueCaption(WorkDiagnostic issue)
     {
         if (issue.Path == "dependencies") return "有素材缺失或重复，请检查作品依赖。";
-        if (issue.Path.StartsWith("blueprint.",StringComparison.Ordinal) && issue.Message.Contains("来源已更换"))
+        if (issue.Kind==WorkDiagnosticKind.StatusSourceChanged)
             return "状态来源已变化，请在「更多」的「作品引用」中确认新来源，或改选其他状态。";
         return issue.Message;
     }

@@ -106,7 +106,7 @@ namespace Aura.Core.Companions
                 (d.ReturnStatus==CompanionReturnStatus.AwaitingOwner||d.ReturnStatus==CompanionReturnStatus.WaitingForHand)).ToArray())
             {
                 var key=(scope,d.ExitId);if(!replies.TryGetValue(key,out var job)){job=new LocalReturn();replies[key]=job;}
-                if(job.After>DateTime.UtcNow.Ticks)continue;job.After=DateTime.UtcNow.AddMilliseconds(300).Ticks;
+                if(job.After>ProjectionNow)continue;job.After=ProjectionAfter(300);
                 var response=TryReturn(scope,d,job);
                 if(response==null)continue;
                 if(scopes.IsAuthority){if(d.ReturnStatus!=response.Status||d.Destination!=response.Zone)ApplyReturn(scope,d,response);continue;}

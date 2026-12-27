@@ -17,7 +17,9 @@ namespace Aura.Core.Presentation.Media
         private Result<string> Save(SessionAccess actor,PresentationDefinition spec,string? replacement)
         {
             var guard=actor.CheckControl();if(!guard.IsSuccess)return Result<string>.Failure(guard.Error);
-            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec,actor.Provider.Value)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
+            if(spec!=null&&!actor.CanDeclare(spec))
+                return Fail<string>(CoreErrorCode.NotAuthorized,actor.Provider+"/"+actor.Module+" 无权登记表现 "+spec.LocalId);
+            if(spec==null||!Id(spec.LocalId)||!Name(spec.Title,160)||!Subject(spec.Subject)||!Address(spec.Resource)||!ValidScenery(spec,actor.Provider.Value)||!ValidIconFrames(spec)||!ValidRoleAnimations(spec,actor.Provider.Value)||!ValidCardFrame(spec)||!ValidCardMaterial(spec)||
                 spec.ReducedMotionResource is {} reduced&&(spec.Slot!=PresentationSlot.SkillScene||!ResourceId.TryParse(reduced,out _)||
                     !ResourceId.TryParse(spec.Resource,out _)||spec.AlternativeResources.Any(r=>!ResourceId.TryParse(r,out _))||
                     !spec.OrderedFallbacks||spec.AlternativeResources.Count!=1||reduced==spec.Resource||spec.AlternativeResources.Contains(reduced))||
@@ -39,12 +41,14 @@ namespace Aura.Core.Presentation.Media
             if(prior==null)definitions.Add(id,prior=next);
             else if(prior.Signature!=next.Signature){foreach(var holder in prior.Holders)next.Holders.Add(holder);definitions[id]=prior=next;}
             if(prior.Holders.Add(actor))actor.OnClose(()=>Remove(actor,id));
+            if((affected&MediaRefresh.Field)!=0)fieldRevision++;
             if(spec.Slot==PresentationSlot.GuiEntryIcon||replacement!=null)GuiIconsChanged();
             optionsCache.Clear();dirty=true;signals?.RefreshBindings(affected);return Result<string>.Success(id);
         }
         private void Remove(SessionAccess actor,string id)
         {
             if(!definitions.TryGetValue(id,out var row)||!row.Holders.Remove(actor)||row.Holders.Count!=0)return;
+            if(row.Spec.Slot==PresentationSlot.BattlefieldBackdrop)fieldRevision++;
             definitions.Remove(id);declaredSubjects=null;if(row.Spec.Slot==PresentationSlot.GuiEntryIcon)GuiIconsChanged();
             optionsCache.Clear();dirty=true;signals?.RefreshBindings(MediaChanges.For(row.Spec.Slot));
         }
@@ -52,7 +56,12 @@ namespace Aura.Core.Presentation.Media
         {
             private readonly MediaService world;private readonly SessionAccess actor;
             internal Api(MediaService world,SessionAccess actor){this.world=world;this.actor=actor;}
-            public Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent)=>world.RegisterRouteStory(actor,modeLocalId,nativeEvent);
+            private Result<T> RegisterTheme<T>(Func<Result<T>> register)
+            {
+                var ready=actor.CheckContentControl();
+                return ready.IsSuccess?register():Result<T>.Failure(ready.Error);
+            }
+            public Result<Unit> RegisterRouteStory(string modeLocalId,string nativeEvent)=>RegisterTheme(()=>world.RegisterRouteStory(actor,modeLocalId,nativeEvent));
             public Result<PresentationSyncState> GetSyncState(ScopeRef scope,PresentationSlot slot)
             {
                 var ok=actor.CheckRead(scope);if(!ok.IsSuccess)return Result<PresentationSyncState>.Failure(ok.Error);
@@ -91,11 +100,26 @@ namespace Aura.Core.Presentation.Media
                 if(!Enum.IsDefined(typeof(PresentationSlot),slot)||slot==PresentationSlot.RouteStory)return Fail<IReadOnlyDictionary<string,string>>(CoreErrorCode.InvalidInput,"此槽位无法管理个人偏好。");
                 var map=world.definitions.Values.Where(d=>d.Spec.Slot==slot&&d.Spec.Subject!="*").OrderByDescending(d=>d.Spec.IsDefault)
                     .ThenByDescending(d=>d.Spec.Priority).ThenBy(d=>d.Id,StringComparer.Ordinal).GroupBy(d=>d.Spec.Subject,StringComparer.Ordinal)
-                    .ToDictionary(g=>g.Key,g=>g.First().Spec.Title,StringComparer.Ordinal);
+                    .ToDictionary(g=>g.Key,g=>g.First().Spec.Atmosphere?.Status?.Title.Resolve(language)??g.First().Spec.Title,StringComparer.Ordinal);
                 if(slot is PresentationSlot.CardFrame or PresentationSlot.CardMaterial)world.signals?.AddVisibleCardSubjects(map);
                 if(slot!=PresentationSlot.CardMaterial)
                     foreach(var pair in world.content.ResourceStore.Subjects(ResourceTarget.UseFor(slot)))
                         if(!map.ContainsKey(pair.Subject))map.Add(pair.Subject,GuiControls.ResourceTitle(pair.Resource,language));
+                if(slot is PresentationSlot.CardSound or PresentationSlot.CardScene or PresentationSlot.Voice)
+                {
+                    var catalog=world.content.Bind(actor);
+                    foreach(var subject in map.Keys.ToArray())
+                    {
+                        string target=subject,suffix="";
+                        if(slot==PresentationSlot.Voice)
+                        {
+                            if(!PresentationSubjects.TryVoiceEvent(subject,language,out target,out suffix))continue;
+                        }
+                        var row=catalog.ResolveNative(slot==PresentationSlot.Voice?ContentKind.Career:ContentKind.Card,target,scope,language);
+                        if(row.IsSuccess&&row.Value.IsAvailable&&row.Value.IsVisible!=false&&!string.IsNullOrWhiteSpace(row.Value.Name))
+                            map[subject]=row.Value.Name+suffix;
+                    }
+                }
                 // Multiple roles may intentionally share one picture. The subject name belongs to the role.
                 if(slot is PresentationSlot.MealScene or PresentationSlot.RoleSkin or PresentationSlot.LowHealthScene)
                 {

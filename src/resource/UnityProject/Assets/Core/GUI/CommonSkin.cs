@@ -60,7 +60,7 @@ namespace Aura.Core.Presentation
         CommonTheme theme;
         Image plate,line,hover,shade,mark,choice,track,gem,handle,focus,socket,symbol,partial,fillet;
         Vector4 margins;
-        bool waiting;
+        bool waiting,preference;
         TMP_Text label;
         RectTransform caption;
         Vector2 home,iconHome;
@@ -145,6 +145,7 @@ namespace Aura.Core.Presentation
         internal void Initialize(CommonTheme source,ControlFace face,Image target,bool selected)
         {
             theme=source;Face=face;plate=target;
+            preference=GetComponentInParent<PreferenceGroup>(true)!=null;
             caption=transform.Find("Label") as RectTransform;
             label=caption?caption.GetComponent<TMP_Text>():null;
             if(face is ControlFace.Heading or ControlFace.Section)
@@ -199,11 +200,11 @@ namespace Aura.Core.Presentation
                 {
                     symbol=Add("ToolDisclosure");
                     Fit(symbol.rectTransform,-18,0,24,22,1);
-                    var border=Add("FieldLine");
-                    DetailSurface.Anchor(border.rectTransform,0,1,1,1,0,-2,0,0);
+                    Set(plate,"SearchWell");
+                    plate.color=Color.white;
                     if(label)
                     {
-                        label.margin=new Vector4(2,4,44,2);
+                        label.margin=new Vector4(16,4,48,2);
                         label.alignment=TextAlignmentOptions.MidlineLeft;
                         label.fontSize=22;
                     }
@@ -226,8 +227,12 @@ namespace Aura.Core.Presentation
             else if(IsButton)
             {
                 var style=face==ControlFace.Primary?"Primary":face==ControlFace.Danger?"Danger":"Button";
-                Set(plate,style+"Face");
-                Add(style+"Rim");
+                if(preference&&face==ControlFace.DetailLink)
+                {
+                    Set(plate,"SubtleSheet");
+                    plate.color=new Color(1,1,1,.45f);
+                }
+                else{Set(plate,style+"Face");Add(style+"Rim");}
                 hover=Add(face==ControlFace.Danger?"DangerLight":"HoverLight");
                 shade=Add("PressedShade");
                 if(face is ControlFace.DetailBack or ControlFace.DetailLink)
@@ -254,6 +259,9 @@ namespace Aura.Core.Presentation
                     {
                         label.margin=face==ControlFace.DetailBack?new Vector4(36,3,8,3):new Vector4(10,3,36,3);
                         label.fontSize=22;
+                        if(preference&&face==ControlFace.DetailLink)
+                            label.alignment=transform.parent.TryGetComponent<PreferenceGroup>(out _)
+                                ?TextAlignmentOptions.MidlineLeft:TextAlignmentOptions.MidlineRight;
                     }
                     label.color=face==ControlFace.Primary?Bright:face==ControlFace.Danger?new Color32(255,178,156,255):Gold;
                     label.fontStyle=face==ControlFace.Primary?FontStyles.Bold:FontStyles.Normal;
@@ -262,7 +270,8 @@ namespace Aura.Core.Presentation
             else if(face is ControlFace.Segment or ControlFace.Category)
             {
                 Slot("Frame").gameObject.SetActive(false);
-                Set(plate,"SegmentWell");
+                if(preference){plate.sprite=null;plate.color=Color.clear;}
+                else Set(plate,"SegmentWell");
                 Set(choice,"SegmentSelected");
                 Fill(choice.rectTransform);
                 if(face==ControlFace.Segment)
@@ -417,6 +426,11 @@ namespace Aura.Core.Presentation
                 line.gameObject.SetActive(focused||over);
                 line.color=new Color(1,1,1,focused?1:.42f);
                 return;
+            }
+            if(preference&&Face is ControlFace.Category or ControlFace.Segment)
+            {
+                plate.color=over||pressed?new Color(.46f,.43f,.75f,pressed?.45f:.25f):Color.clear;
+                if(label)label.color=current?Bright:over?Color.white:new Color32(205,201,226,255);
             }
             if(focus)focus.gameObject.SetActive(focused);
             if(hover)hover.gameObject.SetActive(over&&!pressed);

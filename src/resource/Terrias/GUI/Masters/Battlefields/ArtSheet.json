@@ -1,0 +1,100 @@
+{
+  "owner": "Terrias",
+  "family": "Battlefields",
+  "stage": "5A",
+  "hostBuild": "27493125",
+  "purpose": "DesignReference",
+  "canvas": [
+    1600,
+    900
+  ],
+  "origin": "top-left",
+  "footY": 555,
+  "reference": {
+    "plate": "玩家提供的图 5，1600 × 900",
+    "sha256": "c664b6f7b37827e7bb60b7e2c0013f6ed1780c5afe91b67923b994699f20f97b",
+    "idles": [
+      "WuNa/Idle/frame_0022",
+      "活性晶簇/Idle/活性晶簇12",
+      "吞金兽/Idle/吞金兽12"
+    ],
+    "permission": "本机审稿使用，原始截图、游戏解包资源和字体不纳入母版或产品包。"
+  },
+  "generation": "内置 image_gen，场地旧图作为对应主题参考，图标和透明景层为本轮独立绘制。仅供本项目美术评审。",
+  "sources": [
+    {
+      "file": "ScorchingCanopy/Distance.png",
+      "sha256": "0532fd33f373898166843f0b8e9fa1004779a471ec4916fbf4869a863a31ec08",
+      "canvas": [
+        1672,
+        941
+      ],
+      "transparent": false,
+      "reference": "git:7d49ddf3942a966e8b582107e89d66bee901942a:src/resource/Terrias/Resources/Media/Scenery/scorching_canopy.png",
+      "referenceSha256": "18adf4a6d4a5dd0d0e7eae364feae19029707de7f3f3a8093b0263900656659f",
+      "prompt": "Use case: style-transfer. Paint an original high-end 16:9 landscape pixel-art background asset for a side-on 2D fantasy RPG, reimagining the supplied fire sky concept. This is the BACK parallax layer, completely uninterrupted vista from edge to edge. Produce only the new environment art, no interface, labels, logos, borders, animation, figures or cards. Full-bleed wide 16:9 1792×1008 composition. Keep the apocalyptic black-red and dark carmine atmosphere and the idea of light at the eye of the storm. Recompose as a majestic, haunting panorama with sharp pixel clusters and confident graphic silhouettes. Upper focal point: an unoccluded radiant, deep amber-gold round dying sun, about 10% of image WIDTH, centered at x=53%, y=26%, surrounded by sweeping asymmetric arcs of curling scarlet storm clouds rimmed in fire, a few very fine curved cinder trails. Carved pixel cloud edges like waves around the eye, with quiet velvety plum shadows. Clean silhouette. In the far distance at about 54% height the scorched remains of a gothic capital emerge from hazy layered wine-red foothills. Several very distinctive broken spires and a narrow burning cathedral on the LEFT x=18%, a low broken skyline far right, a luminous smoke-filled valley opening in the center. Small warm windows, restrained. Behind where the units will be at x=30–42% and 65–85% y=35–60%, keep the values much quieter and medium-dark muted rose with very low detail. Lower 42% an open abyss of smoky layered distant basalt cliffs illuminated from deep below by thin branching copper-orange lava rivers toward the bottom, receding in haze. NO CLOSE LAYERS, NO bridge, ground platform, railing, chains, framing pillars, UI, small color confetti, busy debris or large foreground rocks. Full landscape with distance and clarity. Expressive, exquisite hand-placed 32-bit sprite art, square stepped edges, tight ramps of colors, deliberate clusters like a 640x360 pixel painting shown enlarged, minimal dithering, no outlines around clouds, no blur, no photographic effects."
+    },
+    {
+      "file": "ScorchingCanopy/Viaduct.png",
+      "sha256": "435d03cf77e8dffb1886dd00b6cf2ae678956a369425babffb24befd670d2742",
+      "canvas": [
+        2172,
+        724
+      ],
+      "transparent": true,
+      "prompt": "Use case: stylized-concept. ONE TRANSPARENT PNG GAME SPRITE. Aspect ratio extremely wide landscape, 3:1. Subject isolated on completely transparent alpha, empty transparent above AND transparent THROUGH ARCH OPENINGS, no background plates. Exquisite side-elevation 2D pixel art for dark fantasy. A single ultra-long low black obsidian Gothic stone viaduct seen directly from its SIDE as in a side-scrolling platformer. Extend its horizontal deck as one unbroken level line ALL the way to left and right edges. Perfectly straight near-orthographic side view, only a sliver of the flat walkable TOP surface is visible. A row of four or five broad, elegant, weathered shallow pointed arch spans with buttresses that run down off the bottom of canvas and partly ruined supports. Delicate worn concentric masonry borders along arches. A carved diamond-shaped setting with delicate aged gold tracery at the center of bridge fascia. A few weathered hanging chain links UNDER the deck. A dead flat uninterrupted walkable top with NO pillars, NO lamps, NO railings, NO debris on top, just a thin jagged sharp warm rim across worn flagstones. Walkable path is 3% image height. Let some areas BELOW deck have dark fracture seam marks, still standing. Large chunky chipped obsidian basalt blocks in inky midnight-plum, black violet shade, soft reflected muted crimson from a setting red sun picking out the top rim, restrained thin ember-colored edge lighting under the arches below. Keep most surfaces dark with exquisite readable pixel texture to support luminous overlays later; do not draw any flames, no glowing cracks yet. Use shaped discrete pixel art clusters with stepped edges, 32-bit RPG style, no ink outlines or gradients. Isolated game asset on fully transparent alpha, horizontal, no scene, no sky or land or void behind it, no vignette, no typography."
+    },
+    {
+      "file": "ScorchingCanopy/Ruins.png",
+      "sha256": "e388fd5c2b90570a8fa7a0e98527b5f37cb3af7dc9b9f34bcb2638509496815e",
+      "canvas": [
+        1672,
+        941
+      ],
+      "transparent": true,
+      "prompt": "Use case: stylized-concept. One alpha-transparent sprite sheet for a pixel art 2D sidescroller. Design the very dark FOREGROUND PARALLAX layer only for an apocalyptic burnt castle RPG. Wide 16:9. TWO DISCONNECTED silhouetted masses framing the extreme left and right edges of the screen at the BOTTOM corners. True transparency in the central 66% of the image, and ALL around the silhouettes. Art bleeds off bottom, left and right canvas edges as appropriate. NO background or scene in middle. At far left, a tall, almost black, solid silhouette of a snapped leaning carbonized gothic pillar, broken lancet tracery, black obsidian rubble at the base, an iron chain draped off the broken pinnacle. Some dangling links. Upper left rises two thirds up the side of the canvas. On the far right edge, a SECOND different narrower broken black fluted spire stump, jagged shattered tip, a draping thick chain and shards of fallen gothic masonry. Shorter than the left, reaches halfway up right. Anchor both to bottom corners with a narrow tongue of angular black rock rubble. Never join them. No platforms. Subtle elegant narrow rim of molten red-orange firelight on only the inner broken tips facing the center and a few deep scarlet incisions in the black stone. 90% dark black-aubergine silhouette. Sparsely glowing embers near pillars only. Readable stepped silhouettes, deliberately clustered pixels like beautiful detailed 640x360 side scrolling retro 32-bit pixel art enlarged 3x, no outlines, no blur, no fog. NO sky, fire scene, no battleground ground, no UI, lettering, no characters, no lines in center, no border on top or bottom, no decorative frame. Preserve fully transparent alpha."
+    },
+    {
+      "file": "Badges/Emblems.png",
+      "sha256": "7650e280a740aa41f8451b35dc5ab0533c082c57260ac5bae033542ef4f0234e",
+      "canvas": [
+        2172,
+        724
+      ],
+      "transparent": true,
+      "prompt": "Use case: logo-brand. A single transparent sprite sheet containing three intricate dark-fantasy magical heraldic emblems for a premium gothic pixel-art RPG. They are highly refined elemental SIGILS, serious, elegant geometric tapered points and fine burnished old-gold filigree highlights, small mystical facets, translucent luminous mineral inlays, very strong darks and bright vivid cores. Meticulously hand-placed clustered PIXEL ART like 64x64 pixel item sprites, enlarged. A wide 3:1 PNG sheet, completely transparent background. ONE evenly spaced horizontal row, exact center of each square cell. Three distinct symbols. Each emblem fits within 80% of its square, no outlines around cells. Left: an incandescent vermilion SUN with a single dark jagged fissure diagonally splitting its scarlet disk, circled by long pointed curved golden flares like a shattered fiery solar coronet, black shadows. Middle: a delicate many pointed petal soft-pink sacred LOTUS with a luminous golden heart, jade green curved leaves intertwining in a delicate circle, and gold oval water ripples beneath. Right: an elegant sharp silver crescent curling around one prominent icy fourpoint polar star over a dangling inverted gothic arch with lilac violet crystal inlay, indigo shadows. All three belong together but each has a distinct silhouette and strong color. Each glyph individually freestanding, no opaque backgrounds or plaques at all, no UI frame, no text or numbers. No cartoon, cute, plastic, round sparkles or emoji, no black outline, avoid messy fine detail and noise."
+    },
+    {
+      "file": "SamsaraGarden/Courtyard.png",
+      "sha256": "61a56eeeebc15c89526422652a590b16c182728f9b0814fef523f9d11e355223",
+      "canvas": [
+        1672,
+        941
+      ],
+      "transparent": false,
+      "reference": "../../../Resources/Media/Scenery/samsara_garden.png",
+      "prompt": "Use case: style-transfer. Create a full-bleed WIDE 16:9 scene of detailed hand-placed pixel art for a side-view dark fantasy pixel RPG battleground, level straight-on camera. Reimagine the supplied environment reference as a new meticulously designed environment painting with a defined, playable flat ground stripe. Only scenery. ZERO people or creatures, ZERO interface, words, logos, borders or frames. A REAL PIXEL ART painting like 640x360 enlarged. Cohesive pools of light and big deliberate shapes, crisp stair-step edges, hand-clustered leaves, rocks or clouds, clean color ramps with deep midnight shadows, no noisy dithering, no painterly blur. Key: very clear depth. Behind future standing units, x 30%–42% and 65%–84% of width at y 32%–61%, keep medium-dark quiet values with few details. Extra near layers ONLY on the extreme edges. The UPPER 60% is the scenery. Across the WHOLE WIDTH immediately below that, at exactly y=62% from top, there MUST be a flat thin, straight continuous horizontal walkable ledge IN SIDE ELEVATION, entirely open above, not a path receding towards the viewer. The bottom 36% below it is visible in front of it, for dark reflections. The Garden of Eternal Return. An enchanted jade forest ruin after rain. Recompose the circular large moon gate slightly right of center at x=53% y=32%, its entire circle visible, framing the layered silhouette of one old cypress and mountains in a luminous mint haze. Arch built from large weathered overgrown stones, wisteria and hanging vines. Tiered distant forest canopies, shaded arcades extending to either side, two delicate waterfalls left and right into turquoise pools, small pink blossom accents dappled with warm pale gold, a few individual falling peach petals. Retain the reference's teal and pine palette. A single broad, nearly submerged moss-lined stone step runs horizontally from left to right edge at y=62%; its slender bright turquoise rim catches the light, the foreground is a dark limpid rippling pool reflecting the moon gate and falling water in horizontal broken pixel lines, a few lily pads. Make one exquisite dark pink-flowering tree bough enter from the LEFT outer edge, a smaller branch at lower right, curling around the water at the edges. Their flowers are all tiny, secondary accents. Leave room on the sides for separate large lotus blossom sprites to be added later. Keep the centre open for battle. Evoke gentle rebirth, ancient sanctuary, peaceful but mysterious, restrained. Absolutely no lanterns or sun or full moon."
+    },
+    {
+      "file": "MoonDomain/MirrorLake.png",
+      "sha256": "a98f95f5e0893e5bbd7574980433788afea034e81a3e946f364afce76545c5e3",
+      "canvas": [
+        1672,
+        941
+      ],
+      "transparent": false,
+      "reference": "../../../Resources/Media/Scenery/moon_domain.png",
+      "prompt": "Use case: style-transfer. Create a full-bleed WIDE 16:9 scene of detailed hand-placed pixel art for a side-view dark fantasy pixel RPG battleground, level straight-on camera. Reimagine the supplied environment reference as a new meticulously designed environment painting with a defined, playable flat ground stripe. Only scenery. ZERO people or creatures, ZERO interface, words, logos, borders or frames. A REAL PIXEL ART painting like 640x360 enlarged. Cohesive pools of light and big deliberate shapes, crisp stair-step edges, hand-clustered leaves, rocks or clouds, clean color ramps with deep midnight shadows, no noisy dithering, no painterly blur. Key: very clear depth. Behind future standing units, x 30%–42% and 65%–84% of width at y 32%–61%, keep medium-dark quiet values with few details. Extra near layers ONLY on the extreme edges. The UPPER 60% is the scenery. Across the WHOLE WIDTH immediately below that, at exactly y=62% from top, there MUST be a flat thin, straight continuous horizontal walkable ledge IN SIDE ELEVATION, entirely open above, not a path receding towards the viewer. The bottom 36% below it is visible in front of it, for dark reflections. Domain of the Moon. Uncanny stillness, a mirror lake where gravity is inverted. Luminous full silvery pearl moon with fine pixel crater texture floating in a deep indigo star sky, center of disk at x=52%, y=26%, diameter about 35% of the image HEIGHT, ALL of its rim visible, at least a hand span of sky above. Exquisite masses of lilac cumulus in the distance lit by moonlight. At x=18%, a tall sculptural broken lancet arch with delicate gothic stone tracery leaning over the lake, a distant half-submerged ruined abbey below. Farther away a few separate inverted gothic spires floating, one at upper right, with thin thin vertical luminous lines of water flowing UP from the lake to a floating ruin, mysterious anti-gravity. A single SLENDER fragmented marble causeway with an unbroken pale silver-blue luminous surface perfectly level from the far left to far right at y=62%. Beneath are a couple of hollow broken stone arches with a big open gap for a rippling vertical moon reflection. Lower third dark midnight-blue mirror lake, broken silver lilac ripples floating upwards in the extreme foreground with a few faceted hovering dark blue stones trimmed in silver near side edges, a few very small diamond glints. Only one moon. Keep details sparse, not angular technological architecture, no glyphs, no runes, no trees, no clock rings, no UI. Lead the eye with clear lighting and grand negative space."
+    },
+    {
+      "file": "SamsaraGarden/Lotus.png",
+      "sha256": "d3a60fd240ea8022039fb7b56d9bce6667d91b71e72f4529309619360a66076f",
+      "canvas": [
+        2172,
+        724
+      ],
+      "transparent": true,
+      "prompt": "Use case: stylized-concept. A single game sprite sheet. 3:1 wide landscape PNG on TRANSPARENT ALPHA, 3 isolated pixel-art sprites in one row, centered at 1/6, 1/2 and 5/6 of the width. Depict a very small enchanted pink water lotus at three blooming stages from the front, resting on the water with two flat small dark jade leaves and one tiny pale turquoise ripple under each. Left cell a CLOSED soft rose bud. Middle a single mature fully open delicate pink lotus with warm golden center. Right an open larger blush lotus backlit by soft honey golden light with three tiny floating golden motes. Clear spacing between flowers, transparent negative space all around, matching proportions, all three seen from the same low side angle. Refined fantasy pixel-art sprite, handmade perfectly clustered steps, 48 pixel art enlarged, luminous pale peach pink rim light, deeper cerise shadows, cool teal and deep dark jungle green leaves, delicate yellow pollen. Rich but restrained. These are organic flowers growing in the scenery. No emblems, no frames, no backdrop, no vases or stems, no scene, no other objects or typography."
+    }
+  ]
+}

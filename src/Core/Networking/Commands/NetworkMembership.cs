@@ -40,17 +40,21 @@ namespace Aura.Core.Networking.Commands
 
     internal sealed partial class NetworkActionService
     {
-        private sealed class PeerRoute
+        private sealed partial class PeerRoute
         {
+            internal readonly object Connection = new object();
             internal readonly Sender Sender;
             internal readonly string Nonce;
             internal readonly Action<string> Reply;
             internal readonly HashSet<string> Ready = new HashSet<string>(StringComparer.Ordinal);
             internal readonly Dictionary<(string Channel,string Token,string Key),string> Published = new Dictionary<(string,string,string),string>();
-            internal long NextProjectionRefresh;
+            internal long NextProjectionRefresh,ProjectionOrder;
             internal PeerRoute(Sender sender, string nonce, Action<string> reply) { Sender = sender; Nonce = nonce; Reply = reply; }
         }
         private readonly Dictionary<string,PeerRoute> routes = new Dictionary<string,PeerRoute>(StringComparer.Ordinal);
+        // A new handshake or a replaced native connection creates a new route, even for the same player.
+        internal object? MemberConnection(string member) =>
+            routes.TryGetValue(member,out var route) && route.Sender.StillMember() ? route.Connection : null;
         private string[] hostMembers = Array.Empty<string>();
         private string hostMember = "";
         private long memberGeneration;
@@ -60,6 +64,7 @@ namespace Aura.Core.Networking.Commands
         internal event Action<NetworkPeerMessage>? PresentationReceived;
         internal event Action<NetworkPeerMessage>? RecordWindowReceived;
         internal event Action<NetworkPeerMessage>? WorkshopReceived;
+        internal event Action<NetworkPeerMessage>? JourneyReceived;
 
         private void Deliver<T>(Action<T>? listeners, T value)
         {
@@ -74,6 +79,7 @@ namespace Aura.Core.Networking.Commands
             if (next.RoomId == prior.RoomId && next.Generation == prior.Generation && next.LocalMember == prior.LocalMember &&
                 next.HostMember == prior.HostMember && next.IsHost == prior.IsHost && next.Members.SequenceEqual(prior.Members)) return;
             CurrentMembership = next;
+            MaintainUploads(true);
             Deliver(MembershipChanged, next);
         }
         // Called after comparing native connection objects, so a new authenticated connection with
@@ -93,8 +99,13 @@ namespace Aura.Core.Networking.Commands
             memberGeneration++;
             var next = new NetworkMembership(serverRoom, memberGeneration, hostMember, hostMember, hostMembers, true);
             CurrentMembership = next;
+            MaintainUploads(true);
             RecoverAuthorized();
-            foreach (var route in routes.Values.ToArray()) if (route.Sender.StillMember()) SendMap(route);
+            foreach (var route in routes.Values.ToArray())
+            {
+                route.Uploads.Clear();
+                if (route.Sender.StillMember()) SendMap(route);
+            }
             Deliver(MembershipChanged, next);
         }
         private void Advertise(Sender sender, string nonce, JArray? ready, Action<string> reply)
@@ -118,6 +129,7 @@ namespace Aura.Core.Networking.Commands
         private void SendMap(PeerRoute route)
         {
             if (serverRoom == null) return;
+            route.DiscardUploads(null,projectionClock());
             var map = NetworkCommandWire.Packet("map");
             map["client"] = route.Nonce; map["room"] = serverRoom; map["serial"] = ++directorySequence;
             map["host"] = hostMember; map["you"] = route.Sender.Player; map["members"] = new JArray(hostMembers); map["generation"] = memberGeneration;
@@ -140,6 +152,7 @@ namespace Aura.Core.Networking.Commands
         internal Result<Unit> SendPresentation(string targetMember, string payload) => SendPeer("presentation", targetMember, payload);
         internal Result<Unit> SendRecordWindow(string target,string payload)=>SendPeer("records",target,payload);
         internal Result<Unit> SendWorkshop(string target,string payload)=>SendPeer("workshop",target,payload);
+        internal Result<Unit> SendJourney(string target,string payload)=>SendPeer("journey",target,payload);
         internal string WorkshopBattleToken(ScopeRef scope)=>CurrentBattleToken(scope);
         internal string CurrentBattleToken(ScopeRef scope)
         {
@@ -149,7 +162,7 @@ namespace Aura.Core.Networking.Commands
             return bindings.TryGetValue(scope.Kind,out var pair)&&pair.Local.Equals(scope)?pair.Token:"";
         }
         private void DeliverPeer(string channel, string sender, string payload) =>
-            Deliver(channel switch{"consistency"=>ConsistencyReceived,"presentation"=>PresentationReceived,"records"=>RecordWindowReceived,"workshop"=>WorkshopReceived,_=>null},
+            Deliver(channel switch{"consistency"=>ConsistencyReceived,"presentation"=>PresentationReceived,"records"=>RecordWindowReceived,"workshop"=>WorkshopReceived,"journey"=>JourneyReceived,_=>null},
                 new NetworkPeerMessage(CurrentMembership,sender,payload));
         private Result<Unit> SendPeer(string channel, string targetMember, string payload)
         {
@@ -195,7 +208,7 @@ namespace Aura.Core.Networking.Commands
             if (!CurrentFrame(message,out var target,out var body) || !CurrentMembership.Members.Contains(sender.Player) ||
                 !routes.TryGetValue(sender.Player,out var route) || route.Nonce != client || !sender.StillMember()) return;
             if (target == hostMember) DeliverPeer(channel,sender.Player,body);
-            else RouteTo(channel,target,sender.Player,body);
+            else if(channel!="journey")RouteTo(channel,target,sender.Player,body);
         }
         private void ReceivePeerDown(string channel, JObject message)
         {

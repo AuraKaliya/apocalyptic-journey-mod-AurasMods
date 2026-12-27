@@ -27,7 +27,7 @@ internal sealed partial class AdventureModeService
     private INetworkActionApi? awardActions;
     private readonly Dictionary<string, string> awardParts = new(StringComparer.Ordinal);
     private ScopeRef? awardScope;
-    private DateTime nextAwardTick;
+    private TimeSpan nextAwardTick;
     private NetworkTicket? awardTicket;
     private string lastAwardTicket = "", lastAwardSync = "";
     private bool insideAward;
@@ -98,7 +98,7 @@ internal sealed partial class AdventureModeService
             return No(CoreErrorCode.SourceUnavailable, "等待较早原单或当前真实角色。");
         if (p.Phase == "start" && row.Native != null && p.Expected == row.Native.Signature)
             return (row.ExecutionSite.Length == 0 || row.ExecutionSite == p.Digest) &&
-                OpeningBaseline.Read(role, operation: row.Suffix).NativeState == row.Native.Before.NativeState
+                OpeningBaseline.Read(role, operation: row.Suffix, expected:row.Native.Before.NativeState).NativeState == row.Native.Before.NativeState
                 ? Ok() : No(CoreErrorCode.Conflict, "原操作已绑定另一凭据或原角色已有变化。");
         if (p.Phase == "done" && row.Native != null && p.Expected == row.Native.Signature)
             return ReadAwardOutcome(role, row) is AwardResultProof physical && HasPhysicalOutcome(role, physical) &&
@@ -140,8 +140,8 @@ internal sealed partial class AdventureModeService
     }
     private void TickRoleAward()
     {
-        if (insideAward || DateTime.UtcNow < nextAwardTick || !host.HasLocalPlayer || awardActions == null) return;
-        nextAwardTick = DateTime.UtcNow.AddMilliseconds(300);
+        if (insideAward || RuntimeClock.Elapsed < nextAwardTick || !host.HasLocalPlayer || awardActions == null) return;
+        nextAwardTick = RuntimeClock.AfterMilliseconds(300);
         insideAward = true;
         try
         {
@@ -153,7 +153,7 @@ internal sealed partial class AdventureModeService
             {
                 if (!order.HasSources(OpeningSource)) { IssueAward(row.Id + " 原阈值来源已换版"); return; }
                 var state = OpeningNativeRole.Read(role, order);
-                var baseline = OpeningBaseline.Read(role, operation: row.Suffix);
+                var baseline = OpeningBaseline.Read(role, operation: row.Suffix, expected:order.Before.NativeState);
                 if (row.ExecutionSite.Length == 0 && state == null && baseline.NativeState == order.Before.NativeState)
                 {
                     if (!OriginWriteJournal.Available) { IssueAward(row.Id + " 原生通知或阈值观察器不可用"); return; }

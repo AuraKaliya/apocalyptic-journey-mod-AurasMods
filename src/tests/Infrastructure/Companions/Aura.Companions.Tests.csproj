@@ -5,6 +5,7 @@
     <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
     <Reference Include="UnityEngine.CoreModule" HintPath="$(GameManagedDir)/UnityEngine.CoreModule.dll" Private="false" />
     <Compile Include="../../Core/CompanionProjection/*.cs;../../Core/CompanionCollection/*.cs" Link="Contracts/%(Filename)%(Extension)" />
+    <Compile Include="../../Core/Content/ContentTableFixture.cs" Link="Contracts/ContentTableFixture.cs" />
     <ProjectReference Include="../../../Core/Aura.Core.csproj" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
   </ItemGroup>

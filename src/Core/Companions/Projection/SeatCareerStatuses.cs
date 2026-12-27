@@ -10,6 +10,25 @@ namespace Aura.Core.Companions;
 
 internal sealed partial class NativeCompanions
 {
+    // Buff level listeners may combine a real combat modifier with a write to
+    // the human's achievement record. Suppress only that write on a seat.
+    [ThreadStatic] private static bool inSeatListener;
+    private static void BeginSeatListener(object __1,out bool __state)
+    {
+        __state=inSeatListener;
+        inSeatListener=__1 is IScriptExecutor {Self:StatusManager body}&&active?.world.OwnsSeat(body)==true;
+    }
+    private static void EndSeatListener(bool __state)=>inSeatListener=__state;
+    private static bool AllowAchievement()=>!inSeatListener;
+
+    private static bool SeatBuffScript(ScriptExecutor __instance,string __0)
+    {
+        if(__0 is not ("ApplyScript" or "ClearScript")||active==null||
+            __instance.Self is not StatusManager body||!active.world.OwnsSeat(body)||
+            __instance.dataConfig is not DataConfig { Type:DataType.Buff } config)return true;
+        return active.world.AllowSeatBuff(body,config,__0);
+    }
+
     private static void SeatMarkerCleared(BuffItem __instance)
     {
         if(active!=null&&__instance.status is StatusManager body&&active.world.OwnsSeat(body))
@@ -25,6 +44,29 @@ internal sealed partial class NativeCompanions
 
 internal sealed partial class CompanionProjectionService
 {
+    // Native HandCard, WaitCard and their pile equivalents always point to the
+    // local FightUI, even for an OtherPlayer. Never install those listeners on
+    // a seat. The icon, level, reductions and managed holder events stay live.
+    private static readonly HashSet<string> NativePlayerData=new(StringComparer.Ordinal)
+    {
+        "HandCard","WaitCard","DeckCard","UsedCard","CardList","UnCardList","CardTopCount","CardTotalCount","LastCard",
+        "FightUI","FightCardManager","CardItem","FightPlayer","AddCard","AddCardById","AddCardByCardList",
+        "AddCardByUsedCardList","AddCardByData","AddCardToDeckById","AddCardToFightManager","AddFakeCard",
+        "GetCardByTag","RandomAddCard","RandomAddCardByTag","ThrowCard","ChangeCardTop","UpdateCardMsg",
+        "RoleTable","SpecialVars","AddBless","GiveWin","TempLucky","TempStrength","TempWisdom","TempPerceive"
+    };
+    internal static bool UsesNativePlayerData(string? script)=>!string.IsNullOrWhiteSpace(script)&&
+        ScriptLexemes.Matches(script!).Cast<System.Text.RegularExpressions.Match>()
+            .Any(token=>token.Groups["id"].Success&&NativePlayerData.Contains(token.Value));
+    internal bool AllowSeatBuff(StatusManager body,DataConfig config,string phase)
+    {
+        if(!UsesNativePlayerData(config.data.GetValueOrDefault("ApplyScript",""))&&
+            !UsesNativePlayerData(config.data.GetValueOrDefault("ClearScript","")))return true;
+        if(phase=="ApplyScript")Diag.For(log,"companion.seat-buff-unavailable")?.Write(
+            ("unit",body.InstanceId),("buff",config.data.GetValueOrDefault("Id","")),("reason","native-player-data"));
+        return false;
+    }
+
     // The card's ClearScript still sees the old entry in BuffDic. Restore the original
     // career only after the native body has actually detached this exact marker.
     internal void RestoreExpiredForm(StatusManager body,IBuffItem marker)

@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using TMPro;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -15,7 +14,6 @@ namespace Aura.Gui.Editor
         const string Page = LibraryArtwork.Folder + "/Prefabs/ArchiveSearchPage.prefab";
         const string Tile = LibraryArtwork.Folder + "/Prefabs/ArchiveResultTile.prefab";
         const string Slot = LibraryArtwork.Folder + "/Prefabs/ArchiveTeamSlot.prefab";
-        const string Scene = "Assets/Preview/ArchiveLayout.unity";
         const int PageSize = 6, SlotCount = 6;
         static readonly Color Wine = new Color32(120,49,42,255);
         static readonly Color Ivory = new Color32(255,240,197,255);
@@ -180,40 +178,6 @@ namespace Aura.Gui.Editor
                 var path="Strip/Slot"+i;
                 Need<Image>(path+"/Empty"); Need<Image>(path+"/Filled/Portrait"); Need<TMP_Text>(path+"/Filled/Fallback");
             }
-        }
-
-        static void LayoutScene(GameObject asset)
-        {
-            if (File.Exists(Scene)) return;
-            var mode=Application.isBatchMode ? NewSceneMode.Single : NewSceneMode.Additive;
-            var scene=EditorSceneManager.NewScene(NewSceneSetup.EmptyScene,mode);
-            try
-            {
-                var canvas=new GameObject("LibraryPreview",typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
-                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(canvas,scene);
-                canvas.GetComponent<Canvas>().renderMode=RenderMode.ScreenSpaceOverlay;
-                var scale=canvas.GetComponent<CanvasScaler>();
-                scale.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;
-                scale.referenceResolution=new Vector2(1920,1080);
-                scale.matchWidthOrHeight=.5f;
-                var left=Rect("Left",canvas.transform,0,0,786,827);
-                left.anchorMin=left.anchorMax=left.pivot=Vector2.one*.5f;
-                left.gameObject.AddComponent<Image>().color=new Color32(230,198,142,255);
-                Caption(Top("Title",left,35,20,710,93),"精灵档案",38,Ink,true);
-                var page=Nested(asset,left,"ArchiveSearchPage",0,-48);
-                var pocket=AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Terrias/GUI/LibraryBook/Sprites/SpiritPocket.png");
-                for(int i=0;i<SlotCount;i++)
-                {
-                    var empty=page.Find("Strip/Slot"+i+"/Empty").GetComponent<Image>();
-                    empty.enabled=true;
-                    empty.sprite=pocket;
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(empty);
-                }
-                var preview=canvas.AddComponent<Aura.Gui.Preview.ArchiveLayoutPreview>();
-                preview.page=page;
-                if(!EditorSceneManager.SaveScene(scene,Scene))throw new IOException(Scene);
-            }
-            finally { if (mode==NewSceneMode.Additive) EditorSceneManager.CloseScene(scene,true); }
         }
     }
 }

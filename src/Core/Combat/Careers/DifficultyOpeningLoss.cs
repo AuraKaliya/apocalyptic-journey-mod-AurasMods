@@ -58,7 +58,7 @@ internal sealed partial class CareerRuleService
         internal string Permit="";
         internal NetworkTicket? Ticket;
         internal int Attempt;
-        internal DateTime Next;
+        internal TimeSpan Next;
     }
     private sealed class LossReport
     {
@@ -123,7 +123,7 @@ internal sealed partial class CareerRuleService
             if(seat.Body==null&&FightPlayer.Instance?.Status is StatusManager candidate&&RoleTable.Instance is RoleTable owner&&
                 owner.Id==candidate.InstanceId&&owner.Id==scopes.LocalPlayer.Id&&Living(seat.Fight,candidate)&&!candidate.IsApplyingAuthoritativeStatus)
             {seat.Body=candidate;seat.Role=owner;seat.Health=candidate.CurHp;}
-            if(DateTime.UtcNow<seat.Next)return;seat.Next=DateTime.UtcNow.AddMilliseconds(350);
+            if(RuntimeClock.Elapsed<seat.Next)return;seat.Next=RuntimeClock.AfterMilliseconds(350);
             if(IsFieldAuthority&&seat.Order==null)AdmitOpeningLoss(seat);
             if(seat.Order==null||seat.Order.Closed||seat.Body==null||seat.Role==null||!ReferenceEquals(seat.Body,FightPlayer.Instance?.Status)||
                 !ReferenceEquals(RoleTable.Instance,seat.Role)||seat.Body.InstanceId!=seat.Role.Id||!Living(seat.Fight,seat.Body))return;
@@ -237,7 +237,7 @@ internal sealed partial class CareerRuleService
             if(offer?.Order==null||!offer.Order.Valid()||offer.Order.Closed||offer.Order.Host!=room.HostMember||offer.Room!=room.RoomId||offer.Generation!=room.Generation||
                 offer.Member!=scopes.LocalPlayer.Id||!Guid.TryParseExact(offer.Nonce,"N",out _))return;
             if(seat.Permit!=offer.Nonce){seat.Ticket=null;seat.Attempt=0;}
-            seat.Order=offer.Order;seat.Permit=offer.Nonce;seat.Next=DateTime.MinValue;
+            seat.Order=offer.Order;seat.Permit=offer.Nonce;seat.Next=TimeSpan.MinValue;
         }
         catch(JsonException e){LossIssue(seat,e);}
     }

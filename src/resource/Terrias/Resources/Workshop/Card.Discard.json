@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "Card.Discard",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "丢弃时获得护盾",
+  "category": "Trigger",
+  "order": 8,
+  "combination": false,
+  "previewCard": "Icon/Card/无力感",
+  "caption": "",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Discard",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 3,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      }
+    ]
+  }
+}

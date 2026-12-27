@@ -69,7 +69,10 @@ internal static class WorkshopChecks
             Check(Take(author.Api.PublishDraft(draft, First)).Reference.Equals(first) &&
                 Take(author.Resources.ResolveResource(first, author.Runtime)).Descriptor.Policy == ResourceSyncPolicy.SyncFromAllMembers,
                 "重复发布复用同一原件，资源按同步所有登记");
-            var fields = Take(author.Content.ResolveNative(ContentKind.Card, release.NativeCardId!, author.Runtime)).Effective;
+            var published = Take(author.Content.ResolveNative(ContentKind.Card, release.NativeCardId!, author.Runtime));
+            Check(published.Source==ContentSource.Workshop&&published.Id.Provider.Equals(release.Reference.Id.Provider),
+                "Workshop card category must be independent of its authoring provider");
+            var fields = published.Effective;
             var recorded=author.RecordWorkImage(fields["Icon"],release.NativeCardId!)!;
             Check(author.MatchesWorkImage(fields["Icon"],recorded)&&author.RecordWorkImage(fields["Icon"],"card_1")==null,
                 "创作卡录制只接受该实牌身份对应的作品图");

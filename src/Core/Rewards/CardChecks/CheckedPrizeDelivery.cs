@@ -55,8 +55,8 @@ internal sealed partial class CheckedCardRewardService
     }
     private void Tick()
     {
-        if(DateTime.UtcNow<next||!host.HasLocalPlayer||!network.CurrentMembership.Connected&&!Authority)return;
-        next=DateTime.UtcNow.AddMilliseconds(450);
+        if(RuntimeClock.Elapsed<next||!host.HasLocalPlayer||!network.CurrentMembership.Connected&&!Authority)return;
+        next=RuntimeClock.AfterMilliseconds(450);
         FlushWinSamples();
         var scope=scopes.OfKind(ScopeKind.Adventure).LastOrDefault();if(scope.Kind!=ScopeKind.Adventure)return;
         if(Authority&&WalletNative.CurrentSave() is SaveInfo save)SealPending(save);

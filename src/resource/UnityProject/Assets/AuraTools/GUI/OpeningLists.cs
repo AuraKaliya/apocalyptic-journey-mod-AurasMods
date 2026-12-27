@@ -45,7 +45,7 @@ namespace AuraTools.Opening
                 Command("accept",Draft,id,kind);Draft.Missing.Remove(key);Change();accepted();
             });
         }
-        void Clear()=>Ask(L(Deck?"清空卡组":"清空遗物"),L("将移除这份自定义清单，并将本栏设为留空。"),()=>Edit(list=>list.Clear(),true));
+        void Clear()=>Ask(L(Deck?"删除卡组清单":"删除遗物清单"),L("将移除这份自定义清单，并将本栏设为留空。"),()=>Edit(list=>list.Clear(),true));
         void Remove(string id,List<string> raw)
         {
             void Drop()=>Edit(list=>list.RemoveAll(v=>v==id),raw.All(v=>v==id));
@@ -123,7 +123,7 @@ namespace AuraTools.Opening
                 var item=Find("Card",id);
                 bool valid=Valid(Draft,"Card",id);
                 string title=Name(Draft,"Card",id);
-                var face=Button(key,1108,y,304,64,(valid?Cost(item)+L(" 费")+"   ":"⚠  ")+title,()=>{},"Line",pending==id||id==f.Focus);
+                var face=Button(key,1108,y,360,64,(valid?Cost(item)+L(" 费")+"   ":"⚠  ")+title,()=>{},"Line",pending==id||id==f.Focus);
                 if(valid)Art(face,"Card",item);
                 face.Identity=id;face.DragGroup="Deck";MoveControl(key,id);
                 int count=raw.Count(v=>v==id);
@@ -137,16 +137,16 @@ namespace AuraTools.Opening
                         else for(int v=n;v<count;v++)list.RemoveAt(list.LastIndexOf(id));
                     });
                 }
-                Button("Minus."+row,1426,y+6,48,52,"−",()=>CountTo(count-1),"Less");
-                Field("Count."+row,1474,y+6,74,52,count.ToString(),title,v=>{
+                Button("Minus."+row,1482,y+6,48,52,"−",()=>CountTo(count-1),"Less");
+                Field("Count."+row,1530,y+6,74,52,count.ToString(),title,v=>{
                     if(int.TryParse(v,out int n))CountTo(n);else s.Notice=L("请填写数量");
                 },"ConfirmedInput");
-                Button("Plus."+row,1548,y+6,48,52,"+",()=>CountTo(count+1),"More",false,valid&&raw.Count<Limit);
-                Button("Remove."+row,1604,y+6,52,52,"×",()=>Remove(id,raw),"Link");
-                foreach(var control in page.Cells.Skip(page.Cells.Count-4))control.Identity=id;
+                Button("Plus."+row,1604,y+6,48,52,"+",()=>CountTo(count+1),"More",false,valid&&raw.Count<Limit);
+                foreach(var control in page.Cells.Skip(page.Cells.Count-3))control.Identity=id;
                 row++;
             }
             if(ids.Length==0)EmptyCard();
+            else if(pending==""&&page.Status=="")page.Status=L("可直接输入数量，设为 0 移除该牌");
             if(invalid)Button("Clean",1108,670,238,53,L("清理无效项")+" "+result.OmittedIndices.Count,()=>Clean(raw,result));
             if(ids.Length>per)Pager("List",1372,671,f.Side,(ids.Length+per-1)/per,n=>f.Side=n);
             if(pending!="")page.Status=L("请选择移入位置，排序不影响洗牌");
@@ -155,7 +155,7 @@ namespace AuraTools.Opening
                 if(raw.Count>0||Current.Cards.Count>0)Ask(L("复制基础卡组"),L("将替换当前卡组。仅复制基础卡牌，不含属性奖励。"),Copy);
                 else Copy();
             },"",false,s.BaseDeck.Count>0);
-            Button("Clear",1392,754,264,52,L("清空卡组"),Clear,"Danger",false,raw.Count!=0);
+            if(raw.Count!=0)Button("Clear",1392,754,264,52,L("删除卡组清单"),Clear,"Danger");
         }
         void EmptyCard()
         {
@@ -200,7 +200,7 @@ namespace AuraTools.Opening
             else Put("Total",1110,748,246,52,L("共 ")+result.Items.Count+" / 150"+L(" 件"),"Muted");
             if(result.OmittedIndices.Count>0)
                 Button("Clean",1412,748,244,52,L("清理无效项")+" "+result.OmittedIndices.Count,()=>Clean(raw,result),"Danger");
-            else Button("Clear",1446,748,208,52,L("清空遗物"),Clear,"Danger",false,raw.Count>0);
+            else if(raw.Count!=0)Button("Clear",1446,748,208,52,L("删除遗物清单"),Clear,"Danger");
         }
     }
 }

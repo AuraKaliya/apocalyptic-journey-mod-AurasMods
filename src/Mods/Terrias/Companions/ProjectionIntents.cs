@@ -1,5 +1,6 @@
 using System;
 using Aura.Core.Api.Companions;
+using Aura.Core.Api.Combat;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
@@ -12,7 +13,7 @@ internal static class ProjectionIntents
     private const string Digest=RegisteredJson.ProjectionIntentsSha256;
     private static readonly string[] Rows={"staff_tap","staff_combo","shield_blessing","magic_interference","you_are_enhanced","charge","holy_heal","wait"};
 
-    internal static Result<Unit> Register(ICoreSession session,ScopeRef scope)
+    internal static Result<Unit> Register(ICoreSession session,ScopeRef scope,CompanionCollectionRegistration collection)
     {
         var content=session.GetService<IContentApi>();if(!content.IsSuccess)return Result<Unit>.Failure(content.Error);
         var files=session.GetService<IResourceApi>();if(!files.IsSuccess)return Result<Unit>.Failure(files.Error);
@@ -31,7 +32,9 @@ internal static class ProjectionIntents
             RegisteredJson.ProjectionIntentsPath,Digest,ResourceSyncPolicy.SyncFromHost));
         if(!declared.IsSuccess)return Result<Unit>.Failure(declared.Error);
         var source=new PublishedResourceRef(new ResourceId(session.Provider,Resource),version,Digest);
-        var rule=actions.Value.RegisterCatalog(new CompanionIntentCatalog("ProjectionIntents","Terrias/Spirits",source));
-        return rule.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(rule.Error);
+        var rule=actions.Value.RegisterCatalog(new CompanionIntentCatalog("ProjectionIntents",collection.Collection,source));
+        if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
+        var strategies=session.GetService<ITacticalKnowledgeApi>();
+        return strategies.IsSuccess?strategies.Value.RegisterProjection(collection):Result<Unit>.Failure(strategies.Error);
     }
 }

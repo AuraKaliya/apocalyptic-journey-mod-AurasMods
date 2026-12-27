@@ -134,7 +134,7 @@ internal sealed class StudioCollectionExamples : ICardFileSelection
             case "CardStudioTemplates":Click("Templates");break;
             case "CardStudioFragments":Click("Fragments");break;
             case "CardStudioFilters":Click("Filters");Click("SetFilter/0/2");Click("SetFilter/2/1");break;
-            case "CardStudioInfo":Click("EditSelected");break;
+            case "CardStudioInfo":Click("ManageWork");Click("EditSelected");break;
             case "CardStudioExport":Click("Bulk");Click("Mark/sample0");Click("Mark/sample2");Click("Mark/sample5");break;
             case "CardStudioImport":case "CardStudioMissing":case "CardStudioDuplicate":case "CardStudioUnreadable":
                 Click("Import");if(sample!="CardStudioImport")Click(sample=="CardStudioMissing"?"File/1":sample=="CardStudioDuplicate"?"File/2":"File/3");break;

@@ -30,6 +30,7 @@ function load() {
   const shots = []
   for (const provider of ['AuraTools','Terrias']) {
     const dir = path.join(root,'src/resource',provider,'GUI/Masters/SkillCinematics')
+    if(!fs.existsSync(dir))continue
     for (const leaf of fs.readdirSync(dir,{withFileTypes:true})) {
       const base = path.join(dir,leaf.name)
       if (!leaf.isDirectory() || !fs.existsSync(path.join(base,'Shot.json'))) continue

@@ -57,6 +57,7 @@ namespace Aura.Core.Presentation
         {
             int w=c.W,h=c.H;
             r.gameObject.AddComponent<InventoryPosition>().Data=c;
+            if(c.Kind=="Column")return;
             if(c.AllowInspect&&send!=null)
                 r.gameObject.AddComponent<InventoryInspect>().Setup(send,generation);
             if(c.DragGroup!="")

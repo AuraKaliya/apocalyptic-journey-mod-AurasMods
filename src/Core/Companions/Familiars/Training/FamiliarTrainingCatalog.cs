@@ -15,6 +15,10 @@ internal sealed class TrainingCatalog
     {
         public string FullSpeciesId="",SpeciesId="",DisplayName="";
         public string[] Tags=Array.Empty<string>(),FinalBlessingIds=Array.Empty<string>();
+        // Partner.csv uses a leading star for the unlock flag. GameConfigData prefixes the row id.
+        internal bool NativeRow=>NumericId(SpeciesId)&&
+            (FullSpeciesId==SpeciesId||FullSpeciesId=="*"+SpeciesId||FullSpeciesId=="Partner_"+SpeciesId);
+        internal string PartnerId=>NativeRow?"Partner_"+SpeciesId:FullSpeciesId;
     }
     internal sealed class Trait
     {
@@ -26,6 +30,7 @@ internal sealed class TrainingCatalog
     }
     internal readonly FamiliarTrainingPlan Plan;
     internal readonly Dictionary<string,Species> SpeciesById=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,string> nativeRows=new(StringComparer.Ordinal);
     internal readonly Dictionary<string,Trait> Traits=new(StringComparer.Ordinal);
     internal readonly string Signature;
     internal static bool Name(string? s)=>!string.IsNullOrWhiteSpace(s)&&s!.Length<=180&&!s.Any(char.IsControl);
@@ -41,7 +46,12 @@ internal sealed class TrainingCatalog
         foreach(var row in species)
         {
             var v=row.ToObject<Species>()??throw new InvalidDataException("种族描述缺失。");if(!Name(v.FullSpeciesId)||!Name(v.SpeciesId)||!Name(v.DisplayName)||
-                v.Tags==null||v.FinalBlessingIds==null||!SpeciesById.TryAdd(v.FullSpeciesId,v))throw new InvalidDataException("种族原件重复或无效。");
+                v.Tags==null||v.FinalBlessingIds==null||!SpeciesById.TryAdd(v.PartnerId,v))throw new InvalidDataException("种族原件重复或无效。");
+            if(v.NativeRow)
+            {
+                nativeRows.Add(v.SpeciesId,v.PartnerId);
+                nativeRows.Add("*"+v.SpeciesId,v.PartnerId);
+            }
         }
         foreach(var row in traits)
         {
@@ -54,9 +64,13 @@ internal sealed class TrainingCatalog
             throw new InvalidDataException("种族最终祝福与原声明不符。");
         Signature=AtomicFileStore.Key(JsonConvert.SerializeObject(new object[]{provider,plan.Id,plan.Version,plan.VictoryExperience,plan.FirstLevelExperience,plan.ExperienceIncrease,json}));
     }
+    internal string PartnerKey(string partner)=>nativeRows.TryGetValue(partner,out var key)?key:partner;
+    private static bool NumericId(string value)=>value.Length>0&&value.All(c=>c>='0'&&c<='9');
     internal Species? Definition(string partner)
     {
-        if(SpeciesById.TryGetValue(partner,out var exact))return exact;
+        if(SpeciesById.TryGetValue(PartnerKey(partner),out var exact))return exact;
+        // A withdrawn native row must not bind to a provider that happens to use the same number.
+        if(NumericId(partner.TrimStart('*')))return null;
         var originals=SpeciesById.Values.Where(x=>x.SpeciesId==partner||x.FullSpeciesId.TrimStart('*')==partner).Take(2).ToArray();
         return originals.Length==1?originals[0]:null;
     }
@@ -69,7 +83,7 @@ internal sealed class TrainingCatalog
     internal bool Allows(Trait b,string partner)
     {
         var s=Definition(partner);
-        return (b.AllowedSpecies.Length==0||b.AllowedSpecies.Any(k=>k==partner||s!=null&&(k==s.FullSpeciesId||k==s.SpeciesId)))&&
+        return (b.AllowedSpecies.Length==0||b.AllowedSpecies.Any(k=>k==partner||s!=null&&Definition(k)==s))&&
             (b.RequiredTags.Length==0||s!=null&&b.RequiredTags.Any(t=>s.Tags.Contains(t,StringComparer.OrdinalIgnoreCase)));
     }
     internal FamiliarGrowthChoice? Offer(FamiliarBody b)
@@ -114,7 +128,8 @@ internal sealed class FamiliarBody
     public int Level=1,Experience,Aptitude,Rebirth,Roll,At;
     public List<string> Growth=new(),Options=new();
     internal static FamiliarBody Fresh(string partner,TrainingCatalog c)=>new(){Partner=partner,Name=c.Definition(partner)?.DisplayName??partner,Aptitude=TrainingCatalog.Aptitude(partner,0)};
-    internal TrainedFamiliar View(TrainingCatalog c,TrainingCatalog? offer=null)=>new(Partner,Name,Level,Experience,c.Needed(Level),Aptitude,Rebirth,
+    internal TrainedFamiliar View(TrainingCatalog c,TrainingCatalog? offer=null)=>new(c.PartnerKey(Partner),
+        Name==Partner?c.Definition(Partner)?.DisplayName??Name:Name,Level,Experience,c.Needed(Level),Aptitude,Rebirth,
         Growth.Concat(Final==""?Array.Empty<string>():new[]{Final}).Select(c.Option),PendingId==""?null:new FamiliarGrowthChoice(PendingId,At,At==8,Options.Select((offer??c).Option)));
     internal void Validate(TrainingCatalog c)
     {if(!TrainingCatalog.Name(Partner)||!TrainingCatalog.Name(Name)||Level<1||Level>10||Experience<0||(Level<10?Experience>=c.Needed(Level):Experience!=0)||

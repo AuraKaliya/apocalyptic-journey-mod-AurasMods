@@ -38,9 +38,9 @@ internal sealed partial class PersonalMarketService
     private readonly Dictionary<string,SaleMessage> saleButtons=new(StringComparer.Ordinal);
     private IDisposable saleProjection=null!;
     private string saleRoot="",lastSaleKey="",saleAttempt="";
-    private NetworkTicket? saleTicket;
+    private MarketReceipt? saleTicket;
     private SaleView? receivedSale;
-    private DateTime nextSale;
+    private TimeSpan nextSale;
     private void AttachSales(string dataRoot,OperationCoordinator operations)
     {
         saleRoot=Path.Combine(dataRoot,"MarketSales");
@@ -53,18 +53,19 @@ internal sealed partial class PersonalMarketService
             return staged.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Intent):Result<string>.Failure(staged.Error);
         });
         if(!registered.IsSuccess)throw new InvalidOperationException(registered.Error.Message);
-        saleProjection=network.RegisterMemberProjection("Shop.OriginalSale.v1",ProjectSale,ReceiveSale);
+        saleProjection=RegisterMarketProjection(network,true,ProjectSale,ReceiveSale);
         network.Ticked+=PollSales;scopes.Released+=ReleaseSales;
     }
     private void CloseSales(){network.Ticked-=PollSales;scopes.Released-=ReleaseSales;saleProjection.Dispose();}
     private void ReleaseSales(ScopeRef scope)
     {
         if(scope.Kind!=ScopeKind.Adventure)return;
-        saleButtons.Clear();receivedSale=null;settledSale=null;saleTicket=null;lastSaleKey=saleAttempt="";nextSale=DateTime.MinValue;
+        saleButtons.Clear();receivedSale=null;settledSale=null;saleTicket=null;lastSaleKey=saleAttempt="";nextSale=TimeSpan.MinValue;
     }
     private MarketBuyback? Buyback(string market)=>markets.TryGetValue(market,out var d)?d.Spec.Buyback:null;
     private static MarketSale? StoredSale(SaveInfo save,string player,string? requested=null)
     {
+        NativeWriteReceipt.Check(save);
         string? id=requested;
         if(id==null&&!save.GameVars.TryGetValue(MarketSale.Pointer(player),out id))return null;
         if(id==null||id.Length!=64||!id.All(Uri.IsHexDigit))throw new InvalidDataException("出售记录索引损坏。");
@@ -78,30 +79,23 @@ internal sealed partial class PersonalMarketService
     private static bool SalePending(SaveInfo save,string member)=>StoredSale(save,member) is {} s&&s.State!="Completed"&&s.State!="Cancelled";
     private static JToken NativeSaleRole(JObject disk,string player)=>disk["roleTable"]?[player] is JObject row&&(string?)row["Id"]==player?
         row:throw new InvalidDataException("原冒险缺少该角色。");
-    private static void SaveSale(SaveInfo save,MarketSale o,RoleTable? role=null)
+    private static void SaveSale(SaveInfo save,MarketSale o,RoleTable? role=null,string? intentKey=null)
     {
         string key=MarketSale.OrderPrefix+o.Id,active=MarketSale.Pointer(o.Player);
-        bool existed=save.GameVars.TryGetValue(key,out var old),hadPointer=save.GameVars.TryGetValue(active,out var prior);
         var previousRole=role==null?null:save.roleTable[o.Player];
         string raw=JsonConvert.SerializeObject(o);
-        try
+        var markers=intentKey==null?new[]{(key,raw),(active,o.Id)}:new[]{(key,raw),(active,o.Id),(intentKey,o.Id)};
+        NativeWriteReceipt.Commit(save,()=>
         {
             if(role!=null)
             {
                 GameSaveManager.UpdateRoles(role);
                 if(!ReferenceEquals(save.roleTable[o.Player],role))throw new InvalidDataException("等待当前角色的原交易凭据同步。");
             }
-            save.GameVars[key]=raw;save.GameVars[active]=o.Id;NativeAdventureSave.Write(save);
-        }
-        catch
-        {
-            if(previousRole!=null)save.roleTable[o.Player]=previousRole;
-            if(existed)save.GameVars[key]=old;else save.GameVars.Remove(key);
-            if(hadPointer)save.GameVars[active]=prior;else save.GameVars.Remove(active);
-            throw;
-        }
+        },()=>{if(previousRole!=null&&ReferenceEquals(save.roleTable[o.Player],role))save.roleTable[o.Player]=previousRole;},markers);
         var disk=WalletNative.ReadAdventure(save).Data;
-        if((string?)disk["GameVars"]?[key]!=raw||(string?)disk["GameVars"]?[active]!=o.Id)throw new InvalidDataException("出售原单尚未写入原档。");
+        if((string?)disk["GameVars"]?[key]!=raw||(string?)disk["GameVars"]?[active]!=o.Id||
+            intentKey!=null&&(string?)disk["GameVars"]?[intentKey]!=o.Id)throw new InvalidDataException("出售原单尚未写入原档。");
         if(role!=null)
         {
             var saved=NativeSaleRole(disk,o.Player);
@@ -146,7 +140,7 @@ internal sealed partial class PersonalMarketService
         var v=raw==null?null:JsonConvert.DeserializeObject<SaleView>(raw);var room=network.CurrentMembership;
         if(v!=null && (v.Sale==null || v.Sale.Id!=v.Sale.Terms() || v.Sale.Player!=host.LocalPlayer.Id ||
             string.IsNullOrEmpty(v.AdventureKey) || v.Room!=room.RoomId || v.Generation!=room.Generation)) return;
-        receivedSale=v;nextSale=DateTime.MinValue;Changed();
+        receivedSale=v;nextSale=TimeSpan.MinValue;Changed();
     }
     private Result<Unit> SaleAction(ScopeRef scope,string member,SaleMessage m,bool commit)
     {
@@ -186,8 +180,7 @@ internal sealed partial class PersonalMarketService
                     member==host.LocalPlayer.Id&&ReferenceEquals(role,RoleTable.Instance));
                 if(commit)
                 {
-                    save.GameVars[intentKey]=o.Id;
-                    try{SaveSale(save,o,syncLevel?role:null);}catch{if((string?)WalletNative.ReadAdventure(save).Data["GameVars"]?[intentKey]!=o.Id)save.GameVars.Remove(intentKey);throw;}
+                    SaveSale(save,o,syncLevel?role:null,intentKey);
                 }
             }
             else

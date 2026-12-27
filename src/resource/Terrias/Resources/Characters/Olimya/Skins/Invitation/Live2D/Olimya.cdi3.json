@@ -1,0 +1,1055 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamFloatX",
+			"GroupId": "OlimyaGroup0",
+			"Name": "重心横移"
+		},
+		{
+			"Id": "ParamFloatY",
+			"GroupId": "OlimyaGroup0",
+			"Name": "重心升降"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "OlimyaGroup0",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamJewels",
+			"GroupId": "OlimyaGroup0",
+			"Name": "折光总量"
+		},
+		{
+			"Id": "ParamPelvis",
+			"GroupId": "OlimyaGroup0",
+			"Name": "重心"
+		},
+		{
+			"Id": "ParamSpine",
+			"GroupId": "OlimyaGroup0",
+			"Name": "腰背"
+		},
+		{
+			"Id": "ParamChest",
+			"GroupId": "OlimyaGroup0",
+			"Name": "肩线"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "OlimyaGroup1",
+			"Name": "左眼开合"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "OlimyaGroup1",
+			"Name": "右眼开合"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "OlimyaGroup1",
+			"Name": "视线水平"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "OlimyaGroup1",
+			"Name": "视线升降"
+		},
+		{
+			"Id": "ParamChime",
+			"GroupId": "OlimyaGroup1",
+			"Name": "耳坠接光"
+		},
+		{
+			"Id": "ParamSmile",
+			"GroupId": "OlimyaGroup1",
+			"Name": "唇角与眉梢"
+		},
+		{
+			"Id": "ParamFringe",
+			"GroupId": "OlimyaGroup1",
+			"Name": "刘海与帽檐"
+		},
+		{
+			"Id": "ParamChain",
+			"GroupId": "OlimyaGroup1",
+			"Name": "耳饰与肩链"
+		},
+		{
+			"Id": "ParamHead",
+			"GroupId": "OlimyaGroup1",
+			"Name": "侧首"
+		},
+		{
+			"Id": "ParamStar",
+			"GroupId": "OlimyaGroup1",
+			"Name": "帽尖星坠"
+		},
+		{
+			"Id": "ParamGleam",
+			"GroupId": "OlimyaGroup2",
+			"Name": "伞面折光"
+		},
+		{
+			"Id": "ParamDrop",
+			"GroupId": "OlimyaGroup2",
+			"Name": "珠链回摆"
+		},
+		{
+			"Id": "ParamPressure",
+			"GroupId": "OlimyaGroup2",
+			"Name": "握伞指节"
+		},
+		{
+			"Id": "ParamBeads",
+			"GroupId": "OlimyaGroup2",
+			"Name": "伞缘珠穗"
+		},
+		{
+			"Id": "ParamGripArm",
+			"GroupId": "OlimyaGroup2",
+			"Name": "持伞肩"
+		},
+		{
+			"Id": "ParamGripElbow",
+			"GroupId": "OlimyaGroup2",
+			"Name": "持伞肘"
+		},
+		{
+			"Id": "ParamGripWrist",
+			"GroupId": "OlimyaGroup2",
+			"Name": "持伞腕"
+		},
+		{
+			"Id": "ParamParasol",
+			"GroupId": "OlimyaGroup2",
+			"Name": "伞身倾角"
+		},
+		{
+			"Id": "ParamHook",
+			"GroupId": "OlimyaGroup2",
+			"Name": "伞柄晶坠"
+		},
+		{
+			"Id": "ParamSeal",
+			"GroupId": "OlimyaGroup3",
+			"Name": "印蜡映光"
+		},
+		{
+			"Id": "ParamLace",
+			"GroupId": "OlimyaGroup3",
+			"Name": "袖边回摆"
+		},
+		{
+			"Id": "ParamPinch",
+			"GroupId": "OlimyaGroup3",
+			"Name": "指腹收拢"
+		},
+		{
+			"Id": "ParamRuffle",
+			"GroupId": "OlimyaGroup3",
+			"Name": "双袖翻边"
+		},
+		{
+			"Id": "ParamOfferArm",
+			"GroupId": "OlimyaGroup3",
+			"Name": "持信肩"
+		},
+		{
+			"Id": "ParamOfferElbow",
+			"GroupId": "OlimyaGroup3",
+			"Name": "持信肘"
+		},
+		{
+			"Id": "ParamOfferWrist",
+			"GroupId": "OlimyaGroup3",
+			"Name": "持信腕"
+		},
+		{
+			"Id": "ParamCard",
+			"GroupId": "OlimyaGroup3",
+			"Name": "信笺俯仰"
+		},
+		{
+			"Id": "ParamBreeze",
+			"GroupId": "OlimyaGroup4",
+			"Name": "穿庭风"
+		},
+		{
+			"Id": "ParamLocks",
+			"GroupId": "OlimyaGroup4",
+			"Name": "发梢滞后"
+		},
+		{
+			"Id": "ParamSilk",
+			"GroupId": "OlimyaGroup4",
+			"Name": "薄纱余波"
+		},
+		{
+			"Id": "ParamRipple",
+			"GroupId": "OlimyaGroup4",
+			"Name": "发尾与薄纱"
+		},
+		{
+			"Id": "ParamHairL",
+			"GroupId": "OlimyaGroup4",
+			"Name": "发尾左"
+		},
+		{
+			"Id": "ParamHairR",
+			"GroupId": "OlimyaGroup4",
+			"Name": "发尾右"
+		},
+		{
+			"Id": "ParamCurlL",
+			"GroupId": "OlimyaGroup4",
+			"Name": "鬓发左"
+		},
+		{
+			"Id": "ParamCurlR",
+			"GroupId": "OlimyaGroup4",
+			"Name": "鬓发右"
+		},
+		{
+			"Id": "ParamStreamL",
+			"GroupId": "OlimyaGroup4",
+			"Name": "薄纱左"
+		},
+		{
+			"Id": "ParamStreamR",
+			"GroupId": "OlimyaGroup4",
+			"Name": "薄纱右"
+		},
+		{
+			"Id": "ParamFlight",
+			"GroupId": "OlimyaGroup5",
+			"Name": "金蝶升降"
+		},
+		{
+			"Id": "ParamStitch",
+			"GroupId": "OlimyaGroup5",
+			"Name": "金线走光"
+		},
+		{
+			"Id": "ParamFlutter",
+			"GroupId": "OlimyaGroup5",
+			"Name": "翅面开合"
+		},
+		{
+			"Id": "ParamTail",
+			"GroupId": "OlimyaGroup5",
+			"Name": "外摆余波"
+		},
+		{
+			"Id": "ParamWave",
+			"GroupId": "OlimyaGroup5",
+			"Name": "金绣与衬裙"
+		},
+		{
+			"Id": "ParamHemL",
+			"GroupId": "OlimyaGroup5",
+			"Name": "金绣外摆左"
+		},
+		{
+			"Id": "ParamHemR",
+			"GroupId": "OlimyaGroup5",
+			"Name": "金绣外摆右"
+		},
+		{
+			"Id": "ParamTrain",
+			"GroupId": "OlimyaGroup5",
+			"Name": "星空内衬"
+		},
+		{
+			"Id": "ParamAnklets",
+			"GroupId": "OlimyaGroup6",
+			"Name": "靴饰余摆"
+		},
+		{
+			"Id": "ParamFrontHip",
+			"GroupId": "OlimyaGroup6",
+			"Name": "支撑腿髋"
+		},
+		{
+			"Id": "ParamFrontKnee",
+			"GroupId": "OlimyaGroup6",
+			"Name": "支撑腿膝"
+		},
+		{
+			"Id": "ParamFrontAnkle",
+			"GroupId": "OlimyaGroup6",
+			"Name": "支撑腿踝"
+		},
+		{
+			"Id": "ParamRearHip",
+			"GroupId": "OlimyaGroup6",
+			"Name": "后腿髋"
+		},
+		{
+			"Id": "ParamRearKnee",
+			"GroupId": "OlimyaGroup6",
+			"Name": "后腿膝"
+		},
+		{
+			"Id": "ParamRearAnkle",
+			"GroupId": "OlimyaGroup6",
+			"Name": "后腿踝"
+		},
+		{
+			"Id": "ParamSwing",
+			"GroupId": "OlimyaGroup7",
+			"Name": "树下秋千"
+		},
+		{
+			"Id": "ParamTeatime",
+			"GroupId": "OlimyaGroup7",
+			"Name": "藤荫天光"
+		},
+		{
+			"Id": "ParamHorizon",
+			"GroupId": "OlimyaGroup7",
+			"Name": "海面波光"
+		},
+		{
+			"Id": "ParamOak",
+			"GroupId": "OlimyaGroup7",
+			"Name": "金叶迎光"
+		},
+		{
+			"Id": "ParamArc",
+			"GroupId": "OlimyaGroup7",
+			"Name": "茶座蝶径"
+		},
+		{
+			"Id": "ParamArcLight",
+			"GroupId": "OlimyaGroup7",
+			"Name": "茶座蝶光"
+		},
+		{
+			"Id": "ParamEddy",
+			"GroupId": "OlimyaGroup7",
+			"Name": "临海蝶径"
+		},
+		{
+			"Id": "ParamEddyLight",
+			"GroupId": "OlimyaGroup7",
+			"Name": "临海蝶光"
+		},
+		{
+			"Id": "ParamFall",
+			"GroupId": "OlimyaGroup7",
+			"Name": "金沙下落"
+		},
+		{
+			"Id": "ParamFallLight",
+			"GroupId": "OlimyaGroup7",
+			"Name": "金沙明灭"
+		},
+		{
+			"Id": "ParamWingWest",
+			"GroupId": "OlimyaGroup7",
+			"Name": "茶座蝶翼"
+		},
+		{
+			"Id": "ParamWingEast",
+			"GroupId": "OlimyaGroup7",
+			"Name": "海风蝶翼"
+		},
+		{
+			"Id": "ParamFoam",
+			"GroupId": "OlimyaGroup7",
+			"Name": "涌浪"
+		},
+		{
+			"Id": "ParamRain",
+			"GroupId": "OlimyaGroup7",
+			"Name": "东侧流沙"
+		},
+		{
+			"Id": "ParamRainLight",
+			"GroupId": "OlimyaGroup7",
+			"Name": "东侧沙光"
+		},
+		{
+			"Id": "ParamSift",
+			"GroupId": "OlimyaGroup7",
+			"Name": "中庭流沙"
+		},
+		{
+			"Id": "ParamSiftLight",
+			"GroupId": "OlimyaGroup7",
+			"Name": "中庭沙光"
+		},
+		{
+			"Id": "ParamFleck",
+			"GroupId": "OlimyaGroup7",
+			"Name": "藤荫斑驳"
+		},
+		{
+			"Id": "ParamDrift",
+			"GroupId": "OlimyaGroup7",
+			"Name": "风中花尘"
+		},
+		{
+			"Id": "ParamCanopyWind",
+			"GroupId": "OlimyaGroup7",
+			"Name": "树冠迎风"
+		},
+		{
+			"Id": "ParamBranchLag",
+			"GroupId": "OlimyaGroup7",
+			"Name": "枝梢回旋"
+		},
+		{
+			"Id": "ParamGarland",
+			"GroupId": "OlimyaGroup7",
+			"Name": "垂花迎风"
+		},
+		{
+			"Id": "ParamGarlandLag",
+			"GroupId": "OlimyaGroup7",
+			"Name": "花穗回摆"
+		},
+		{
+			"Id": "ParamHoverX",
+			"GroupId": "OlimyaGroup7",
+			"Name": "花间蝶群横飞"
+		},
+		{
+			"Id": "ParamHoverY",
+			"GroupId": "OlimyaGroup7",
+			"Name": "花间蝶群升降"
+		},
+		{
+			"Id": "ParamBeatA",
+			"GroupId": "OlimyaGroup7",
+			"Name": "近蝶扇翅"
+		},
+		{
+			"Id": "ParamBeatB",
+			"GroupId": "OlimyaGroup7",
+			"Name": "远蝶扇翅"
+		},
+		{
+			"Id": "ParamFlareWest",
+			"GroupId": "OlimyaGroup7",
+			"Name": "廊下流光行程"
+		},
+		{
+			"Id": "ParamLightWest",
+			"GroupId": "OlimyaGroup7",
+			"Name": "廊下流光明灭"
+		},
+		{
+			"Id": "ParamFlareEast",
+			"GroupId": "OlimyaGroup7",
+			"Name": "海边流光行程"
+		},
+		{
+			"Id": "ParamLightEast",
+			"GroupId": "OlimyaGroup7",
+			"Name": "海边流光明灭"
+		},
+		{
+			"Id": "ParamLeaves",
+			"GroupId": "OlimyaGroup7",
+			"Name": "落叶行程"
+		},
+		{
+			"Id": "ParamLeafFade",
+			"GroupId": "OlimyaGroup7",
+			"Name": "落叶隐现"
+		},
+		{
+			"Id": "ParamLeafSpin",
+			"GroupId": "OlimyaGroup7",
+			"Name": "叶片翻面"
+		},
+		{
+			"Id": "ParamDawn",
+			"GroupId": "OlimyaGroup7",
+			"Name": "门楣聚光"
+		},
+		{
+			"Id": "ParamPaving",
+			"GroupId": "OlimyaGroup7",
+			"Name": "石沿跑光"
+		},
+		{
+			"Id": "ParamSpineBlend",
+			"GroupId": "",
+			"Name": "腰背"
+		},
+		{
+			"Id": "ParamChestBlend",
+			"GroupId": "",
+			"Name": "肩线"
+		},
+		{
+			"Id": "ParamHeadBlend",
+			"GroupId": "",
+			"Name": "侧首"
+		},
+		{
+			"Id": "ParamGripArmBlend",
+			"GroupId": "",
+			"Name": "持伞肩"
+		},
+		{
+			"Id": "ParamGripElbowBlend",
+			"GroupId": "",
+			"Name": "持伞肘"
+		},
+		{
+			"Id": "ParamOfferArmBlend",
+			"GroupId": "",
+			"Name": "持信肩"
+		},
+		{
+			"Id": "ParamOfferElbowBlend",
+			"GroupId": "",
+			"Name": "持信肘"
+		},
+		{
+			"Id": "ParamFrontKneeBlend",
+			"GroupId": "",
+			"Name": "支撑腿膝"
+		},
+		{
+			"Id": "ParamFrontAnkleBlend",
+			"GroupId": "",
+			"Name": "支撑腿踝"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "OlimyaGroup0",
+			"GroupId": "",
+			"Name": "站姿与呼吸"
+		},
+		{
+			"Id": "OlimyaGroup1",
+			"GroupId": "",
+			"Name": "视线与帽饰"
+		},
+		{
+			"Id": "OlimyaGroup2",
+			"GroupId": "",
+			"Name": "花伞"
+		},
+		{
+			"Id": "OlimyaGroup3",
+			"GroupId": "",
+			"Name": "信笺与垂袖"
+		},
+		{
+			"Id": "OlimyaGroup4",
+			"GroupId": "",
+			"Name": "长发与飘带"
+		},
+		{
+			"Id": "OlimyaGroup5",
+			"GroupId": "",
+			"Name": "裙装与金蝶"
+		},
+		{
+			"Id": "OlimyaGroup6",
+			"GroupId": "",
+			"Name": "双腿与落脚"
+		},
+		{
+			"Id": "OlimyaGroup7",
+			"GroupId": "",
+			"Name": "黄金露台"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "PartHead",
+			"Name": "头部"
+		},
+		{
+			"Id": "PartHairBack",
+			"Name": "后发"
+		},
+		{
+			"Id": "PartFace",
+			"Name": "面部"
+		},
+		{
+			"Id": "PartHairFront",
+			"Name": "前发"
+		},
+		{
+			"Id": "PartHeadAccessories",
+			"Name": "头部附件"
+		},
+		{
+			"Id": "PartExtra",
+			"Name": "附加物"
+		},
+		{
+			"Id": "PartBody",
+			"Name": "身体"
+		}
+	],
+	"Drawables": [
+		{
+			"Id": "ArtMeshLayer",
+			"Name": "EyeFoldL"
+		},
+		{
+			"Id": "ArtMeshLayer2",
+			"Name": "EyeUpperL"
+		},
+		{
+			"Id": "ArtMeshLayer3",
+			"Name": "EyeLowerL"
+		},
+		{
+			"Id": "ArtMeshLayer4",
+			"Name": "EyeIrisL"
+		},
+		{
+			"Id": "ArtMeshLayer5",
+			"Name": "EyeWhiteL"
+		},
+		{
+			"Id": "ArtMeshLayer6",
+			"Name": "EyeFoldR"
+		},
+		{
+			"Id": "ArtMeshLayer7",
+			"Name": "EyeUpperR"
+		},
+		{
+			"Id": "ArtMeshLayer8",
+			"Name": "EyeLowerR"
+		},
+		{
+			"Id": "ArtMeshLayer9",
+			"Name": "EyeIrisR"
+		},
+		{
+			"Id": "ArtMeshLayer10",
+			"Name": "EyeWhiteR"
+		},
+		{
+			"Id": "ArtMeshLayer11",
+			"Name": "Grip"
+		},
+		{
+			"Id": "ArtMeshLayer12",
+			"Name": "Gem"
+		},
+		{
+			"Id": "ArtMeshLayer13",
+			"Name": "Fob"
+		},
+		{
+			"Id": "ArtMeshLayer14",
+			"Name": "HookGold"
+		},
+		{
+			"Id": "ArtMeshLayer15",
+			"Name": "Handle"
+		},
+		{
+			"Id": "ArtMeshLayer16",
+			"Name": "Tassel"
+		},
+		{
+			"Id": "ArtMeshLayer17",
+			"Name": "Lotus"
+		},
+		{
+			"Id": "ArtMeshLayer18",
+			"Name": "Crown"
+		},
+		{
+			"Id": "ArtMeshLayer19",
+			"Name": "Pendants"
+		},
+		{
+			"Id": "ArtMeshLayer20",
+			"Name": "Glass"
+		},
+		{
+			"Id": "ArtMeshLayer21",
+			"Name": "Canopy"
+		},
+		{
+			"Id": "ArtMeshLayer22",
+			"Name": "StarFire"
+		},
+		{
+			"Id": "ArtMeshLayer23",
+			"Name": "LeftCurl"
+		},
+		{
+			"Id": "ArtMeshLayer24",
+			"Name": "DropFire"
+		},
+		{
+			"Id": "ArtMeshLayer25",
+			"Name": "RightCurl"
+		},
+		{
+			"Id": "ArtMeshLayer26",
+			"Name": "BellGold"
+		},
+		{
+			"Id": "ArtMeshLayer27",
+			"Name": "CuffL"
+		},
+		{
+			"Id": "ArtMeshLayer28",
+			"Name": "CuffGold"
+		},
+		{
+			"Id": "ArtMeshLayer29",
+			"Name": "CuffR"
+		},
+		{
+			"Id": "ArtMeshLayer30",
+			"Name": "Thumb"
+		},
+		{
+			"Id": "ArtMeshLayer31",
+			"Name": "Foil"
+		},
+		{
+			"Id": "ArtMeshLayer32",
+			"Name": "Wax"
+		},
+		{
+			"Id": "ArtMeshLayer33",
+			"Name": "Letter"
+		},
+		{
+			"Id": "ArtMeshLayer34",
+			"Name": "Writer"
+		},
+		{
+			"Id": "ArtMeshLayer35",
+			"Name": "SleeveBack"
+		},
+		{
+			"Id": "ArtMeshLayer36",
+			"Name": "Links"
+		},
+		{
+			"Id": "ArtMeshLayer37",
+			"Name": "Amethyst"
+		},
+		{
+			"Id": "ArtMeshLayer38",
+			"Name": "Bust"
+		},
+		{
+			"Id": "ArtMeshLayer39",
+			"Name": "RibbonL"
+		},
+		{
+			"Id": "ArtMeshLayer40",
+			"Name": "RibbonR"
+		},
+		{
+			"Id": "ArtMeshLayer41",
+			"Name": "HemGoldL"
+		},
+		{
+			"Id": "ArtMeshLayer42",
+			"Name": "CoatL"
+		},
+		{
+			"Id": "ArtMeshLayer43",
+			"Name": "HemGoldR"
+		},
+		{
+			"Id": "ArtMeshLayer44",
+			"Name": "CoatR"
+		},
+		{
+			"Id": "ArtMeshBottomwear",
+			"Name": "Skirt"
+		},
+		{
+			"Id": "ArtMeshLayer45",
+			"Name": "FootL"
+		},
+		{
+			"Id": "ArtMeshLayer46",
+			"Name": "FrontBoot"
+		},
+		{
+			"Id": "ArtMeshLayer47",
+			"Name": "FrontLeg"
+		},
+		{
+			"Id": "ArtMeshLayer48",
+			"Name": "FootR"
+		},
+		{
+			"Id": "ArtMeshLayer49",
+			"Name": "RearBoot"
+		},
+		{
+			"Id": "ArtMeshLayer50",
+			"Name": "BackLeg"
+		},
+		{
+			"Id": "ArtMeshLayer51",
+			"Name": "CapeStars"
+		},
+		{
+			"Id": "ArtMeshLayer52",
+			"Name": "MilkyWay"
+		},
+		{
+			"Id": "ArtMeshLayer53",
+			"Name": "Lining"
+		},
+		{
+			"Id": "ArtMeshLayer54",
+			"Name": "HairRim"
+		},
+		{
+			"Id": "ArtMeshFrontHair",
+			"Name": "Hair"
+		},
+		{
+			"Id": "ArtMeshLayer55",
+			"Name": "GoldDust"
+		},
+		{
+			"Id": "ArtMeshLayer56",
+			"Name": "FootShade"
+		},
+		{
+			"Id": "ArtMeshLayer57",
+			"Name": "Sand21"
+		},
+		{
+			"Id": "ArtMeshLayer58",
+			"Name": "Sand20"
+		},
+		{
+			"Id": "ArtMeshLayer59",
+			"Name": "Sand11"
+		},
+		{
+			"Id": "ArtMeshLayer60",
+			"Name": "Sand10"
+		},
+		{
+			"Id": "ArtMeshLayer61",
+			"Name": "Sand01"
+		},
+		{
+			"Id": "ArtMeshLayer62",
+			"Name": "Sand00"
+		},
+		{
+			"Id": "ArtMeshLayer63",
+			"Name": "Swing"
+		},
+		{
+			"Id": "ArtMeshLayer64",
+			"Name": "Pier"
+		},
+		{
+			"Id": "ArtMeshLayer65",
+			"Name": "WingEddy1"
+		},
+		{
+			"Id": "ArtMeshLayer66",
+			"Name": "WingEddy0"
+		},
+		{
+			"Id": "ArtMeshLayer67",
+			"Name": "WingArc1"
+		},
+		{
+			"Id": "ArtMeshLayer68",
+			"Name": "WingArc0"
+		},
+		{
+			"Id": "ArtMeshLayer69",
+			"Name": "SeaMoth"
+		},
+		{
+			"Id": "ArtMeshLayer70",
+			"Name": "TideMoth"
+		},
+		{
+			"Id": "ArtMeshLayer71",
+			"Name": "SunMoth"
+		},
+		{
+			"Id": "ArtMeshLayer72",
+			"Name": "ArchMoth"
+		},
+		{
+			"Id": "ArtMeshLayer73",
+			"Name": "IvyMoth"
+		},
+		{
+			"Id": "ArtMeshLayer74",
+			"Name": "TeaMoth"
+		},
+		{
+			"Id": "ArtMeshLayer75",
+			"Name": "Eddy1"
+		},
+		{
+			"Id": "ArtMeshLayer76",
+			"Name": "Eddy0"
+		},
+		{
+			"Id": "ArtMeshLayer77",
+			"Name": "Arc1"
+		},
+		{
+			"Id": "ArtMeshLayer78",
+			"Name": "Arc0"
+		},
+		{
+			"Id": "ArtMeshLayer79",
+			"Name": "Cascade2"
+		},
+		{
+			"Id": "ArtMeshLayer80",
+			"Name": "Cascade1"
+		},
+		{
+			"Id": "ArtMeshLayer81",
+			"Name": "Cascade0"
+		},
+		{
+			"Id": "ArtMeshLayer82",
+			"Name": "Finial"
+		},
+		{
+			"Id": "ArtMeshLayer83",
+			"Name": "WakeEast1"
+		},
+		{
+			"Id": "ArtMeshLayer84",
+			"Name": "WakeEast0"
+		},
+		{
+			"Id": "ArtMeshLayer85",
+			"Name": "WakeWest1"
+		},
+		{
+			"Id": "ArtMeshLayer86",
+			"Name": "WakeWest0"
+		},
+		{
+			"Id": "ArtMeshLayer87",
+			"Name": "Petal5"
+		},
+		{
+			"Id": "ArtMeshLayer88",
+			"Name": "Petal4"
+		},
+		{
+			"Id": "ArtMeshLayer89",
+			"Name": "Petal3"
+		},
+		{
+			"Id": "ArtMeshLayer90",
+			"Name": "Petal2"
+		},
+		{
+			"Id": "ArtMeshLayer91",
+			"Name": "Petal1"
+		},
+		{
+			"Id": "ArtMeshLayer92",
+			"Name": "Petal0"
+		},
+		{
+			"Id": "ArtMeshLayer93",
+			"Name": "Shade"
+		},
+		{
+			"Id": "ArtMeshLayer94",
+			"Name": "MotesR"
+		},
+		{
+			"Id": "ArtMeshLayer95",
+			"Name": "MotesL"
+		},
+		{
+			"Id": "ArtMeshLayer96",
+			"Name": "FoamB"
+		},
+		{
+			"Id": "ArtMeshLayer97",
+			"Name": "FoamA"
+		},
+		{
+			"Id": "ArtMeshLayer98",
+			"Name": "Fleck"
+		},
+		{
+			"Id": "ArtMeshLayer99",
+			"Name": "Wisteria"
+		},
+		{
+			"Id": "ArtMeshLayer100",
+			"Name": "Sea"
+		},
+		{
+			"Id": "ArtMeshLayer101",
+			"Name": "Tree"
+		},
+		{
+			"Id": "ArtMeshLayer102",
+			"Name": "Tea"
+		},
+		{
+			"Id": "ArtMeshLayer103",
+			"Name": "VineArch"
+		},
+		{
+			"Id": "ArtMeshLayer104",
+			"Name": "VineDeep"
+		},
+		{
+			"Id": "ArtMeshLayer105",
+			"Name": "VineSun"
+		},
+		{
+			"Id": "ArtMeshLayer106",
+			"Name": "VinePair"
+		},
+		{
+			"Id": "ArtMeshLayer107",
+			"Name": "VineBell"
+		},
+		{
+			"Id": "ArtMeshLayer108",
+			"Name": "VineGold"
+		},
+		{
+			"Id": "ArtMeshLayer109",
+			"Name": "VineEdge"
+		},
+		{
+			"Id": "ArtMeshLayer110",
+			"Name": "LeafLight"
+		},
+		{
+			"Id": "ArtMeshLayer111",
+			"Name": "Grove"
+		},
+		{
+			"Id": "ArtMeshLayer112",
+			"Name": "Terrace"
+		}
+	]
+}

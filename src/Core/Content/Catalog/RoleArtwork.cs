@@ -11,7 +11,7 @@ internal static class RoleArtwork
     {
         ResourceUse.Avatar=>"Avatar",
         ResourceUse.ChoiceIcon or ResourceUse.FamiliarAvatar=>"ChoiceIcon",
-        ResourceUse.FamiliarPortrait=>"Model",
+        ResourceUse.FamiliarPortrait=>"CareerImage",
         ResourceUse.DialoguePortrait=>"Dialogue",
         ResourceUse.CareerPortrait=>"CareerImage",
         ResourceUse.ArchivePortrait=>"ArchivePortrait",

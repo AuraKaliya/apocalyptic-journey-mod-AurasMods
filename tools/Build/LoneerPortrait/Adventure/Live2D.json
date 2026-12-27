@@ -1,0 +1,22 @@
+{
+  "title": "洛奈尔 · 湖中晨星",
+  "id": "Loneer-Adventure",
+  "role": "Adventure",
+  "clip": "AdventureIdle",
+  "reviewOnly": true,
+  "views": [
+    {
+      "label": "冒险立绘",
+      "file": "Loneer-Adventure",
+      "points": [
+        ["面部", 516, 228, 3],
+        ["晨星", 748, 303, 2],
+        ["托星手", 721, 390, 3],
+        ["垂手", 338, 518, 2.75],
+        ["怀表", 568, 518, 3],
+        ["裙摆", 506, 716, 1.25],
+        ["双脚", 514, 912, 2]
+      ]
+    }
+  ]
+}

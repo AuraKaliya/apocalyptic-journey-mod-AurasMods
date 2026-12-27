@@ -1,0 +1,275 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="AbyssShock" width="1600" height="900" viewBox="0 0 1600 900" xml:lang="zh-CN" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" text-anchor="middle" fill="#f5ebdc">
+  <title>深渊震荡 · 第五层房主选择</title>
+  <desc>三张策略牌各有独立的插图、代价、收益和刷新状态。已选两项，确认之前先比较队伍数值。</desc>
+  <defs>
+    <linearGradient id="ShockBrass" x2="0" y2="1">
+      <stop stop-color="#fff4bc"/><stop offset=".22" stop-color="#d4985d"/><stop offset=".44" stop-color="#75434a"/><stop offset=".6" stop-color="#fff1b0"/><stop offset=".83" stop-color="#cf9360"/><stop offset="1" stop-color="#916142"/>
+    </linearGradient>
+    <linearGradient id="ShockGilt" x2="0" y2="1">
+      <stop stop-color="#fffbe4"/><stop offset=".51" stop-color="#fff1bf"/><stop offset="1" stop-color="#e8b16b"/>
+    </linearGradient>
+    <linearGradient id="SealRibbon" x2="1" y2="0">
+      <stop stop-color="#5e0c2e"/><stop offset=".36" stop-color="#ad133f"/><stop offset=".64" stop-color="#88163a"/><stop offset="1" stop-color="#500925"/>
+    </linearGradient>
+    <linearGradient id="SealEnamel" x2="0" y2="1">
+      <stop stop-color="#d24e61"/><stop offset=".1" stop-color="#972444"/><stop offset=".5" stop-color="#681335"/><stop offset=".83" stop-color="#54112d"/><stop offset="1" stop-color="#8e2b46"/>
+    </linearGradient>
+    <linearGradient id="ShadowEnamel" x2="0" y2="1">
+      <stop stop-color="#453050"/><stop offset=".12" stop-color="#2a1b39"/><stop offset="1" stop-color="#140e25"/>
+    </linearGradient>
+    <linearGradient id="Wire" x2="1" y2="0">
+      <stop stop-color="#b78e9c" stop-opacity="0"/><stop offset=".58" stop-color="#99625f"/><stop offset="1" stop-color="#ffcb86"/>
+    </linearGradient>
+    <radialGradient id="ShockDusk" r=".68">
+      <stop stop-color="#2e1237" stop-opacity=".87"/><stop offset=".62" stop-color="#140a25" stop-opacity=".9"/><stop offset="1" stop-color="#070519" stop-opacity=".77"/>
+    </radialGradient>
+    <radialGradient id="ShockHalo">
+      <stop stop-color="#ab316c" stop-opacity=".32"/><stop offset=".52" stop-color="#701347" stop-opacity=".21"/><stop offset="1" stop-color="#5f1658" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ShockChoice">
+      <stop stop-color="#f48855" stop-opacity=".48"/><stop offset=".79" stop-color="#ef245c" stop-opacity=".24"/><stop offset="1" stop-color="#d51d77" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ShockIllustration">
+      <stop stop-color="#8d4aab" stop-opacity=".36"/><stop offset="1" stop-color="#802481" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ShockFade" x2="0" y2="1">
+      <stop stop-color="#080517" stop-opacity=".88"/><stop offset=".2" stop-color="#080517" stop-opacity="0"/><stop offset=".69" stop-color="#080517" stop-opacity="0"/><stop offset=".88" stop-color="#09041b" stop-opacity=".72"/><stop offset="1" stop-color="#080315" stop-opacity=".94"/>
+    </linearGradient>
+    <filter id="ShockLight" x="-60%" width="220%" y="-60%" height="220%">
+      <feGaussianBlur stdDeviation="6" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="ShockShade" x="-20%" width="140%" y="-25%" height="160%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".9" flood-color="#090211"/>
+    </filter>
+    <path id="ShockStar" d="M0 -11L2 -2 9 0 2 2 0 11 -2 2 -9 0 -2 -2Z" fill="url(#ShockGilt)"/>
+    <g id="ShockWing">
+      <path d="M-11 0H-322L-350 -2 -368 -16 -357 -1 -405 1 -357 4 -345 17 -350 6 -306 4 -178 3Z" fill="url(#Wire)"/>
+      <path d="M-275 1L-310 -10 -297 -3 -325 -6 -338 -14 -332 -4 -361 0 -335 4 -311 11 -310 6Z" fill="url(#ShockBrass)"/>
+      <path d="M-295 0L-321 -6 -338 0 -321 6Z" stroke="#e0a35c" stroke-width="1.1" fill="#311428"/>
+      <path d="M-308 0L-321 -3 -329 0 -321 3Z" fill="#ff5a7e"/>
+      <use xlink:href="#ShockStar" transform="translate(-259 1) scale(.7)"/>
+      <use xlink:href="#ShockStar" transform="translate(-237 1) scale(.33)"/>
+      <use xlink:href="#ShockStar" transform="translate(-182 1) scale(.33)"/>
+    </g>
+    <g id="ShockDialTick">
+      <path d="M0 -544V-506M-8 -524L0 -544 8 -524 0 -511Z" stroke="#ffbba5" stroke-width="1.4" fill="none"/>
+      <use xlink:href="#ShockStar" transform="translate(0 -527) scale(.65)"/>
+      <path d="M0 -520V-510M0 -490V-478" transform="rotate(5)" stroke="#fec58a" stroke-width="2"/>
+      <path d="M0 -520V-510M0 -490V-478" transform="rotate(-5)" stroke="#fec58a" stroke-width="2"/>
+    </g>
+    <g id="CardFace">
+      <image id="FrameArt" xlink:href="Artwork/GothicFrame.png" x="-195" y="0" width="390" height="585"/>
+      <ellipse cx="0" cy="158" rx="136" ry="100" fill="url(#ShockIllustration)"/>
+      <g fill="none" stroke="#cca7b9" opacity=".26">
+        <circle cx="0" cy="160" r="86"/>
+        <circle cx="0" cy="160" r="91" stroke-dasharray="1 5"/>
+        <path d="M-120 159L-97 157 -92 151 -87 157 0 159 -88 162 -92 169 -97 162ZM120 159L97 157 92 151 87 157 0 159 88 162 92 169 97 162Z"/>
+      </g>
+    </g>
+    <g id="ChooseHalo">
+      <ellipse cx="0" cy="298" rx="238" ry="400" fill="url(#ShockChoice)"/>
+      <path d="M-164 71L-132 39Q-99 47 -61 69L0 32 61 69Q99 47 132 39L164 71V535L131 566H20L0 583 -20 566H-131L-164 535Z" fill="#481c33" stroke="#ff9c43" stroke-opacity=".7" stroke-width="4" filter="url(#ShockLight)"/>
+    </g>
+    <g id="ChoiceMark">
+      <path fill="none" stroke="#ffdf84" stroke-width="2.2" d="M-164 115V72L-133 40 -99 45M164 115V72L133 40 99 45M-164 178V386M164 178V386M-164 461V535L-132 566H-57M164 461V535L132 566H57"/>
+      <path d="M-153 136L-164 191 -169 163 -164 111ZM153 136L164 191 169 163 164 111ZM-165 465L-171 446 -164 408 -158 440ZM165 465L171 446 164 408 158 440Z" fill="url(#ShockBrass)"/>
+      <g transform="translate(111 24)" filter="url(#ShockShade)">
+        <path d="M-26 11H26V83L0 68 -26 83Z" stroke="#37111c" stroke-width="4" fill="#391424"/>
+        <path d="M-24 8H24V80L0 65 -24 80Z" stroke="#e9b870" stroke-width="2" fill="url(#SealRibbon)"/>
+        <path d="M-19 13V70L0 59 19 70V13" fill="none" stroke="#e37661"/>
+        <path d="M-30 12L-26 5H26L30 12 25 16H-25Z" fill="url(#ShockBrass)" stroke="#4e2934"/>
+        <path d="M-14 38L-6 41  -3 44  14 28  15 33 -3 53 -14 42Z" fill="#fff4bf" stroke="#ffcc86" stroke-width="1.5"/>
+      </g>
+      <use xlink:href="#ShockStar" transform="translate(-164 135) scale(.8 1.45)"/>
+      <use xlink:href="#ShockStar" transform="translate(164 446) scale(.8 1.45)"/>
+    </g>
+    <g id="CardRules" font-size="17.5" font-weight="600" letter-spacing="3">
+      <path d="M-116 331H-44L-38 334 -44 337 -49 334ZM116 331H44L38 334 44 337 49 334Z" fill="#a6596f"/>
+      <path d="M-116 411H-44L-38 414 -44 417 -49 414ZM116 411H44L38 414 44 417 49 414Z" fill="#487980"/>
+      <text x="1.5" y="340" fill="#ff9eaa">代价</text>
+      <text x="1.5" y="420" fill="#94eadc">收益</text>
+    </g>
+    <g id="RefreshControl">
+      <path d="M-89 -20H89L96 -13V13L89 20H-89L-96 13V-13Z" fill="url(#ShadowEnamel)" stroke="#a18a79" stroke-width="1.4"/>
+      <path d="M-85 -16H85L92 -10M-92 10L-85 16H85" fill="none" stroke="#74606b" opacity=".8"/>
+      <g transform="translate(-62 0)" fill="none" stroke="#efd1a5" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3">
+        <path d="M8 -2A8.5 8.5 0 0 0 -7 -5L-9 -2V-9M-9 -2H-3M-8 2A8.5 8.5 0 0 0 7 5L9 2V9M9 2H3"/>
+      </g>
+      <text x="-18" y="7" font-size="19" font-weight="550" fill="#f5e5d2">刷新</text>
+      <path d="M18 -9V9" stroke="#89737c"/>
+      <text x="53" y="7" font-size="18" font-weight="500" fill="#ffe0ac">1 / 1</text>
+    </g>
+    <g id="SpentControl">
+      <path d="M-89 -20H89L96 -13V13L89 20H-89L-96 13V-13Z" fill="#171225" stroke="#635967" stroke-width="1.4"/>
+      <text x="0" y="7" font-size="18.5" font-weight="500" fill="#b8acbf">已刷新　0 / 1</text>
+    </g>
+    <g id="FoldButton">
+      <image xlink:href="../../../../Core/GUI/Sources/Common/Buttons/ButtonFace.png" width="144" height="45"/>
+      <image xlink:href="../../../../Core/GUI/Sources/Common/Buttons/ButtonRim.png" width="144" height="45"/>
+      <path d="M26 16L35 24 44 16M26 30H44" stroke="#ffdf9c" stroke-linejoin="round" stroke-width="2.6" fill="none"/>
+      <text x="88" y="30" font-size="21" fill="#ffedc9">收 起</text>
+    </g>
+    <g id="ReceiptWing">
+      <path d="M-454 0L-430 -24H-144L-119 0 -144 24H-430Z" fill="#180e28" fill-opacity=".94" stroke="url(#Wire)" stroke-width="1.3"/>
+      <path d="M-540 0H-435L-424 -10 -417 0 -424 10 -435 1Z" fill="url(#Wire)"/>
+      <use xlink:href="#ShockStar" transform="translate(-423 0) scale(.56)"/>
+      <use xlink:href="#ShockStar" transform="translate(-456 0) scale(.7)"/>
+    </g>
+    <g id="ConfirmWing">
+      <path d="M-190 -18L-148 -22 -135 -29 -105 -29 -132 -1 -101 29 -132 29 -146 22 -174 25 -156 13 -147 2 -166 -4Z" fill="#170b28" stroke="url(#ShockBrass)" stroke-width="2"/>
+      <path d="M-188 -17L-136 -13 -163 -5 -145 -2 -138 11 -169 22 -154 8 -126 0 -144 -10 -152 -14Z" fill="url(#ShockBrass)"/>
+      <path d="M-171 0L-154 -6 -134 0 -154 6Z" fill="#cc2549" stroke="#efc06b" stroke-width="2"/>
+      <use xlink:href="#ShockStar" transform="translate(-154 0) scale(.5 .65)"/>
+    </g>
+    <g id="RulesSacrifice">
+      <image xlink:href="Artwork/Sacrifice.png" x="-91" y="71" width="181" height="181"/>
+      <text class="shockName" y="304">献祭</text>
+      <text y="370">随机失去 <tspan class="costNum">1</tspan> 件已装备遗物</text>
+      <text y="395" class="condition">有人未装备时，注视 +1</text>
+      <text y="457">每人随机获得 <tspan class="gainNum">2</tspan> 张牌</text>
+    </g>
+    <g id="RulesCrack">
+      <image xlink:href="Artwork/Crack.png" x="-90" y="70" width="180" height="180"/>
+      <text class="shockName" y="304">裂痕</text>
+      <text y="370">随机给最多 <tspan class="costNum">2</tspan> 张牌附加裂痕</text>
+      <text y="395" class="condition">仅主牌组，无目标时注视 +1</text>
+      <text y="457">每人获得 <tspan class="gainNum">300</tspan> 金币</text>
+    </g>
+    <g id="RulesEvolution">
+      <image xlink:href="Artwork/Evolution.png" x="-95" y="69" width="190" height="181"/>
+      <text class="shockName" y="304">进化</text>
+      <text y="370">敌方进化等级 <tspan class="costNum">+1</tspan></text>
+      <text y="395" class="condition">敌人获得额外特性</text>
+      <text y="457">每人随机获得 <tspan class="gainNum">1</tspan> 个祝福</text>
+    </g>
+    <g id="RulesGaze">
+      <image xlink:href="Artwork/Gaze.png" x="-120" y="94" width="240" height="146"/>
+      <text class="shockName" y="304">注视</text>
+      <text y="370">全队深渊注视 <tspan class="costNum">+1</tspan></text>
+      <text y="395" class="condition">之后的敌人更强</text>
+      <text y="448">每人生命上限 <tspan class="gainNum">+20</tspan></text>
+      <text y="474">随机一项本源 <tspan class="gainNum">+2</tspan></text>
+    </g>
+  </defs>
+  <style>
+    .shockName{font-family:"Noto Serif SC",SimSun,serif;font-weight:850;font-size:33px;letter-spacing:4px;fill:url(#ShockGilt);stroke:#331329;stroke-width:1px;paint-order:stroke}
+    .costNum{fill:#ff98ac;font-weight:750}
+    .gainNum{fill:#abf7da;font-weight:750}
+    .condition{font-size:17px;fill:#dbb3c3}
+    #AbyssShock .shockOption{font-size:20px;font-weight:420}
+    #AbyssShock .shockOption[data-selected="false"] .selectedOnly{display:none}
+  </style>
+  <g id="BehindShock" data-host="AbyssMap"/>
+  <g id="Veil">
+    <rect width="1600" height="900" fill="#090412" opacity=".32"/>
+    <rect width="1600" height="900" fill="url(#ShockDusk)"/>
+    <rect width="1600" height="900" fill="url(#ShockFade)"/>
+    <ellipse cx="800" cy="420" rx="815" ry="600" fill="url(#ShockHalo)"/>
+    <g transform="translate(800 453)" opacity=".41">
+      <g stroke="#b47c82" fill="none">
+        <circle r="703" stroke-width="1"/>
+        <circle r="694" stroke-width="2" stroke-dasharray="1 9"/>
+        <circle r="673" stroke-width=".8"/>
+        <circle r="653" stroke-width=".7"/>
+        <circle r="380" stroke-width="1"/>
+        <circle r="374" stroke-width="2" stroke-dasharray="1 7"/>
+      </g>
+      <g transform="scale(1.32)">
+        <use xlink:href="#ShockDialTick" transform="rotate(0)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(15)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(30)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(45)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(60)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(75)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(90)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(105)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(120)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(135)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(150)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(165)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(180)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(195)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(210)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(225)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(240)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(255)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(270)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(285)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(300)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(315)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(330)"/>
+        <use xlink:href="#ShockDialTick" transform="rotate(345)"/>
+      </g>
+    </g>
+  </g>
+  <g id="ShockHeading" transform="translate(800 0)">
+    <ellipse cx="0" cy="55" rx="260" ry="145" fill="url(#ShockHalo)"/>
+    <g transform="translate(0 78)">
+      <use xlink:href="#ShockWing" transform="translate(-113 0)"/>
+      <use xlink:href="#ShockWing" transform="translate(113 0) scale(-1 1)"/>
+    </g>
+    <g stroke="#b98c71" fill="none" opacity=".6">
+      <path d="M-176 77Q-73 54 0 21Q73 54 176 77M-160 77Q-92 65 0 29Q92 65 160 77"/>
+      <path d="M-95 44H95M-205 56H-95L-74 44H74L95 56H205" stroke-dasharray="2 4"/>
+    </g>
+    <image xlink:href="Artwork/Gaze.png" x="-53" y="4" width="106" height="63"/>
+    <text id="ShockTitle" x="4" y="95" fill="url(#ShockGilt)" font-size="45" font-family="Noto Serif SC, SimSun, serif" font-weight="850" letter-spacing="8" stroke="#170820" stroke-width="3" paint-order="stroke">深渊震荡</text>
+    <text id="ShockSource" y="133" font-size="20" font-weight="500" fill="#eadbde">第 5 层　·　房主为全队选择 <tspan font-weight="800" fill="#ffd689">2</tspan> 项</text>
+  </g>
+  <use id="Fold" xlink:href="#FoldButton" x="1407" y="38"/>
+  <g id="ShockOptions">
+    <g id="Option1" class="shockOption" transform="translate(400 150)" data-selected="true" data-kind="Sacrifice">
+      <use class="selectedOnly" xlink:href="#ChooseHalo"/>
+      <use xlink:href="#CardFace"/>
+      <use xlink:href="#CardRules"/>
+      <use class="choiceContent" xlink:href="#RulesSacrifice"/>
+      <use class="selectedOnly" xlink:href="#ChoiceMark"/>
+      <use class="refresh" xlink:href="#RefreshControl" y="508"/>
+    </g>
+    <g id="Option2" class="shockOption" transform="translate(800 150)" data-selected="false" data-kind="Crack">
+      <use class="selectedOnly" xlink:href="#ChooseHalo"/>
+      <use xlink:href="#CardFace"/>
+      <use xlink:href="#CardRules"/>
+      <use class="choiceContent" xlink:href="#RulesCrack"/>
+      <use class="selectedOnly" xlink:href="#ChoiceMark"/>
+      <use class="refresh" xlink:href="#RefreshControl" y="508"/>
+    </g>
+    <g id="Option3" class="shockOption" transform="translate(1200 150)" data-selected="true" data-kind="Evolution">
+      <use class="selectedOnly" xlink:href="#ChooseHalo"/>
+      <use xlink:href="#CardFace"/>
+      <use xlink:href="#CardRules"/>
+      <use class="choiceContent" xlink:href="#RulesEvolution"/>
+      <use class="selectedOnly" xlink:href="#ChoiceMark"/>
+      <use class="refresh" xlink:href="#RefreshControl" y="508"/>
+    </g>
+  </g>
+  <g id="ShockFooter" transform="translate(800 809)">
+    <use xlink:href="#ReceiptWing"/>
+    <use xlink:href="#ReceiptWing" transform="scale(-1 1)"/>
+    <g id="GazeForecast">
+      <image xlink:href="Artwork/Gaze.png" x="-411" y="-18" width="62" height="40"/>
+      <text x="-319" y="8" font-size="21">注视</text>
+      <text id="GazeCurrent" x="-268" y="8" font-size="23" font-weight="700">5</text>
+      <path d="M-244 -1H-225L-231 -7M-225 -1L-231 5" stroke="#cfb391" fill="none" stroke-width="2"/>
+      <text id="GazeNext" x="-200" y="8" fill="#ffa2a8" font-weight="800" font-size="24">6</text>
+    </g>
+    <g id="EvolutionForecast">
+      <image xlink:href="Artwork/Evolution.png" x="189" y="-20" width="40" height="40"/>
+      <text x="263" y="8" font-size="21">进化</text>
+      <text id="EvolutionCurrent" x="310" y="8" font-size="23" font-weight="700">1</text>
+      <path d="M334 -1H353L347 -7M353 -1L347 5" stroke="#cfb391" fill="none" stroke-width="2"/>
+      <text id="EvolutionNext" x="379" y="8" fill="#d7a4ff" font-size="24" font-weight="800">2</text>
+    </g>
+    <g id="ConfirmShock" filter="url(#ShockShade)">
+      <use xlink:href="#ConfirmWing"/><use xlink:href="#ConfirmWing" transform="scale(-1 1)"/>
+      <path d="M-131 0L-113 -33H113L131 0 113 33H-113Z" fill="url(#SealEnamel)" stroke="url(#ShockBrass)" stroke-width="3.5"/>
+      <path d="M-123 0L-109 -27H109L123 0 109 27H-109Z" fill="none" stroke="#ebad78" stroke-width="1"/>
+      <text id="ShockButtonText" y="9" font-size="25" font-weight="700" fill="#fff4cc">确认震荡</text>
+      <use xlink:href="#ShockStar" transform="translate(-87 0) scale(.6)"/><use xlink:href="#ShockStar" transform="translate(87 0) scale(.6)"/>
+      <path fill="#f6ce8e" d="M-13 -32L0 -38 13 -32 0 -27ZM-13 32L0 38 13 32 0 27Z"/>
+    </g>
+    <text id="SelectionCount" y="-48" font-size="19.5" font-weight="550" fill="#f7d99c">已选  2 / 2</text>
+    <text id="ShockExplanation" y="66" font-size="18" fill="#e1c2ce">有人未装备遗物，献祭使全队注视 +1</text>
+  </g>
+</svg>

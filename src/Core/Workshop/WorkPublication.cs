@@ -73,8 +73,9 @@ namespace Aura.Core.Workshop
         internal static Result<WorkPublication> Read(PublishedResource item, byte[] bytes, Func<PublishedResourceRef, Result<PublishedResource>> resolve,
             Func<string, string?>? statusSource = null)
         {
-            if (!WorkFormat.IsWork(item) || item.ByteLength != bytes.LongLength || AtomicFileStore.Digest(bytes) != item.Identity.Sha256 ||
-                item.Descriptor.Policy != ResourceSyncPolicy.SyncFromAllMembers)
+            bool example = WorkFormat.Example(item) && item.Descriptor.Kind == ResourceKind.PixelEmoji;
+            if ((!example && (!WorkFormat.IsWork(item) || item.Descriptor.Policy != ResourceSyncPolicy.SyncFromAllMembers)) ||
+                item.ByteLength != bytes.LongLength || AtomicFileStore.Digest(bytes) != item.Identity.Sha256)
                 throw new InvalidDataException("作品的发布身份、同步策略或内容摘要不一致。");
             var data = WorkFormat.Decode(bytes);
             int schema = WorkFormat.Integer(data, "schema");
@@ -85,6 +86,8 @@ namespace Aura.Core.Workshop
                 WorkFormat.RequiredText(data, "id") != item.Identity.Id.LocalId || WorkFormat.ParseVersion(WorkFormat.RequiredText(data, "version")) != item.Identity.Version ||
                 (kind == WorkKind.Card) != (item.Descriptor.Kind == ResourceKind.AuthoredCard))
                 throw new InvalidDataException("原件身份与资源清单不一致 " + item.Identity);
+            if (example && (data["copy"]?.Type != JTokenType.Boolean || data["policy"] != null))
+                throw new InvalidDataException("提供者表情需要明确的复制权限。");
             var content = WorkFormat.ReadContent(data["content"]!, kind);
             if(data["title"]!=null)content.WorkTitle=WorkFormat.RequiredText(data,"title");
             ValidateShape(schema,content,data);
@@ -111,7 +114,8 @@ namespace Aura.Core.Workshop
             if (program.Blueprint != null && originalStatuses!.Count != program.Blueprint.BuffReferences.Count)
                 throw new InvalidDataException("蓝图状态清单和实际引用不一致。");
             return Result<WorkPublication>.Success(new WorkPublication(item, bytes,
-                new WorkRelease(item.Identity, kind, content, kind == WorkKind.Card ? WorkFormat.NativeCardId(item.Identity) : null,ReadPolicy(data),program.GeneratedText), program));
+                new WorkRelease(item.Identity, kind, content, kind == WorkKind.Card ? WorkFormat.NativeCardId(item.Identity) : null,ReadPolicy(data),program.GeneratedText)
+                { ProviderExample=example, CanCopy=example && (bool)data["copy"]! }, program));
         }
 
         internal static JObject WritePolicy(CardPublication policy)

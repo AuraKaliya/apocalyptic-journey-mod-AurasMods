@@ -14,8 +14,8 @@ namespace Aura.Core.Adventure.Modes
         {
             var h = current;
             if (h == null) return false;
-            if (MapManager.Instance?.ModeMapManager != null && MapManager.Instance.Level <= 0 &&
-                h.World.WantsOpening(h.World.ActiveScope)) return true;
+            if (h.World.FirstMap && h.World.WantsOpening(h.World.ActiveScope) &&
+                (h.installedPlan?.Expedition==null||!h.World.PreparationReady(true,out _))) return true;
             if (!ReferenceEquals(ActiveExpedition(), h) || h.installedPlan?.Expedition?.Choices == null) return false;
             var floor = h.ReadFloor();
             if (floor == null) return true;
@@ -30,7 +30,8 @@ namespace Aura.Core.Adventure.Modes
         {
             var h=current;
             if(h==null)return false;
-            bool recorded=Data.Save.GameSaveManager.GetNowSave()?.GameVars?.ContainsKey(ChoiceColumn)==true;
+            var variables=Data.Save.GameSaveManager.GetNowSave()?.GameVars;
+            bool recorded=variables!=null&&(variables.ContainsKey(ChoiceColumn)||h.World.IsRemote&&variables.ContainsKey(RoomChoiceFlag));
             if(recorded||h.installedPlan?.Expedition?.Choices!=null)
             {
                 // Listen precedes ScopeOpened on the host as well. Never compare a pending
@@ -43,8 +44,17 @@ namespace Aura.Core.Adventure.Modes
 
         internal static string? OriginalUploadOwner => reportedOwner;
 
-        internal static bool MayDeliverOriginalThreshold(RoleTable role,string definition) =>
-            current?.World.AllowOriginalAwardChild(role,definition) ?? true;
+        internal static ExpeditionOpening? CurrentGrant(RoleTable role)
+        {
+            if(current is {} h&&h.activeGrantOpening is {} grant&&
+                grant.Owns(h.World.ActiveScope,h.World.CurrentSave,role)&&ReferenceEquals(role,RoleTable.Instance))return grant;
+            return null;
+        }
+        internal static bool MayDeliverOriginalThreshold(RoleTable role,string definition)
+        {
+            if(current is not {} h)return true;
+            return h.World.AllowOriginalAwardChild(role,definition);
+        }
 
         private void AttachOpeningGates()
         {
@@ -67,13 +77,20 @@ namespace Aura.Core.Adventure.Modes
         {
             var h=current;if(h==null||!h.World.WantsOpening(h.World.ActiveScope))return true;
             if(!ReferenceEquals(UIManager.Instance?.GetUI<MapSelectUI>("MapSelectUI"),__instance))return false;
-            if(h.World.CanTravelOpening(true,out var reason))return true;
-            if(!h.World.PreparationReady(true,out _))h.World.OpenPreparationPanel();
+            if(h.World.CanTravelOpening(true,out var reason))
+            {
+                if(ActiveExpedition()!=h||!h.NeedsDecisions())return true;
+                h.RefreshExpeditionPanel();h.World.expeditionChoices?.Resume();return false;
+            }
+            if(!h.World.PreparationReady(true,out _)&&h.World.expeditionChoices?.Resume()!=true)h.World.OpenPreparationPanel();
             UIManager.Instance?.ShowTip(reason);return false;
         }
         private static bool CanAdvanceOpening()
         {
-            var h=current;if(h==null||h.World.CanTravelOpening(true,out var reason))return true;
+            var h=current;
+            if(h?.ReadPendingEvent()!=null)return false;
+            if(h==null)return true;
+            if(h.World.CanTravelOpening(true,out var reason))return ActiveExpedition()!=h||!h.NeedsDecisions();
             Diag.For(h.World.Log, "mode.opening-travel-held")?.Write(("reason", reason));return false;
         }
         [ThreadStatic] private static string? reportedOwner;
@@ -93,8 +110,9 @@ namespace Aura.Core.Adventure.Modes
             {
                 if(__0!="OwnScript")return;
                 var h=current;
-                if(ActiveExpedition()==h&&h?.activeGrantOpening is OpeningOrder order&&RoleTable.Instance?.Id==order.Player&&h.World.CurrentSave==order.Save)
-                    __state=OpeningNativeRole.BeginMilestone(RoleTable.Instance,order,__instance,__0);
+                if(ActiveExpedition()==h&&h?.activeGrantOpening is ExpeditionOpening binding&&
+                    binding.Owns(h.World.ActiveScope,h.World.CurrentSave,RoleTable.Instance))
+                    __state=OpeningNativeRole.BeginMilestone(binding.Role,binding.Order,__instance,__0);
                 __state??=h?.World.BeginAwardMilestone(__instance,__0);
                 __state??=h?.World.BeginOpeningMilestone(__instance,__0);
             }
@@ -103,7 +121,13 @@ namespace Aura.Core.Adventure.Modes
         private static void AfterOpeningScript(OpeningNativeRole.NativeBlessing? __state)
         {
             try{if(__state!=null){if(current?.World.CompleteAwardMilestone(__state)==true)return;
-                if(ReferenceEquals(current?.activeGrantOpening,__state.Order)&&ReferenceEquals(__state.Role,RoleTable.Instance))OpeningNativeRole.EndMilestone(__state);
+                if(current is {} h&&h.activeGrantOpening is {} binding&&ReferenceEquals(binding.Order,__state.Order)&&
+                    binding.Owns(h.World.ActiveScope,h.World.CurrentSave,RoleTable.Instance))
+                {
+                    OpeningNativeRole.EndMilestone(__state);
+                    if(binding.Journal!=null&&OpeningNativeRole.Read(binding.Role,binding.Order) is {} state)
+                        binding.Journal.RecordChild(binding.Role,state);
+                }
                 else current?.World.CompleteOpeningMilestone(__state);}}
             catch(Exception e){Diag.For(current?.World.Log, "mode.opening-milestone-unsettled")?.Write(("reason", e.GetBaseException()));}
         }

@@ -21,6 +21,7 @@ internal sealed partial class CompanionProjectionService
         public Dictionary<string,SeatFace> OtherCareers=new(StringComparer.Ordinal);
         public int MoneyMultiplier=100;
         public int Energy,Maximum,Gold,HandLimit,Health,MaxHealth,Defense;
+        public float RoundCard=4,RetainCard,BurnCount;
         public Dictionary<string,int> Values=new(StringComparer.Ordinal);
         public Dictionary<string,string> Text=new(StringComparer.Ordinal);
         public RolePhysical? Guide;
@@ -63,6 +64,9 @@ internal sealed partial class CompanionProjectionService
         var board=source.Read(owner);
         var role=entry.Owner;
         var state=new RoleBattleSnapshot{Energy=board.Energy,Maximum=FightPlayer.Instance.MaxPowerCount,
+            RoundCard=entry.Body.dynamicVariables.GetValueOrDefault("RoundCard",4f),
+            RetainCard=entry.Body.dynamicVariables.GetValueOrDefault("RetainCard",0f),
+            BurnCount=entry.Body.dynamicVariables.GetValueOrDefault("BurnCount",0f),
             Gold=role.Money,MoneyMultiplier=role.MoneyMultiplier,HandLimit=board.Capacity,Health=entry.Body.CurHp,MaxHealth=entry.Body.MaxHp,Defense=entry.Body.Defend,
             Blessings=role.blessingConfigs.Select(Asset).ToList(),Relics=role.relicList.Select(Asset).ToList(),
             Buffs=NativeCareerStatusImage.CaptureSeat(entry.Body,StateKey).Buffs.Values.ToList()};
@@ -103,6 +107,7 @@ internal sealed partial class CompanionProjectionService
         bool Data(IReadOnlyDictionary<string,string> vars)=>vars is {Count:<=256}&&vars.All(v=>v.Key.Length<=256&&StateKey(v.Key,v.Value)&&v.Value is {Length:<=16384});
         bool Installed(string id,DataType type)=>!string.IsNullOrWhiteSpace(id)&&GameConfigManager.Instance.AllowedRow(type,id)!=null;
         return value!=null&&value.Health>0&&value.MaxHealth>=value.Health&&value.Defense>=0&&value.Energy>=0&&value.Maximum>=0&&value.HandLimit is >=0 and <=512&&value.Gold>=0&&
+            float.IsFinite(value.RoundCard)&&float.IsFinite(value.RetainCard)&&float.IsFinite(value.BurnCount)&&
             value.Strength>=0&&value.Prices is {Count:<=512}&&value.Prices.All(c=>c!=null&&c.Provider is {Length:>0 and <=256}&&
                 c.LocalId is {Length:>0 and <=256}&&Installed(c.Definition,DataType.Card))&&
             value.Prices.Select(c=>(c.Provider,c.LocalId)).Distinct().Count()==value.Prices.Count&&

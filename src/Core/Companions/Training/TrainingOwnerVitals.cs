@@ -73,9 +73,9 @@ internal sealed partial class CompanionProjectionService
             }
         }
         if(batch.Questions.Count==0){batch.Sealed=true;yield break;}
-        network.ProjectionsChanged();long until=DateTime.UtcNow.AddSeconds(4).Ticks;
+        network.ProjectionsChanged();long until=RuntimeClock.AfterSeconds(4).Ticks;
         while(!FightUI.IsReset&&ReferenceEquals(fight,FightManager.Instance)&&ReferenceEquals(fight.TempVarsMap,batch.NativeEpoch)&&
-            scopes.IsLive(scope)&&DateTime.UtcNow.Ticks<until)
+            scopes.IsLive(scope)&&RuntimeClock.Elapsed.Ticks<until)
         {
             TickSchoolSurvey(scope);
             if(batch.Questions.Values.All(q=>batch.Answers.ContainsKey(q.Id)||q.Room!=room||q.Generation!=roomGeneration))break;

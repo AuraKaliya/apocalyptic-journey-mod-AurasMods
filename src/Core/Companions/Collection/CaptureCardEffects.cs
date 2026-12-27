@@ -15,7 +15,7 @@ namespace Aura.Core.Companions.Collection
         private sealed class PlayedCapture
         {
             internal readonly ScopeRef Battle;internal readonly CombatUnitRef Unit;internal readonly string Actor,Play,Card;
-            internal readonly long Until=DateTime.UtcNow.AddSeconds(15).Ticks;
+            internal readonly long Until=System.Diagnostics.Stopwatch.GetTimestamp()+15*System.Diagnostics.Stopwatch.Frequency;
             internal CaptureOffer? Offer;internal NetworkTicket? Ticket;internal string? Capture;
             internal PlayedCapture(ScopeRef battle,CombatUnitRef unit,string actor,string play,string card){Battle=battle;Unit=unit;Actor=actor;Play=play;Card=card;}
         }
@@ -51,17 +51,22 @@ namespace Aura.Core.Companions.Collection
                     var status=commands.GetNetworkResult(item.Ticket);
                     if(!status.IsSuccess||status.Value.Status==OperationStatus.Accepted)
                     {
-                        if(DateTime.UtcNow.Ticks>item.Until){commands.RefreshNetworkResult(item.Ticket);pendingCards.Remove(item.Play);Tip("捕获受理回执尚待核对。操作 "+item.Capture);}
-                        continue;
+                        if(System.Diagnostics.Stopwatch.GetTimestamp()<=item.Until)continue;
+                        status=commands.RefreshNetworkResult(item.Ticket);
                     }
-                    if(status.Value.Status!=OperationStatus.Committed)Tip(status.Value.Error?.Message??"主机拒绝了这次捕获。");
+                    if(!status.IsSuccess||status.Value.Status!=OperationStatus.Committed)
+                    {
+                        var error=status.IsSuccess?status.Value.Error:status.Error;
+                        bool rejected=status.IsSuccess&&status.Value.Status==OperationStatus.Rejected;
+                        Tip(rejected?DeclinedCapture:PendingCapture,item.Capture,error?.Message);
+                    }
                     pendingCards.Remove(item.Play);continue;
                 }
-                if(DateTime.UtcNow.Ticks>item.Until){pendingCards.Remove(item.Play);Tip("未取得该牌原目标的可捕声明或支付回执，未进行捕获检定。");continue;}
+                if(System.Diagnostics.Stopwatch.GetTimestamp()>item.Until){pendingCards.Remove(item.Play);Tip("未取得该牌原目标的可捕声明或支付回执，未进行捕获检定。");continue;}
                 var current=cards.GetPublishedPlays(item.Battle);
                 var accepted=current.IsSuccess?current.Value.FirstOrDefault(p=>p.PlayId==item.Play&&p.Player.Id==item.Actor&&p.SuccessfulEffectSteps.Count>0&&p.TargetInstance==item.Unit.InstanceId):null;
                 if(accepted==null)continue;
-                if(accepted.TargetGeneration==null){Tip("出牌时未取得原敌代次，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
+                if(accepted.TargetGeneration==null){Tip("出牌时无法确认原目标，未进行捕获检定。");pendingCards.Remove(item.Play);continue;}
                 if(item.Offer==null)
                 {
                     var matching=(paidOffers.TryGetValue((item.Battle,item.Play),out var admitted)?admitted:Array.Empty<CaptureOffer>())
@@ -71,9 +76,9 @@ namespace Aura.Core.Companions.Collection
                     item.Offer=matching[0];
                 }
                 var collection=documents.GetCollection(item.Offer.Collection);
-                if(!collection.IsSuccess){Tip(collection.Error.Message);pendingCards.Remove(item.Play);continue;}
+                if(!collection.IsSuccess){Tip("暂时无法读取精灵收藏，请稍后查看精灵仓库。",item.Play,collection.Error.Message);pendingCards.Remove(item.Play);continue;}
                 var sent=new Api(this,owner,commands).RequestCapture(item.Offer,collection.Value.Revision,"card/"+item.Play,item.Play);
-                if(!sent.IsSuccess){if(sent.Error.Code!=CoreErrorCode.SourceUnavailable){Tip(sent.Error.Message);pendingCards.Remove(item.Play);}continue;}
+                if(!sent.IsSuccess){if(sent.Error.Code!=CoreErrorCode.SourceUnavailable){Tip(DeclinedCapture,item.Play,sent.Error.Message);pendingCards.Remove(item.Play);}continue;}
                 item.Ticket=sent.Value.Ticket;item.Capture=sent.Value.CaptureId;notices[item.Capture]="";Tip("正在结算捕获。");
             }
             foreach(var row in ForOwner(owner.LocalPlayer.Id))
@@ -81,8 +86,8 @@ namespace Aura.Core.Companions.Collection
                 if(!notices.TryGetValue(row.Id,out var before))continue;
                 string state=row.Status+"/"+row.Reason;if(state==before)continue;notices[row.Id]=state;
                 string? message=row.Status switch{CaptureStatus.Captured=>CaptureNotice(row),CaptureStatus.RollFailed=>"捕获检定未通过。",
-                    CaptureStatus.Rejected=>row.Reason,CaptureStatus.NeedsReconciliation=>"捕获待核对："+row.Reason+" 操作 "+row.Id,_=>null};
-                if(message!=null)Tip(message);
+                    CaptureStatus.Rejected=>DeclinedCapture,CaptureStatus.NeedsReconciliation=>PendingCapture,_=>null};
+                if(message!=null)Tip(message,row.Id,row.Reason);
             }
         }
         private string CaptureNotice(CaptureOrder row)
@@ -91,9 +96,11 @@ namespace Aura.Core.Companions.Collection
             if(row.CarryCapacity==0||!actual.IsSuccess)return "捕获成功，个体已写入收藏。";
             return actual.Value.OriginalCarrySlot is int slot?"捕获成功，精灵已进入本局携带位 "+(slot+1)+"。":"捕获成功，本局携带队已满，精灵已进入仓库。";
         }
-        private void Tip(string message)
+        private const string PendingCapture="捕获结果待确认，请稍后查看精灵仓库。";
+        private const string DeclinedCapture="未能捕获，请检查目标和精灵仓库容量。";
+        private void Tip(string message,string? capture=null,string? reason=null)
         {
-            Diag.For(log, "capture.player-feedback")?.Write(("message", message));
+            Diag.For(log, "capture.player-feedback")?.Write(("message",message),("capture",capture),("reason",reason));
             if(enabled&&UIManager.Instance!=null)UIManager.Instance.ShowTip(message);
         }
     }

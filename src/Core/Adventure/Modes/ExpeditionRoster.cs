@@ -23,9 +23,9 @@ namespace Aura.Core.Adventure.Modes
         }
         private ApprovedRoster? approvedRoster;
         private string stoppedRoster="",reportedRosterFault="",lastMissing="";
-        private DateTime nextRosterCheck;
+        private TimeSpan nextRosterCheck;
         private void ClearEnemyRoster()
-        {approvedRoster=null;stoppedRoster=reportedRosterFault=lastMissing="";nextRosterCheck=DateTime.MinValue;unboundEnemies.Clear();}
+        {approvedRoster=null;stoppedRoster=reportedRosterFault=lastMissing="";nextRosterCheck=TimeSpan.MinValue;unboundEnemies.Clear();}
         private bool AcceptOriginalRoster(ExpeditionFloor floor,string token)
         {
             var terms=floor.Visited?.EnemyTerms;
@@ -33,7 +33,7 @@ namespace Aura.Core.Adventure.Modes
             var rows=terms.Reinforcements;
             if(stoppedRoster==token||OriginalRosterToken()!=token)return false;
             if(approvedRoster?.Token==token)return true;
-            if(lastMissing==token&&DateTime.UtcNow<nextRosterCheck)return false;
+            if(lastMissing==token&&RuntimeClock.Elapsed<nextRosterCheck)return false;
             try
             {
                 var originals=new IDataConfig[rows.Length];
@@ -52,7 +52,7 @@ namespace Aura.Core.Adventure.Modes
                 approvedRoster=new ApprovedRoster{Token=token,Rows=rows,Originals=originals,NativeRows=originals.Select(NativeRowDigest).ToArray(),Buffs=buffs,Intents=terms.DeckIntents};lastMissing="";
                 return true;
             }
-            catch(Exception e){lastMissing=token;nextRosterCheck=DateTime.UtcNow.AddSeconds(1);ExpeditionProblem(e);return false;}
+            catch(Exception e){lastMissing=token;nextRosterCheck=RuntimeClock.AfterSeconds(1);ExpeditionProblem(e);return false;}
         }
         internal void StopOriginalRoster(string token)
         {

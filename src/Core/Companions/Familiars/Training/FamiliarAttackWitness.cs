@@ -36,7 +36,7 @@ internal sealed partial class FamiliarSelectionService
         internal ScriptExecutor Mirror=null!;internal FightObject Father=null!;internal FightManager Fight=null!;
         internal object Epoch=null!;internal AttackFact Fact=null!;
         internal StatusManager[] Targets=Array.Empty<StatusManager>();internal FightObject[] Parents=Array.Empty<FightObject>();
-        internal int Attempt;internal NetworkTicket? Ticket;internal DateTime Retry;
+        internal int Attempt;internal NetworkTicket? Ticket;internal TimeSpan Retry;
     }
     private const string AttackPatches="Aura.Core.Familiars.OriginalAttacks";
     private readonly Dictionary<(ScopeRef Scope,string Member,bool Remote),long> attackSequences=new();
@@ -159,7 +159,7 @@ internal sealed partial class FamiliarSelectionService
                 var seen=commands.GetNetworkResult(w.Ticket);if(!seen.IsSuccess||seen.Value.Status==OperationStatus.Accepted)continue;
                 if(seen.Value.Status==OperationStatus.Committed){localAttacks.Remove(pair.Key);continue;}w.Ticket=null;w.Attempt++;
             }
-            if(DateTime.UtcNow<w.Retry)continue;w.Retry=DateTime.UtcNow.AddSeconds(1);
+            if(RuntimeClock.Elapsed<w.Retry)continue;w.Retry=RuntimeClock.AfterSeconds(1);
             var sent=commands.SubmitNetworkAction(new NetworkActionRequest<AttackFact>("Core/FamiliarOriginalAttack",1,w.Scope,"familiar/attack/"+e.Id+"/"+w.Attempt,e));
             if(sent.IsSuccess)w.Ticket=sent.Value;
         }

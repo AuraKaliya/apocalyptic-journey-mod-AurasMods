@@ -14,82 +14,78 @@ namespace AuraTools.Presentation;
 internal sealed partial class RecordsPanel
 {
     private const int LobbyPageSize=5;
-    private const string MapNoRecordNotice="本局暂无可读取的记录。";
-    private ViewRegistration lobbyPanel=null!,mapPanel=null!;
-    private GuiRegistration mapDpt=null!,mapJourney=null!;
+    private ViewRegistration readerPanel=null!;
     private GuiRegistration dptTool=null!,journeyTool=null!;
     private IGuiFloatingApi floating=null!;
-    private ScopeRef? room;
-    private OwnerRef? lobbyPlayer;
+    private ScopeRef? readerScope;
+    private OwnerRef? readerPlayer;
     private bool journeyView;
     private string lobbyNotice="",libraryError="";
     private RecordInfo? run;
-    private bool viewingCurrent,mapHasCurrent,lobbyBars;
+    private bool lobbyBars;
     private string journalTab="概览",lobbyBattle="",member="";
     private int listPage,detailPage,interactionPage;
     private (string Record,string Battle,long End)? interactionKey;
     private IReadOnlyList<RecordObservation> interactions=Array.Empty<RecordObservation>();
     private IReadOnlyList<RecordInfo> library=Array.Empty<RecordInfo>();
-    private readonly Dictionary<string,Action> lobbyActions=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,Action> readerActions=new(StringComparer.Ordinal);
     private readonly Dictionary<string,Result<AdventureRunSummary>> summaries=new(StringComparer.Ordinal);
     private readonly Dictionary<string,Result<AdventureDamageEvidence>> damageByRun=new(StringComparer.Ordinal);
 
-    private Result<Unit> RegisterLobby(IGuiApi gui)
+    private Result<Unit> RegisterReaders(IGuiApi gui)
     {
         floating=(IGuiFloatingApi)gui;
-        var detail=views.RegisterView(new ViewDefinition("LobbyRecordDetail","1",ScopeKind.Lobby,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
-            SceneReader,(ctx,action)=>{
-                if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer)||!lobbyActions.TryGetValue(action.Key,out var work))
-                    return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"记录小窗已改变。");
-                work();return views.Refresh(lobbyPanel);
-            });
-        if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);lobbyPanel=detail.Value;handles.Add(lobbyPanel);
-        var dpt=gui.Register(new GuiEntry("LobbyDpt","DPT 记录",10,"Dpt","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,false),_=>scopes.HasLocalPlayer);
-        if(!dpt.IsSuccess)return Result<Unit>.Failure(dpt.Error);dptTool=dpt.Value;
-        var journey=gui.Register(new GuiEntry("LobbyJourney","冒险历程",20,"Book","LobbyRecordDetail",LeaveLobbyRecords).WithWideDetail(),c=>OpenLobbyRecords(c.Scope,true),_=>scopes.HasLocalPlayer);
-        if(!journey.IsSuccess)return Result<Unit>.Failure(journey.Error);journeyTool=journey.Value;
-        return Result<Unit>.Success(Unit.Value);
-    }
-    // Map browsing and battle readers can only read the current player's records.
-    private Result<Unit> RegisterMapRecords(IGuiApi gui)
-    {
-        var detail=views.RegisterView(new ViewDefinition("MapRecordDetail","1",ScopeKind.Adventure,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
-            SceneReader,(ctx,action)=>{
-                if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer)||!lobbyActions.TryGetValue(action.Key,out var work))
-                    return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本局记录已改变。");
-                work();return views.Refresh(mapPanel);
-            });
+        const string view="AdventureRecordDetail";
+        var detail=views.RegisterView(new ViewDefinition(view,"1",ScopeKind.Runtime,
+            new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),SceneReader,(ctx,action)=>
+        {
+            if(!readerScope.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!readerPlayer.Equals(scopes.LocalPlayer)||
+                !readerActions.TryGetValue(action.Key,out var work))
+                return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"记录小窗已改变。");
+            work();return views.Refresh(readerPanel);
+        });
         if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);
-        mapPanel=detail.Value;handles.Add(mapPanel);
-        var dpt=gui.Register(new GuiMapTool("MapDpt","本局 DPT",10,"Dpt","MapRecordDetail",LeaveLobbyRecords).WithBrowsing(),
-            c=>OpenMapRecords(c.Scope,false),c=>scopes.HasLocalPlayer);
-        if(!dpt.IsSuccess)return Result<Unit>.Failure(dpt.Error);mapDpt=dpt.Value;
-        var journey=gui.Register(new GuiMapTool("MapJourney","本局冒险历程",20,"Book","MapRecordDetail",LeaveLobbyRecords).WithBrowsing(),
-            c=>OpenMapRecords(c.Scope,true),_=>scopes.HasLocalPlayer);
-        if(!journey.IsSuccess)return Result<Unit>.Failure(journey.Error);mapJourney=journey.Value;
+        readerPanel=detail.Value;handles.Add(readerPanel);
+        foreach(bool journey in new[]{false,true})
+        {
+            var tool=new GuiAdventureReader(journey?"Journey":"Dpt",journey?"冒险历程":"DPT 统计",
+                journey?20:10,journey?"Book":"Dpt",view,LeaveReader,c=>new GuiEntryState(caption:
+                    (c.Scope.Kind,journey) switch
+                    {
+                        (ScopeKind.Adventure,true)=>"本局冒险历程",
+                        (ScopeKind.Adventure,false)=>"本局 DPT",
+                        (ScopeKind.Lobby,false)=>"DPT 记录",
+                        _=>journey?"冒险历程":"DPT 统计"
+                    }));
+            var entry=gui.Register(tool.WithWideDetail(),c=>OpenReader(c.Scope,journey),_=>scopes.HasLocalPlayer);
+            if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
+            if(journey)journeyTool=entry.Value;else dptTool=entry.Value;
+        }
         return Result<Unit>.Success(Unit.Value);
     }
-    private Result<Unit> OpenMapRecords(ScopeRef scope,bool journey)
+
+    private Result<Unit> OpenReader(ScopeRef scope,bool journey)
     {
         if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请先载入本人档案。");
-        LeaveLobbyRecords();room=scope;lobbyPlayer=scopes.LocalPlayer;journeyView=journey;
-        return StartLive(scope);
+        LeaveReader();
+        if(scope.Kind==ScopeKind.Lobby)
+        {
+            var list=records.ListRecords();if(!list.IsSuccess)return Result<Unit>.Failure(list.Error);
+            library=list.Value;
+        }
+        readerScope=scope;readerPlayer=scopes.LocalPlayer;journeyView=journey;
+        return scope.Kind==ScopeKind.Lobby?views.Refresh(readerPanel):StartLive(scope);
     }
-    private Result<Unit> OpenLobbyRecords(ScopeRef scope,bool journey)
-    {
-        if(!scopes.HasLocalPlayer)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"请先载入本人档案。");
-        var list=records.ListRecords();if(!list.IsSuccess)return Result<Unit>.Failure(list.Error);
-        LeaveLobbyRecords();room=scope;lobbyPlayer=scopes.LocalPlayer;journeyView=journey;library=list.Value;return views.Refresh(lobbyPanel);
-    }
-    private void LeaveLobbyRecords()
+    private void LeaveReader()
     {
         activity?.Dispose();activity=null;
-        history=extended=pinned=liveDirty=false;range="";focusEvent=null;roundKey="";notice="";memberPage=0;
+        history=extended=pinned=liveDirty=false;range="";focusEvent=null;roundKey="";notice="";memberPage=summaryPage=0;
+        liveReturn=null;
         interactionKey=null;interactions=Array.Empty<RecordObservation>();
-        room=null;lobbyPlayer=null;lobbyNotice="";libraryError="";run=null;viewingCurrent=false;mapHasCurrent=false;lobbyBars=false;
+        readerScope=null;readerPlayer=null;lobbyNotice="";libraryError="";run=null;lobbyBars=false;
         lobbyBattle=member="";journalTab="概览";listPage=detailPage=interactionPage=0;
-        library=Array.Empty<RecordInfo>();viewedRun="";lobbyNames.Clear();lobbyActions.Clear();summaries.Clear();damageByRun.Clear();
-        if(lobbyPanel!=null)views.Refresh(lobbyPanel);if(mapPanel!=null)views.Refresh(mapPanel);if(battlePanel!=null)views.Refresh(battlePanel);
+        library=Array.Empty<RecordInfo>();aliases.Clear();participants.Clear();readerActions.Clear();summaries.Clear();damageByRun.Clear();
+        if(readerPanel!=null)views.Refresh(readerPanel);
     }
     private Result<AdventureRunSummary> RunSummary(string recordId)
     {
@@ -116,27 +112,26 @@ internal sealed partial class RecordsPanel
     {
         interactionKey=null;interactions=Array.Empty<RecordObservation>();summaries.Clear();damageByRun.Clear();
         var current=records.ReadCurrentRecord(scope,scopes.LocalPlayer);
-        if(current.IsSuccess){if(run?.Id!=current.Value.Id){member="";focusEvent=null;roundKey="";lobbyBattle="";}run=current.Value;viewingCurrent=true;mapHasCurrent=true;lobbyNotice="";return;}
-        run=null;viewingCurrent=false;mapHasCurrent=false;lobbyBattle="";member="";detailPage=0;interactionPage=0;lobbyNotice=MapNoRecordNotice;focusEvent=null;pinned=false;
-    }
-    // Refresh never creates or resolves a record: only the current run is re-read with
-    // ReadCurrentRecord; historical views re-read their own document and the list only.
-    private void RefreshLobbyView(ScopeRef scope,bool live)
-    {
-        if(live&&viewingCurrent){RefreshLive(scope);return;}
-        interactionKey=null;interactions=Array.Empty<RecordObservation>();summaries.Clear();damageByRun.Clear();
-        if(run!=null)
+        if(current.IsSuccess)
         {
-            var list=records.ListRecords();
-            if(!list.IsSuccess){lobbyNotice="刷新失败："+list.Error.Message;return;}
-            library=list.Value;libraryError="";
-            var fresh=list.Value.FirstOrDefault(r=>r.Id==run.Id);
-            if(fresh==null){run=null;lobbyBattle="";member="";detailPage=0;interactionPage=0;lobbyNotice="记录已不存在，可能已被删除或清理。";return;}
-            run=fresh;lobbyNotice="";
-            return;
+            if(run?.Id!=current.Value.Id||run.CurrentBattle!=current.Value.CurrentBattle)
+            {
+                member="";focusEvent=null;roundKey="";lobbyBattle="";memberPage=summaryPage=0;
+                range=scope.Kind==ScopeKind.Battle?"Fight":"Run";
+            }
+            run=current.Value;return;
         }
-        ReloadLibrary();
-        lobbyNotice=live&&!mapHasCurrent?MapNoRecordNotice:"";
+        run=null;lobbyBattle=member="";detailPage=interactionPage=0;focusEvent=null;pinned=false;
+    }
+    private void RefreshHistory()
+    {
+        interactionKey=null;interactions=Array.Empty<RecordObservation>();summaries.Clear();damageByRun.Clear();
+        if(!ReloadLibrary()){notice="刷新失败："+libraryError;return;}
+        notice="";
+        if(run==null)return;
+        var fresh=library.FirstOrDefault(r=>r.Id==run.Id);
+        if(fresh!=null){run=fresh;return;}
+        ReturnToHistory();
     }
     private bool ReloadLibrary()
     {
@@ -144,10 +139,15 @@ internal sealed partial class RecordsPanel
         if(!list.IsSuccess){libraryError=list.Error.Message;return false;}
         libraryError="";library=list.Value;return true;
     }
+    private void ReturnToHistory()
+    {
+        run=null;extended=false;member=lobbyBattle="";focusEvent=null;detailPage=interactionPage=summaryPage=0;
+        interactionKey=null;interactions=Array.Empty<RecordObservation>();lobbyNotice="";
+    }
     private void SelectLibraryRecord(RecordInfo item)
     {
-        viewedRun=item.Id;run=item;viewingCurrent=false;lobbyBattle="";member="";detailPage=0;interactionPage=0;
-        interactionKey=null;interactions=Array.Empty<RecordObservation>();journalTab="概览";lobbyNotice="";
+        ReturnToHistory();
+        run=item;journalTab="概览";range="Run";memberPage=0;notice="";
     }
     private void ToggleRecordFavorite()
     {
@@ -274,7 +274,7 @@ internal sealed partial class RecordsPanel
         if(string.IsNullOrWhiteSpace(selection)||selection==e.SelectedDefinitions)
         {
             var ids=(e.SelectedDefinitions??"").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
-            selection=room.HasValue?string.Join("、",ids.Select(id=>Lookup(ContentKind.Card,id,room.Value,"未记录卡名"))):"";
+            selection=readerScope.HasValue?string.Join("、",ids.Select(id=>Lookup(ContentKind.Card,id,readerScope.Value,"未记录卡名"))):"";
         }
         return SafeText(e.Source,"选牌")+"　"+name+(selection.Length==0?"":"　"+selection);
     }

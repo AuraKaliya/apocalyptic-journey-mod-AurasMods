@@ -29,6 +29,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     private IDisposable? registered;
     private OwnerRef? owner;
     private long searchSession;
+    private readonly GuiPicker filterPicker=new();
     private OpeningSession session=null!;
     private OpeningEditor editor=null!;
     private IConfiguredStartSupport support=null!;
@@ -72,7 +73,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     private Result<Unit> Open()
     {
         var data=LoadWorkspace();if(!data.IsSuccess)return Result<Unit>.Failure(data.Error);
-        workspace=data.Value;owner=scopes.LocalPlayer;searchSession++;
+        workspace=data.Value;owner=scopes.LocalPlayer;filterPicker.Close();searchSession++;
         session=new OpeningSession{Command=Execute,ReadPreview=ReadPreview,InLobby=interruption!=null};
         var next=interruptedDrafts.TryGetValue(owner.Value.Id,out var restored)?restored:workspace.Draft;
         Refresh(next);editor=new OpeningEditor(session);
@@ -110,6 +111,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
     {actions[key]=_=>work();return GuiControls.Action(key,title);}
     private Result<Unit> Click(ViewContext ctx,ViewAction action)
     {
+        if(Visible&&filterPicker.Handle(action.Key,action.Value))return views.Refresh(interruption==null?panel:fallback);
         if(!Visible||!actions.TryGetValue(action.Key,out var work))
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本人开局页面已经改变。");
         var view=interruption==null?panel:fallback;
@@ -120,7 +122,7 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         new ViewComponent("Hidden",ComponentKind.Hidden):RenderEditor(ctx);
     private ViewComponent RenderEditor(ViewContext ctx)
     {
-        actions.Clear();session.Language=ctx.Language;
+        filterPicker.BeginFrame();actions.Clear();session.Language=ctx.Language;
         session.CompactCards=ctx.CompactCards;
         session.Enabled=tools.On(runtime,"StarterDeck");
         var page=editor.Render();
@@ -141,13 +143,23 @@ internal sealed partial class OrdinaryStartPanel : IDisposable
         var footer=new List<ViewComponent>{GuiControls.DetailNote("Status","detail.status",page.Status)};
         if(page.Save!="")footer.Add(Command("Save",page.Save));
         if(page.Apply!="")footer.Add(Command("Apply",page.Apply,true));
-        var back=page.Escape!=""?page.Escape:page.Back==""?"Close":"Back";
+        var back=filterPicker.EndFrame()??(page.Escape!=""?page.Escape:page.Back==""?"Close":"Back");
         return GuiControls.Detail("Window",GuiDetailLayout.Editor,header,body,
             GuiControls.DetailLine("Footer","detail.inventory-actions",footer.ToArray()),back,page.Hint);
     }
     private ViewComponent Cell(InventoryCell cell)
     {
         string key=cell.Key;
+        if(cell.Kind=="Button"&&(key is "Pack" or "Provider"||key.StartsWith("Option.",StringComparison.Ordinal)))
+        {
+            var dimension=key.StartsWith("Option.",StringComparison.Ordinal)?key.Substring(7):key.ToLowerInvariant();
+            var field=filterPicker.Field(key,cell.Text.TrimEnd('﹀','›',' '),()=>editor.FilterValues(dimension).Select((option,index)=>{
+                string id="FilterValue/"+dimension+"/"+index;
+                actions.Add(id,_=>option.Apply());
+                return GuiControls.Choice(id,option.Name,option.Selected);
+            }),cell.Enabled,session.Language);
+            return field.OnSheet(new InventoryCell{Key=field.Key,Kind="Column",X=cell.X,Y=cell.Y,W=cell.W,H=cell.H});
+        }
         var kind=Enum.Parse<ComponentKind>(cell.Kind);
         var item=kind switch
         {

@@ -45,9 +45,22 @@ namespace Aura.Core.Hosting.Modules
                 if(startup!=null)foreach(var entry in startup)diagnostics.Bootstrap(entry);
                 if(isPlayer)NativeLuaAssemblies.Bind(diagnostics.Write);
                 services=new RoundServices(RuntimeId,Generation,dataRoot,log,profileReady:!isPlayer,diagnostics:diagnostics);
+                StartModules(successfulRoots,modRoot,isPlayer,catalogHost,elapsed);
             }
-            catch { diagnostics.Close(); throw; }
-            log=diagnostics.Write;
+            catch(Exception error)
+            {
+                // The host reports the failure only after Stop has closed the journal.
+                diagnostics.StartupFailed(error);
+                if(services==null)diagnostics.Close();
+                throw;
+            }
+        }
+
+        private void StartModules(string[] successfulRoots,DirectoryInfo modRoot,bool isPlayer,
+            INativeContentBoundary? catalogHost,System.Diagnostics.Stopwatch elapsed)
+        {
+            var services=this.services!;
+            Action<string> log=services.Diagnostics.Write;
             if (isPlayer) { native = NativeScopeHooks.Prepare(services); FrameWork.Start(log); }
             Version api = PackageManifest.NormalizeVersion(typeof(ICoreModule).Assembly.GetName().Version!);
             Version core = PackageManifest.NormalizeVersion(typeof(RuntimeHost).Assembly.GetName().Version!);
@@ -90,6 +103,15 @@ namespace Aura.Core.Hosting.Modules
             else if (isPlayer) services.Content.AttachNative();
             if (isPlayer)
             {
+                services.Tactics.NativeLibrary=services.Content.TacticalRows;
+                services.Tactics.ReadSkillBar=f=>Combat.Tactics.TacticalService.CaptureSkills(f,services.Careers);
+                services.Content.DefinitionsChanged+=services.Tactics.InvalidateBooks;
+                services.Tactics.Knowledge.Owns=services.Content.OwnsTactical;
+                services.Simulation.Forecasts.OwnsDefinition=services.Content.OwnsCombatRow;
+                services.Projections.OwnsCombatRow=services.Content.OwnsCombatRow;
+                services.Careers.OwnsCombatRow=services.Content.OwnsCombatRow;
+                services.Careers.AllowsCareerGroup=services.Content.AllowsCareerGroup;
+                services.Content.DefinitionsChanged+=services.Simulation.Forecasts.OnDefinitionsChanged;
                 ObserveGamePackages(modRoot.FullName);
                 foreach(var installed in services.Consistency.InstalledForDiagnostics())
                     services.Diagnostics.Installed(installed.Id,installed.Enabled);
@@ -116,11 +138,12 @@ namespace Aura.Core.Hosting.Modules
                 services.MediaSignals.AttachNative(modeCards);
                 services.SharedInventory.AttachNative();
             }
+            if(active.Count!=0)services.RecoverMediaPreferences();
             if (isPlayer && active.Count != 0) services.NetworkActions.AttachMirror();
             if (isPlayer && active.Count != 0)
                 views = UnityViewHost.Attach(services.Scopes,services.Views,services.Choices,services.Content.ResolveFile,
                     () => services.Content.ResourceRevision.Value,log,services.Content.ReadLibrarySearch,services.Content.ReadCommonControls,services.Content.ReadArchiveAsset,
-                    services.MediaSignals.GuiEntryArtwork,()=>services.MediaSignals.GuiIconRevision,services.MediaSignals);
+                    services.MediaSignals.GuiEntryArtwork,()=>services.MediaSignals.GuiIconRevision,services.MediaSignals,services.Worlds);
             if(isPlayer&&active.Count!=0)NativeScopeHooks.InstallTimings();
             Diag.For(log, "runtime.activated")?.Write(
                 ("core", core), ("api", api), ("activeModules", active.Count),

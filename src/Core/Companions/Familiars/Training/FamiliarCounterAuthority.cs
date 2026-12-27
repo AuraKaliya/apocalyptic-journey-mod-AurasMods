@@ -26,7 +26,7 @@ internal sealed partial class FamiliarSelectionService
     private readonly Dictionary<(string Save,string Member,string Field),CounterHead> confirmedCounterHeads=new();
     private IDisposable? counterSubscription,counterDisplaySubscription;
     private NetworkTicket? counterTicket;private string counterTicketKey="";
-    private DateTime nextCounterTick;
+    private TimeSpan nextCounterTick;
     private void AttachDefeatCounters(OperationCoordinator operations)
     {
         var r=commands.RegisterNetworkAction<CounterReply>(new NetworkActionSpec("FamiliarDefeatCounter",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,
@@ -118,8 +118,8 @@ internal sealed partial class FamiliarSelectionService
     }
     private void TickCounters()
     {
-        if(InsideCounter||DateTime.UtcNow<nextCounterTick)return;
-        InsideCounter=true;nextCounterTick=DateTime.UtcNow.AddMilliseconds(150);
+        if(InsideCounter||RuntimeClock.Elapsed<nextCounterTick)return;
+        InsideCounter=true;nextCounterTick=RuntimeClock.AfterMilliseconds(150);
         try
         {
             ObserveCounterStatuses();

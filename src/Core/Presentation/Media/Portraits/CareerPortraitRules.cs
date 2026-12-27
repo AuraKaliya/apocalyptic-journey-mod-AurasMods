@@ -35,7 +35,8 @@ internal sealed partial class MediaService
 
     // The poster supplies the reference canvas for the live model. A missing model may fall back to the
     // poster alone. A missing poster must leave the native image in place, even if the model is available.
-    private static PortraitSource SourceFor(ResourceCatalog catalog, CareerPortraitDefinition spec)
+    private static PortraitSource SourceFor(ResourceCatalog catalog, CareerPortraitDefinition spec,
+        ResourceUse posterUse=ResourceUse.CareerPortrait)
     {
         bool Active(PublishedResourceRef file, ResourceKind kind, ResourceUse use)
         {
@@ -43,7 +44,7 @@ internal sealed partial class MediaService
             return release.IsSuccess && release.Value.Identity.Equals(file) && release.Value.Descriptor.Kind == kind &&
                 release.Value.Descriptor.HasUsage(use, spec.Career);
         }
-        if (!Active(spec.Poster, ResourceKind.Image, ResourceUse.CareerPortrait)) return PortraitSource.Missing;
+        if (!Active(spec.Poster, ResourceKind.Image, posterUse)) return PortraitSource.Missing;
         return Active(spec.Model, ResourceKind.Other, ResourceUse.DynamicPortrait) ? PortraitSource.Model : PortraitSource.Poster;
     }
 
@@ -109,7 +110,7 @@ internal sealed partial class MediaService
     private sealed partial class Api : ICareerPortraitApi
     {
         public Result<Revision> RegisterCareerPortrait(CareerPortraitDefinition definition, Revision? expected = null)
-            => world.RegisterPortrait(actor, definition, expected);
+            => RegisterTheme(()=>world.RegisterPortrait(actor, definition, expected));
 
         public Result<Unit> WithdrawCareerPortrait(string career, string? skin, Revision expected)
         {

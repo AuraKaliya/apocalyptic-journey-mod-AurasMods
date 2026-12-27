@@ -9,6 +9,8 @@ namespace AuraTools.Presentation;
 public sealed class BundledGuiIcons : ICoreModule
 {
     private static readonly (string Name,string Sha256)[] Icons={
+        ("tactical-signals","0d90e3822f41f38d920a80e04bd4ad3139d90d866cc89d3d022493b6c49e330a"),
+        ("scene-workshop","018a1d26ba4d57a5e1ae538c68186e838c5828c67e40ba947c8419b35d3b2ce2"),
         ("intelligence","d6b8b59cdf1f8176773bf05ac3ddfd087a6d50cd39a15544fc2bd5b92b51a503"),
         ("card-refresh","f02e239825b27b7b5c60202c5f0477de59f9e10f0be2bc000e64c3e3d033a233"),
         ("feast","eb4b5d4182b122e3a4c437fa9a5d81c40da6e22576abb01638390d81d3f492c4"),
@@ -24,6 +26,7 @@ public sealed class BundledGuiIcons : ICoreModule
         ("folder","d3da65a0ff416552fb7d980735582558b993f6e440c9e342d1083690f42d1f25"),
         ("lobby-status","098065602d921315569c181dc145f01a30103e2c2b2433060acb9449aa1c708f"),
         ("multiplayer","63644409023fa84dea8b642582d8c94b6bfb861eb44f9ca8ea8596213fa33ba7"),
+        ("knowledge-workshop","07ae150294c85bf943582496609abb0f346588d6c4cf8999384067f3a13deb14"),
         ("preset-library","8177ef53831909d6c9ff79bf7b1aa29687a6254ab9c2bd859f7f37bc80a28182"),
         ("mod-health","864b2ab6ac3f77007af434b016f83d00e965c841cc1aecb7fe24f1621ec1a799"),
         ("system","8cff53a02a7446dff3ca8e08768c3508ea2e85df6d08f1933afb456ccee9a786"),

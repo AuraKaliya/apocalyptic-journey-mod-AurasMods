@@ -139,21 +139,34 @@ namespace Aura.Core.Inventory
             FreshFrame();
             return eatenThisFrame.TryGetValue(food.GetInstanceID(),out var consumed)&&consumed.Identity==food.dataConfig.InstanceID;
         }
-        internal bool Edible(FoodItem food)
+        // The scene's food buttons can receive a real click before the curtain unregisters.
+        // Only the synchronous continuation of that click may run while the room is being revealed.
+        internal static bool MealAllowed(bool closing,bool curtain,bool revealing,bool afterBite) =>
+            !closing&&(!curtain||afterBite&&revealing);
+        internal static bool CanEatIn(GameObject rest,bool afterBite,out bool revealing)
+        {
+            revealing=false;
+            if(rest==null||!rest.activeInHierarchy||!ReferenceEquals(GameApp.Instance?.breakObj,rest)||
+                !rest.TryGetComponent<BreaksUI>(out var room)||!room.isActiveAndEnabled||UIManager.Instance==null)return false;
+            var curtain=UIManager.Instance.GetUI<CurtainTurnUI>("CurtainTurnUI");
+            bool activeCurtain=curtain!=null&&curtain.isActiveAndEnabled;
+            revealing=activeCurtain&&curtain!.OpenAnimation!=null&&curtain.OpenAnimation.isActiveAndEnabled&&
+                (curtain.CloseAnimation==null||!curtain.CloseAnimation.isActiveAndEnabled);
+            return MealAllowed(room.IsClosing,activeCurtain,revealing,afterBite);
+        }
+        internal bool Edible(FoodItem food,GameObject rest)
         {
             if(food==null||!food.isActiveAndEnabled||food.dataConfig==null||string.IsNullOrEmpty(food.dataConfig.InstanceID)||
                 food.button==null||!food.button.isActiveAndEnabled||!food.button.IsInteractable()||AlreadyEaten(food))return false;
-            var rest=GameApp.Instance?.breakObj;
-            return rest!=null&&rest.activeInHierarchy&&food.transform.IsChildOf(rest.transform)&&UIManager.Instance is {} ui&&
-                ui.GetUI<CurtainTurnUI>("CurtainTurnUI")?.isActiveAndEnabled!=true;
+            return food.transform.IsChildOf(rest.transform);
         }
         private FoodItem[] Foods()
         {
             FreshFrame();
             var rest=GameApp.Instance?.breakObj;
-            if(rest==null||!rest.activeInHierarchy)return Array.Empty<FoodItem>();
+            if(rest==null||!CanEatIn(rest,false,out _))return Array.Empty<FoodItem>();
             return rest.GetComponentsInChildren<FoodItem>(false)
-                .Where(Edible)
+                .Where(food=>Edible(food,rest))
                 .OrderBy(f => f.dataConfig.InstanceID, StringComparer.Ordinal).ToArray();
         }
 

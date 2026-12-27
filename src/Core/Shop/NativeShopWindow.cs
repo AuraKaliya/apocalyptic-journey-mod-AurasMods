@@ -187,7 +187,9 @@ namespace Aura.Core.Shop
             var selected=new List<IDataConfig>();selectorWindow.CreateDeckMenuForSelect(1,selected,cards);
             var owner=new object();selectors.Add(owner);
             EventCenter.Instance.AddEventListener("SelectCardEnd",()=>{
-                EventCenter.Instance.RemoveEventListener("SelectCardEnd",owner);selectors.Remove(owner);
+                if(!selectors.Remove(owner))return;
+                EventCenter.Instance.RemoveEventListener("SelectCardEnd",owner);
+                selectorWindow=null;
                 if(selected.Count==1)select(selected[0].InstanceID);else cancel();
             },owner);
         }

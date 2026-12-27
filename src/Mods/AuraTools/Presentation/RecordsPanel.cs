@@ -15,7 +15,7 @@ namespace AuraTools.Presentation
     internal sealed partial class RecordsPanel : IDisposable
     {
         private const int PageSize=12;
-        private const string TempNotice="本场统计仅保留在本次战斗内存中，不写入历史。";
+        private const string TempNotice="从开启后首个可确认的回合起统计。收起后继续，停止或战斗结束时清除，不写入历史。";
         private enum RecordTab { Statistics, Timeline, Journal, Growth }
         private enum DptMode { Table, Bars }
         private enum TeamFilter { All, Friendly, Enemy }
@@ -52,6 +52,7 @@ namespace AuraTools.Presentation
         private IDisposable? readOnly;
         private ViewRegistration? panel;
         private RecordInfo? selected;
+        private readonly GuiPicker statsPicker=new();
         private ContributionGroup group=ContributionGroup.Player;
         private DptMode dptMode=DptMode.Table;
         private TeamFilter teamFilter=TeamFilter.All;
@@ -100,9 +101,7 @@ namespace AuraTools.Presentation
                 var result=gui.Register(entry,c=>{reader=entry.Id;return Open(c.Scope);});
                 if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
             }
-            var lobby=RegisterLobby(gui);if(!lobby.IsSuccess)return lobby;
-            var map=RegisterMapRecords(gui);if(!map.IsSuccess)return map;
-            var combat=RegisterBattleRecords(gui);if(!combat.IsSuccess)return combat;
+            var readers=RegisterReaders(gui);if(!readers.IsSuccess)return readers;
             return lifetime.Observe(()=>{Clear();views.Refresh(panel!);});
         }
         private Result<Unit> Open(ScopeRef scope)
@@ -134,6 +133,7 @@ namespace AuraTools.Presentation
         }
         private string ResolveCurrentBattle(RecordInfo record)
         {
+            if(record.Temporary||record.CurrentBattle.Length!=0)return record.CurrentBattle;
             var summary=RunSummary(record.Id);
             if(summary.IsSuccess)
             {
@@ -201,7 +201,7 @@ namespace AuraTools.Presentation
             playback.Dispose();
             playback.ResetHistory();
             readOnly?.Dispose();readOnly=null;opened=null;selected=null;row=null;battle=null;battleNumber=0;currentBattleId="";detail=null;
-            choosingBattle=false;showTechnicalDetail=false;page=recordPage=0;recordAnchor="";actions.Clear();factHistory.Clear();factCursor=0;message="";
+            statsPicker.Close();choosingBattle=false;showTechnicalDetail=false;page=recordPage=0;recordAnchor="";actions.Clear();factHistory.Clear();factCursor=0;message="";
             dptMode=DptMode.Table;teamFilter=TeamFilter.All;tab=RecordTab.Statistics;
             armedDelete=null;confirmWithFavorites=false;armedRetention=false;
             ClearRecordCaches();
@@ -217,11 +217,13 @@ namespace AuraTools.Presentation
             if(current==null)return;
             if(current.Temporary)
             {
-                // A temporary capture answers ReadCurrentRecord with itself; only a persisted record ends it.
                 if(opened.HasValue&&opened.Value.Kind==ScopeKind.Battle)
                 {
-                    var persisted=records.ReadCurrentRecord(opened.Value,scopes.LocalPlayer);
-                    if(persisted.IsSuccess&&!persisted.Value.Temporary){ApplyRecord(persisted.Value,preferCurrent:true);message="";}
+                    var live=records.ReadCurrentRecord(opened.Value,scopes.LocalPlayer);
+                    if(!live.IsSuccess){ResetSelected();message="临时统计已结束。";}
+                    else if(live.Value.Id!=current.Id||live.Value.CurrentBattle!=current.CurrentBattle)
+                    {ApplyRecord(live.Value,preferCurrent:true);message="";}
+                    else selected=live.Value;
                 }
                 return;
             }
@@ -295,7 +297,7 @@ namespace AuraTools.Presentation
             if(!opened.HasValue)return new ViewComponent("Hidden",ComponentKind.Hidden);
             if(book is {Advanced:false})return book.Render();
             if(playback.Visible)return playback.Render();
-            actions.Clear();
+            statsPicker.BeginFrame();actions.Clear();
             int keySeq=0;
             string NextKey(string prefix)=>prefix+(keySeq++);
             ViewComponent Text(string text)=>GuiControls.Label(NextKey("Text"),text);
@@ -321,6 +323,7 @@ namespace AuraTools.Presentation
                     GuiControls.List("Retention",bodyItems.Take(first)),.76f);
                 string cancelDelete="CancelDelete"+armedDelete;
                 string back=armedRetention&&actions.ContainsKey("CancelCleanup")?"CancelCleanup":actions.ContainsKey(cancelDelete)?cancelDelete:"Close";
+                statsPicker.EndFrame();
                 return GuiControls.Detail("RecordsWorkspace",GuiDetailLayout.Records,header,recordsBody,
                     GuiControls.Row("RecordsFooter",footerItems.ToArray()),back);
             }
@@ -335,7 +338,7 @@ namespace AuraTools.Presentation
                 ActionButton("Records","‹ 切换场次",()=>{ResetSelected();message="";}))};
             var navButtons=new List<ViewComponent>();
             if(!record.Temporary)navButtons.Add(ActionButton("OpenReplay","回放、导出及隔离分析",()=>message=playback.Open(record,scopes.LocalPlayer,detail),GuiActionRole.Primary));
-            if(!detail.HasValue&&!choosingBattle)
+            if(!record.Temporary&&!detail.HasValue&&!choosingBattle)
             {
                 var modeTabs=new List<ViewComponent>{
                     ActionButton("Statistics","贡献统计",()=>SwitchTab(RecordTab.Statistics),GuiActionRole.Choice,tab==RecordTab.Statistics),
@@ -364,6 +367,7 @@ namespace AuraTools.Presentation
             else RenderStatisticsBody(context,rows,footerItems);
             if(message.Length!=0)footerItems.Add(Text(message));
             footerItems.Add(ActionButton("Refresh","刷新",RefreshSelected));
+            statsPicker.EndFrame();
             return GuiControls.Detail("RecordsWorkspace",tab==RecordTab.Statistics?GuiDetailLayout.Comparison:GuiDetailLayout.Records,
                 recordHeader,GuiControls.List("RecordsBody",rows),GuiControls.Row("RecordsFooter",footerItems.ToArray()),
                 actions.ContainsKey("Back")?"Back":actions.ContainsKey("AllRows")?"AllRows":actions.ContainsKey("CancelBattleScope")?"CancelBattleScope":"Records");
@@ -587,6 +591,17 @@ namespace AuraTools.Presentation
             if(page>0)footer.Add(ActionButton("PrevGrowth","上一页",()=>page--));
             if(model.HasMore)footer.Add(ActionButton("NextGrowth","下一页",()=>page++));
         }
+        private IEnumerable<(int Number,ContributionRow Row)> OrderedBattles(RecordInfo record,IReadOnlyList<ContributionRow> rows)
+        {
+            // Contribution rows are ranked by damage. Only the recorded timeline supplies battle numbers.
+            var summary=RunSummary(record.Id);
+            var numbers=new Dictionary<string,int>(StringComparer.Ordinal);
+            if(summary.IsSuccess)
+                foreach(var fight in summary.Value.Battles)numbers[fight.Id]=numbers.Count+1;
+            return rows.Select(item=>(Number:numbers.TryGetValue(item.Id,out int n)?n:0,Row:item))
+                .OrderBy(entry=>entry.Number==0?int.MaxValue:entry.Number);
+        }
+        private static string BattleLabel(int position)=>position>0?"战斗 "+position:"场次未记录";
         private void RenderBattlePicker(List<ViewComponent> rows,List<ViewComponent> footer)
         {
             if(selected==null)return;
@@ -602,15 +617,13 @@ namespace AuraTools.Presentation
                     GuiControls.Label("BattleScopeHeader/Team","团队表现"),
                     GuiControls.Label("BattleScopeHeader/Action","操作")));
                 if(available.Value.Rows.Count==0)rows.Add(GuiControls.Label("BattlePicker/Empty","尚无已记录的战斗。"));
-                int number=page*PageSize;
-                var pageRows=available.Value.Rows.Skip(page*PageSize).Take(PageSize).ToArray();
+                var pageRows=OrderedBattles(selected,available.Value.Rows).Skip(page*PageSize).Take(PageSize).ToArray();
                 if(pageRows.Length==0&&available.Value.Rows.Count>0)rows.Add(GuiControls.Label("BattlePicker/EmptyPage","此页没有战斗记录。"));
-                foreach(var item in pageRows)
+                foreach(var (position,item) in pageRows)
                 {
-                    int position=++number;
                     string rowKey="BattleRow/"+item.Id;
                     rows.Add(GuiControls.TableRow(rowKey,
-                        GuiControls.Label(rowKey+"/Number","战斗 "+position),
+                        GuiControls.Label(rowKey+"/Number",BattleLabel(position)),
                         GuiControls.Label(rowKey+"/Rounds",item.StartedRounds+" 轮"),
                         GuiControls.Label(rowKey+"/Team",Format(item)),
                         ActionButton("Battle"+item.Id,battle==item.Id?"当前范围":"选择",()=>{battle=item.Id;battleNumber=position;row=null;page=0;choosingBattle=false;},GuiActionRole.Choice,battle==item.Id)));
@@ -632,6 +645,7 @@ namespace AuraTools.Presentation
                 return resolved.Length>0?resolved+" "+position:"敌方单位 "+position;
             }
             if(key=="Unattributed"||key.Length==0)return "归属未知";
+            if(section.Group==ContributionGroup.Battle)return selected?.Temporary==true?"本场":BattleLabel(position);
             if(section.Group==ContributionGroup.Player&&key==scopes.LocalPlayer.Id)return "本人";
             if(section.Group==ContributionGroup.Source)return Lookup(ContentKind.Card,key,scope,"来源 "+position);
             if(section.Group==ContributionGroup.DamageType&&key.All(c=>char.IsLetter(c))&&key.Any(c=>c>127))return key;
@@ -647,15 +661,17 @@ namespace AuraTools.Presentation
                 ActionButton("DisplayTable","表格",()=>dptMode=DptMode.Table,GuiActionRole.Choice,dptMode==DptMode.Table),
                 ActionButton("DisplayBars","进度条",()=>dptMode=DptMode.Bars,GuiActionRole.Choice,dptMode==DptMode.Bars)}));
             bool current=battle!=null&&battle==currentBattleId;
-            toolbar.Add(GuiControls.Segments("StatsScope",new[]{
+            if(!record.Temporary)toolbar.Add(GuiControls.Segments("StatsScope",new[]{
                 ActionButton("ScopeCurrent","本场",()=>{battle=currentBattleId.Length>0?currentBattleId:null;battleNumber=0;row=null;page=0;},GuiActionRole.Choice,current,currentBattleId.Length>0),
-                ActionButton("ScopeRound","本轮",()=>{battle=null;battleNumber=0;row=null;page=0;},GuiActionRole.Choice,battle==null)}));
+                ActionButton("ScopeRun","本局累计",()=>{battle=null;battleNumber=0;row=null;page=0;},GuiActionRole.Choice,battle==null)}));
             toolbar.Add(GuiControls.Segments("StatsTeam",new[]{
                 ActionButton("TeamAll","全部",()=>{teamFilter=TeamFilter.All;row=null;page=0;},GuiActionRole.Choice,teamFilter==TeamFilter.All),
                 ActionButton("TeamFriendly","友方",()=>{teamFilter=TeamFilter.Friendly;row=null;page=0;},GuiActionRole.Choice,teamFilter==TeamFilter.Friendly),
                 ActionButton("TeamEnemy","敌方",()=>{teamFilter=TeamFilter.Enemy;row=null;page=0;},GuiActionRole.Choice,teamFilter==TeamFilter.Enemy)}));
-            toolbar.Add(ActionButton("Scope",battle==null?"范围 · 全部战斗":battleNumber>0?"范围 · 战斗 "+battleNumber:"范围 · 当前战斗",()=>{choosingBattle=true;page=0;}));
-            if(teamFilter!=TeamFilter.Enemy)toolbar.Add(ActionButton("Group","按"+GroupName(group)+"查看 · 切换",()=>{group=(ContributionGroup)(((int)group+1)%Enum.GetValues(typeof(ContributionGroup)).Length);row=null;page=0;}));
+            if(!record.Temporary)toolbar.Add(ActionButton("Scope",battle==null?"范围 · 全部战斗":current&&battleNumber==0?"范围 · 当前战斗":"范围 · "+BattleLabel(battleNumber),()=>{choosingBattle=true;page=0;}));
+            if(teamFilter!=TeamFilter.Enemy)toolbar.Add(statsPicker.Field("Group","按"+GroupName(group)+"查看",
+                ()=>Enum.GetValues(typeof(ContributionGroup)).Cast<ContributionGroup>().Select(by=>
+                    ActionButton("Group/"+by,GroupName(by),()=>{group=by;row=null;page=0;},GuiActionRole.Choice,group==by))));
             if(!record.Sealed&&!record.Temporary)toolbar.Add(ActionButton("Seal","封存到当前步骤",()=>
             {
                 var saved=records.SealRecording(id);
@@ -692,6 +708,12 @@ namespace AuraTools.Presentation
             var entries=new List<DptEntry>();
             foreach(var section in sections)
             {
+                if(section.Group==ContributionGroup.Battle&&!record.Temporary)
+                {
+                    foreach(var entry in OrderedBattles(record,section.Summary.Rows))
+                        entries.Add(new DptEntry(section,entry.Row,entry.Number));
+                    continue;
+                }
                 int position=0;
                 foreach(var item in section.Summary.Rows)entries.Add(new DptEntry(section,item,++position));
             }
@@ -838,6 +860,7 @@ namespace AuraTools.Presentation
                 if(!playback.Visible)book?.ClosedAnalysis();
                 return result;
             }
+            if(opened.HasValue&&statsPicker.Handle(action.Key,action.Value))return views.Refresh(panel!);
             if(!opened.HasValue||!actions.TryGetValue(action.Key,out var apply))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"该记录页已变化。");
             if(book is {Advanced:true}&&action.Key=="Close")
             {

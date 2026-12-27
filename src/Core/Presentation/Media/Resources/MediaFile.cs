@@ -183,7 +183,7 @@ internal sealed class MediaFile : IDisposable
         finally {pending.Dispose();}
     }
 
-    private static void DestroyOwned(Object value)
+    internal static void DestroyOwned(Object value)
     {
         if(Application.isPlaying)Object.Destroy(value);
         else Object.DestroyImmediate(value);

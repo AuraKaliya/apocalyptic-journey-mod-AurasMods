@@ -31,6 +31,8 @@ namespace Aura.Core.Combat.Cards
             public string[] CaptureSources=Array.Empty<string>();
             public int CaptureStep;
             public int CompanionStep;
+            [JsonProperty(NullValueHandling=NullValueHandling.Ignore)]
+            public Dictionary<int,string>? CompanionGrants;
             public string[] CheckedOutcomes=Array.Empty<string>();
             public int PrizeStep;
         }
@@ -38,7 +40,7 @@ namespace Aura.Core.Combat.Cards
         {
             internal ScopeRef Scope;
             internal Payment Payment=null!;
-            internal DateTime TryAfter;
+            internal TimeSpan TryAfter;
             internal NetworkTicket? Ticket;
         }
         private NetworkActionService? transport;
@@ -59,7 +61,8 @@ namespace Aura.Core.Combat.Cards
         internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureProgressionSources;
         internal Func<ScopeRef,OwnerRef,string,string,string[]>? CaptureTradeSources;
         internal Func<string,string[]>? CaptureAttributeSources;
-        internal Func<ScopeRef,OwnerRef,string,string,string,string?>? CaptureCompanionSource;
+        internal Func<ScopeRef,OwnerRef,string,string,string,(string? Source,bool GrantsRole)>? CaptureCompanionSource;
+        internal Func<ScopeRef,OwnerRef,string,int,string?>? CaptureCompanionGrant;
         internal Func<ScopeRef,OwnerRef,string,string,string?,string[]>? CaptureTargetPolicies;
         internal Func<ScopeRef,string,bool>? ReadOriginalHandCondition;
         internal Func<ScopeRef,string,string?>? ReadOriginalOwnerObservations;
@@ -88,6 +91,11 @@ namespace Aura.Core.Combat.Cards
         }
         private void ClosePublished(ScopeRef scope)
         {observedPublicPayments.Remove(scope);foreach(var k in publicRows.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())publicRows.Remove(k);foreach(var k in outbox.Keys.Where(k=>k.Item1.Equals(scope)).ToArray())outbox.Remove(k);}
+        internal static bool ValidGrantSteps(IReadOnlyDictionary<int,string>? grants,int[] successful)=>
+            grants==null||grants.Count<=successful.Length&&grants.All(g=>Array.BinarySearch(successful,g.Key)>=0&&NetworkCommandWire.Digest(g.Value));
+        internal static bool PreservesGrants(IReadOnlyDictionary<int,string>? before,IReadOnlyDictionary<int,string>? after,IReadOnlyList<int> previousSteps)=>
+            (before==null||after!=null&&before.All(x=>after.TryGetValue(x.Key,out var value)&&value==x.Value))&&
+            (after==null||after.Keys.All(step=>!previousSteps.Contains(step)||before?.ContainsKey(step)==true));
         private static bool ValidPayment(Payment? p)=>p!=null&&Guid.TryParseExact(p.Play,"N",out _)&&p.Definition!=null&&p.Definition.Length>0&&p.Definition.Length<=180&&
             (p.VisualAction is "" or "Attack" or "Skill" or "Other")&&(p.VisualBirth==""||NetworkCommandWire.Digest(p.VisualBirth))&&!p.Definition.Any(char.IsControl)&&(p.Target==null||p.Target.Length>0&&p.Target.Length<=150&&!p.Target.Any(char.IsControl))&&
             (p.FormTarget==null||p.FormTarget.Length>0&&p.FormTarget.Length<=220&&!p.FormTarget.Any(char.IsControl))&&
@@ -98,7 +106,7 @@ namespace Aura.Core.Combat.Cards
             p.ProgressionSources!=null&&p.ProgressionSources.Length<=128&&p.ProgressionSources.All(NetworkCommandWire.Digest)&&p.ProgressionSources.Distinct().Count()==p.ProgressionSources.Length&&
             p.CaptureSources!=null&&p.CaptureSources.Length<=128&&p.CaptureSources.All(NetworkCommandWire.Digest)&&p.CaptureSources.Distinct().Count()==p.CaptureSources.Length&&
             (p.CaptureSources.Length==0||p.Successful.Length==0?p.CaptureStep==0:p.Successful.Contains(p.CaptureStep))&&
-            (p.CompanionSource==null?p.CompanionStep==0:NetworkCommandWire.Digest(p.CompanionSource)&&
+            (p.CompanionSource==null?p.CompanionStep==0&&p.CompanionGrants==null:NetworkCommandWire.Digest(p.CompanionSource)&&ValidGrantSteps(p.CompanionGrants,p.Successful)&&
                 (p.Successful.Length==0?p.CompanionStep==0:p.Successful.Contains(p.CompanionStep)))&&
             p.WalletSources!=null&&p.WalletSources.Length<=128&&p.WalletSources.All(NetworkCommandWire.Digest)&&p.WalletSources.Distinct().Count()==p.WalletSources.Length;
         private static string PaymentIntent(Payment p)=>"card-pay/"+p.Play+"/"+p.Effects+(p.Successful.Length==0?"":"/"+p.Successful.Length);
@@ -113,6 +121,7 @@ namespace Aura.Core.Combat.Cards
             if(publicRows.TryGetValue(key,out var old) && (old.Definition!=p.Definition || old.VisualAction!=p.VisualAction || old.VisualBirth!=p.VisualBirth || old.Paid!=p.Debit || old.Delayed!=p.Delayed||old.TargetInstance!=p.Target||old.TargetGeneration!=p.TargetGeneration||old.OriginalHandCondition!=p.HandCondition||old.NativeAdventure!=p.NativeAdventure))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original accepted card or debit differs.");
             if(old!=null&&(old.OriginalFormTarget!=p.FormTarget||!old.CaptureSources.SequenceEqual(p.CaptureSources)||old.CaptureStep>0&&old.CaptureStep!=p.CaptureStep||old.CompanionSource!=p.CompanionSource||old.CompanionStep>0&&p.CompanionStep!=old.CompanionStep||
+                p.Effects>=old.ExecutedEffects&&!PreservesGrants(old.CompanionGrants,p.CompanionGrants,old.SuccessfulEffectSteps)||
                 old.CheckedStep>0&&old.CheckedStep!=p.PrizeStep||p.Effects>=old.ExecutedEffects&&old.CheckedOutcomes.Except(p.CheckedOutcomes).Any()||!old.WalletSources.SequenceEqual(p.WalletSources)||!old.ProgressionSources.SequenceEqual(p.ProgressionSources)||p.Effects>=old.ExecutedEffects&&old.SuccessfulEffectSteps.Except(p.Successful).Any()))
                 return CostLedger.Fail(CoreErrorCode.Conflict,"The original card reward admission or successful steps differ.");
             return CostLedger.Ok();
@@ -120,6 +129,7 @@ namespace Aura.Core.Combat.Cards
         private Result<string> AcceptPayment(IStagingContext stage,NetworkActionContext<Payment> c)
         {
             var p=c.Payload;var key=(c.Scope,Identity(c.Player,p.Play));var row=new PublicCardPlay(c.Player,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget){VisualAction=p.VisualAction,VisualBirth=p.VisualBirth,CheckedOutcomes=Array.AsReadOnly(p.CheckedOutcomes),CheckedStep=p.PrizeStep};
+            row.CompanionGrants=p.CompanionGrants;
             var staged=operations.StageMemory(networkOwner!,stage,"combat/public-card/"+key.Item2,()=>ValidatePayment(c),()=>
             {
                 if(!publicRows.TryGetValue(key,out var old)||old.ExecutedEffects<p.Effects||old.ExecutedEffects==p.Effects&&old.SuccessfulEffectSteps.Count<p.Successful.Length)publicRows[key]=row;
@@ -137,6 +147,8 @@ namespace Aura.Core.Combat.Cards
                 HandCondition=ReadOriginalHandCondition?.Invoke(b.Scope,attempt.Play)==true,OwnerObservations=ReadOriginalOwnerObservations?.Invoke(b.Scope,attempt.Play),NativeAdventure=attempt.NativeAdventure,
                 PrizeStep=attempt.PrizeStep,CheckedOutcomes=attempt.CheckedOutcomes.ToArray(),Successful=attempt.Successful.ToArray(),WalletSources=attempt.WalletSources,ProgressionSources=attempt.ProgressionSources,CompanionSource=attempt.CompanionSource,CompanionStep=attempt.CompanionStep,CaptureSources=attempt.CaptureSources,CaptureStep=attempt.CaptureStep,FormTarget=attempt.FormTarget};
             var paid=new PublicCardPlay(b.Owner,p.Play,p.Definition,p.Debit,p.Effects,p.Delayed,p.Target,p.TargetGeneration,p.HandCondition,p.NativeAdventure,p.Successful,p.WalletSources,p.ProgressionSources,p.CompanionSource,p.CompanionStep,p.CaptureSources,p.CaptureStep,p.FormTarget){VisualAction=p.VisualAction,VisualBirth=p.VisualBirth,CheckedOutcomes=Array.AsReadOnly(p.CheckedOutcomes),CheckedStep=p.PrizeStep};
+            // A later delayed step must not mutate an already submitted payment.
+            if(attempt.CompanionGrants!=null)paid.CompanionGrants=p.CompanionGrants=new Dictionary<int,string>(attempt.CompanionGrants);
             if(p.FormTarget!=null)
                 try{LocalFormPayment?.Invoke(b.Scope,paid);}catch(Exception error){Diag.For(Log, "career.form-payment")?.Write(("scope", b.Scope.InstanceId), ("play", p.Play), ("reason", error.GetBaseException()));}
             if(transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)
@@ -154,10 +166,10 @@ namespace Aura.Core.Combat.Cards
         {
             native?.CheckPaidContinuation();
             if(sender==null || transport==null || !transport.CurrentMembership.Connected || transport.CurrentMembership.IsHost)return;
-            var now=DateTime.UtcNow;
+            var now=RuntimeClock.Elapsed;
             foreach(var pair in outbox.ToArray())
             {
-                var row=pair.Value;if(now<row.TryAfter || !scopes.IsLive(row.Scope))continue;row.TryAfter=now.AddSeconds(1);
+                var row=pair.Value;if(now<row.TryAfter || !scopes.IsLive(row.Scope))continue;row.TryAfter=now.Add(TimeSpan.FromSeconds(1));
                 if(row.Ticket!=null)
                 {
                     var result=sender.GetNetworkResult(row.Ticket);

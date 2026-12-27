@@ -14,7 +14,7 @@ namespace Aura.Gui.Editor
         internal static string Root => Path.GetFullPath(Path.Combine(Application.dataPath, "../../Core/GUI"));
         [Serializable] internal sealed class Set
         {
-            public string theme, reference, referenceSha256, spreadReference, spreadSha256;
+            public string theme;
             public Art[] assets;
         }
         [Serializable] internal sealed class Art
@@ -59,8 +59,6 @@ namespace Aura.Gui.Editor
         public static void Import()
         {
             var set = Read();
-            Source(set.reference, set.referenceSha256);
-            if(!string.IsNullOrEmpty(set.spreadReference))Source(set.spreadReference,set.spreadSha256);
             foreach (Art art in set.assets)
             {
                 var source = new Texture2D(2, 2, TextureFormat.RGBA32, false);

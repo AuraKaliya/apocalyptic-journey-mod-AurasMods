@@ -1,5 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../../resource/UnityProject/Assets/Core/GUI/ConversationSheet.cs" Link="GUI/ConversationSheet.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Core/GUI/WorldStride.cs" Link="Adventure/Worlds/WorldStride.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Core/GUI/WorldSound.cs" Link="Adventure/Worlds/WorldSound.cs" />
     <Compile Include="../../resource/UnityProject/Assets/Core/GUI/SceneSheet.cs" Link="GUI/SceneSheet.cs" />
     <Compile Include="../../resource/UnityProject/Assets/Core/GUI/HouseEntrance.cs" Link="Presentation/HouseEntrance.cs" />
     <Compile Include="../../resource/UnityProject/Assets/Core/GUI/PanelSheet.cs" Link="GUI/PanelSheet.cs" />

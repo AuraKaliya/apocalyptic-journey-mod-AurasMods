@@ -27,7 +27,7 @@ namespace Aura.Content.Tests
                     case "card-studio":CardStudioChecks.Run(root,Assembly.LoadFrom(args[2]));break;
                     case "settings":Assembly.LoadFrom(args[2]);SettingsContractChecks.Run(root);break;
                     case "difficulties":DifficultyChecks.Run(root,Assembly.LoadFrom(args[2]));break;
-                    case "content":HostCatalogChecks.Run(root);ContentContractChecks.Run(root);break;
+                    case "content":HostCatalogChecks.Run(root);ContentContractChecks.Run(root);ProviderContentChecks.Lifecycle(Path.Combine(root,"ExampleTests"));break;
                     case "Terrias":case "AuraTools":Standalone(root,args[0]);break;
                     case "automation":MorningFlowChecks.Automation();break;
                     case "morning":Assembly.LoadFrom(args[2]);CheckMorningRules();break;
@@ -51,6 +51,7 @@ namespace Aura.Content.Tests
             {
                 round.Start(paths,Write,new ContentTableFixture(readPublishedTables:true));
                 ContentTableFixture.RequireModules(paths,log);
+                ProviderContentChecks.Packages(round,product=="Terrias",product=="AuraTools");
                 HouseArchiveChecks.Verify(round,product);
                 if(product=="Terrias")CareerPortraitChecks.Standalone(round);
             }
@@ -76,7 +77,9 @@ namespace Aura.Content.Tests
                 var manifest=resources.GetPublishedManifest(scope).Value;
                 foreach(string id in new[]{"Terrias/WunaSelection","Terrias/Battle.MoonCrystal","AtlasA/SampleSkin","AtlasB/SampleSkin"})
                     if(!manifest.Entries.Any(e=>e.Identity.Id.ToString()==id))throw new Exception("Missing published resource "+id);
+                ProviderContentChecks.Packages(round,true,true);
                 CheckTerriasMedia(root,session,scope,resources,manifest);
+                MediaRestorationChecks.CheckPublishedFields(round,scope);
                 string[] art={"adventure-archive","damage-statistics","extensions","file-logging","gameplay","mod-sync","presentation","records","starter-deck"};
                 var shared=typeof(ModuleRound).Assembly.GetManifestResourceNames();
                 if(!shared.Contains("Aura.Core.GUI.Icons.toolbox.png"))throw new Exception("Missing shared toolbox icon.");
@@ -123,7 +126,7 @@ namespace Aura.Content.Tests
 
             foreach(var (actor,option,baseId) in new[]{
                 (PresentationSubjects.CareerSkill("career_1","careercard_1",OriginalSkillCompletion.SelectedDeckCardEnteredHand),
-                    "AuraTools/Bundled.Skill.official.career_1.careercard_1.0","AuraTools/Bundled.Skill.official.career_1.careercard_1"),
+                    "Terrias/Bundled.Skill.official.career_1.careercard_1.0","Terrias/Bundled.Skill.official.career_1.careercard_1"),
                 ("Terrias_loneer_loneer_morning_star_prayer","Terrias/Scene.Loneer.morningstarprayer","Terrias/Media.Scene.Loneer.morningstarprayer")})
             {
                 var skills=presentation.GetPresentationChoices(scope,PresentationSlot.SkillScene,actor).Value;
@@ -146,6 +149,33 @@ namespace Aura.Content.Tests
                 presentation.GetPresentationChoices(scope,PresentationSlot.CardScene,"other_card").Value.Options.Any(o=>o.Id==crown.Id))
                 throw new Exception("The collapse must resolve only its approved, shareable, single film for the matching card.");
             var images=resources.GetCreativeResources(ResourceKind.Image,scope).Value.Entries;
+            const string field="Terrias_terrias_scorching_canopy";
+            var fieldOptions=presentation.GetPresentationChoices(scope,PresentationSlot.BattlefieldBackdrop,field).Value.Options;
+            var canopy=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/World.scorching_canopy");
+            var atlas=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/World.CanopyLayers");
+            var badge=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/World.CanopyEmblem");
+            foreach(var pair in new[]{("samsara_garden","GardenLayers"),("moon_domain","MoonLayers")})
+            {
+                var sheet=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/World."+pair.Item2);
+                var sky=manifest.Entries.Single(r=>r.Identity.Id.ToString()=="Terrias/World."+pair.Item1);
+                var editions=presentation.GetPresentationChoices(scope,PresentationSlot.BattlefieldBackdrop,"Terrias_terrias_"+pair.Item1).Value.Options;
+                if(!sky.Descriptor.Dependencies.SequenceEqual(new[]{sheet.Identity})||sheet.Descriptor.Creative||
+                    editions.Count(o=>o.Available&&o.Resource==sky.Identity.Id.ToString())!=1||
+                    editions.Any(o=>o.Resource==sheet.Identity.Id.ToString())||images.Any(i=>i.Identity.Id.Equals(sheet.Identity.Id)))
+                    throw new Exception("Water fields require one matching private atlas "+pair.Item1);
+            }
+            foreach(var name in new[]{"CanopyEmblem","GardenEmblem","MoonEmblem"})
+            {
+                var key="Terrias/World."+name;
+                var icon=manifest.Entries.Single(r=>r.Identity.Id.ToString()==key);
+                if(icon.Descriptor.Creative||images.Any(i=>i.Identity.Id.ToString()==key))
+                    throw new Exception("Battlefield status became selectable: "+key);
+            }
+            if(!canopy.Descriptor.Dependencies.SequenceEqual(new[]{atlas.Identity})||
+                atlas.Descriptor.Creative||badge.Descriptor.Creative||
+                fieldOptions.Count(o=>o.Available&&o.Resource==canopy.Identity.Id.ToString())!=1||
+                fieldOptions.Any(o=>o.Resource==atlas.Identity.Id.ToString()||o.Resource==badge.Identity.Id.ToString()))
+                throw new Exception("Canopy layers must be private and the status glyph independent of the backdrop.");
             if(!images.Any(r=>r.Identity.Id.ToString()=="Terrias/World.DimensionMarket"&&
                 r.Descriptor.HasUsage(ResourceUse.MapNodeArtwork,"Terrias_terrias_dimension_shop")))
                 throw new Exception("Dimension Market artwork lost its map node binding.");

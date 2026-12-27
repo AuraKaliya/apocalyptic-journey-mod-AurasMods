@@ -9,7 +9,7 @@ namespace Aura.Core.Adventure.Modes;
 
 internal sealed partial class NativeModes
 {
-    private DateTime nextCardFlush;
+    private TimeSpan nextCardFlush;
     private void NormalizeCardInventory(RoleTable role,ExpeditionCardRules rule,ExpeditionFloor floor)
     {
         var original=ExpeditionGrant.PhysicalCards(role);string identity=OwnerIdentity(role);
@@ -32,15 +32,16 @@ internal sealed partial class NativeModes
     }
     internal void TickCardRules()
     {
-        if(readingAffixes||ActiveExpedition()!=this||installedPlan?.Expedition?.CardRules is not ExpeditionCardRules rule||
+        if(readingAffixes||ActiveExpedition()!=this||!TracksExpeditionCards(installedPlan?.Expedition)||
             !World.HostAccess.HasLocalPlayer||Singleton<GameRuntimeData>.Instance?.roleTable is not RoleTable role||
             role.Id!=World.LocalMember||FightManager.Instance?.IsFake==true)return;
         ObserveCardCollections(role);
-        if(!ReferenceEquals(affixOwner,role)||DateTime.UtcNow<nextCardFlush)return;
-        nextCardFlush=DateTime.UtcNow.AddSeconds(.5);readingAffixes=true;
+        if(!ReferenceEquals(affixOwner,role)||RuntimeClock.Elapsed<nextCardFlush)return;
+        nextCardFlush=RuntimeClock.AfterSeconds(.5);readingAffixes=true;
         try
         {
             if(nativeOpening!=null||ReadFloor() is not ExpeditionFloor floor)return;
+            var rule=installedPlan!.Expedition!.CardRules;
             if(!World.IsRemote)ConfirmCardFiles(floor,rule);
             else if(!HoldsRoleForOriginalOperation(role.Id))ApplyCardProjection(role,rule);
         }

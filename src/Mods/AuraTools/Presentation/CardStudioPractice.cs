@@ -157,11 +157,17 @@ internal sealed partial class WorkshopPanel
         }
         else if(buff)
         {
-            foreach(var item in statusCandidates.Where(StatusMatch).Take(100))
+            int count=PrepareStatusPage();
+            foreach(var (key,item) in displayedStatuses)
             {
-                string key=trialCandidates.Count.ToString();trialCandidates.Add(item.NativeId!);
-                rows.Add(Band("ExerciseStatus/"+key,"QueueRow",new[]{-3,-7},Command("T/Buff/"+key,item.Name),Hint("PracticeDesc/"+key,StatusOwner(item)+"    "+item.Description)));
+                rows.Add(Band("ExerciseStatus/"+key,"QueueRow",new[]{56,-3,-7},StatusIcon(item,"PracticeIcon/"+key),
+                    Command("T/Buff/"+key,item.Name),Hint("PracticeDesc/"+key,SourceLabel(item)+"    "+StatusText(item))));
             }
+            if(rows.Count==0)rows.Add(Hint("NoCandidates","当前没有可用候选。"));
+            return Stack("SelectionPane","Sheet",new[]{50,46,-1,46,52},Head("Candidates",title+"    ·    "+count+" 项"),
+                GuiControls.Search("T/Search",statusQuery,"搜索名称、别名、说明或来源"),
+                GuiControls.List("PracticeStates/"+statePage,rows),StatusPager("T/",count),
+                Line("ReturnToScene",Command("T/Back","返回"),Label("ChoiceNote","选择状态后可调整层数。")));
         }
         else
         {
@@ -183,8 +189,7 @@ internal sealed partial class WorkshopPanel
         }
         if(rows.Count==0)rows.Add(Hint("NoCandidates","当前没有可用候选。"));
         return Stack("SelectionPane","Sheet",new[]{50,46,-1,52},Head("Candidates",title),targets?Hint("TargetHint","目标需要处于可选状态。"):
-            GuiControls.Search("T/Search",practiceSearch,buff?"搜索状态、说明与来源":"搜索已保存作品"),GuiControls.List("CandidateRows",rows),
-            Line("ReturnToScene",Command("T/Back","返回"),next?Command("T/Targets","调整目标"):Label("ChoiceNote",buff?"选择状态后可调整层数。":"仅影响当前试算。")));
+            GuiControls.Search("T/Search",practiceSearch,"搜索已保存作品"),GuiControls.List("CandidateRows",rows),
+            Line("ReturnToScene",Command("T/Back","返回"),next?Command("T/Targets","调整目标"):Label("ChoiceNote","仅影响当前试算。")));
     }
-    private bool StatusMatch(ContentSnapshot c)=>(c.Name+" "+c.Description+" "+StatusOwner(c)).IndexOf(practiceSearch.Trim(),StringComparison.OrdinalIgnoreCase)>=0;
 }

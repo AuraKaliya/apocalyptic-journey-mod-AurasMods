@@ -22,9 +22,45 @@ internal static class RecordsHistoryChecks
     {
         CheckLibrary(Path.Combine(root,"library"));
         CheckOverviewAndGrowth(Path.Combine(root,"overview"));
+        CheckLongGrowthPages();
         CheckReplayRetention(Path.Combine(root,"replays"));
         CheckAdventureRetention(Path.Combine(root,"adventures"));
+        CheckInterruptedRetention(Path.Combine(root,"interrupted"));
         CheckFavoritesAndDelete(Path.Combine(root,"delete"));
+    }
+
+    private static void CheckLongGrowthPages()
+    {
+        const int size=12;
+        var entries=Enumerable.Range(0,320).Select(n=>new AdventureJournalEntry{
+            Order=n,Title="记录"+n,TimeUtc=At(n),Event="Assets",Session="s",
+            Changes=Enumerable.Range(0,n%17==0?0:32).Select(i=>new AdventureAssetChange{
+                Container="Deck",Definition="strike",Instance=n+"/"+i,Before=i,After=i+1}).ToArray()}).ToArray();
+        var warm=AdventureRecordService.GrowthPage(entries,0,size);
+        Require(warm.Changes.Count==size&&warm.More,"long growth first page");
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        var all=new System.Collections.Generic.List<AdventureGrowthChange>();
+        foreach(var entry in entries)
+            foreach(var item in entry.Changes)
+                all.Add(new AdventureGrowthChange{TimeUtc=entry.TimeUtc,Title=entry.Title,Event=entry.Event,
+                    Container=item.Container,Definition=item.Definition,Instance=item.Instance,Before=item.Before,After=item.After});
+        long expanded=GC.GetAllocatedBytesForCurrentThread()-before;
+        before=GC.GetAllocatedBytesForCurrentThread();
+        var sample=AdventureRecordService.GrowthPage(entries,all.Count/2,size);
+        long paged=GC.GetAllocatedBytesForCurrentThread()-before;
+        Require(sample.Changes.Count==size&&sample.More&&paged<expanded,"one page should allocate fewer rows than full expansion");
+        for(int skip=0;skip<=all.Count;skip+=size)
+        {
+            var (rows,more)=AdventureRecordService.GrowthPage(entries,skip,size);
+            Require(rows.Count==Math.Min(size,all.Count-skip)&&more==(skip+size<all.Count),"long growth page boundary");
+            for(int i=0;i<rows.Count;i++)
+            {
+                var a=rows[i];var b=all[skip+i];
+                Require(a.Title==b.Title&&a.Event==b.Event&&a.TimeUtc==b.TimeUtc&&a.Instance==b.Instance&&
+                    a.Definition==b.Definition&&a.Container==b.Container&&a.Before==b.Before&&a.After==b.After,"growth row changed");
+            }
+        }
+        Console.WriteLine($"Growth rows={all.Count} page={size} expandedBytes={expanded} pageBytes={paged}");
     }
 
     // ---- fixtures -------------------------------------------------------
@@ -275,6 +311,14 @@ internal static class RecordsHistoryChecks
             Require(lastPage.Changes.Count==1&&!lastPage.HasMore&&lastPage.Changes[0].Container=="Wallet"&&
                 lastPage.Changes[0].Before==5&&lastPage.Changes[0].After==10,"last growth page ends the page");
             Require(overview.ReadGrowth("journey",-1,1).Error.Code==CoreErrorCode.InvalidInput,"negative growth skip is rejected");
+            var exact=Ok(overview.ReadGrowth("journey",0,3));
+            var beyond=Ok(overview.ReadGrowth("journey",int.MaxValue,12));
+            Require(!exact.HasMore&&exact.Changes.Count==3&&!beyond.HasMore&&beyond.Changes.Count==0&&
+                beyond.Wallet==growth.Wallet&&beyond.PlayedMilliseconds==growth.PlayedMilliseconds,
+                "exact and empty pages retain the full snapshot metadata without overflowing skip");
+            var sealedPage=Ok(overview.ReadGrowth(sealRow.Id,1,2));
+            Require(!sealedPage.HasMore&&sealedPage.Changes.Count==2&&sealedPage.Changes[0].Container=="Relic"&&
+                sealedPage.Changes[1].Container=="Wallet","sealed growth pages preserve entry and change order");
             Require(overview.ReadGrowth("journey",0,0).Error.Code==CoreErrorCode.InvalidInput,"empty growth page is rejected");
 
             var basicRun=Ok(evidence.ReadRunSummary("basic"));
@@ -340,6 +384,7 @@ internal static class RecordsHistoryChecks
                 Changes=new[]{new AdventureAssetChange{Container="Deck",Definition="strike",Instance="c-1",Before=0,After=1}}}));
             r1.Fence();
             seed.Seal(r1,13);
+            Put(r1,Fact("r1",14,RecordEventKind.AdventureClosed,"","adventure/r1","close",At(6),1000));
 
             var r2=seed.Open(Header("r2",At(9)),true);
             Put(r2,Fact("r2",1,RecordEventKind.BattleOpened,"c-new","battle/c-new","open",At(8),100,"2-1"));
@@ -352,6 +397,7 @@ internal static class RecordsHistoryChecks
                 media:new RecordedMediaCue{Channel="voice",Kind="Start",ResourceKey="new",DurationSeconds=1,Volume=1,Resolvable=true}));
             r2.Fence();
             seed.Seal(r2,4);
+            Put(r2,Fact("r2",5,RecordEventKind.AdventureClosed,"","adventure/r2","close",At(9),400));
 
             var r3=seed.Open(Header("r3",At(0)),true);
             Put(r3,Fact("r3",1,RecordEventKind.BattleOpened,"f-old","battle/f-old","open",At(0),100,"3-1"));
@@ -362,6 +408,7 @@ internal static class RecordsHistoryChecks
                 media:new RecordedMediaCue{Channel="voice",Kind="Start",ResourceKey="old",DurationSeconds=1,Volume=1,Resolvable=true}));
             r3.Fence();
             seed.Seal(r3,2);
+            Put(r3,Fact("r3",3,RecordEventKind.AdventureClosed,"","adventure/r3","close",At(0),300));
         }
         finally{seed.Close();}
         Touch(seed,"r1",At(6));Touch(seed,"r2",At(9));Touch(seed,"r3",At(0));
@@ -443,7 +490,7 @@ internal static class RecordsHistoryChecks
 
         var cold=new RecordStore(folder,Console.WriteLine);
         var book=cold.Resolve(Player,"r1").Book;
-        Require(book.Head==13&&book.Facts.Count==13&&book.Checkpoints.Count==1&&book.Decisions.Count==1&&book.Observations.Count==9&&
+        Require(book.Head==14&&book.Facts.Count==14&&book.Checkpoints.Count==1&&book.Decisions.Count==1&&book.Observations.Count==9&&
             book.Performances.Count==2&&book.Corrupt.Count==0,"rewritten record reloads with facts, checkpoints, decisions and performances");
         Require(book.Decisions.ContainsKey(3)&&book.WithDecision(book.Checkpoints[3]).Simulation?["private"]?.Value<int>()==1,
             "rewritten record preserves the private decision");
@@ -453,6 +500,46 @@ internal static class RecordsHistoryChecks
         Require(favoriteBook.Performances.Count==1&&favoriteBook.Observations.Count==3,"favorite record was not rewritten");
         Require(!Directory.EnumerateDirectories(cold.RunsDirectory(Player)).Any(path=>Path.GetFileName(path).StartsWith(".")),
             "no temporary or backup directory is left behind");
+    }
+
+    private static void CheckInterruptedRetention(string folder)
+    {
+        var seed=new RecordStore(folder,Console.WriteLine);seed.BeginRecording();
+        try
+        {
+            foreach(string id in new[]{"mid-run","resumed","closed"})
+            {
+                var book=seed.Open(Header(id,At(0)),true);
+                Put(book,Fact(id,1,RecordEventKind.AdventureOpened,"","first","open",At(0)));
+                Put(book,Fact(id,2,RecordEventKind.BattleOpened,"b","battle","open",At(1)));
+                Put(book,Fact(id,3,RecordEventKind.BattleClosed,"b","battle","close",At(2)));
+                Observe(book,Note(id,"b",RecordObservationKind.RecordingPolicy,"recording","detail",3,At(2),source:"Complete"));
+                Observe(book,Note(id,"b",RecordObservationKind.BattlePresentation,"view","01",2,At(2)),Scene(2));
+                book.Fence();seed.Seal(book,3);
+                if(id!="mid-run")Put(book,Fact(id,4,RecordEventKind.AdventureClosed,"","first","close",At(3)));
+                if(id=="resumed")Put(book,Fact(id,5,RecordEventKind.AdventureResumed,"","second","open",At(4)));
+            }
+        }
+        finally{seed.Close();}
+        var world=new RoundServices("records-interrupted",1,folder,Console.WriteLine);
+        try
+        {
+            var records=Ok(world.Bind("Archive","History").GetService<IRecordApi>());
+            var evidence=(IAdventureEvidenceApi)records;
+            SetLimits(world,200,0);Ok(records.EnforceRetention());
+            Require(!Ok(evidence.ReadRunSummary("closed")).Battles.Single().ReplayRetained,
+                "the normal closure allows replay trimming");
+            SetLimits(world,0,0);Ok(records.EnforceRetention());
+            var retained=Ok(records.ListRecords());
+            Require(!retained.Any(r=>r.AdventureId=="closed"),"finished adventure and seal are retired together");
+            foreach(string id in new[]{"mid-run","resumed"})
+            {
+                var views=retained.Where(r=>r.AdventureId==id).ToArray();
+                Require(views.Length==2&&views.Count(r=>r.Sealed)==1&&views.All(r=>Ok(evidence.ReadRunSummary(r.Id)).Battles.Single().ReplayRetained),
+                    "interrupted "+id+" retains the original, its seal and its complete replay");
+            }
+        }
+        finally{world.Close();}
     }
 
     // ---- C. MaxAdventures: prune old finished records only --------------

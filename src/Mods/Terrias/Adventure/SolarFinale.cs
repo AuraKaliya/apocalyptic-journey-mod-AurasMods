@@ -21,16 +21,11 @@ public sealed partial class SolarMemoryModule
         Dialogue("solar_memory_saint_wuna_prelude",6),Dialogue("solar_memory_saint_wuna_end",3),
         new Dictionary<string,int>{{Saved,8},{Burned,0},{Unnamed,0}});
     private static RouteDialogue Dialogue(string id,int pages)=>new RouteDialogue(Prefix+id+"_1",Prefix+id+"_"+pages);
-    private static Result<Unit> RegisterFinale(ICoreSession session,ScopeRef scope,List<(ContentKind,string)> rows,List<FixedRouteNode> nodes)
+    private static Result<Unit> RegisterFinale(ICoreSession session,ScopeRef scope,List<(ContentKind,string)> rows)
     {
         foreach(var id in new[]{SunId,SaintId})rows.Add((ContentKind.Enemy,id));
         foreach(var id in new[]{SunTrait,SaintTrait,CrownId})rows.Add((ContentKind.Buff,id));
         foreach(var id in new[]{Prayer,Noon,Purify,Return,Edict})rows.Add((ContentKind.EnemyIntent,id));
-        foreach(var row in new[]{(4,"second_sun_last_day"),(5,"saint_wuna")})
-        {
-            string map="solar_memory_boss_"+row.Item2;rows.Add((ContentKind.Map,map));
-            nodes.Add(new FixedRouteNode(2,row.Item1,RouteNodeKind.Encounter,Prefix+map,Prefix+"level_"+row.Item2));
-        }
         var registry=session.GetService<IRegistrationApi>();if(!registry.IsSuccess)return Result<Unit>.Failure(registry.Error);
         var item=registry.Value.RegisterHook(new HookDeclaration("SolarEndingRules",scope,"SolarEndingRules","1",new[]{"ModeEncounter.Terrias.SolarMemory"}),
             ModeEncounterPoints.Act,c=>Result<EncounterChanges>.Success(new EncounterChanges(Rules(c.Snapshot))));

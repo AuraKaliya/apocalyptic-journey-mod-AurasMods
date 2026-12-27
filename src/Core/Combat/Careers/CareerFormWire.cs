@@ -24,6 +24,18 @@ internal sealed partial class CareerRuleService
         internal ScopeRef Scope;internal VisualForm Row=null!;internal NetworkTicket? Ticket;internal double Retry;
     }
     private readonly Dictionary<(ScopeRef Scope,string Player),VisualForm> formViews=new();
+    // A grant can reach the host after a later form (or restoration). Keep the
+    // authenticated action separate from the one current visual per player.
+    private readonly Dictionary<(ScopeRef Scope,string Player,string Origin),VisualForm> formOrigins=new();
+    private static string FormOrigin(string play,int step)=>play+"/"+step.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal string? SeatFormOrigin(ScopeRef scope,string player,string career)=>
+        personalForm is {} f&&f.Battle.Equals(scope)&&f.Role.Id==player&&f.ActiveId==career&&career!=f.OriginalId&&
+        ReferenceEquals(f.Body,FightPlayer.Instance?.Status)&&ReferenceEquals(f.Role,RoleTable.Instance)&&OwnsDisplayedFace(f)?
+        FormOrigin(f.Play,f.Step):null;
+    internal bool HasSeatForm(ScopeRef scope,string player,string career,string origin)=>
+        formOrigins.TryGetValue((scope,player,origin),out var row)&&row.Role==career&&
+        row.Room==network.CurrentMembership.RoomId&&row.Epoch==network.CurrentMembership.Generation&&
+        RankSeat(scope,row.Seat,row.Room,row.Epoch)&&fieldBodies.TryGetValue((scope,player),out var body)&&body.Birth==row.Birth;
     private readonly Dictionary<(ScopeRef Scope,string Player,string Action),PublicCardPlay> formPaid=new();
     private readonly Dictionary<(ScopeRef Scope,string Player,string Seat),long> formNumbers=new();
     private sealed class VisualLease
@@ -33,6 +45,14 @@ internal sealed partial class CareerRuleService
         internal string Version="";
     }
     private readonly Dictionary<(ScopeRef Scope,string Player),VisualLease> appliedForms=new();
+    internal DataConfig? DisplayedForm(ScopeRef scope,string player)
+    {
+        if(FightManager.Instance is not {} fight||!fight.statuses.TryGetValue(player,out var body)||body==null)return null;
+        if(personalForm is {} f&&f.Battle.Equals(scope)&&f.Role.Id==player&&ReferenceEquals(f.Role,RoleTable.Instance)&&
+            ReferenceEquals(f.Body,body)&&f.ActiveId!=f.OriginalId&&OwnsDisplayedFace(f))return f.Role.Career;
+        return appliedForms.TryGetValue((scope,player),out var view)&&ReferenceEquals(view.Body,body)&&
+            ReferenceEquals(view.Actor.career,view.Displayed)&&fight.roleQueue.Contains(view.Actor)?view.Displayed:null;
+    }
     private readonly List<PendingForm> pendingForms=new();
     private sealed class DeferredVisual
     {
@@ -61,8 +81,8 @@ internal sealed partial class CareerRuleService
                 return Result<Unit>.Failure(CoreErrorCode.Conflict,"The accepted physical template points to a different career.");
             if(!fieldBodies.TryGetValue((c.Scope,row.Player),out var body))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Waiting for the original authenticated player body.");
             if(body.Birth!=row.Birth)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The original form body retired.");
-            if(old!=null&&old.Seat==row.Seat&&old.Sequence>=row.Sequence&&
-                !(old.Sequence==row.Sequence&&SameVisual(old,row)))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"A later form already owns the visual.");
+            if(old!=null&&old.Seat==row.Seat&&old.Sequence==row.Sequence&&!SameVisual(old,row))
+                return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The form sequence already has another owner.");
             var original=GameServer.Instance?.RoleTables!=null&&GameServer.Instance.RoleTables.TryGetValue(row.Player,out var role)?CareerId(role.Career):null;
             if(row.Returning&&(original==null||visualOriginal(c.Scope,row.Player)!=row.Role))
                 return Result<Unit>.Failure(CoreErrorCode.Conflict,"Restoration must address the original native role.");
@@ -77,7 +97,16 @@ internal sealed partial class CareerRuleService
         var register=commands.RegisterNetworkAction<VisualForm>(new NetworkActionSpec("ReportNativeCareerForm",1,ScopeKind.Battle,NetworkInitiator.RoomMember,
             "Career.OriginalForm.v1","Career.BindNativeForm.v1","Career.FormReceipt.v1"),Valid,(stage,c)=>{
                 var row=c.Payload;var key=(c.Scope,row.Player);
-                var saved=transactions.StageMemory(system,stage,"form/"+row.Player,()=>Valid(c),()=>{formViews[key]=row;},()=>{ApplyVisual(c.Scope,row);network.ProjectionsChanged();});
+                var saved=transactions.StageMemory(system,stage,"form/"+row.Player,()=>Valid(c),()=>
+                {
+                    if(!row.Returning)formOrigins[(c.Scope,row.Player,FormOrigin(row.Action,row.Step))]=row;
+                    if(!formViews.TryGetValue(key,out var last)||last.Seat!=row.Seat||last.Sequence<row.Sequence)
+                        formViews[key]=row;
+                },()=>
+                {
+                    if(formViews.TryGetValue(key,out var current)&&ReferenceEquals(current,row))
+                    {ApplyVisual(c.Scope,row);network.ProjectionsChanged();}
+                });
                 return saved.IsSuccess?NetworkCommandWire.TextReceipt(row.Role):Result<string>.Failure(saved.Error);
             });
         if(!register.IsSuccess)throw new InvalidOperationException(register.Error.Message);
@@ -196,6 +225,7 @@ internal sealed partial class CareerRuleService
         var view=old??new VisualLease{Body=target,Actor=actor,Original=actor.career};
         view.Displayed=new DataConfig(row.Role,DataType.Career);actor.career=view.Displayed;view.Version=version;
         appliedForms[key]=view;target.ResetAnimator(false);
+        Presentation.Media.NativeMediaSignals.FormChanged(target,view.Displayed,true);
     }
     private void RestoreVisual((ScopeRef Scope,string Player) key)
     {
@@ -203,7 +233,11 @@ internal sealed partial class CareerRuleService
         appliedForms.Remove(key);
         if(!ReferenceEquals(held.Actor.career,held.Displayed))return;
         held.Actor.career=held.Original;
-        if(held.Body!=null&&FightManager.Instance?.statuses?.TryGetValue(key.Player,out var live)==true&&ReferenceEquals(live,held.Body))held.Body.ResetAnimator(false);
+        if(held.Body!=null&&FightManager.Instance?.statuses?.TryGetValue(key.Player,out var live)==true&&ReferenceEquals(live,held.Body))
+        {
+            held.Body.ResetAnimator(false);
+            Presentation.Media.NativeMediaSignals.FormChanged(held.Body,held.Original,false);
+        }
     }
     private void ReleaseForms(ScopeRef scope)
     {
@@ -211,6 +245,7 @@ internal sealed partial class CareerRuleService
         foreach(var k in roleCards.Where(p=>p.Value.Battle.Equals(scope)).Select(p=>p.Key).ToArray())roleCards.Remove(k);
         foreach(var k in originalForms.Keys.Where(p=>p.Battle.Equals(scope)).ToArray())originalForms.Remove(k);
         foreach(var k in formPaid.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())formPaid.Remove(k);
+        foreach(var k in formOrigins.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())formOrigins.Remove(k);
         foreach(var k in usedFormSkills.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())usedFormSkills.Remove(k);
         foreach(var k in formViews.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())formViews.Remove(k);
         foreach(var k in formNumbers.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())formNumbers.Remove(k);
@@ -269,6 +304,6 @@ internal sealed partial class CareerRuleService
         cards.RecordPayment-=RememberFormPayment;formProjection?.Dispose();usedFormSkills.Clear();
         foreach(var k in appliedForms.Keys.ToArray())RestoreVisual(k);
         if(formSerialization!=null)formSerialization.UnpatchAll(formSerialization.Id);
-        nativeFormProviders.Clear();roleCards.Clear();originalForms.Clear();formViews.Clear();formPaid.Clear();formNumbers.Clear();appliedForms.Clear();pendingForms.Clear();deferredForms.Clear();
+        nativeFormProviders.Clear();roleCards.Clear();originalForms.Clear();formViews.Clear();formOrigins.Clear();formPaid.Clear();formNumbers.Clear();appliedForms.Clear();pendingForms.Clear();deferredForms.Clear();
     }
 }

@@ -1,13 +1,15 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$PackageRoot,
     [string]$ExpectedProduct,
     [string]$GameManagedDir,
     [string]$DotNet,
+    [string]$TacticalAgentHash,
     [switch]$AllowContentDrift,
     [switch]$Quiet
 )
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/ContentOwnership/Paths.ps1"
 $package = Get-Item -LiteralPath $PackageRoot
 if (-not $package.PSIsContainer -or ($package.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Expected a package directory: $PackageRoot" }
 $base = $package.FullName.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
@@ -25,6 +27,7 @@ $paths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgn
 $binaryPaths = @{}
 $encoderFiles = @{}
 if ($ExpectedProduct -ceq 'AuraTools') {
+    $encoderFiles['Resources/TacticalAgent/Aura.TacticalAgent.exe'] = $TacticalAgentHash
     $encoder = Join-Path $PSScriptRoot '../../src/resource/AuraTools/Resources/Encoder/win-x64/manifest.json'
     foreach ($file in (Get-Content -LiteralPath $encoder -Raw | ConvertFrom-Json).files) {
         $encoderFiles['Resources/Encoder/win-x64/'+$file.path] = $file.sha256
@@ -34,13 +37,14 @@ $resourceHashes = [Collections.Generic.Dictionary[string,string]]::new([StringCo
 foreach ($entry in $manifest.files) {
     $relative = [string]$entry.path
     if (-not $relative -or $relative -match '[:\\]|(^|/)(\.{0,2})(/|$)' -or [IO.Path]::IsPathRooted($relative) -or -not $paths.Add($relative)) { throw "Invalid or duplicate package path $relative" }
-    if ($relative -match '(^|/)(ModData|Source|\.git)(/|$)') { throw "Non-distribution path: $relative" }
+    if (!(Test-DistributionPath $relative)) { throw "Non-distribution path: $relative" }
     $path = [IO.Path]::GetFullPath([IO.Path]::Combine($base, $relative))
     if (-not $path.StartsWith($base,[StringComparison]::OrdinalIgnoreCase)) { throw "Path escapes package: $relative" }
     if ($required.Contains([string]$entry.role)) {
         if ($required[$entry.role] -cne $relative -or $binaryPaths.ContainsKey($entry.role)) { throw "Incorrect DLL mapping for $relative" }
         $binaryPaths[$entry.role] = $path
-    } elseif ($entry.role -cne 'resource' -or ($relative -match '\.(dll|exe)$' -and (!$encoderFiles.ContainsKey($relative) -or $encoderFiles[$relative] -ne $entry.sha256))) { throw "Unexpected release file: $relative" }
+    } elseif ($entry.role -cne 'resource' -or ($relative -match '\.(dll|exe)$' -and (!$encoderFiles.ContainsKey($relative) -or
+        ($encoderFiles[$relative] -ne $entry.sha256 -and !(($AllowContentDrift -or !$TacticalAgentHash) -and $relative -ceq 'Resources/TacticalAgent/Aura.TacticalAgent.exe'))))) { throw "Unexpected release file: $relative" }
     if ($entry.sha256 -notmatch '^[0-9a-fA-F]{64}$' -or $null -eq $entry.size -or [long]$entry.size -lt 0) { throw "Invalid manifest entry: $relative" }
     # Old generated output may be incomplete. Identity, ownership and link checks still apply.
     if ($AllowContentDrift -and -not (Test-Path -LiteralPath $path)) { continue }
@@ -48,6 +52,10 @@ foreach ($entry in $manifest.files) {
     if ($item.PSIsContainer) { throw "Expected a plain file: $relative" }
     if (-not $AllowContentDrift -and ($item.Length -ne $entry.size -or (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $entry.sha256)) { throw "Size or SHA-256 mismatch: $relative" }
     if ($entry.role -ceq 'resource' -and -not $AllowContentDrift) { $resourceHashes.Add($relative, [string]$entry.sha256) }
+}
+if ($ExpectedProduct -cin @('Terrias','AuraTools')) {
+    # Native installation state is shipped alongside ModConfig, never as a managed update target.
+    if (!$paths.Add('.workshop-id') -and !$AllowContentDrift) { throw 'Workshop marker must not be in CorePackage.json' }
 }
 foreach ($item in $all) {
     if (-not $item.FullName.StartsWith($base,[StringComparison]::OrdinalIgnoreCase)) { throw "Path escapes package: $($item.FullName)" }
@@ -59,6 +67,30 @@ foreach ($item in $all) {
 }
 if ($binaryPaths.Count -ne $required.Count) { throw 'Package is missing a required assembly.' }
 if ($required.Contains('dependency') -and !$paths.Contains('Licenses/Harmony.txt')) { throw 'Harmony license is missing from the package.' }
+if ($ExpectedProduct -ceq 'AuraTools' -and !$AllowContentDrift -and
+    (!$paths.Contains('Resources/TacticalAgent/Aura.TacticalAgent.exe') -or !$paths.Contains('Licenses/TacticalAgent.txt'))) {
+    throw 'Tactical agent or license is missing from AuraTools.'
+}
+if (-not $AllowContentDrift -and $ExpectedProduct -cin @('Terrias','AuraTools')) {
+    $tags = @('Role','HardTag','Event','Mob','Story','Config','Cardpack','Beautify','Tool','Chinese','English','Japanese','Korean',
+        '角色','难度词条','事件','怪物','故事','配置','卡包','美化','工具','中文','英语','日语','韩语')
+    if ($manifest.files.path -cnotcontains 'Icon.png' -or
+        $native.IconPath -cne 'Icon.png' -or $native.WorkshopVisibility -cne 'Public' -or
+        $native.WorkshopTags -isnot [array] -or !@($native.WorkshopTags | Where-Object { $_ -in $tags }).Count) {
+        throw "Invalid Workshop metadata or missing release assets: $ExpectedProduct"
+    }
+    $profilePath = Join-Path $PSScriptRoot "../../docs/构建发布/MOD信息/$ExpectedProduct/发布记录.json"
+    $profile = Get-Content -LiteralPath $profilePath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $markerPath = Join-Path $base '.workshop-id'
+    $marker = [IO.File]::ReadAllText($markerPath)
+    [uint64]$numericId = 0
+    if ($marker -cnotmatch '^[1-9][0-9]*\z' -or ![uint64]::TryParse($marker, [ref]$numericId) -or
+        $profile.product -cne $ExpectedProduct -or $marker -cne $profile.workshopId -or
+        (Get-Item -LiteralPath $markerPath -Force).Length -ne ($marker.Length + 3) -or
+        $native.PublishedFileId -isnot [string] -or $native.PublishedFileId -cne $marker) {
+        throw "Invalid Workshop item ID: $ExpectedProduct"
+    }
+}
 if ($manifest.modules -isnot [array]) { throw 'Expected an array of module declarations.' }
 $moduleIds = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($module in $manifest.modules) {

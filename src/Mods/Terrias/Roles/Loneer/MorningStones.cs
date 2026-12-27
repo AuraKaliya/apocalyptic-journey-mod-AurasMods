@@ -132,7 +132,7 @@ internal sealed partial class LoneerMorning
     private static void ShowClock(ICareerBoardTurn turn)
     {
         int capacity = ((ICareerBuffLimits)turn).BuffCap(Clock);
-        turn.WriteText("时钟", capacity > 0 ? turn.Buff(Clock) + "/" + capacity : "");
+        turn.WriteText(ClockKey, capacity > 0 ? turn.Buff(Clock) + "/" + capacity : "");
     }
 
     private static void RefillRelicPouch(ICareerBoardTurn turn)

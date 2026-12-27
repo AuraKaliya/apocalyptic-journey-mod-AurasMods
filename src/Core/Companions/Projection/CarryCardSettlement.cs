@@ -177,7 +177,7 @@ internal sealed partial class CompanionProjectionService
                     p.PhysicalActions.Add(action.Key,physicalAction.ToString("N"));
                 }
             }
-            carryPayments[(battle,play)]=p;local.Paying=play;local.LastIssue=play;local.PaymentDeadline=DateTime.UtcNow.AddSeconds(30);return CarryProof(current.Signature,p);
+            carryPayments[(battle,play)]=p;local.Paying=play;local.LastIssue=play;local.PaymentDeadline=ProjectionAfter(30000);return CarryProof(current.Signature,p);
         }
         catch(Exception e){RoleIssue(play,e.GetBaseException().Message);return null;}
     }
@@ -224,7 +224,7 @@ internal sealed partial class CompanionProjectionService
         {
             if(seat.Notice.Phase!=CarryPhase.Deploy||p.Body!=null||actors.Values.Any(a=>a.Unit.Battle.Equals(c.Scope)&&!a.Data.Retired&&a.Data.Owner==c.Player.Id&&
                 a.Data.Collection==seat.Blueprint.Collection))return Fail<Unit>(CoreErrorCode.Conflict,"本人的精灵已经出战。");
-            return native!.CanAdd(c.Player,seat.Blueprint.Definition);
+            return CheckFormation(c.Scope,c.Player,seat.Blueprint);
         }
         var who=ForToken(c.Scope,seat.Notice.Unit);
         if(seat.Notice.Phase!=CarryPhase.Recall||!who.IsSuccess||who.Value.Data.CarryId!=p.Token||p.Body==null||!p.Body.Valid())

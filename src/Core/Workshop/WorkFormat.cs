@@ -22,6 +22,12 @@ namespace Aura.Core.Workshop
         internal const string Prefix = "Works/";
         internal const string HistoryPack = "AuraWorkshop_History";
 
+        internal static bool Example(PublishedResource item) =>
+            item.Descriptor.Kind is ResourceKind.PixelEmoji or ResourceKind.CardTemplate &&
+            item.Descriptor.PackagePath == "Resources/Workshop/" + item.Identity.Id.LocalId + ".json" &&
+            item.Descriptor.Policy == ResourceSyncPolicy.SyncFromHost &&
+            !item.Identity.Id.LocalId.StartsWith("work.", StringComparison.Ordinal);
+
         internal static bool IsWork(PublishedResource item) =>
             (item.Descriptor.Kind == ResourceKind.AuthoredCard || item.Descriptor.Kind == ResourceKind.PixelEmoji) &&
             item.Descriptor.PackagePath == Prefix + item.Identity.Id.LocalId + ".json" &&

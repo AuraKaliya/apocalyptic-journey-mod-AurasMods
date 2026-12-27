@@ -122,6 +122,7 @@ namespace Aura.Content.Tests
         }
         internal static void Run(string root)
         {
+            ScenePresentationChecks.Run();
             CheckDiagram();
             var anchor=new ViewComponent("Status",ComponentKind.Text,"状态");
             var row=new[]{"one","value"};
@@ -236,6 +237,39 @@ namespace Aura.Content.Tests
             Error(cb.Confirm(b1,"x"),CoreErrorCode.SourceUnavailable);
             Check(Ok(cb.Read(b1)).Status==ChoiceStatus.Active,"Retryable target loss closed choice.");
             Ok(cb.Cancel(b1));
+            foreach(bool inspect in new[]{false,true})
+            {
+                var lead=Ok(cb.Request(Ask("lead"),_=>Result<Unit>.Success(Unit.Value)));
+                var issued=Ok(ca.Request(Ask("Blueprint/expired"),_=>throw new Exception("Expired choice submitted")));
+                ScopeRef? held=issued;
+                var tail=Ok(cb.Request(Ask("tail"),_=>Result<Unit>.Success(Unit.Value)));
+                IDisposable? reader=null;
+                if(inspect){Ok(cb.Cancel(lead));reader=Ok(cb.OpenReadOnly(fight));}
+                Check(Ok(ca.Read(issued)).Status==(inspect?ChoiceStatus.Suspended:ChoiceStatus.Queued),"Wrong blueprint fixture");
+                Aura.Core.Workshop.Graph.BlueprintExecution.InvalidateChoice(world.Scopes,ref held);
+                Aura.Core.Workshop.Graph.BlueprintExecution.InvalidateChoice(world.Scopes,ref held);
+                Check(held==null&&!world.Scopes.IsLive(issued)&&Ok(ca.Read(issued)).Status==ChoiceStatus.Invalidated,
+                    "Expired blueprint retained its selection");
+                if(inspect){Check(Ok(cb.Read(tail)).Status==ChoiceStatus.Suspended,"Inspector lost focus");reader!.Dispose();}
+                else{Check(Ok(cb.Read(lead)).Status==ChoiceStatus.Active,"Leading choice lost input");Ok(cb.Cancel(lead));}
+                Check(Ok(cb.Read(tail)).Status==ChoiceStatus.Active,"Retired blueprint resurfaced before next valid selection");
+                Ok(cb.Cancel(tail));
+            }
+            int attempts=0;
+            var form=Ok(ca.Request(Ask("form",true,false),option=>
+            {
+                attempts++;
+                if(option=="x")throw new Aura.Core.Presentation.ChoiceRouter.RetrySelection("重新选择",new NotSupportedException("Collection is read-only."));
+                return Result<Unit>.Success(Unit.Value);
+            }));
+            var following=Ok(ca.Request(Ask("following",true,false),_=>Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"请先核对手牌")));
+            var retry=ca.Confirm(form,"x");
+            Error(retry,CoreErrorCode.SourceUnavailable);
+            Check(retry.Error.Message=="重新选择"&&Ok(ca.Read(form)).Status==ChoiceStatus.Active&&Ok(ca.Read(following)).Status==ChoiceStatus.Queued,
+                "Pre-issue failure lost focus, exposed host details, or skipped to the next effect.");
+            Check(Ok(ca.Confirm(form,"y")).Status==ChoiceStatus.Submitted&&attempts==2,"Retry did not complete the original request.");
+            Error(ca.Confirm(following,"x"),CoreErrorCode.NeedsReconciliation);
+            Check(Ok(ca.Read(following)).Status==ChoiceStatus.Invalidated,"An uncertain write could be repeated.");
             var released=Enumerable.Range(0,20).Select(i=>CompleteTransientChoice(cb,run,i)).ToArray();
             GC.Collect();GC.WaitForPendingFinalizers();GC.Collect();
             Check(released.All(reference=>!reference.IsAlive),"Terminal choices retained callback closures.");

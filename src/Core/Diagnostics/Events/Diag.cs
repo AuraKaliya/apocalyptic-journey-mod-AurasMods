@@ -60,6 +60,7 @@ internal readonly struct Definition
     internal readonly Severity Level;
     internal readonly string System;
     internal readonly bool Aggregate;
-    internal Definition(LogCategory category, Severity level, string system, bool aggregate = false)
-    { Category = category; Level = level; System = system; Aggregate = aggregate; }
+    internal readonly string SystemAlias;
+    internal Definition(LogCategory category, Severity level, string system, bool aggregate = false, string alias = "")
+    { Category = category; Level = level; System = system; Aggregate = aggregate; SystemAlias=alias; }
 }

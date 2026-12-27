@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>圣冕显化 · 乌娜「碎镜烛火」</title>
+<style>
+:root{color-scheme:dark;--gold:#ffda99;--ink:#f7efdf;--muted:#aaa6b3;--edge:#ffffff24}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 45% 5%,#24203166,transparent 70%),#0b0b12;color:var(--ink);font:14px "Microsoft YaHei UI",sans-serif}
+main{max-width:1600px;width:min(94vw,calc((100svh - 283px)*16/9));min-width:min(94vw,740px);margin:auto;padding:clamp(12px,2.4vh,32px) 0 14px}
+header,nav,.row,.brand,.transport,.switch{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:12px}
+header{margin-bottom:18px;flex-wrap:wrap}.brand{gap:14px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.brand svg{width:47px;height:47px;color:var(--gold);stroke-width:1.3}
+h1{font:600 29px/1.32 'Songti SC','SimSun',serif;letter-spacing:.13em;margin:0}
+.sub{color:#d5bb93;font-size:12px;letter-spacing:.19em;line-height:1.65}
+button,select{font:inherit;cursor:pointer;border:0;background:none;color:inherit;outline-offset:3px;border-radius:6px}
+button{display:inline-flex;justify-content:center;align-items:center;gap:6px}
+button:hover,select:hover{color:var(--gold);background:#ffffff0b}
+nav{padding:4px;background:#191822;border-radius:10px;border:1px solid var(--edge)}
+nav button{padding:8px 19px;font-size:14px;color:#cecad3}
+nav button[aria-pressed=true]{color:var(--gold);background:#3b3027;box-shadow:inset 0 0 0 1px #dab47738}
+#stage{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:9px;isolation:isolate;background:#11101d;box-shadow:0 15px 55px #0003,0 0 0 1px #ecc88938}
+#stage:fullscreen{height:100vh;width:100vw;border-radius:0;background:black;display:flex;align-items:center}
+video{width:100%;height:100%;display:block;object-fit:contain;cursor:pointer}
+#curtain{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;background:linear-gradient(transparent 72%,#090813bc)}
+#curtain[hidden]{display:none}
+#curtain span{display:flex;align-items:center;gap:9px;padding:11px 21px 11px 17px;margin-bottom:5.3%;color:#ffe1ac;border:1px solid #edbd72ad;border-radius:40px;background:#171421dc;letter-spacing:.11em}
+.solid{fill:currentColor;stroke:none}
+#rail{position:relative;margin:16px 0 6px;line-height:0}
+input{margin:0;cursor:pointer;width:100%;appearance:none;height:4px;border-radius:8px;background:linear-gradient(to right,var(--gold) var(--v,0%),#494757 var(--v,0%))}
+input::-webkit-slider-thumb{appearance:none;width:12px;height:12px;background:#ffe6bd;border:2px solid #ffffdf;border-radius:50%;box-shadow:0 1px 5px #000}
+#marks{position:absolute;inset:0;pointer-events:none}
+#marks i{position:absolute;top:-2px;height:8px;width:2px;background:#101019}
+.transport{gap:7px}.row button{height:36px;min-width:35px}
+#play{color:#181018;background:var(--gold);border-radius:50%;width:34px;min-width:34px;height:34px;margin-right:4px}
+#time{font:13px/1.5 Consolas,monospace;letter-spacing:.02em;color:#dfdce5;padding-left:6px}
+#rate{background:#1e1d2b;padding:6px 9px;color:var(--ink);font-size:13px}
+#phase{color:var(--gold);font-size:13px;margin-right:14px;letter-spacing:.08em}
+.switch{gap:12px}
+#chapters{display:flex;align-items:stretch;margin-top:13px;border-top:1px solid var(--edge);padding-top:12px;gap:8px}
+#chapters button{flex:1;gap:9px;padding:8px 2px;color:#bcb8c6;font-size:13px}
+#chapters button[aria-current=true]{background:#ffcb7710;color:var(--gold)}
+#chapters b{font:12px Consolas,monospace;opacity:.67}
+footer{color:var(--muted);font-size:12px;line-height:1.7;margin-top:17px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+footer b{font-weight:400;color:#d5bb93}#error{color:#ffc799}
+@media(max-width:720px){main{width:94vw;padding-top:17px}h1{font-size:23px}.brand svg{width:39px;height:39px}header{margin-bottom:12px}nav{width:100%}nav button{flex:1;padding:7px 3px;font-size:13px}
+#chapters{flex-wrap:wrap;gap:3px}#chapters button{flex-direction:column;gap:4px;font-size:12px;min-width:36px}#time{font-size:11px;padding:0}.transport,.switch,.row{gap:2px}#phase{display:none}#rate{padding:5px}#curtain span{font-size:12px;padding:7px 14px}.keys{display:none}footer{margin-top:9px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">
+<svg viewBox="0 0 52 52" aria-hidden="true"><path d="M26 2l4 13-4 7-4-7zM6 18l12 11 8-7 8 7 12-11-6 17-14 6-14-6zM3 13l9 3 3 7zM37 23l3-7 9-3zM15 40l11 5 11-5"/><path d="M26 26l4 6-4 6-4-6zM26 46v5" class="solid"/></svg>
+<div><div class="sub">乌娜　/　碎镜烛火</div><h1>圣冕显化</h1></div>
+</div>
+<nav aria-label="演出版本">
+<button data-id="0" aria-pressed="true">完整演出</button><button data-id="1" aria-pressed="false">显化待机</button><button data-id="2" aria-pressed="false">人物动作</button>
+</nav>
+</header>
+<div id="stage">
+<video id="clip" poster="Manifestation.png" src="Manifestation.mp4" preload="auto" playsinline muted loop aria-label="乌娜的圣冕显化离线样片"></video>
+<div id="curtain"><span><svg viewBox="0 0 24 24" class="solid"><path d="M6 3L21 12 6 21Z"/></svg>播放演出</span></div>
+</div>
+<div id="rail"><input type="range" id="scrub" min="0" max="719" value="0" step="1" aria-label="按帧定位"><div id="marks"></div></div>
+<div class="row">
+<div class="transport">
+<button id="play" aria-label="播放或暂停" title="空格"><svg viewBox="0 0 24 24" class="solid"><path id="symbol" d="M6 3L21 12 6 21Z"/></svg></button>
+<button id="back" aria-label="上一帧" title="上一帧"><svg viewBox="0 0 24 24"><path d="M5 5V19 M19 5L8 12 19 19Z"/></svg></button>
+<button id="next" aria-label="下一帧" title="下一帧"><svg viewBox="0 0 24 24"><path d="M19 5V19 M5 5L16 12 5 19Z"/></svg></button>
+<output id="time">0.00 / 12.00 s</output>
+</div>
+<div class="switch">
+<span id="phase">托莲</span>
+<select id="rate" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+<button aria-pressed="true" id="loop" title="循环播放" aria-label="循环播放"><svg viewBox="0 0 24 24"><path d="M3 11V8Q3 5 6 5H20L17 2M20 5L17 8M21 13V16Q21 19 18 19H4L7 22M4 19L7 16"/></svg></button>
+<button id="full" title="全屏" aria-label="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4H9M15 4H20V9M4 15V20H9M15 20H20V15"/></svg></button>
+</div>
+</div>
+<div id="chapters" aria-label="关键时刻"></div>
+<div id="error" role="alert"></div>
+<footer><span><b>R05　·　离线样片</b>　 60 帧 / 秒　 无声　 展翼时有短暂强光</span><span class="keys">空格 播放 / 暂停　　← → 逐帧　　F 全屏</span></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s),clip=$('#clip'),range=$('#scrub'),rate=$('#rate'),intro=$('#curtain')
+const urls=['Manifestation.mp4','CrownedIdle.mp4','Motion.mp4']
+const beats=[[0,'托莲'],[90,'蓄力'],[135,'授冕'],[160,'展翼'],[210,'悬浮'],[570,'解除'],[648,'落地']]
+let mode=0,revision=0,active=beats,frame=0
+const max=()=>mode===1?359:719
+const advance=async()=>{intro.hidden=true;try{await clip.play()}catch(e){if(e.name!=='AbortError')$('#error').textContent='请点击画面播放或直接打开同目录影片。'}}
+function update(){
+    const t=Number.isFinite(clip.currentTime)?clip.currentTime:0
+    frame=Math.min(max(),Math.floor(t*60+.001))
+    range.value=frame;range.style.setProperty('--v',frame/max()*100+'%')
+    $('#time').textContent=(frame/60).toFixed(2)+' / '+((max()+1)/60).toFixed(2)+' s'
+    $('#symbol').setAttribute('d',clip.paused?'M6 3L21 12 6 21Z':'M5 4H10V20H5Z M14 4H19V20H14Z')
+    const section=active.findLastIndex(([n])=>n<=frame)
+    $('#phase').textContent=active[section][1]
+    Array.from($('#chapters').children).forEach((b,i)=>b.setAttribute('aria-current',i===section))
+}
+function jump(n){
+    intro.hidden=true;clip.pause()
+    clip.currentTime=(Math.min(max(),Math.max(0,n))+.04)/60;update()
+}
+function chapters(){
+    active=mode===1?[[0,'起始'],[90,'扬翼'],[165,'日芒'],[242,'舒展'],[330,'回环']]:beats
+    $('#chapters').replaceChildren();$('#marks').replaceChildren()
+    for(const [n,title] of active){
+        const b=document.createElement('button')
+        b.innerHTML='<b>'+(n/60).toFixed(2)+'</b>'+title;b.onclick=()=>jump(n);$('#chapters').append(b)
+        if(n){const i=document.createElement('i');i.style.left=(100*n/max())+'%';$('#marks').append(i)}
+    }
+    update()
+}
+function select(id){
+    if(mode===id){jump(0);advance();return}
+    const wasPlaying=!clip.paused||!intro.hidden,prev=mode,sourceTime=clip.currentTime+(prev===1?3.5:0)
+    clip.pause();intro.hidden=true;clip.removeAttribute('poster')
+    mode=id;range.max=max();const rev=++revision
+    const t=mode===1?0:sourceTime
+    document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',id===i))
+    clip.onloadedmetadata=()=>{
+        if(rev!==revision)return
+        clip.currentTime=Math.min(max()/60,t);clip.playbackRate=+rate.value;chapters()
+        if(wasPlaying)advance()
+    }
+    clip.src=urls[id];clip.load()
+}
+function toggle(){if(clip.paused)advance();else clip.pause()}
+function full(){if(document.fullscreenElement)document.exitFullscreen();else $('#stage').requestFullscreen()}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>select(i))
+$('#play').onclick=clip.onclick=toggle;$('#full').onclick=full
+$('#back').onclick=()=>jump(frame-1);$('#next').onclick=()=>jump(frame+1)
+range.oninput=()=>jump(+range.value);rate.onchange=()=>clip.playbackRate=+rate.value
+$('#loop').onclick=()=>{clip.loop=!clip.loop;$('#loop').setAttribute('aria-pressed',clip.loop);$('#loop').style.opacity=clip.loop?1:.45}
+clip.onerror=()=>$('#error').textContent='无法读取影片。请将三段影片和审片页放在同一文件夹。'
+clip.onplay=()=>{update();requestAnimationFrame(tick)}
+clip.onpause=clip.onseeked=update
+function tick(){if(!clip.paused){update();requestAnimationFrame(tick)}}
+document.onkeydown=e=>{
+    if(e.target===rate||e.altKey||e.ctrlKey||e.metaKey)return
+    if(e.code==='Space')toggle()
+    else if(e.code==='ArrowRight')jump(frame+1)
+    else if(e.code==='ArrowLeft')jump(frame-1)
+    else if(e.code==='KeyF')full()
+    else return
+    e.preventDefault()
+}
+chapters()
+</script>
+</body>
+</html>

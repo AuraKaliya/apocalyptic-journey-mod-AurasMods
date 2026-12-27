@@ -36,6 +36,7 @@ internal static partial class CardStudioChecks
     {
         var world=new RoundServices("card-studio",1,root,_=>{});
         world.Content.AddPackage("AuraTools",new Version(1,0,0),root,new Dictionary<string,PublishedFile>());
+        SessionAccess? templateOwner=null;
         var bag=new Inventory();
         world.Workshop.AttachWarehouse(bag);
         var session=world.Bind("AuraTools","Runtime");
@@ -81,17 +82,60 @@ internal static partial class CardStudioChecks
             Take(world.Views.Input(Settings(),"Category/media"));
             var media=Settings();
             var actions=media.Components.Where(c=>c.Key.StartsWith("Actions/media/",StringComparison.Ordinal)).ToArray();
-            Check(actions.Length==8&&actions.All(c=>c.Value.Children[0].Resource=="tool.gear"&&
+            var inScene=actions.Where(c=>c.Key is "Actions/media/scenes" or "Actions/media/tactics").ToArray();
+            Check(inScene.Length==2&&inScene.All(c=>c.Value.Children[1].ActionRole==GuiActionRole.Switch),"Missing in-scene tool switches");
+            Check(actions.Length==11&&media.Components.ContainsKey("Open/tool:AuraTools/Media.Scenery")&&actions.Except(inScene).All(c=>c.Value.Children[0].Resource=="tool.gear"&&
                 c.Value.Children[1].ActionRole==GuiActionRole.Switch)&&!media.Components.Keys.Any(k=>k.StartsWith("Fold/media/",StringComparison.Ordinal)),
-                "The eight media cards must use their own editors. Unexpected shortcuts: "+
+                "The nine media cards must use their own editors. Unexpected shortcuts: "+
                 string.Join(",",media.Components.Keys.Where(k=>k.StartsWith("Fold/media/",StringComparison.Ordinal))));
             Take(world.Views.Input(Settings(),"Open/tool:AuraTools/PixelEmoji"));
+            Check(!Current().Components.ContainsKey("PrevEmoji")&&!Current().Components.ContainsKey("ImportFrames"),"Idle library showed unused controls.");
+            Act("WorkId","新建草稿甲");Act("ReceiveEmoji");
+            Check(Current().Components.ContainsKey("ChooseWorkFile")&&!Current().Components.ContainsKey("New"),"Import and creation competed.");
+            Capture(Current().Root,"EmojiReceive");
+            Act("CreateEmoji");Check(Current().Components["WorkId"].Text=="新建草稿甲","Switching tabs discarded the pending draft name.");Act("WorkId","");
             bool share=Current().Components["ShareEmoji"].Selected;
             Act("ShareEmoji");
             Check(Current().Components["ShareEmoji"].Selected!=share,"The pixel library did not change room sharing.");
             Act("ResetEmojiShare");
             Check(Current().Components["ShareEmoji"].Selected==share&&!Current().Components.ContainsKey("ResetEmojiShare"),
                 "Reset in the pixel library did not restore the registered default.");
+            Act("Releases");
+            var example=ProviderContentChecks.Register(world,Path.Combine(root,"Visitor"),"Visitor",true,out var source);
+            try
+            {
+                var copy=Current().Components.Keys.Single(k=>k.StartsWith("CopyExample/",StringComparison.Ordinal));
+                Act(copy);
+                Check(Current().Components.ContainsKey("Paint")&&Take(api.ListDrafts(WorkKind.PixelEmoji)).Count==0,
+                    "Copy did not open an unsaved personal editor.");
+                Act("Library");Act("DiscardLeave");Act("Releases");
+            }
+            finally{source.Close();}
+            Check(!Current().Components.Keys.Any(k=>k.StartsWith("CopyExample/",StringComparison.Ordinal))&&
+                !api.ReadRelease(example).IsSuccess,"Workshop did not refresh on provider withdrawal");
+            Act("Library");
+            var emojiSource=StudioPreviewSession.RegisterTemplates(world.Scopes,world.Content,WorkKind.PixelEmoji);
+            try
+            {
+                Act("Releases");
+                Check(Take(api.ListAvailable(WorkKind.PixelEmoji)).Count==20&&
+                    Current().Components.Keys.Count(k=>k.StartsWith("CopyExample/",StringComparison.Ordinal))==6,
+                    "Registered animations did not reach the workshop shelf.");
+                Capture(Current().Root,"EmojiExamples");
+                string fav=Current().Components.Keys.First(k=>k.StartsWith("Favorite/",StringComparison.Ordinal));
+                Act(fav);
+                var pinned=Take(api.ListFavoriteEmojis()).Single();
+                Check(pinned.Id.Provider.Value=="Terrias","Favorite lost the provider identity");
+                string key=fav.Substring("Favorite/".Length);
+                Act("CopyExample/"+key);
+                Check(Current().Components["Paint"].Pixels!.Width==64&&Take(api.ListDrafts(WorkKind.PixelEmoji)).Count==0,
+                    "Editing an example lost resolution or persisted before Save.");
+                Capture(Current().Root,"EmojiExampleCopy");
+                Act("Library");Act("DiscardLeave");Act("Releases");Act("Unfavorite/"+key);
+                Check(Take(api.ListFavoriteEmojis()).Count==0,"Removing a provider favorite left a duplicate");
+                Act("Library");
+            }
+            finally{emojiSource.Close();}
             EmojiScenarios(Current,Act,api);
             Act("Close");
             Take(world.Views.Input(Settings(),"DirectorySearch","在房间中同步像素表情"));
@@ -107,6 +151,11 @@ internal static partial class CardStudioChecks
             Capture(gameplay.Root,"ToolCards");
             Enter();
             Check(Current().Components.ContainsKey("Welcome")&&!Current().Components.ContainsKey("WorkId"),"First entry should offer creation, not require a storage name.");
+            Check(Current().Components.ContainsKey("Import")&&!Current().Components.ContainsKey("FromFile")&&!Current().Components.ContainsKey("ChooseWorkFile"),
+                "The welcome page has more than one file picker.");
+            Check(Current().Components.ContainsKey("Hint/NoTemplates")&&Current().Components.ContainsKey("Blank"),"Tools alone must have blank creation without bundled examples.");
+            templateOwner=StudioPreviewSession.RegisterTemplates(world.Scopes,world.Content);
+            Check(Take(((IWorkshopExamples)api).ListCardTemplates()).Count==12,"A later provider did not supply all templates.");
             Capture(Current().Root,"CardStudioWelcome");
             Act("Category/2");Act("Example/3");Act("ShowGraph");
             Check(Current().Components["Diagram"].Diagram!.Links.Count>=4&&Take(api.ListDrafts(WorkKind.Card)).Count==0,
@@ -205,7 +254,7 @@ internal static partial class CardStudioChecks
             Act("Close");
             StudioFinishingChecks.RestoreChains(api,Enter,Current,Act,()=>bag.Rows.Count);
         }
-        finally{module.Deactivate(ModuleStopReason.Reload);session.Close();world.Close();}
+        finally{module.Deactivate(ModuleStopReason.Reload);session.Close();templateOwner?.Close();world.Close();}
         StudioCanvasChecks.Run(root,runtime);
     }
 
@@ -215,7 +264,7 @@ internal static partial class CardStudioChecks
         if(Environment.GetEnvironmentVariable("AURA_STUDIO_GALLERY")!="1")return;
         var folder=Path.GetFullPath(Path.Combine(AppContext.BaseDirectory,"../../../../gui"));
         Directory.CreateDirectory(folder);
-        File.WriteAllText(Path.Combine(folder,file+".json"),Serialize(model));
+        File.WriteAllText(Path.Combine(folder,file+".json"),model.Conversation==null?Serialize(model):JsonConvert.SerializeObject(model.Conversation));
     }
 
     internal static string Serialize(ViewComponent model,bool includeDiagram=true)

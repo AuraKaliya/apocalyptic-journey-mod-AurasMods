@@ -1,0 +1,37 @@
+{
+  "source": [
+    {
+      "file": "src/Core/Hosting/Modules/ProviderRoles.cs",
+      "status": "trusted",
+      "reason": "仅宿主授予正式包的界面依赖、管理工具、专用进程与旧偏好移交权限。旧规则库键仅用于转换历史选择位。工具图标限定模块、路径、用途及对象。",
+      "sites": [
+        "ProviderKey/02C353A08E8041F72EC43047",
+        "ProviderKey/F32C8A9FBA6E217E6462EC68",
+        "ProviderKey/347ECE484070DE63BCE2219B",
+        "ProviderKey/8851A60CDECAF287D6654EB6",
+        "ProviderKey/17F24F025556964CD733CE7D",
+        "ProviderKey/D1243095684A46939237C8BE"
+      ]
+    },
+    {
+      "file": "src/Core/Workshop/Graph/WorkshopBlueprintEditing.cs",
+      "status": "trusted",
+      "reason": "现有个人片段交换格式标识",
+      "sites": [
+        "ProviderKey/0B1FAE84978D63360DFE47AE",
+        "ProviderKey/CE56381AECF74EE2CD68CB6B"
+      ]
+    },
+    {
+      "file": "src/Mods/AuraTools/Presentation/BundledGuiIcons.cs",
+      "status": "trusted",
+      "reason": "工具图标和房间检查入口自身的显示资源",
+      "sites": [
+        "ToolPublication/2B2477DB9FF4357583B8DAFA",
+        "ToolDefinition/5425749A62F74096CC11540E",
+        "ToolPublication/F3AB78B8ED75DF895C10E85D",
+        "ToolDefinition/0EE01B380D8567B32867AEBA"
+      ]
+    }
+  ]
+}

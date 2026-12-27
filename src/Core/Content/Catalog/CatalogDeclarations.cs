@@ -40,6 +40,8 @@ namespace Aura.Core.Content.Catalog
         {
             var allowed = access.CheckControl();
             if (!allowed.IsSuccess) return Result<CatalogHandle>.Failure(allowed.Error);
+            if (!access.CanDeclare(value))
+                return Result<CatalogHandle>.Failure(CoreErrorCode.NotAuthorized,access.Provider+"/"+access.Module+" 无权登记主题 "+localId);
             if (!CatalogRules.Identifier(localId)) return Result<CatalogHandle>.Failure(CoreErrorCode.InvalidInput, "Invalid declaration ID.");
             string full = access.Provider + "/" + key;
             RetryPending(full);

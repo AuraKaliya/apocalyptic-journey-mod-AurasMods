@@ -26,6 +26,7 @@ namespace Aura.Core.Api.Hosting
         public LogLevel Level { get; internal set; }
         public LogCategory Category { get; internal set; }
         public string System { get; internal set; } = "";
+        internal string SystemAlias { get; set; } = "";
         public string Module { get; internal set; } = "";
         public string Trace { get; internal set; } = "";
         public string ParentOperation { get; internal set; } = "";
@@ -54,9 +55,10 @@ namespace Aura.Core.Api.Hosting
         public IReadOnlyList<DiagnosticEntry> Entries {get;}
         public DiagnosticCursor Cursor {get;}
         public bool EarlierDiscarded {get;}
+        public bool HasMore {get;}
         public string JournalStatus {get;}
-        internal DiagnosticPage(IReadOnlyList<DiagnosticEntry> rows,DiagnosticCursor cursor,bool lost,string journal)
-        {Entries=rows;Cursor=cursor;EarlierDiscarded=lost;JournalStatus=journal;}
+        internal DiagnosticPage(IReadOnlyList<DiagnosticEntry> rows,DiagnosticCursor cursor,bool lost,string journal,bool hasMore)
+        {Entries=rows;Cursor=cursor;EarlierDiscarded=lost;JournalStatus=journal;HasMore=hasMore;}
     }
     public sealed class ViewInspection
     {

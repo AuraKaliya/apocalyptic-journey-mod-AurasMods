@@ -100,7 +100,7 @@ internal static class SpiritArchive
         if(dev is IEquipmentChangeApi changes)
         {
             var basis=changes.PreviewUnequipped(Collection,"Terrias/SpiritForm",row.Id);
-            if(basis.IsSuccess)foreach(var (label,before,b) in EquipmentBook.Compare(basis.Value,view))
+            if(basis.IsSuccess)foreach(var (label,before,b) in SpiritArchive.Compare(basis.Value,view))
             {
                 values[label+".base"]=before.ToString();values[label+".gear"]=(b-before).ToString("+0;-0;0");values[label+".total"]=b.ToString();
             }
@@ -116,6 +116,21 @@ internal static class SpiritArchive
             values["Worn"+n]=(piece?.Name??rule?.Name??"已穿戴")+"\n+"+equip.Level;
         }
         return new ArchiveDetails(values,icons);
+    }
+
+    internal static IEnumerable<(string Label,int Before,int After)> Compare(CompanionLoadout a,CompanionLoadout b)
+    {
+        yield return ("生命",a.Attributes.Health,b.Attributes.Health);
+        yield return ("攻击",a.Attributes.Attack,b.Attributes.Attack);
+        yield return ("护甲",a.Attributes.Defense,b.Attributes.Defense);
+        int Energy(CompanionLoadout x)=>(x.Growth?.IntentEnergy??0)+(x.EquipmentStats?.IntentEnergy??0);
+        yield return ("能量",Energy(a),Energy(b));
+        yield return ("速度",(a.Abilities?.Speed??100)+(a.EquipmentStats?.Initiative??0),(b.Abilities?.Speed??100)+(b.EquipmentStats?.Initiative??0));
+        if(a.Growth is {} x&&b.Growth is {} y)
+        {
+            yield return ("魔力",x.Origins.Magic,y.Origins.Magic);yield return ("精神",x.Origins.Spirit,y.Origins.Spirit);
+            yield return ("幸运",x.Origins.Luck,y.Origins.Luck);yield return ("感知",x.Origins.Perception,y.Origins.Perception);
+        }
     }
 
     internal static string FixedStats(CompanionRule rule,int level)

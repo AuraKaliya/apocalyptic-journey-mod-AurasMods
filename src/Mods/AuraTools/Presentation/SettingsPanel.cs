@@ -60,6 +60,8 @@ namespace AuraTools.Presentation
         internal SettingsPanel(ICoreSession session,ToolPreferences tools)
         {
             RegisterDetails();
+            var healthApi=session.GetService<IRuntimeDiagnosticsApi>();
+            logDiagnostics=healthApi.IsSuccess?healthApi.Value:null;
             var registry=session.GetService<ILogEventRegistry>();
             var logger=session.GetService<IModuleLogger>();
             if(registry.IsSuccess && logger.IsSuccess && registry.Value.Register(new LogEventSpec(
@@ -141,7 +143,7 @@ namespace AuraTools.Presentation
             if(subscription!=null&&context.Equals(next))return Result<Unit>.Success(Unit.Value);
             subscription?.Dispose();subscription=null;editGeneration++;searchSession++;LeaveDetail();status="";
             context=next;displayedPlayer=scopes.HasLocalPlayer?scopes.LocalPlayer:(OwnerRef?)null;
-            var watch=settings.ObserveSettings(context,rows=>{settingsSnapshot=rows;OnSettingsChanged();});
+            var watch=settings.ObserveSettings(context,rows=>{settingsSnapshot=rows.Where(row=>!SceneTools.IsLayout(row)).ToArray();OnSettingsChanged();});
             if(!watch.IsSuccess)return Result<Unit>.Failure(watch.Error);
             subscription=watch.Value;return Result<Unit>.Success(Unit.Value);
         }
@@ -169,37 +171,48 @@ namespace AuraTools.Presentation
         private static ViewComponent Button(string key,string text,bool enabled=true)=>new ViewComponent(key,ComponentKind.Button,text,enabled:enabled);
         private static ViewComponent Label(string key,string text)=>new ViewComponent(key,ComponentKind.Text,text);
         private static ViewComponent Row(string key,params ViewComponent[] children)=>new ViewComponent(key,ComponentKind.Row,children:children);
-        private int sourcePage;
+        private int sourcePage,sourceKind;
+        private string sourceOwner="";
+        private string[] sourceOwners=Array.Empty<string>();
         private void Sources(List<ViewComponent> items,ScopeRef sourceScope,string query)
         {
-            items.Add(GuiControls.Search("Search",query,"搜索卡牌或素材"));
-            var matches=new List<(string Key,string Name,string Provider)>();
-            if(query.Length>0)
-            {
-                var cards=content.GetCardTable(new ContentQuery(sourceScope,ContentKind.Card,visible:true));
-                if(!cards.IsSuccess)items.Add(Label("CardsError",cards.Error.Message));
-                else foreach(var card in cards.Value.Rows.Where(c=>c.Name.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0||
-                    (c.NativeId??"").IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0))
-                    matches.Add(("Card/"+card.Id,card.Name,card.Id.Provider.Value=="Game"?"游戏本体":card.Id.Provider.Value));
-            }
+            items.Add(GuiControls.Search("Search",query,T("搜索名称或来源","搜尋名稱或來源","Search by name or source","名前・提供元で検索"),searchSession));
+            var matches=new List<(string Key,string Name,string Provider,string Version,bool Card,string Alias)>();
+            var cards=content.GetCardTable(new ContentQuery(sourceScope,ContentKind.Card,visible:true,locale:language));
+            if(!cards.IsSuccess)items.Add(Label("CardsError",cards.Error.Message));
+            else foreach(var card in cards.Value.Rows)
+                matches.Add(("Card/"+card.Id,card.Name,card.Id.Provider.Value,"",true,card.NativeId??""));
             var visible=settings.GetEffectiveSetting("AuraTools/ListPublishedResources",sourceScope);
-            if(visible.IsSuccess&&visible.Value.EffectiveJson=="true")
+            bool published=visible.IsSuccess&&visible.Value.EffectiveJson=="true";
+            if(published)
             {
                 var manifest=resources.GetPublishedManifest(sourceScope);
-                if(manifest.IsSuccess)foreach(var entry in manifest.Value.Entries)
+                if(!manifest.IsSuccess)items.Add(Label("ManifestError",manifest.Error.Message));
+                else foreach(var entry in manifest.Value.Entries)
                 {
-                    string title=GuiControls.ResourceTitle(entry,language);var id=entry.Identity.Id;
-                    if(query.Length>0&&title.IndexOf(query,StringComparison.OrdinalIgnoreCase)<0&&
-                        id.ToString().IndexOf(query,StringComparison.OrdinalIgnoreCase)<0)continue;
-                    matches.Add(("Resource/"+id,title,id.Provider.Value+" · "+entry.Identity.Version));
+                    var id=entry.Identity.Id;
+                    matches.Add(("Resource/"+id,GuiControls.ResourceTitle(entry,language),id.Provider.Value," · "+entry.Identity.Version,false,id.ToString()));
                 }
             }
-            if(matches.Count==0){items.Add(Label("FindCard",query.Length==0?"输入名称查看卡牌来源。":"没有匹配的内容。"));return;}
+            var types=new[]{T("全部类型","全部類型","All types","全種類"),T("卡牌","卡牌","Cards","カード"),T("素材","素材","Assets","素材")};
+            if(!published)sourceKind=1;
+            string Provider(string key)=>key==""?T("全部来源","全部來源","All sources","全提供元"):key=="Game"?T("游戏本体","遊戲本體","Base game","ゲーム本編"):key;
+            sourceOwners=matches.Select(x=>x.Provider).Distinct().OrderBy(Provider,StringComparer.OrdinalIgnoreCase).Prepend("").ToArray();
+            if(!sourceOwners.Contains(sourceOwner))sourceOwner="";
+            var results=GuiDirectory.Filter(matches.Where(x=>(sourceKind==0||x.Card==(sourceKind==1))&&(sourceOwner==""||x.Provider==sourceOwner)),
+                query,x=>x.Name,x=>Provider(x.Provider)+" "+x.Alias);
+            var filters=new List<ViewComponent>();
+            if(published)filters.Add(fields.Field("SourceKind",types[sourceKind],()=>types.Select((x,i)=>GuiControls.Choice("SourceKind/"+i,x,i==sourceKind)),language:language));
+            filters.Add(fields.Field("SourceOwner",Provider(sourceOwner),()=>sourceOwners.Select((x,i)=>GuiControls.Choice("SourceOwner/"+i,Provider(x),x==sourceOwner)),language:language));
+            filters.Add(Label("FoundSources",results.Length+" / "+matches.Count));
+            items.Add(GuiControls.TableRow("SourceFilters",filters.ToArray()));
+            if(results.Length==0){items.Add(Label("FindCard",T("没有匹配的内容。","沒有符合的內容。","No matching items.","該当なし")));return;}
             const int pageSize=14;
-            int count=(matches.Count+pageSize-1)/pageSize;
+            int count=(results.Length+pageSize-1)/pageSize;
             int at=sourcePage=Math.Clamp(sourcePage,0,count-1);
-            foreach(var item in matches.Skip(at*pageSize).Take(pageSize))
-                items.Add(GuiControls.TableRow(item.Key,Label("Title/"+item.Key,item.Name),Label("From/"+item.Key,item.Provider)));
+            foreach(var item in results.Skip(at*pageSize).Take(pageSize))
+                items.Add(GuiControls.TableRow(item.Key,Label("Title/"+item.Key,item.Name),Label("From/"+item.Key,
+                    types[item.Card?1:2]+" · "+Provider(item.Provider)+item.Version)));
             if(count>1)items.Add(GuiControls.TableRow("SourcePages",Button("PrevSource","上页",at>0),
                 Label("SourcePage",(at+1)+" / "+count),Button("NextSource","下页",at+1<count)));
         }
@@ -215,13 +228,21 @@ namespace AuraTools.Presentation
                 if(target.Length!=1)return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"该作用域已经结束。");
                 chosenContext=target[0];var bound=BindContext(target[0]);return bound.IsSuccess?Refresh():bound;
             }
+            if(detailId=="page:sources")
+            {
+                if(key.StartsWith("SourceKind/",StringComparison.Ordinal)&&int.TryParse(key.Substring(11),out int type)&&type>=0&&type<=2)
+                {sourceKind=type;sourcePage=0;return Refresh();}
+                if(key.StartsWith("SourceOwner/",StringComparison.Ordinal)&&int.TryParse(key.Substring(12),out int i)&&i>=0&&i<sourceOwners.Length)
+                {sourceOwner=sourceOwners[i];sourcePage=0;return Refresh();}
+            }
             if(key=="Search"){sourcePage=0;query=value?.Trim()??"";return Refresh();}
             if(detailId=="page:sources"&&key is ("PrevSource" or "NextSource"))
             {sourcePage+=key=="PrevSource"?-1:1;return Refresh();}
+            if(key.StartsWith("Bulk/",StringComparison.Ordinal))return TogglePresetGroup(key);
             if(key.StartsWith("Pick/",StringComparison.Ordinal))
             {
                 string id=key.Substring(5);
-                if(previewPlan==null || !previewPlan.Rows.Any(row=>row.Key==id&&row.Blocked==null))
+                if(previewPlan==null || !previewPlan.Rows.Any(row=>row.Key==id&&Selectable(row)))
                     return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"此预设字段不可选。");
                 if(!selectedPreset.Remove(id))selectedPreset.Add(id);
                 return Refresh();
@@ -237,28 +258,19 @@ namespace AuraTools.Presentation
                 case "Reset":return IsRetentionLimit(setting)?ConfirmRetention(setting,null):
                     IsMediaMap(setting.Key)?ConfirmMapReset(setting):Save(setting,null);
                 case "Toggle":return Save(setting,setting.EffectiveJson=="true"?"false":"true");
-                case "Option0":
-                case "Option1":
-                case "Option2":
-                    string choice=setting.Choices[command[6]-'0'];
+                case string id when id.StartsWith("Option",StringComparison.Ordinal)&&int.TryParse(id.Substring(6),out int index)&&
+                    index>=0&&index<setting.Choices.Count:
+                    string choice=setting.Choices[index];
                     return Save(setting,setting.Kind==SettingValueKind.Text?Quote(choice):choice);
-                case "Select":return setting.Kind==SettingValueKind.Resource?OpenResources(setting):Choose(setting);
+                case "Select" when setting.Kind==SettingValueKind.Resource:return OpenResources(setting);
                 case "Preview":return PreviewCurrent(setting);
                 case "Decrease":case "Increase":case "Unlimited":
                 case "Edit" when BoundedInteger(setting):return ChangeNumber(setting,command,value);
+                case "Edit" when LimitedTrace(setting.Key)&&TraceFilters.Parse(value??"").Length>TraceFilters.Capacity:
+                    status=TagLimit;Refresh();return Result<Unit>.Failure(CoreErrorCode.InvalidInput,status);
                 case "Edit":return Save(setting,setting.Kind==SettingValueKind.Text?Quote(value??""):value);
                 default:return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"未知设置操作。");
             }
-        }
-        private Result<Unit> Choose(SettingSnapshot item)
-        {
-            var options=item.Choices.Select(v=>new ChoiceOption(v,ChoiceTitle(item,v))).ToArray();
-            if(options.Length==0)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"没有可用的选项。");
-            var origin=context;long editor=editGeneration;
-            return RequestFieldChoice(new ChoiceRequest("Select/"+item.Key,origin,MenuText(item.Title),options),choice=>
-                open&&homeVisible&&editGeneration==editor&&context.Equals(origin)&&displayedPlayer.Equals(scopes.LocalPlayer)?
-                    Save(item,item.Kind==SettingValueKind.Text?Quote(choice):choice,origin):
-                    Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"设置页面已关闭。"));
         }
         private Result<Unit> RequestFieldChoice(ChoiceRequest request,Func<string,Result<Unit>> submit)
         {
@@ -310,7 +322,7 @@ namespace AuraTools.Presentation
                     fileChoice=null;
                     if(!open||!homeVisible||detailId!=detail||!context.Equals(origin)||editor!=editGeneration||
                         !scopes.HasLocalPlayer||!owner.Equals(scopes.LocalPlayer)||!tools.On(origin,"Presets"))return;
-                    if(!selection.IsSuccess)status=selection.Error.Message=="已取消选择。"?"":PresetError(selection.Error.Code);
+                    if(!selection.IsSuccess)status=FileSelection.IsCancelled(selection.Error)?"":PresetError(selection.Error.Code);
                     else
                     {
                         var shown=PresentPreset(selection.Value.Json,selection.Value.Name);

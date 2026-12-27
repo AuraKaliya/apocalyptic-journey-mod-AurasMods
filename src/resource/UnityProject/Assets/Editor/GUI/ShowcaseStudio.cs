@@ -42,7 +42,7 @@ namespace Aura.Gui.Editor
             ("恢复历史内容","CardStudioHistoric"),("停止发布","CardStudioStop"),("已停止发布","CardStudioStopped")
         };
         static readonly (string label,string sample)[] TrialExamples={
-            ("分支与执行轨迹","CardStudioTrace"),("战斗快照样例","CardStudioSnapshot"),("练习场景设置","CardStudioScene"),("逐步执行","CardStudioStep"),
+            ("分支与执行轨迹","CardStudioTrace"),("战斗快照样例","CardStudioSnapshot"),("练习场景设置","CardStudioScene"),("练习状态选择","CardStudioPracticeStatuses"),("逐步执行","CardStudioStep"),
             ("多段攻击","CardStudioMulti"),("指定随机目标","CardStudioRandom"),("无目标分支","CardStudioEmpty"),
             ("本人选牌","CardStudioChoice"),("部分完成","CardStudioPartial"),("连续出牌","CardStudioCombo"),
             ("查找引用","CardStudioReferences"),("蓝图容量","CardStudioCapacity"),("紧凑试算","CardStudioCompact"),("状态选择","CardStudioStatuses"),("替换对照","CardStudioReplacement")

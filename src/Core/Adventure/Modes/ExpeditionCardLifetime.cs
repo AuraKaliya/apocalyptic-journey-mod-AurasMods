@@ -13,7 +13,7 @@ namespace Aura.Core.Adventure.Modes;
 internal sealed partial class NativeModes
 {
     private const string LifePrefix="Aura.Expedition.CardLife/1/",BookPrefix="Aura.Expedition.CardBook/1/";
-    private static string LifeKey(string owner,string id)=>LifePrefix+AtomicFileStore.Key(owner+"\n"+id);
+    internal static string LifeKey(string owner,string id)=>LifePrefix+AtomicFileStore.Key(owner+"\n"+id);
     private CardMark? Life(RoleTable role,string id)
     {
         var key=LifeKey(OwnerIdentity(role),id);
@@ -23,18 +23,17 @@ internal sealed partial class NativeModes
             throw new FormatException("原卡的出入收据无法识别　"+id);
         return mark;
     }
-    private void ObserveCardLife(RoleTable role,DataConfig data,ExpeditionCardRules rule,bool removed)
+    private void ObserveCardLife(RoleTable role,DataConfig data,ExpeditionCardRules? rule,bool removed)
     {
         var old=Life(role,data.InstanceID);
-        if(old!=null&&old.Definition!=data.data["Id"])throw new InvalidOperationException("原卡身份正在指向另一种定义。");
-        if(old!=null&&old.Absent==removed)return;
         var observed=PhysicalMark(role,data,rule);
-        observed.Absent=removed;observed.Life=checked((old?.Life??0)+1);observed.Move=Guid.NewGuid().ToString("N");
+        if(!observed.RecordMove(old,removed))return;
         role.SpecialVarMap[LifeKey(OwnerIdentity(role),data.InstanceID)]=JsonConvert.SerializeObject(observed);
         affixDirty=true;
     }
-    private CardMark PhysicalMark(RoleTable role,DataConfig card,ExpeditionCardRules rule)
+    private CardMark PhysicalMark(RoleTable role,DataConfig card,ExpeditionCardRules? rule)
     {
+        if(rule==null)return CardMark.Observed(card);
         string stamp=Stamp(OwnerIdentity(role),card);long revision=CounterVersion(card,stamp);
         var tags=ExpeditionGrant.Tags(card);
         return new CardMark{Id=card.InstanceID,Definition=card.data["Id"],
@@ -71,7 +70,7 @@ internal sealed partial class NativeModes
                 throw new InvalidOperationException("原卡的存取凭据与当前位置不同　"+old.Id);
             if(old.Life>0&&(life==null||life.Life<old.Life))
                 role.SpecialVarMap[LifeKey(OwnerIdentity(role),old.Id)]=JsonConvert.SerializeObject(old);
-            if(physical.Length==0)continue;
+            if(physical.Length==0||installedPlan?.Expedition?.CardRules is not {} rule)continue;
             var card=physical[0];string stamp=Stamp(OwnerIdentity(role),card);var version=CounterVersion(card,stamp);
             if(old.Revision>0&&version==old.Revision&&(!Matches(card,CounterPlay,old.Play)||!Matches(card,CounterValue,old.Count.ToString())))
                 throw new InvalidOperationException("同一裂痕修订携带不同的原支付或计数，等待核对　"+old.Id);
@@ -80,7 +79,6 @@ internal sealed partial class NativeModes
                 card.Vars[CounterOwner]=stamp;card.Vars[CounterRevision]=old.Revision.ToString();
                 card.Vars[CounterValue]=old.Count.ToString();card.Vars[CounterPlay]=old.Play;
             }
-            var rule=installedPlan!.Expedition!.CardRules!;
             if(old.Kind=="Purified")
             {card.Vars["Aura.Expedition.Purified."+rule.AcquiredTag]=old.Id;AddTag(card,rule.AcquiredTag,false);}
             else if(old.Kind=="Starter"&&!Matches(card,StarterCard,stamp))card.Vars[StarterCard]=stamp;
@@ -101,7 +99,7 @@ internal sealed partial class NativeModes
     private static bool GuardPermanentUpload(RoleTable __0)
     {
         var h=ActiveExpedition();
-        if(h==null||h.World.IsRemote||h.readingAffixes||__0==null||h.installedPlan?.Expedition?.CardRules==null||
+        if(h==null||h.World.IsRemote||h.readingAffixes||__0==null||!TracksExpeditionCards(h.installedPlan?.Expedition)||
             !Mirror.NetworkServer.active||__0.Id==null)return true;
         if(OriginalUploadOwner!=null&&OriginalUploadOwner!=__0.Id)return false;
         h.readingAffixes=true;

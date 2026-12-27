@@ -96,10 +96,14 @@ namespace Aura.Core.Combat.Cards
             return true;
         }
         internal static bool SelectableUnit(StatusManager target) => target != null && AllowedTarget(target);
+        internal sealed class HandNotReadyException : InvalidOperationException
+        {
+            internal HandNotReadyException():base("The local combat hand is unavailable."){}
+        }
         public CardBoard Read(OwnerRef player)
         {
             var fm=FightManager.Instance;var fp=FightPlayer.Instance;var ui=UI;var deck=FightCardManager.Instance;
-            if(fm==null || fp==null || fp.Status==null || ui==null || deck==null)throw new InvalidOperationException("The local combat hand is unavailable.");
+            if(fm==null || fp==null || fp.Status==null || ui==null || deck==null)throw new HandNotReadyException();
             ObservePiles();ObserveRoster();
             var save=GameSaveManager.GetNowSave();
             var board=new CardBoard{Energy=fp.CurPowerCount,Capacity=ui.CardTopCount,Turn=turn.ToString(CultureInfo.InvariantCulture),

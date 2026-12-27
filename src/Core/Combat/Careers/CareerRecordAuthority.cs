@@ -24,6 +24,7 @@ internal sealed partial class CareerRuleService
         if(save?.GameVars==null||received.SpecialVarMap==null||string.IsNullOrWhiteSpace(received.Id))return;
         try
         {
+            NativeWriteReceipt.Check(save);
             foreach(string key in received.SpecialVarMap.Keys.Where(k=>k.StartsWith(SignalPrefix,StringComparison.Ordinal)).ToArray())
             {
                 string transfer=received.SpecialVarMap[key];received.SpecialVarMap.Remove(key);
@@ -76,6 +77,7 @@ internal sealed partial class CareerRuleService
                 !WalletNative.Digest(r.Operation)||!WalletNative.Digest(r.Evidence))
                 return Fail(CoreErrorCode.NotAuthorized,"原玩家、冒险或具名操作不可用。");
             string stable=HostAnchor(actor,r.Field),nativeMark=AnchorKey(r.Field),opMarker=OperationKey(r.Operation);
+            NativeWriteReceipt.Check(save);
             var disk=WalletNative.ReadAdventure(save).Data;
             var vars=disk["GameVars"] as JObject;var roleFields=disk["roleTable"]?[actor]?["SpecialVarMap"] as JObject;
             if(vars==null||roleFields==null||(string?)disk["roleTable"]?[actor]?["Id"]!=actor)return Fail(CoreErrorCode.SourceUnavailable,"原存档缺少该玩家。");
@@ -116,23 +118,18 @@ internal sealed partial class CareerRuleService
             string serialized=JsonConvert.SerializeObject(anchor,Formatting.None);
             string? oldField=Held(native,r.Field),oldSeal=Held(native,nativeMark);
             string? awardKey=MaximumCompletionKey(delta);
-            save.GameVars.TryGetValue(stable,out string? oldAnchor);save.GameVars.TryGetValue(opMarker,out string? oldOp);
             var oldRole=save.roleTable[actor];
-            try
+            var markers=awardKey==null?new[]{(stable,serialized),(opMarker,r.Evidence)}:
+                new[]{(stable,serialized),(opMarker,r.Evidence),(awardKey,r.Operation)};
+            NativeWriteReceipt.Commit(save,()=>
             {
                 Put(native,r.Field,delta.Value);Put(native,nativeMark,r.Operation);save.roleTable[actor]=native;
-                save.GameVars[stable]=serialized;save.GameVars[opMarker]=r.Evidence;
-                if(awardKey!=null)save.GameVars[awardKey]=delta.Operation;
-                NativeAdventureSave.Write(save);
-            }
-            catch
+            },()=>
             {
-                Put(native,r.Field,oldField);Put(native,nativeMark,oldSeal);save.roleTable[actor]=oldRole;
-                if(awardKey!=null)save.GameVars.Remove(awardKey);
-                if(oldAnchor==null)save.GameVars.Remove(stable);else save.GameVars[stable]=oldAnchor;
-                if(oldOp==null)save.GameVars.Remove(opMarker);else save.GameVars[opMarker]=oldOp;
-                throw;
-            }
+                if(Held(native,r.Field)==delta.Value)Put(native,r.Field,oldField);
+                if(Held(native,nativeMark)==r.Operation)Put(native,nativeMark,oldSeal);
+                if(ReferenceEquals(save.roleTable[actor],native))save.roleTable[actor]=oldRole;
+            },markers);
             var written=WalletNative.ReadAdventure(save).Data;
             if(awardKey!=null&&(string?)written["GameVars"]?[awardKey]!=delta.Operation||(string?)written["GameVars"]?[stable]!=serialized||(string?)written["GameVars"]?[opMarker]!=r.Evidence||
                 (string?)written["roleTable"]?[actor]?["SpecialVarMap"]?[nativeMark]!=r.Operation||

@@ -2,72 +2,48 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Simulation;
 
 namespace Aura.Core.Simulation
 {
-    internal enum SimEffectKind { Damage, Shield, Heal, TrueDamage }
+    internal enum SimEffectKind { Damage, Shield, Heal, TrueDamage, Dot, Power, SetPower, Stack, Clear }
+    internal enum SimGroup { One, Enemies, Allies, All, OtherAllies, Others }
+    internal enum SimScale { Flat, MaxHealth, MissingHealth, Stacks }
     internal readonly struct SimEffect
     {
         internal readonly SimEffectKind Kind;
-        internal readonly int Amount;
+        internal readonly int Amount, Selection, Divisor, Limit;
         internal readonly SimulationTarget Target;
-        internal readonly int Selection;
-        internal SimEffect(SimEffectKind kind, int amount, SimulationTarget target, int selection = 0)
-        { Kind = kind; Amount = amount; Target = target; Selection = selection; }
+        internal readonly SimGroup Group;
+        internal readonly SimScale Scale;
+        internal readonly string Status, SourceStatus, SecondStatus;
+        internal readonly bool FromTarget;
+        internal SimEffect(SimEffectKind kind,int amount,SimulationTarget target,int selection=0,SimGroup group=SimGroup.One,
+            string status="",SimScale scale=SimScale.Flat,int divisor=1,string sourceStatus="",string secondStatus="",bool fromTarget=false,int limit=0)
+        {
+            Kind=kind;Amount=amount;Target=target;Selection=selection;Group=group;Status=status;
+            Scale=scale;Divisor=divisor;SourceStatus=sourceStatus;SecondStatus=secondStatus;FromTarget=fromTarget;Limit=limit;
+        }
     }
-    internal sealed class CardRule
+    internal sealed partial class CardRule
     {
-        // Recognize complete, literal native calls. An unsupported statement ends the preview before any payment.
-        private static readonly Regex Call = new Regex(@"^(?:self[:.])?(?<method>[A-Za-z]+)\s*\(\s*[""'](?<arg>[a-zA-Z0-9]+)[""']\s*\)$",
-            RegexOptions.CultureInvariant);
         internal readonly SimEffect[] Effects;
         internal readonly string? Gap;
         internal readonly bool Retain,RemovedOnUse;
         internal readonly string Script;
-        internal readonly int Repeats;
-        internal CardRule(string script, bool retain, int repeats, IEnumerable<SimEffect> effects, string? gap,bool removedOnUse=false)
-        { Script = script; Retain = retain; Repeats = repeats; Effects = effects.ToArray(); Gap = gap; RemovedOnUse=removedOnUse; }
+        internal readonly Combat.ExtraTargets Affected;
+        internal readonly int Repeats,LaterRepeats;
+        internal readonly ForecastProgram? Forecast;
+        internal CardRule WithForecast(ForecastProgram program)=>new(Script,Retain,Repeats,Effects,Gap,RemovedOnUse,Affected,program,LaterRepeats);
+        internal CardRule Subsequent(long count)=>count==Repeats?this:
+            new(Script,Retain,Repeats,Effects,Gap,RemovedOnUse,Affected,Forecast,count is >=0 and <=64?(int)count:-1);
+        internal CardRule AfterPlay()=>LaterRepeats==Repeats?this:new(Script,Retain,LaterRepeats,Effects,
+            LaterRepeats<0?"后续使用次数超出试算范围。":Gap,RemovedOnUse,Affected,Forecast);
+        internal CardRule(string script, bool retain, int repeats, IEnumerable<SimEffect> effects, string? gap,bool removedOnUse=false,
+            Combat.ExtraTargets affected=Combat.ExtraTargets.None,ForecastProgram? forecast=null,int? laterRepeats=null)
+        { Script = script; Retain = retain; Repeats = repeats; LaterRepeats=laterRepeats??repeats; Effects = effects.ToArray(); Gap = gap; RemovedOnUse=removedOnUse; Affected=affected;Forecast=forecast; }
 
-        internal static CardRule Read(string script, SimulationTarget defaultTarget, bool retain, int repeats, string? boundary)
-        {
-            var effects = new List<SimEffect>();
-            var target = defaultTarget;
-            int selection = 0;
-            foreach (string raw in script.Split(';'))
-            {
-                string text = raw.Trim();
-                if (text.Length == 0) continue;
-                var match = Call.Match(text);
-                if (!match.Success) return Finish("Unsupported native rule: " + text);
-                string method = match.Groups["method"].Value, argument = match.Groups["arg"].Value;
-                if (method == "SetStatus")
-                {
-                    selection++;
-                    switch (argument)
-                    {
-                        case "Self": target = SimulationTarget.Self; break;
-                        case "Target": target = SimulationTarget.Selected; break;
-                        case "AllRandomTarget1": case "AllRandomTarget": target = SimulationTarget.RandomEnemy; break;
-                        default: return Finish("Unsupported target selector: " + argument);
-                    }
-                    continue;
-                }
-                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out int amount))
-                    return Finish("Expected a literal effect amount at " + method);
-                switch (method)
-                {
-                    case "Damage": effects.Add(new SimEffect(SimEffectKind.Damage, amount, target, selection)); break;
-                    case "ChangeDefence": effects.Add(new SimEffect(SimEffectKind.Shield, amount, target, selection)); break;
-                    case "Heal": case "ChangeHp": effects.Add(new SimEffect(SimEffectKind.Heal, amount, target, selection)); break;
-                    default: return Finish("Unsupported native effect: " + method);
-                }
-            }
-            return Finish(boundary);
-            CardRule Finish(string? gap) => new CardRule(script, retain, repeats, effects, gap);
-        }
     }
     internal sealed class AttackCompletion
     {
@@ -80,18 +56,18 @@ namespace Aura.Core.Simulation
     internal sealed class UnitRule
     {
         internal readonly Dictionary<string, float> Values, Filters;
-        internal readonly bool Player;
+        internal readonly bool Player,ShieldKnown;
         internal readonly string? Gap;
         internal readonly AttackCompletion[] AfterAttack;
         internal UnitRule(bool player, IEnumerable<KeyValuePair<string,float>> values, IEnumerable<KeyValuePair<string,float>> filters,
-            string? gap, IEnumerable<AttackCompletion>? afterAttack = null)
-        { Player = player; Values = values.ToDictionary(v=>v.Key,v=>v.Value,StringComparer.Ordinal); Filters = filters.ToDictionary(v=>v.Key,v=>v.Value,StringComparer.Ordinal); Gap = gap;
+            string? gap, IEnumerable<AttackCompletion>? afterAttack = null,bool shieldKnown=true)
+        { Player = player; ShieldKnown=shieldKnown; Values = values.ToDictionary(v=>v.Key,v=>v.Value,StringComparer.Ordinal); Filters = filters.ToDictionary(v=>v.Key,v=>v.Value,StringComparer.Ordinal); Gap = gap;
           AfterAttack = afterAttack?.ToArray() ?? Array.Empty<AttackCompletion>(); }
         internal float Get(string key, float fallback) => Values.TryGetValue(key, out var value) ? value : fallback;
-        internal UnitRule WithDamage(float total)
+        internal UnitRule WithValue(string attribute,float total)
         {
-            var values = new Dictionary<string,float>(Values,StringComparer.Ordinal) { ["thisHP"] = total };
-            return new UnitRule(Player,values,Filters,Gap,AfterAttack);
+            var values = new Dictionary<string,float>(Values,StringComparer.Ordinal) { [attribute] = total };
+            return new UnitRule(Player,values,Filters,Gap,AfterAttack,ShieldKnown);
         }
     }
     internal sealed class BlueprintBattleFacts
@@ -103,13 +79,13 @@ namespace Aura.Core.Simulation
         }
         internal readonly int MaxEnergy;
         internal readonly bool BaseWorkPrices, LateThrow, HasTransforms;
-        internal readonly bool? TrueIgnoresShield;
+        internal readonly bool? TrueIgnoresShield,DotIgnoresShield;
         internal readonly float PlayerHealthGain, PlayerHeal;
         internal readonly string[] Enemies, Friends;
         internal BlueprintBattleFacts(int maxEnergy, bool? trueIgnoresShield, float playerHealthGain, float playerHeal,
-            IEnumerable<string> enemies, IEnumerable<string> friends,bool baseWorkPrices=false, bool lateThrow=true,bool hasTransforms=false)
+            IEnumerable<string> enemies, IEnumerable<string> friends,bool baseWorkPrices=false, bool lateThrow=true,bool hasTransforms=false,bool? dotIgnoresShield=null)
         {
-            MaxEnergy=maxEnergy; TrueIgnoresShield=trueIgnoresShield; PlayerHealthGain=playerHealthGain; PlayerHeal=playerHeal;
+            MaxEnergy=maxEnergy; TrueIgnoresShield=trueIgnoresShield; DotIgnoresShield=dotIgnoresShield; PlayerHealthGain=playerHealthGain; PlayerHeal=playerHeal;
             Enemies=enemies.ToArray(); Friends=friends.ToArray();BaseWorkPrices=baseWorkPrices;LateThrow=lateThrow;HasTransforms=hasTransforms;
         }
     }
@@ -118,19 +94,29 @@ namespace Aura.Core.Simulation
         internal readonly object Issuer;
         internal readonly int Strength, Perceive;
         internal readonly float FriendlyShieldFactor;
-        internal readonly int? WorkUseCount;
+        internal readonly int? WorkUseCount,SeatPowerCap;
         internal readonly BlueprintBattleFacts? Work;
         internal readonly IReadOnlyDictionary<string, CardRule> Cards;
         internal readonly IReadOnlyDictionary<string, UnitRule> Units;
         internal BattleRules(object issuer, int strength, int perceive, float friendlyShieldFactor, IReadOnlyDictionary<string,CardRule> cards,
-            IReadOnlyDictionary<string,UnitRule> units, int? workUseCount = null, BlueprintBattleFacts? work = null)
+            IReadOnlyDictionary<string,UnitRule> units, int? workUseCount = null, BlueprintBattleFacts? work = null,int? seatPowerCap=null)
         { Issuer = issuer; Strength = strength; Perceive = perceive; FriendlyShieldFactor = friendlyShieldFactor; Cards = cards; Units = units;
-          WorkUseCount = workUseCount; Work=work; }
-        internal BattleRules WithUnits(Dictionary<string,UnitRule> units) => new BattleRules(Issuer, Strength, Perceive, FriendlyShieldFactor,
-            Cards, units, WorkUseCount, Work);
+          WorkUseCount = workUseCount; Work=work; SeatPowerCap=seatPowerCap; }
+        internal BattleRules Advance(Dictionary<string,UnitRule> units,string? playedBy)
+        {
+            var next=Cards;
+            if(playedBy!=null)
+            {
+                if(units[playedBy].Get("UseCount",1)!=1)units[playedBy]=units[playedBy].WithValue("UseCount",1);
+                if(Cards.Values.Any(rule=>rule.Repeats!=rule.LaterRepeats))
+                    next=Cards.ToDictionary(p=>p.Key,p=>p.Value.AfterPlay(),StringComparer.Ordinal);
+            }
+            return new BattleRules(Issuer,Strength,Perceive,FriendlyShieldFactor,next,units,
+                playedBy!=null&&WorkUseCount.HasValue?1:WorkUseCount,Work,SeatPowerCap);
+        }
     }
 
-    internal sealed class IsolatedBattle
+    internal sealed partial class IsolatedBattle
     {
         internal BattleSnapshot State { get; private set; }
         private int index;
@@ -145,7 +131,7 @@ namespace Aura.Core.Simulation
             {
                 if (card.Target == SimulationTarget.Selected)
                     actions.AddRange(State.Units.Where(u => card.LegalTargets == null ?
-                        u.Active && u.Side == VisibleSide.Enemy : card.LegalTargets.Contains(u.InstanceId, StringComparer.Ordinal))
+                        u.Active && u.Side == VisibleSide.Enemy : u.Active && card.LegalTargets.Contains(u.InstanceId, StringComparer.Ordinal))
                         .Select(u=>new SimulationAction(card.InstanceId,u.InstanceId,index,this)));
                 else if (card.Target != SimulationTarget.RandomEnemy || State.Units.Any(u=>u.Active && u.Side==VisibleSide.Enemy))
                     actions.Add(new SimulationAction(card.InstanceId,card.Target==SimulationTarget.Self?State.ActorUnitId:null,index,this));
@@ -169,76 +155,16 @@ namespace Aura.Core.Simulation
         {
             if (random==null || random.Any(string.IsNullOrEmpty))
                 return Result<SimulationStep>.Failure(CoreErrorCode.InvalidInput,"Known random results must identify actual targets.");
-            var rules=(BattleRules)State.Boundary;
             var used=new List<string>();
             Result<SimulationStep> Gap(string kind,string reason) => Result<SimulationStep>.Success(
-                new SimulationStep(index,State,Array.Empty<SimulationDelta>(),Array.Empty<string>(),new SimulationGap(kind,reason)));
+                new SimulationStep(index,State,Array.Empty<SimulationDelta>(),Array.Empty<string>(),new SimulationGap(kind,reason),
+                    played==null?null:Estimate(rule,played,targetInstance)));
             if(rule.Gap!=null)return Gap(definition,rule.Gap);
-            var units=State.Units.ToDictionary(u=>u.InstanceId,StringComparer.Ordinal);
-            var factors=rules.Units.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
-            var actor=factors[State.ActorUnitId];
-            if(actor.Gap!=null)return Gap(State.ActorUnitId,actor.Gap);
-            for(int repeat=0; repeat<rule.Repeats; repeat++)
-            {
-                var selections = new Dictionary<int,string>();
-                foreach(var effect in rule.Effects)
-                {
-                    string? id = effect.Target==SimulationTarget.Self?State.ActorUnitId:targetInstance;
-                    if(effect.Target==SimulationTarget.RandomEnemy && !selections.TryGetValue(effect.Selection,out id))
-                    {
-                        if(used.Count>=random.Count)return Gap("RandomTarget","The next observed random target is required.");
-                        id=random[used.Count];
-                        if(!units.TryGetValue(id,out var candidate) || candidate.Side!=VisibleSide.Enemy || !candidate.Active)
-                            return Gap("RandomTarget","The supplied target is outside the visible eligible group.");
-                        used.Add(id);
-                        selections.Add(effect.Selection,id);
-                    }
-                    if(id==null || !units.TryGetValue(id,out var target) || !target.Active)
-                        return Gap("Target","The rule requires a visible active target.");
-                    var defence=factors[id];
-                    if(defence.Gap!=null)return Gap(id,defence.Gap);
-                    int hp=target.Health, shield=target.Shield;
-                    switch(effect.Kind)
-                    {
-                        case SimEffectKind.TrueDamage:
-                            if (rules.Work?.TrueIgnoresShield is not bool bypass) return Gap("TrueDamage", "快照缺少真实伤害类型的破盾规则。");
-                            int originalTrue = RoundNative(effect.Amount * actor.Get("TruePercentDamage", 1));
-                            var trueGap = ApplyHit(id, definition, "True", originalTrue, bypass, units, factors);
-                            if (trueGap != null) return Gap(trueGap.Operation, trueGap.Reason);
-                            continue;
-                        case SimEffectKind.Damage:
-                            int hit=RoundNative((effect.Amount*actor.Get("PercentDamage",1)+actor.Get("DefaultDamage",0))*
-                                (actor.Player?1f+rules.Strength*.03f:1f));
-                            var problem = ApplyHit(id, definition, "Normal", hit, false, units, factors);
-                            if (problem != null) return Gap(problem.Operation, problem.Reason);
-                            foreach (var reaction in actor.AfterAttack)
-                            {
-                                int bonus = RoundNative(reaction.Amount * actor.Get("TruePercentDamage", 1));
-                                foreach (var visible in State.Units.Where(u => u.Side == VisibleSide.Enemy && u.Active))
-                                {
-                                    var after = ApplyHit(visible.InstanceId, reaction.Source, "True", bonus, reaction.IgnoreShield, units, factors);
-                                    if (after != null) return Gap(after.Operation, after.Reason);
-                                }
-                            }
-                            continue;
-                        case SimEffectKind.Shield:
-                            shield=checked(shield+RoundNative(effect.Amount*defence.Get("DefendPercent",1)*
-                                (1f+rules.Perceive*.04f)*(defence.Player?rules.FriendlyShieldFactor:1f)));
-                            break;
-                        case SimEffectKind.Heal:
-                            if(defence.Player && rules.Work==null || defence.Get("ConversionRate",0)!=0)
-                                return Gap("Heal","Player healing modifiers or overheal conversion require their native rule.");
-                            int baseHeal=checked((int)(effect.Amount*defence.Get("HealMultiplier",1)));
-                            int healed=defence.Player?checked((int)Math.Round(baseHeal*rules.Work!.PlayerHeal,MidpointRounding.ToEven)):baseHeal;
-                            hp=(int)Math.Min(target.MaxHealth,(long)hp+healed);
-                            break;
-                    }
-                    units[id]=target.With(hp,shield);
-                }
-            }
-            var next=new BattleSnapshot(State.Battle,State.Player,State.Revision,State.ActorUnitId,State.CanPlay,State.Power-(played?.ChargedPower??0),
-                State.DrawCount,State.DiscardCount+(played!=null&&!rule.Retain&&!rule.RemovedOnUse?1:0),State.Hand.Where(h=>played==null||rule.Retain||h.InstanceId!=played.InstanceId),
-                State.Units.Select(u=>units[u.InstanceId]),rules.WithUnits(factors));
+            var turn=new ActionEffects(State,definition,played?.ChargedPower??0);
+            var issue=turn.Run(rule,targetInstance,random,used);
+            if(issue!=null)return Gap(issue.Operation,issue.Reason);
+            if(played!=null)turn.AfterPlay();
+            var next=turn.Result(rule,played);
             var changes=describe?Compare(State,next):Array.Empty<SimulationDelta>();
             State=next;index++;
             return Result<SimulationStep>.Success(new SimulationStep(index,next,changes,used,null));
@@ -253,7 +179,7 @@ namespace Aura.Core.Simulation
             if (defence.Filters.TryGetValue(source, out float cardFilter)) filtered = (int)(filtered * (100f - cardFilter) / 100f);
             if (defence.Filters.TryGetValue(type, out float typeFilter)) filtered = (int)(filtered * (100f - typeFilter) / 100f);
             if (filtered <= 0) return null;
-            // Hit uses the filtered value for immunity, then the original input for application in build 25641160.
+            // Build 27595138 uses the filtered value for immunity, then applies the original input.
             int amount = ignoreShield ? input : Math.Max(0, checked((int)((input + defence.Get("AttackedDefaultDamage", 0)) * defence.Get("AttackedPercentDamage", 1))));
             int absorbed = ignoreShield ? 0 : Math.Min(target.Shield, amount);
             int loss = amount - absorbed;
@@ -262,7 +188,7 @@ namespace Aura.Core.Simulation
             {
                 float previous = defence.Get("thisHP", 0);
                 loss = Math.Max(0, Math.Min(loss, checked((int)(target.MaxHealth * cap - previous))));
-                factors[id] = defence.WithDamage(previous + loss);
+                factors[id] = defence.WithValue("thisHP",previous + loss);
             }
             if (loss >= target.Health) return new SimulationGap("Death", "The native death or resurrection continuation is required.");
             units[id] = target.With(target.Health - loss, target.Shield - absorbed);

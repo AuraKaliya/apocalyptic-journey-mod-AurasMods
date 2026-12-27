@@ -1,7 +1,6 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Reflection;
 using Aura.Core.Api.Presentation;
@@ -13,7 +12,6 @@ namespace Aura.Core.Presentation.Media;
 /// The path lookup is stable, but the host may change its redirects at any time.</summary>
 internal static class NativeMediaSource
 {
-    private const string ScoreAddress="game:music/";
     private const string ScoreFolder="Configs/Musics/";
     private const string ResourcesRoot="Assets/Resources/";
     private const string GameRoot="Assets/GameResources/";
@@ -67,14 +65,9 @@ internal static class NativeMediaSource
     internal static string MusicPath(string list)=>ScoreFolder+list;
     internal static bool MusicKey(string? value,out string path,out int index)
     {
-        path="";index=-1;
-        if(value==null||!value.StartsWith(ScoreAddress,StringComparison.Ordinal))return false;
-        int split=value.IndexOf('/',ScoreAddress.Length);
-        if(split<=ScoreAddress.Length||!int.TryParse(value.Substring(split+1),NumberStyles.None,CultureInfo.InvariantCulture,out int track))return false;
-        string list=value.Substring(ScoreAddress.Length,split-ScoreAddress.Length);
-        try { if(PresentationAssets.NativeMusic(list,track)!=value||list!=list.Trim()||Path.HasExtension(list))return false; }
-        catch(ArgumentException) { return false; }
-        path=MusicPath(list);index=track;return true;
+        path="";
+        if(!PresentationAssets.TryNativeMusic(value,out string list,out index))return false;
+        path=MusicPath(list);return true;
     }
 
     internal static List<AudioClip>? MusicList(string key)

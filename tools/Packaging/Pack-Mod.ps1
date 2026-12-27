@@ -7,6 +7,11 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
+# Use the same Roslyn host even when the package is built by Windows PowerShell 5.1.
+# Check before any up-to-date shortcut, build of tool dependencies or change to dist.
+$audit = & pwsh -NoProfile -NonInteractive -File (Join-Path $root 'tools/Verification/Test-ContentOwnership.ps1') -Product $Product 2>&1
+if ($LASTEXITCODE -ne 0) { throw "Content ownership check failed for $Product. $($audit -join [Environment]::NewLine)" }
+Write-Verbose ($audit -join [Environment]::NewLine)
 $testPackage = Join-Path $root 'tools/Verification/Test-ModPackage.ps1'
 $verification = @{ ExpectedProduct=$Product; Quiet=$true }
 if ($GameManagedDir) { $verification.GameManagedDir = $GameManagedDir }
@@ -16,6 +21,11 @@ $spec = Get-Content -LiteralPath (Join-Path $productDir 'Product.json') -Raw -En
 $native = Get-Content -LiteralPath (Join-Path $productDir 'ModConfig.template.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 if ($spec.productId -cne $Product -or $native.ModName -cne $Product) { throw "Unexpected product identity in $productDir" }
 $native | Add-Member -NotePropertyName ModVersion -NotePropertyValue $spec.productVersion -Force
+# The game rewrites the installation marker. Keep it out of the immutable release fingerprint.
+$marker = Get-Item -LiteralPath (Join-Path $productDir '.workshop-id') -Force
+if ($marker.PSIsContainer -or ($marker.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Invalid Workshop marker for $Product" }
+$workshopId = [IO.File]::ReadAllText($marker.FullName)
+$native | Add-Member -NotePropertyName PublishedFileId -NotePropertyValue $workshopId -Force
 
 function Resolve-Child([string]$Parent, [string]$Relative) {
     if ([string]::IsNullOrWhiteSpace($Relative) -or [IO.Path]::IsPathRooted($Relative) -or $Relative -match '[:\\]|(^|/)(\.{0,2})(/|$)') { throw "Invalid relative path: $Relative" }
@@ -28,7 +38,7 @@ function Resolve-Child([string]$Parent, [string]$Relative) {
 $inputs = [ordered]@{}
 function Add-PackageFile([string]$Relative, [string]$Source, [string]$Role) {
     [void](Resolve-Child $root $Relative)
-    if ($inputs.Contains($Relative) -or $Relative -in @('ModConfig.json','CorePackage.json')) { throw "Duplicate entry: $Relative" }
+    if ($inputs.Contains($Relative) -or $Relative -in @('ModConfig.json','CorePackage.json','.workshop-id')) { throw "Duplicate entry: $Relative" }
     $item = Get-Item -LiteralPath $Source -ErrorAction Stop
     if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Expected regular file: $Source" }
     $inputs.Add($Relative, [pscustomobject]@{ Source=$item.FullName; Role=$Role; Size=$item.Length; Hash=(Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash.ToLowerInvariant() })
@@ -43,6 +53,12 @@ foreach ($role in $binaries.Keys) {
 $harmony = Join-Path $root 'src/Foundation/ThirdParty/Harmony'
 Add-PackageFile 'Runtime/0Harmony.dll' (Join-Path $harmony '0Harmony.dll') 'dependency'
 Add-PackageFile 'Licenses/Harmony.txt' (Join-Path $harmony 'LICENSE.txt') 'resource'
+if ($Product -ceq 'AuraTools') {
+    & (Join-Path $root 'tools/Build/Build-TacticalAgent.ps1')
+    Add-PackageFile 'Resources/TacticalAgent/Aura.TacticalAgent.exe' (Join-Path $root 'build/Agent/win-x64/Aura.TacticalAgent.exe') 'resource'
+    Add-PackageFile 'Licenses/TacticalAgent.txt' (Join-Path $root 'build/Agent/win-x64/NOTICE.txt') 'resource'
+    $verification.TacticalAgentHash=$inputs['Resources/TacticalAgent/Aura.TacticalAgent.exe'].Hash
+}
 foreach ($resource in $spec.resources) { Add-PackageFile $resource.target (Resolve-Child $root $resource.source) 'resource' }
 $files = foreach ($relative in $inputs.Keys) {
     $item = $inputs[$relative]
@@ -88,7 +104,7 @@ function Update-PackageFiles([string]$Staged, [string]$Previous) {
     if (-not $paths.SetEquals([string[]]$inputs.Keys)) { throw 'Package layout changed. A directory swap is required.' }
 
     # Publish the manifest last. Check the actual bytes even if the old manifest matches.
-    $changes = foreach ($relative in @($inputs.Keys) + 'ModConfig.json' + 'CorePackage.json') {
+    $changes = foreach ($relative in @($inputs.Keys) + '.workshop-id' + 'ModConfig.json' + 'CorePackage.json') {
         $source = Resolve-Child $Staged $relative
         $target = Resolve-Child $destination $relative
         if (-not [IO.File]::Exists($target)) { throw "Missing '$target'. A directory swap is required." }
@@ -152,6 +168,7 @@ function Publish-Package {
             [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($out))
             [IO.File]::Copy($inputs[$relative].Source, $out)
         }
+        [IO.File]::Copy($marker.FullName, (Join-Path $staged '.workshop-id'))
         $utf8 = [Text.UTF8Encoding]::new($false)
         [IO.File]::WriteAllText((Join-Path $staged 'ModConfig.json'), $nativeText, $utf8)
         [IO.File]::WriteAllText((Join-Path $staged 'CorePackage.json'), $manifestText, $utf8)

@@ -9,6 +9,7 @@ namespace Aura.Core.Presentation;
 // delegates or addresses of network peers. Only the published controls accept input.
 internal sealed class MarketPage : MarketSheet
 {
+    internal string MarketKey="";
     private static readonly ConditionalWeakTable<ViewComponent,MarketPage> pages=new();
     private readonly List<ViewComponent> controls=new();
     internal static int PageCount(int count,int size)=>Math.Max(1,(count+size-1)/size);

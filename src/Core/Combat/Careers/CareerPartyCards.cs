@@ -51,7 +51,7 @@ namespace Aura.Core.Combat.Careers
         private IDisposable? teamChannel;
         private Result<Unit> RegisterPartyCards(SessionAccess caller,string career,string version,IReadOnlyList<string> definitions,Func<CareerPartyCard,CareerPartyResult> resolve,string? resetOnBuffRemoved)
         {
-            var ok=caller.CheckControl();if(!ok.IsSuccess)return ok;
+            var ok=caller.CheckContentControl();if(!ok.IsSuccess)return ok;
             if(!ValidId(career)||!ValidId(version)||resolve==null||definitions==null||definitions.Count==0||definitions.Count>256||
                 definitions.Distinct().Count()!=definitions.Count||!declarations.TryGetValue(career,out var d)||d.Provider!=caller.Provider.Value||
                 !d.Handlers.ContainsKey(caller)||definitions.Except(d.Spec.Cards,StringComparer.Ordinal).Any()||resetOnBuffRemoved!=null&&!d.Spec.Buffs.Contains(resetOnBuffRemoved))

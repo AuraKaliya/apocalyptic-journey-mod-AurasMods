@@ -42,7 +42,7 @@ internal sealed partial class CareerRuleService
     internal IHolderRoundStatusApi BindHolderStatuses(SessionAccess session)=>new HolderApi(this,session);
     private Result<Revision> SetHolderRule(SessionAccess actor,HolderRoundConversion spec,Revision? expected)
     {
-        var auth=actor.CheckControl();if(!auth.IsSuccess)return Result<Revision>.Failure(auth.Error);
+        var auth=actor.CheckContentControl();if(!auth.IsSuccess)return Result<Revision>.Failure(auth.Error);
         if(spec==null||!ValidId(spec.Id)||!ValidId(spec.Version)||!ValidId(spec.RequiredStatus)||!ValidId(spec.ReadStatus)||!ValidId(spec.GrantedStatus)||spec.Divisor<1)
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"需要完整的持有、取层、授予状态和正除数。");
         string signature=RankHash(actor.Provider.Value,spec.Id,spec.Version,spec.RequiredStatus,spec.ReadStatus,spec.GrantedStatus,spec.Divisor);

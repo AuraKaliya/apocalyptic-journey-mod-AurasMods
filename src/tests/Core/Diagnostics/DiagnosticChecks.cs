@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using Aura.Core.Api.Content;
 using Aura.Core.Api.Diagnostics;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Networking.Commands;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Settings;
+using Aura.Core.Content.Catalog;
 using Aura.Core.Diagnostics;
 using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Logging;
@@ -53,8 +55,9 @@ internal static class DiagnosticChecks
             world.Diagnostics.Started(new[]{"Terrias","AuraTools"},2,41);
             Check(game.Count==3 && game.Last().Contains("2 个模块可用"),"two product summaries and one aggregate");
             var spec=new LogEventSpec("score.progress","Terrias.Characters.Loneer",LogCategory.Business,LogLevel.Debug,
-                new[]{new LogField("count",LogFieldType.Count),new LogField("play",LogFieldType.Identifier)});
+                new[]{new LogField("count",LogFieldType.Count),new LogField("play",LogFieldType.Identifier)}).WithSystemAlias("洛奈尔");
             Take(events.Register(spec));Take(events.Register(spec));
+            Check(!events.Register(spec.WithSystemAlias("另一别名")).IsSuccess,"alias changes require explicit update");
             Check(!events.Register(new LogEventSpec(spec.Id,"Other",LogCategory.Business,LogLevel.Error,spec.Fields)).IsSuccess,
                 "conflicting declaration cannot replace registered fields");
             Check(!logger.IsEnabled(spec.Id),"standard mode excludes character debug data");
@@ -78,6 +81,7 @@ internal static class DiagnosticChecks
             Take(logger.Emit(spec.Id,ctx,("count",3),("play","hidden-play")));
             var page=Take(api.Query(battle,new DiagnosticFilter{Trace=trace}));
             var row=page.Entries.Single();
+            Check(!Take(api.Query(battle,new DiagnosticFilter{Trace=trace},limit:1)).HasMore,"A full last page offered an empty next page.");
             Check(row.Provider=="Terrias"&&row.Module=="Loneer"&&row.Operation.Length>0&&row.Battle.Length>0&&
                 row.Revision==17&&row.Step.Length>0&&row.ParentOperation.Length>0,"scope, module, step, revision and parent survive query");
             Check(Take(api.Query(adventure,new DiagnosticFilter{Operation=row.Operation})).Entries.Count==1,"adventure includes child battle");
@@ -95,6 +99,9 @@ internal static class DiagnosticChecks
             Diag.For(world.Log,"combat.segment")?.Write(("operation","one"),("step","hit"),("actor","76561198000012345"),("hp",4));
             Diag.For(world.Log,"operation.finished")?.Write(("operation","one"),("status",OperationStatus.Committed));
             var segment=Take(api.Query(runtime,new DiagnosticFilter{Event="combat.segment"})).Entries.Single();
+            var one=Take(api.Query(runtime,new DiagnosticFilter{Operation=segment.Operation},limit:1));
+            var two=Take(api.Query(runtime,new DiagnosticFilter{Operation=segment.Operation},one.Cursor,1));
+            Check(one.HasMore&&!two.HasMore&&two.Entries.Count==1,"Lookahead lost an entry or exposed a phantom page.");
             Check(Take(api.Query(runtime,new DiagnosticFilter{Operation=segment.Operation})).Entries.Count==2,"combat step and transaction join on canonical id");
             using(world.Diagnostics.Correlate("one-intent"))
             {
@@ -109,6 +116,7 @@ internal static class DiagnosticChecks
             Check(game.Count(l=>l.Contains("gui.library.icon-unavailable"))==2,"repeat key preserves distinct resource failures");
             Diag.For(world.Log,"module.stop-failed")?.Write(("reason",new InvalidOperationException("{\"token\":\"never-log-this\"}")));
             using(Diag.Time(world.Log,"media.inactive")){}
+            using(Diag.Time(world.Log,"field.frame.embers")){}
             Set("Metrics","true");
             var perf=Take(terrias.GetService<IPerformanceApi>());
             Check(perf.Enabled,"independent metrics setting");
@@ -116,10 +124,16 @@ internal static class DiagnosticChecks
             var measured=world.Scopes.Open(ScopeKind.Battle,adventure,OwnerRef.System,"timing");
             for(int i=0;i<3;i++)using(Diag.Time(world.Log,"media.tick")){}
             world.Diagnostics.Measure("field.publish",1,0);
+            using(Diag.Time(world.Log,"field.mount")){}
+            for(int i=0;i<4;i++)using(Diag.Time(world.Log,"field.frame.embers")){}
             world.Scopes.Close(measured);
             Set("Mode","\"诊断\"");
             Set("Systems","\"洛奈尔\"");
             Check(logger.IsEnabled(spec.Id),"character filter resolves Chinese alias");
+            Take(events.Update(spec.WithSystemAlias("晨星")));
+            Check(!logger.IsEnabled(spec.Id),"old alias no longer enables new events");
+            Set("Systems","\"晨星\"");
+            Check(logger.IsEnabled(spec.Id),"provider supplies arbitrary search aliases");
             Take(events.Unregister(spec.Id));
             Check(!logger.IsEnabled(spec.Id),"unregister removes emission rights");
             Set("Enabled","false");
@@ -139,6 +153,8 @@ internal static class DiagnosticChecks
             "Presentation frame trace omits raw binding names");
         Check(!metrics.Any(r=>(string?)r["metric"]=="media.inactive")&&
               metrics.Any(r=>(string?)r["metric"]=="media.tick"&&(long?)r["count"]>=3&&(double?)r["ms"]>=0)&&
+              metrics.Any(r=>(string?)r["metric"]=="field.mount"&&(long?)r["count"]==1)&&
+              metrics.Any(r=>(string?)r["metric"]=="field.frame.embers"&&(long?)r["count"]==4&&(double?)r["ms"]>=0)&&
               metrics.Any(r=>(string?)r["metric"]=="field.publish"&&(long?)r["count"]==1),"opt-in presentation timings");
         Check(rows.Any(r=>(string?)r["event"]=="module.stop-failed" && (string?)r["data"]?["exceptionType"]=="System.InvalidOperationException"
              && r["data"]?["stack"]==null),"public journal excludes exception text and stacks");
@@ -147,9 +163,41 @@ internal static class DiagnosticChecks
         Check(files.Any(p=>p.EndsWith(".log")) && !rows.Any(r=>(string?)r["event"]=="score.local"),"player-scoped file isolation");
         Check(!game.Any(l=>l.Contains("score.local")) && !rows.Any(r=>(string?)r["data"]?["originalEvent"]=="score.local"),"repeat summaries inherit personal visibility");
         Check(game.Any(l=>l.Contains("99 次")),"suppressed events summarized on shutdown");
+        FailedActivation(Path.Combine(root,"startup-failure"));
         NetworkRoundTrip(root);
         Overload();
         Rotate(root);
+    }
+
+    private sealed class FailingCatalog:INativeContentBoundary
+    {
+        public string Locale=>"zh-CN";
+        public IEnumerable<NativeDefinition> Read(IEnumerable<ContentPackage> packages)=>
+            throw new InvalidOperationException(@"C:\Users\private-player\bad.dat");
+        public void Close(){}
+        public bool Cached(ContentKind kind,string id)=>throw new NotSupportedException();
+        public (bool?,bool?) Admission(ContentKind kind,string id,IReadOnlyDictionary<string,string> fields)=>throw new NotSupportedException();
+        public Result<Unit> Apply(ContentKind kind,string id,IReadOnlyDictionary<string,string>? original,
+            IReadOnlyDictionary<string,string>? before,IReadOnlyDictionary<string,string>? after)=>throw new NotSupportedException();
+    }
+
+    private static void FailedActivation(string root)
+    {
+        var round=new ModuleRound("bootstrap-test",1,new ModuleAssemblyStore());
+        var game=new List<string>();
+        bool failed=false;
+        try { round.Start(new[]{Path.Combine(root,"Fixture")},game.Add,new FailingCatalog()); }
+        catch(InvalidOperationException error) when(error.Message.Contains("private-player")) { failed=true; }
+        finally { round.Stop(game.Add); }
+        var path=Directory.GetFiles(root,"Runtime.jsonl",SearchOption.AllDirectories).Single();
+        var rows=File.ReadLines(path).Select(JObject.Parse).ToList();
+        var row=rows.Single(r=>(string?)r["event"]=="runtime.failed");
+        Check(failed && (string?)row["level"]=="Critical" && (string?)row["data"]?["point"]=="ContentCatalog.AttachNative" &&
+            (string?)row["data"]?["exceptionType"]=="System.InvalidOperationException" &&
+            rows.Skip(rows.IndexOf(row)+1).Any(r=>(string?)r["event"]=="runtime.deactivated"),
+            "Activation failure must be journaled before teardown and propagated to the entry");
+        Check(!File.ReadAllText(path).Contains("private-player") && !game.Any(s=>s.Contains("private-player")||s.Contains("runtime.failed")),
+            "Startup diagnostics exposed the exception text or duplicated the entry's error");
     }
 
     private static void NetworkRoundTrip(string root)

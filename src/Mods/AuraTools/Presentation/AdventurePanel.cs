@@ -2,7 +2,11 @@ using Aura.Core.Api.GUI;
 using Aura.Core.Api.Content;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
+using System.Text;
 using Aura.Core.Api.Adventure.SharedInventory;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Inventory;
@@ -19,6 +23,7 @@ namespace AuraTools.Presentation
         private readonly IInventoryApi inventory;
         private readonly IContentApi? content;
         private ScopeRef? claimScope;
+        private MealReceipt? completedMeal;
         private string sharedNotice="";
         private readonly Dictionary<OwnerRef,string> members=new();
         private readonly ISharedInventoryApi? shared;
@@ -127,7 +132,7 @@ namespace AuraTools.Presentation
                 if(!due.IsSuccess||due.Value.Count==0)return Hidden();
                 title="待领取商品　"+due.Value.Count;
             }
-            if(mount==ViewSurface.Rest&&sharedTicket==null)
+            if(mount==ViewSurface.Rest&&(sharedTicket==null||!scope.Equals(claimScope)))
             {
                 if(shared==null)return Hidden();
                 var stock=shared.GetInventories(scope);var due=shared.GetMyClaims(scope);
@@ -147,7 +152,7 @@ namespace AuraTools.Presentation
         {
             sharedReceiptWatch?.Dispose();sharedReceiptWatch=null;sharedTicket=null;
         }
-        private void ResetClaim(){FinishRequest();claimScope=null;sharedNotice="";members.Clear();}
+        private void ResetClaim(){FinishRequest();claimScope=null;completedMeal=null;sharedNotice="";recipient=null;members.Clear();}
         private Result<Unit> RefreshCards(ScopeRef scope,RewardSnapshot snapshot,RewardEntry entry)
         {
             var request = operations.BeginOperation(new OperationRequest(snapshot.Scope, Guid.NewGuid().ToString("N"),
@@ -268,6 +273,57 @@ namespace AuraTools.Presentation
                     Close(); return "";
                 });
         }
+        [DataContract]
+        private sealed class MealReceipt
+        {
+            [DataMember(Name="claimId")] internal string? ClaimId {get;set;}
+            [DataMember(Name="operation")] internal string? Operation {get;set;}
+        }
+        private void RememberMeal(string? json,OperationId? operation)
+        {
+            // A repeat admission may carry the original claim with a different transport operation.
+            MealReceipt? result=null;
+            if(!string.IsNullOrWhiteSpace(json))
+                try
+                {
+                    using var buffer=new MemoryStream(Encoding.UTF8.GetBytes(json!));
+                    result=(MealReceipt?)new DataContractJsonSerializer(typeof(MealReceipt)).ReadObject(buffer);
+                }
+                catch(SerializationException){ /* The receipt operation remains an exact lookup key. */ }
+            result??=new MealReceipt();
+            if(string.IsNullOrWhiteSpace(result.Operation))result.Operation=operation?.Value;
+            completedMeal=string.IsNullOrWhiteSpace(result.ClaimId)&&string.IsNullOrWhiteSpace(result.Operation)?null:result;
+        }
+        private string MealSummary(IReadOnlyList<SharedClaim> meals)
+        {
+            // Admission order restarts when a room opens, while the ledger follows the save.
+            string title="本档累计";
+            IEnumerable<SharedClaimItem> items;
+            if(completedMeal is {} receipt)
+            {
+                var claim=meals.FirstOrDefault(c=>!string.IsNullOrWhiteSpace(receipt.ClaimId)
+                    ?c.ClaimId==receipt.ClaimId:c.Operation.Value==receipt.Operation);
+                if(claim==null)return "本次申请 · 等待同步领取进度。";
+                title="本次申请 · "+Member(claim.Beneficiary);
+                items=claim.Items;
+            }
+            else
+            {
+                if(meals.Count==0)return "";
+                items=meals.SelectMany(c=>c.Items);
+            }
+            int delivered=0,refused=0,unknown=0,pending=0;
+            foreach(var item in items)
+                switch(item.State)
+                {
+                    case SharedClaimState.Delivered:delivered++;break;
+                    case SharedClaimState.Rejected:refused++;break;
+                    case SharedClaimState.NeedsReconciliation:unknown++;break;
+                    default:pending++;break;
+                }
+            return title+"  已领取 "+delivered+(pending==0?"":"  处理中 "+pending)+
+                (refused==0?"":"  未执行 "+refused)+(unknown==0?"":"  待核对 "+unknown);
+        }
         private void RenderShared(List<ViewComponent> rows,ScopeRef scope)
         {
             if(shared==null)return;
@@ -285,6 +341,7 @@ namespace AuraTools.Presentation
                 }
                 else if(receipt.Value.Status!=OperationStatus.Accepted)
                 {
+                    if(receipt.Value.Status==OperationStatus.Committed)RememberMeal(receipt.Value.ResultJson,receipt.Value.Operation);
                     sharedNotice=receipt.Value.Status==OperationStatus.Committed?"房主已受理，查看领取进度。":
                         "申请未完成　"+receipt.Value.Error?.Message;
                     FinishRequest();
@@ -329,7 +386,10 @@ namespace AuraTools.Presentation
                 }
             }
             var mine=shared.GetMyClaims(scope);if(!mine.IsSuccess)return;
-            foreach(var claim in mine.Value.Where(c=>c.Stock==ISharedInventoryApi.NativeFood).Reverse())
+            var meals=mine.Value.Where(c=>c.Stock==ISharedInventoryApi.NativeFood).ToArray();
+            string summary=MealSummary(meals);
+            if(summary.Length!=0)rows.Add(Text("MealSummary",summary));
+            foreach(var claim in meals)
             foreach(var part in claim.Items.Where(NeedsAttention))
             {
                 string status=part.State switch{SharedClaimState.AwaitingBeneficiary=>"等待本人领取",
@@ -343,7 +403,7 @@ namespace AuraTools.Presentation
         {
             if(sharedTicket!=null)return "正在等待房主确认。";
             var submitted=shared!.Claim(stock,ids,beneficiary,intent);if(!submitted.IsSuccess)return submitted.Error.Message;
-            sharedNotice="";sharedTicket=submitted.Value;ObserveRequest(stock.Adventure);
+            completedMeal=null;sharedNotice="";sharedTicket=submitted.Value;ObserveRequest(stock.Adventure);
             return "";
         }
         private void ObserveRequest(ScopeRef scope)

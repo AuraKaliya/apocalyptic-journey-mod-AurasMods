@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Hosting;
-using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Foundation.Storage;
 using Data.Save;
@@ -46,12 +45,13 @@ internal sealed partial class PersonalMarketService
     private (SaveInfo Save,RoleTable Owner,MarketSale Order,string Raw)? settledSale;
     private void PollSales()
     {
-        if(DateTime.UtcNow<nextSale||!host.HasLocalPlayer||Adventure.Kind!=ScopeKind.Adventure)return;
-        nextSale=DateTime.UtcNow.AddSeconds(.65);
+        if(RuntimeClock.Elapsed<nextSale||!host.HasLocalPlayer||Adventure.Kind!=ScopeKind.Adventure)return;
+        nextSale=RuntimeClock.AfterSeconds(.65);
         try
         {
             string member=host.LocalPlayer.Id;
             if(RoleTable.Instance is not RoleTable role||role.Id!=member||FightManager.Instance?.IsFake==true)return;
+            if(!NetworkServer.active&&saleTicket is {} submitted)RecoverMarketProjection(submitted);
             var save=WalletNative.CurrentSave();
             if(save!=null&&settledSale is {} cached&&ReferenceEquals(cached.Save,save)&&ReferenceEquals(cached.Owner,role)&&
                 cached.Order.Player==member&&cached.Order.Profile==GameRuntimeData.Instance?.PlayerId&&
@@ -241,16 +241,7 @@ internal sealed partial class PersonalMarketService
     private Result<Unit> SendSale(SaleMessage input)
     {
         if(NetworkServer.active)return SaleAction(Adventure,host.LocalPlayer.Id,input,true);
-        string key=MarketSale.Hash(input);
-        if(lastSaleKey!=key){lastSaleKey=key;saleTicket=null;saleAttempt="";}
-        if(saleTicket!=null)
-        {
-            var reply=tradeActions.GetNetworkResult(saleTicket);
-            if(reply.IsSuccess&&(reply.Value.Status==OperationStatus.Accepted||reply.Value.Status==OperationStatus.Committed))return Result<Unit>.Success(Unit.Value);
-            if(reply.IsSuccess)IssueTrade(host.LocalPlayer.Id,reply.Value.Error?.Message??reply.Value.Status.ToString());
-            saleTicket=null;saleAttempt=Guid.NewGuid().ToString("N");
-        }
-        var ticket=tradeActions.SubmitNetworkAction(new NetworkActionRequest<SaleMessage>("Core/PersonalMarketSale",1,Adventure,"sale/"+key+saleAttempt,input));
-        if(!ticket.IsSuccess)return Result<Unit>.Failure(ticket.Error);saleTicket=ticket.Value;return Result<Unit>.Success(Unit.Value);
+        return SubmitMarket("Core/PersonalMarketSale","sale/",input,input.PlayerProfile,input.Intent,input.Action,input.PriceVersion,
+            MarketSale.Hash(input),ref saleTicket,ref lastSaleKey,ref saleAttempt);
     }
 }

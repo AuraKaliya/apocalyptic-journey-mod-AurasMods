@@ -44,7 +44,7 @@ internal sealed partial class CompanionProjectionService
             {
             if(local.Opening==null)
             {
-                if(local.NextOpen>DateTime.UtcNow)continue;
+                if(local.NextOpen>ProjectionNow)continue;
                 var sent=sender.SubmitNetworkAction(new NetworkActionRequest<CarryOffer>(commandPrefix+"CarryEntry",1,battle,
                     "entry/"+local.Offer.Load.Rule+"/"+local.Offer.Load.Fingerprint+"/"+local.OpenAttempts,local.Offer));
                 if(sent.IsSuccess)local.Opening=sent.Value;
@@ -56,13 +56,13 @@ internal sealed partial class CompanionProjectionService
                 if(reply.IsSuccess&&reply.Value.Status!=OperationStatus.Committed&&reply.Value.Status!=OperationStatus.Accepted)
                 {
                     if(reply.Value.Status==OperationStatus.Rejected&&reply.Value.Error?.Code==CoreErrorCode.SourceUnavailable&&local.OpenAttempts<12)
-                    {local.OpenAttempts++;local.Opening=null;local.NextOpen=DateTime.UtcNow.AddMilliseconds(500);continue;}
+                    {local.OpenAttempts++;local.Opening=null;local.NextOpen=ProjectionAfter(500);continue;}
                     local.Closed=true;RoleIssue("entry/"+entry.Key.Rule,reply.Value.Error?.Message??reply.Value.Status.ToString());continue;
                 }
             }
             if(scopes.IsAuthority&&carrySeats.TryGetValue((battle,local.Offer.Owner,local.Offer.Load.Rule),out var seat))local.Notice=seat.Notice;
             var notice=local.Notice;if(notice==null)continue;
-            if(local.Paying!=""&&local.PaymentDeadline<=DateTime.UtcNow&&!cardEffects.ContainsKey((battle,local.Paying)))
+            if(local.Paying!=""&&local.PaymentDeadline<=ProjectionNow&&!cardEffects.ContainsKey((battle,local.Paying)))
             {
                 var publicPlays=cards.Bind(authority).GetPublishedPlays(battle);
                 var paid=publicPlays.IsSuccess?publicPlays.Value.FirstOrDefault(x=>x.Player.Id==notice.Owner&&x.PlayId==local.Paying):null;
@@ -92,11 +92,11 @@ internal sealed partial class CompanionProjectionService
                     if(reply.IsSuccess&&reply.Value.Status!=OperationStatus.Accepted&&reply.Value.Status!=OperationStatus.Committed)
                     {
                         if(reply.Value.Error?.Code==CoreErrorCode.StaleRevision&&local.ConfirmAttempts<32)
-                        {local.ConfirmAttempts++;local.Applied=null;local.ConfirmAfter=DateTime.UtcNow.AddMilliseconds(350);}
+                        {local.ConfirmAttempts++;local.Applied=null;local.ConfirmAfter=ProjectionAfter(350);}
                         else{local.Closed=true;RoleIssue(notice.Token,reply.Value.Error?.Message??"原精灵恢复回执未确认。");}
                     }
                 }
-                if(local.Applied==null&&local.ConfirmAfter<=DateTime.UtcNow)
+                if(local.Applied==null&&local.ConfirmAfter<=ProjectionNow)
                 {
                     string evidence=local.RestoreResult.Length<=250?local.RestoreResult:local.RestoreResult.Substring(0,250);
                     var ack=sender.SubmitNetworkAction(new NetworkActionRequest<CarryApplied>(commandPrefix+"CarryApplied",1,battle,"restore/"+notice.Token+"/"+notice.Serial+"/"+local.ConfirmAttempts,

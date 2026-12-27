@@ -38,7 +38,7 @@ namespace Aura.Core.Combat.Careers
         }
         private Result<Revision> SaveReaction(SessionAccess source,CareerReaction rule,Revision? expected)
         {
-            var allowed=source.CheckControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
+            var allowed=source.CheckContentControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
             if(rule==null||!ValidId(rule.Career)||!ValidId(rule.Version)||!ValidId(rule.LocalId)||
                 !declarations.TryGetValue(rule.Career,out var career)||!career.Handlers.ContainsKey(source)||!ValidReaction(career.Spec,rule))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"The original career, mark, skill or reaction terms are invalid.");

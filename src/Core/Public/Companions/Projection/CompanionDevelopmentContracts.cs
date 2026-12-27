@@ -36,6 +36,14 @@ namespace Aura.Core.Api.Companions
         public string? Species { get; }
         public string? PartnerDefinition { get; }
         public bool UseCapturedForm { get; }
+        /// <summary>One active native partner per owner, outside the ordinary formation.</summary>
+        public bool AttachedToOwner { get; private set; }
+        public CompanionRule WithOwnerAttachment()
+        {
+            var copy=(CompanionRule)MemberwiseClone();
+            copy.AttachedToOwner=true;
+            return copy;
+        }
         public string? EquipmentMaterial { get; private set; }
         public CompanionGrowthPlan? Growth { get; private set; }
         /// <summary>Keep settled levels and equipment usable without issuing new levels or original items.</summary>
@@ -50,9 +58,9 @@ namespace Aura.Core.Api.Companions
             int maximumLevel=1,string? slot=null,string? set=null,int pieces=0,string? species=null,string? partnerDefinition=null,bool useCapturedForm=false)
         {LocalId=localId;Collection=collection;Name=name;Kind=kind;Attributes=attributes;MaximumLevel=maximumLevel;Slot=slot;Set=set;Pieces=pieces;Species=species;PartnerDefinition=partnerDefinition;UseCapturedForm=useCapturedForm;}
         public CompanionRule WithEquipmentMaterial(string material)=>new CompanionRule(LocalId,Collection,Name,Kind,Attributes,MaximumLevel,Slot,Set,Pieces,Species,PartnerDefinition,UseCapturedForm)
-            {EquipmentMaterial=material,Growth=Growth,ExistingOnly=ExistingOnly};
+            {EquipmentMaterial=material,Growth=Growth,ExistingOnly=ExistingOnly,AttachedToOwner=AttachedToOwner};
         public CompanionRule WithGrowth(CompanionGrowthPlan growth)=>new CompanionRule(LocalId,Collection,Name,Kind,Attributes,MaximumLevel,Slot,Set,Pieces,Species,PartnerDefinition,UseCapturedForm)
-            {EquipmentMaterial=EquipmentMaterial,Growth=growth??throw new ArgumentNullException(nameof(growth)),ExistingOnly=ExistingOnly};
+            {EquipmentMaterial=EquipmentMaterial,Growth=growth??throw new ArgumentNullException(nameof(growth)),ExistingOnly=ExistingOnly,AttachedToOwner=AttachedToOwner};
     }
 
     public sealed class CompanionRuleRegistration

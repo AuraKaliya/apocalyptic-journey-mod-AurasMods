@@ -18,6 +18,9 @@ namespace Aura.Core.Presentation
             internal ViewDefinition Definition;
             internal ViewRegistration Handle;
             internal readonly Dictionary<SessionAccess,Binding> Owners = new Dictionary<SessionAccess,Binding>();
+            internal SessionAccess? ActiveOwner {get;private set;}
+            internal void SelectOwner()=>ActiveOwner=Owners.Where(p=>Equivalent(p.Value.Definition,Definition))
+                .OrderBy(p=>p.Key.Module.Value,StringComparer.Ordinal).Select(p=>p.Key).FirstOrDefault();
             internal View(ViewId id,ViewDefinition definition)
             { Id=id; Definition=definition; Handle=new ViewRegistration(id,1); }
         }
@@ -41,8 +44,10 @@ namespace Aura.Core.Presentation
             internal int Gestures;
             internal bool RefreshPending;
             internal ViewComponent? DirectoryExit;
+            internal readonly ViewComponent? OpenField;
             internal Instance(View view,SessionAccess owner,ViewContext context,ViewComponent root,Dictionary<string,ViewComponent> components)
-            {View=view; Owner=owner; Context=context; Root=root; Components=components;}
+            {View=view; Owner=owner; Context=context; Root=root; Components=components;
+                OpenField=components.Values.FirstOrDefault(x=>x.Resource=="detail.select"&&x.Children.Count==2&&x.Children[1].Resource=="detail.dropdown");}
         }
         private readonly ScopeCatalog scopes;
         private readonly Action<string> log;
@@ -76,12 +81,13 @@ namespace Aura.Core.Presentation
             }
         }
         internal readonly GuiCatalog Gui;
-        internal Func<Instance,bool>? MapInteractive;
+        internal Func<Instance,bool>? MapInteractive,FloatingInteractive;
         internal GuiNavigation? Navigation;
         internal readonly Library.ArchiveCatalog Archives = new Library.ArchiveCatalog();
         internal ViewHost(ScopeCatalog scopes,Action<string> log)
         {this.scopes=scopes;this.log=log;scopes.Released+=DropScope;
             Gui=new GuiCatalog(scopes,log);
+            Gui.FindDetail=route=>catalog.TryGetValue(new ViewId(route.Item.Owner.Provider,route.Entry.DetailView!),out var view)?view:null;
             Gui.Changed+=GuiChanged;
             Gui.TemplateChanged+=TemplateChanged;
         }
@@ -94,7 +100,20 @@ namespace Aura.Core.Presentation
             foreach(var view in catalog.Values.Where(v=>v.Definition.Mount.Surface==surface).ToArray())
                 Refresh(view,true);
         }
-        private void GuiChanged()=>Revision++;
+        private GuiCatalog.Route? lastDetail;
+        private void GuiChanged()
+        {
+            // A shared view id and scope do not identify a particular opening.
+            var prior=lastDetail;
+            lastDetail=Gui.Detail;
+            if(prior!=null&&prior!=lastDetail)
+            {
+                var key=(new ViewId(prior.Item.Owner.Provider,prior.Entry.DetailView!),prior.Context.Scope);
+                mounted.Remove(key);
+                Closed(key);
+            }
+            Revision++;
+        }
         private void TemplateChanged(string provider,string id)
         {
             foreach(var view in mounted.Values.Where(v=>v.Templates?.Contains((provider,id))==true).Select(i=>i.View).Distinct().ToArray())
@@ -118,6 +137,12 @@ namespace Aura.Core.Presentation
             foreach(var key in visibleBindings.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())Closed(key);
             foreach(var key in mounted.Keys.Where(k=>k.Item2.Equals(scope)).ToArray())mounted.Remove(key);
             Revision++;
+        }
+        private void Rebind(View view)
+        {
+            view.SelectOwner();
+            Refresh(view);
+            Gui.DetailBindingChanged(view);
         }
         private void Refresh(View view,bool deferGestures=false)
         {
@@ -189,13 +214,25 @@ namespace Aura.Core.Presentation
             return null;
         }
 
+        private bool UsesToolboxScope(View view)=>view.Definition.Mount.Surface==ViewSurface.FloatingDetail&&
+            view.Definition.Lifetime==ScopeKind.Runtime&&Gui.Detail?.Entry is GuiAdventureReader&&Gui.CanMountDetail(view,null);
+        internal IReadOnlyList<ScopeRef> Targets(View view)=>UsesToolboxScope(view)
+            ?new[]{Gui.Detail!.Context.Scope}:scopes.OfKind(view.Definition.Lifetime);
+
+        private static bool IsMapLayer(ViewDefinition definition)=>
+            definition.Mount.Surface==ViewSurface.Map&&definition.Lifetime==ScopeKind.Adventure&&
+            definition.WindowKind==Api.GUI.GuiWindowKind.Native&&!definition.CapturesInput;
+
         internal Result<Instance> Mount(View view,ScopeRef scope)
         {
-            if(!catalog.TryGetValue(view.Id,out var live)||live!=view||!scopes.IsLive(scope)||scope.Kind!=view.Definition.Lifetime)
+            if(!catalog.TryGetValue(view.Id,out var live)||live!=view||!scopes.IsLive(scope)||
+                view.Definition.Mount.Surface==ViewSurface.FloatingDetail&&!Gui.CanMountDetail(view,scope)||
+                !UsesToolboxScope(view)&&scope.Kind!=view.Definition.Lifetime)
                 return Result<Instance>.Failure(CoreErrorCode.ScopeClosed,"View or target scope has closed.");
             if(mounted.TryGetValue((view.Id,scope),out var existing))return Result<Instance>.Success(existing);
-            var selected=view.Owners.Where(p=>Equivalent(p.Value.Definition,view.Definition)).OrderBy(p=>p.Key.Module.Value,StringComparer.Ordinal).First();
-            var readable=selected.Key.CheckRead(scope);
+            if(view.ActiveOwner is not {} owner)return Result<Instance>.Failure(CoreErrorCode.SourceUnavailable,"View has no active owner.");
+            var binding=view.Owners[owner];
+            var readable=owner.CheckRead(scope);
             if(!readable.IsSuccess)return Result<Instance>.Failure(readable.Error);
             var ctx=new ViewContext(scope,view.Id,++nextGeneration,Language,objects,resources,compactCards);
             var diagnostics=Diag.Owner(log);
@@ -204,33 +241,40 @@ namespace Aura.Core.Presentation
             {
                 ViewComponent model;
                 HashSet<(string Provider,string Id)>? templates;
-                using(ExecutionGuard.Restrict(selected.Key))model=Gui.Render(selected.Value.Render,ctx,out templates);
+                using(ExecutionGuard.Restrict(owner))model=Gui.Render(binding.Render,ctx,out templates);
                 var components=new Dictionary<string,ViewComponent>(StringComparer.Ordinal);
                 var pending=new Stack<ViewComponent>();pending.Push(model);
                 while(pending.Count>0)
                 {
                     var node=pending.Pop();
+                    if(node?.Conversation!=null&&(node!=model||binding.Activate==null||
+                        view.Definition.WindowKind!=Api.GUI.GuiWindowKind.Hud||view.Definition.Mount.Surface!=ViewSurface.BattleHud||
+                        view.Definition.Lifetime!=ScopeKind.Battle))
+                        return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Conversations require a battle HUD.");
                     if(node?.Panel!=null&&(node!=model||!(view.Definition.WindowKind==Api.GUI.GuiWindowKind.MapWindow||
+                        IsMapLayer(view.Definition)||
                         view.Definition.Mount.Surface==ViewSurface.Overlay&&view.Definition.CapturesInput&&
                         view.Definition.Mount.Rect.Equals(Api.GUI.GuiControls.DetailBounds))||
-                        node.Key!="PanelWindow"||selected.Value.Activate==null))
+                        node.Key!="PanelWindow"||binding.Activate==null))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Interactive prefab requires a map or detail window.");
                     if(node==null||string.IsNullOrWhiteSpace(node.Key)||!components.TryAdd(node.Key,node)||
                         !Enum.IsDefined(typeof(ComponentKind),node.Kind)||node.Kind==ComponentKind.SplitColumns&&node.Children.Count!=2||node.Kind==ComponentKind.PixelCanvas && node.Pixels==null ||
-                        node.Kind==ComponentKind.Prefab && (node.Template==null||!Gui.Valid(selected.Key,node.Template)||node.Values.Count!=node.Template.Spec.Slots.Count) ||
+                        node.Kind==ComponentKind.Prefab && (node.Template==null||!Gui.Valid(owner,node.Template)||node.Values.Count!=node.Template.Spec.Slots.Count) ||
                         node.Kind==ComponentKind.CardPreview && node.Card==null || node.Kind==ComponentKind.Bitmap && node.Bitmap==null || node.Kind==ComponentKind.Diagram && node.Diagram==null ||
                         double.IsNaN(node.Fraction)||double.IsInfinity(node.Fraction))
                         return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Invalid or duplicate component key.");
                     if(node.Template is {} template)(templates??=new()).Add((template.Registration.Provider,template.Registration.Id));
                     foreach(var child in node.Children)pending.Push(child);
                 }
-                if(model.Panel!=null&&(!components.TryGetValue("Close",out var close)||close.Kind!=ComponentKind.Button||!close.Enabled))
+                // Persistent map decoration may have only a resume button, or no action at all.
+                if(model.Panel!=null&&!IsMapLayer(view.Definition)&&
+                    (!components.TryGetValue("Close",out var close)||close.Kind!=ComponentKind.Button||!close.Enabled))
                     return Result<Instance>.Failure(CoreErrorCode.InvalidInput,"Panel requires a close action.");
                 // A provider may supply just a read-only panel. Once its owner's rail is hidden
                 // the host must provide the missing return path for both pointer and keyboard.
                 ViewComponent? exit=null;
                 if(view.Definition.Mount.Surface==ViewSurface.SettingsDetail&&model.Kind!=ComponentKind.Hidden&&
-                    (selected.Value.Activate==null||BackControl(model,view.Definition.BackKey,components)==null))
+                    (binding.Activate==null||BackControl(model,view.Definition.BackKey,components)==null))
                 {
                     string Key(string name)
                     {
@@ -247,7 +291,7 @@ namespace Aura.Core.Presentation
                         ?Add(GuiControls.List(Key("Content"),new[]{model})):model;
                     model=Add(GuiControls.Detail(Key("Root"),GuiDetailLayout.Form,bar,body,backKey:exit.Key));
                 }
-                var result=new Instance(view,selected.Key,ctx,model,components){Templates=templates,DirectoryExit=exit};
+                var result=new Instance(view,owner,ctx,model,components){Templates=templates,DirectoryExit=exit};
                 mounted.Add((view.Id,scope),result);
                 if(model.Kind==ComponentKind.Hidden)Closed((view.Id,scope));
                 else
@@ -256,7 +300,7 @@ namespace Aura.Core.Presentation
                         diagnostics?.ViewChanged(view.Id.Provider+"/"+view.Id.LocalId+"/"+scope.InstanceId,true);
                     visibleBindings[(view.Id,scope)]=ctx.Generation;
                 }
-                Diag.For(log,"gui.view.bound")?.Write(("provider",view.Id.Provider),("module",selected.Key.Module),
+                Diag.For(log,"gui.view.bound")?.Write(("provider",view.Id.Provider),("module",owner.Module),
                     ("view",view.Id.LocalId),("scope",scope.InstanceId),("binding",ctx.Generation),
                     ("revision",view.Handle.Revision.Value),("components",components.Count),("surface",view.Definition.Mount.Surface));
                 if(started!=0)diagnostics!.Measure("gui.bind",1,(System.Diagnostics.Stopwatch.GetTimestamp()-started)*1000d/System.Diagnostics.Stopwatch.Frequency);
@@ -304,13 +348,17 @@ namespace Aura.Core.Presentation
             if(!valid.IsSuccess)return valid;
             var definition=source.View.Definition;
             bool detail=definition.Mount.Surface==ViewSurface.FloatingDetail;
-            if((definition.WindowKind==Api.GUI.GuiWindowKind.MapWindow||detail&&Gui.Expanded?.Entry is Api.GUI.GuiFloatingButtonSpec {Host:ViewSurface.Map})&&
-                (MapInteractive?.Invoke(source)!=true||detail&&!Gui.CanSubmitDetail()))
+            if((definition.WindowKind==Api.GUI.GuiWindowKind.MapWindow||definition.Mount.Surface==ViewSurface.Map&&source.Root.Panel!=null||detail&&Gui.Expanded?.Host==ViewSurface.Map)&&
+                MapInteractive?.Invoke(source)!=true)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"原地图已被遮挡、切换或正在等待选择。");
-            if(source.View.Definition.Mount.Surface==ViewSurface.FloatingDetail&&!Gui.CanMountDetail(source.View,source.Context.Scope))
+            if(detail&&(!Gui.CanMountDetail(source.View,source.Context.Scope)||!Gui.CanSubmitDetail()||FloatingInteractive?.Invoke(source)==false))
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"工具小窗已经关闭。");
             if(!mounted.TryGetValue((source.View.Id,source.Context.Scope),out var live)||source!=live)
                 return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"The component was rebound.");
+            // An existing view may expose a dedicated Back key even while a field is open.
+            // Resolve that command to the live trigger. Never invoke the covered page action.
+            if(value==null&&diagram==null&&source.OpenField is {} active&&key==source.Root.DetailBackKey)
+                key=active.Children[0].Key;
             bool Drop(ViewComponent target)=>value!=null&&value!=key&&target.Kind==ComponentKind.Button&&
                 source.Components.TryGetValue(value,out var origin)&&
                 origin.Kind==ComponentKind.Button&&origin.Enabled&&!origin.Waiting&&((target.Placement?.DragGroup is {Length:>0} group&&origin.Placement?.DragGroup==group)||
@@ -322,6 +370,8 @@ namespace Aura.Core.Presentation
                     component.Kind is not (ComponentKind.Input or ComponentKind.ConfirmedInput or ComponentKind.Search or ComponentKind.PixelCanvas or ComponentKind.Slider)&&
                     !Drop(component)&&!Inspect(component)))
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"This component cannot be activated.");
+            if(source.OpenField is {} field&&component!=field.Children[0]&&!field.Children[1].Children.Contains(component))
+                return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请先收起当前选项。");
             if(component==source.DirectoryExit)
             {
                 if(Gui.InlineTool?.Owner!=source.Owner||!source.Context.Scope.Equals(Gui.InlineScope)||
@@ -385,7 +435,7 @@ namespace Aura.Core.Presentation
                     view.Definition=view.Owners.Values.OrderByDescending(b=>b.Revision).First().Definition;
                     view.Handle=new ViewRegistration(view.Id,view.Handle.Revision.Value+1);
                 }
-                host.Refresh(view);
+                host.Rebind(view);
             }
             public Result<ViewRegistration> RegisterView(ViewDefinition definition,Func<ViewContext,ViewComponent> render,Func<ViewContext,ViewAction,Result<Unit>>? activate=null)
             {
@@ -399,7 +449,7 @@ namespace Aura.Core.Presentation
                 leases.Add(view);
                 if(!view.Owners.TryGetValue(owner,out var previous)||!Equivalent(previous.Definition,definition))
                 {
-                    view.Owners[owner]=new Binding(definition,view.Handle.Revision.Value,render,activate);host.Refresh(view);
+                    view.Owners[owner]=new Binding(definition,view.Handle.Revision.Value,render,activate);host.Rebind(view);
                 }
                 return Result<ViewRegistration>.Success(view.Handle);
             }
@@ -419,7 +469,7 @@ namespace Aura.Core.Presentation
                 if(host.Cycles(view.Id,definition))return Result<ViewRegistration>.Failure(CoreErrorCode.Conflict,"View replacement cycle.");
                 view.Handle=new ViewRegistration(handle.Id,handle.Revision.Value+1);
                 view.Definition=definition;view.Owners[owner]=new Binding(definition,view.Handle.Revision.Value,render,activate);
-                host.Refresh(view);return Result<ViewRegistration>.Success(view.Handle);
+                host.Rebind(view);return Result<ViewRegistration>.Success(view.Handle);
             }
             public Result<Unit> Refresh(ViewRegistration handle)
             {var found=Resolve(handle,false);if(!found.IsSuccess)return Result<Unit>.Failure(found.Error);host.Refresh(found.Value,true);return Result<Unit>.Success(Unit.Value);}

@@ -99,7 +99,7 @@ namespace Aura.Core.Combat.Careers
             shieldOffers[(work.Scope,id)]=new ShieldOffer{State=state,Target=target,NetworkDeadline=Mirror.NetworkTime.time+seconds,Percent=percent,Sequence=++shieldSequence};
             ClaimChanged?.Invoke(work.Scope,state);EnforceClaimLimit(work.Scope,state.Career,pendingLimit);dirtyBoards.Add(work.Scope);network.ProjectionsChanged();
         }
-        internal string CompanionElementField(ScopeRef scope)=>IsFieldAuthority&&scopes.IsLive(scope)?FieldSlot(scope).State.Field:"";
+        internal BattleFieldSnapshot? CompanionElementField(ScopeRef scope)=>IsFieldAuthority&&scopes.IsLive(scope)?FieldSlot(scope).State:null;
         internal void OpenElementCrystal(ScopeRef scope,string operation,string channel,CombatUnitRef target,int percent,int seconds,int pendingLimit,Action<CombatUnitRef,int,Action<bool,int>> deliver)
         {
             if(!IsFieldAuthority||!scopes.IsLive(scope)||!target.Battle.Equals(scope)||percent<1||percent>100||seconds<1||seconds>60)

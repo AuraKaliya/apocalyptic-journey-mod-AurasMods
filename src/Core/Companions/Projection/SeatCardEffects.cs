@@ -43,7 +43,7 @@ internal sealed partial class CompanionProjectionService
         if(card.Attachment.Length>0)
         {
             var enchant=GameConfigManager.Instance.AllowedRow(DataType.EnchTag,card.Attachment);
-            if(enchant==null||!ActorRow(enchant))return false;
+            if(enchant==null||!SeatEnchantment(enchant))return false;
         }
         var plan=frame.SeatCard??=new SeatCardPlan{Host=this,Effect=effect,Form=form};
         if(effect?.Kind==CompanionCardEffectKind.ControlTarget)
@@ -97,6 +97,31 @@ internal sealed partial class CompanionProjectionService
 
     // Called inside the ordinary paid effect loop. Enhancements, extra effects, hand-use
     // responses and the final pile destination still belong to the original card.
+    // Instant cards use the native holder's time lock. The delegate can be
+    // invoked more than once, including from another action before EndRound.
+    // Resolve against the live seat frame, not the frame which paid for it.
+    internal static bool IsTimedTemplate(bool instant,CompanionCardEffectKind? effect,bool form)=>
+        instant&&(effect==CompanionCardEffectKind.GrantRoleCard||form);
+    private static void DelaySeatTemplate(RoleDeckCard card,RoleProgramFrame frame)
+    {
+        var plan=frame.SeatCard!;
+        var actor=frame.Actor;var deck=frame.Deck;string action=frame.Action;
+        int step=frame.EffectStep,repeats=0;
+        actor.AddBuff("buff_timelock",1);
+        var timer=actor.GetBuff("buff_timelock")??throw new InvalidOperationException("队友的时锁无法登记。");
+        timer.effectList.Add((card.Config!,()=>
+        {
+            if(!ReferenceEquals(plan.Host.LiveSeatDeck(actor),deck)||!plan.Host.seatStatusFrames.TryGetValue(actor,out var create))return;
+            var current=create();
+            if(!current.Live())return;
+            current.Card=card;current.SeatCard=plan;current.Selected=new[]{actor};
+            current.Action=Hash(action,"timelock",Invariant(step),Invariant(++repeats));
+            current.EffectStep=step;
+            RunSeatCardEffect(card,current);
+            if(card.Enchantment!=null)RunNativeRoleScript(card.Enchantment,"UseScript",current);
+        }));
+    }
+
     private static bool RunSeatCardEffect(RoleDeckCard card,RoleProgramFrame frame)
     {
         if(frame.SeatCard is not {} plan)return false;
@@ -144,7 +169,7 @@ internal sealed partial class CompanionProjectionService
         return true;
     }
 
-    private static readonly string[] SeatLabels={"Name","Name_zh-Hant","Name_en","Name_ja","Icon"};
+    private static readonly string[] SeatLabels=Combat.Cards.RoleCardFace.Labels;
     private const string SeatLabelPrefix="Aura.Companion.TemplateLabel.";
     private static void RestoreSeatTitle(RoleDeckCard card)
     {
@@ -171,17 +196,9 @@ internal sealed partial class CompanionProjectionService
     {
         var role=GameConfigManager.Instance.AllowedRow(DataType.Career,career);
         if(role==null||card.Config is not {} config)return;
-        var fields=new Dictionary<string,string>(config.data,StringComparer.Ordinal);
-        foreach(string suffix in new[]{"","_zh-Hant","_en","_ja"})
-        {
-            var name=role.GetValueOrDefault("Name"+suffix)??role.GetValueOrDefault("Name")??career;
-            fields["Name"+suffix]=summon?.RoleTitles?.TryGetValue(suffix,out var pattern)==true
-                ?pattern.Replace("{role}",name):name;
-        }
         var image=RoleArtwork.Card(role,GameConfigManager.Instance.GetOne(DataType.RoleData,career));
-        if(image.Length!=0)fields["Icon"]=image;
-        config.data=fields;
+        Combat.Cards.RoleCardFace.Apply(config,card.Id,role,career,image,summon?.RoleTitles);
         foreach(string label in SeatLabels)
-            if(fields.TryGetValue(label,out var text))config.Vars[SeatLabelPrefix+label]=text;
+            if(config.data.TryGetValue(label,out var text))config.Vars[SeatLabelPrefix+label]=text;
     }
 }

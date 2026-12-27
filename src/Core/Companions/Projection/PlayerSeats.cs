@@ -82,6 +82,8 @@ internal sealed partial class NativeCompanions
     {
         if(__result&&__instance?.status is StatusManager body&&active?.world.OwnsSeat(body)==true)__result=false;
     }
+    internal static BuffBarUI? SeatBarOf(StatusManager body)=>
+        body.fatherObject is OtherPlayer&&ActualBuffBar.GetValue(body) is BuffBarUI bar&&bar!=null&&ReferenceEquals(bar.status,body)?bar:null;
 }
 
 internal sealed partial class CompanionProjectionService
@@ -89,54 +91,119 @@ internal sealed partial class CompanionProjectionService
     private readonly HashSet<StatusManager> ownedSeats=new();
     internal bool OwnsSeat(StatusManager body)=>ownedSeats.Contains(body)&&FightManager.Instance?.isServer==true&&
         FightManager.Instance.statuses.TryGetValue(body.InstanceId,out var actual)&&ReferenceEquals(body,actual);
-    private OtherPlayer InstallSeat(ScopeRef scope,WireUnit d,RoleBattleSnapshot? state)
+    private void SeatLayout(StatusManager status,bool bind)
+    {
+        try
+        {
+            var bar=NativeCompanions.SeatBarOf(status);
+            if(bar==null||bar.content is not RectTransform content)return;
+            if(bind)SeatBuffLayout.Bind((RectTransform)bar.transform,content);
+            else SeatBuffLayout.Refresh(content);
+        }
+        catch(Exception error){SeatNotice(status.InstanceId,bind?"layout-bind":"layout-refresh",error);}
+    }
+    private void BindSeatDisplay(StatusManager status,WireUnit d)
+    {
+        if(d.SeatBuffs==null)return;
+        try{NativeCareerStatusImage.RestoreSeatDisplay(status,d.SeatBuffs);}
+        catch(Exception error){SeatNotice(d.Native,"buff-display",error);}
+    }
+    private void SeatNotice(string id,string phase,Exception error)=>
+        Diag.For(log,"companion.seat-notification-failed")?.Write(("unit",id),("phase",phase),("reason",error.GetBaseException()));
+    private void InstallSeat(ScopeRef scope,WireUnit d,RoleDeck? deck,OperationId? operation=null)
     {
         var fight=FightManager.Instance;
         var view=UIManager.Instance?.GetUI<FightUI>("FightUI");
         if(fight==null||view==null||fight.IsFake||FightUI.IsReset||fight.roleQueue.Count>=4||
             fight.roleQueue.Any(x=>x.InstanceId==d.Native)||fight.statuses.ContainsKey(d.Native)||
             !fight.statuses.TryGetValue(d.Owner,out var caster)||d.Health<=0||d.RoleMaximum<d.Health||
-            (state!=null)!=fight.isServer)throw new InvalidOperationException("原战斗玩家位不可用。");
+            (deck!=null)!=fight.isServer||(deck!=null)!=operation.HasValue||actors.ContainsKey((scope,d.Native)))
+            throw new InvalidOperationException("原战斗玩家位不可用。");
         var role=new FightManager.RoleData(d.Native){MaxHp=d.RoleMaximum,CurHp=d.Health,Defend=d.Defense,State=d.RoleState,
             career=new DataConfig(d.RoleCareer,DataType.Career)};
         var clone=UnityEngine.Object.Instantiate(ResourceLoader.Load("Model/player")) as GameObject;
         if(clone==null)throw new InvalidOperationException("缺少原生玩家模型。");
-        fight.roleQueue.Add(role);
+        StatusManager? status=null;
+        Actor? actor=null;
         try
         {
+            fight.roleQueue.Add(role);
             clone.transform.localScale=Vector3.one;
             var body=clone.AddComponent<OtherPlayer>();body.Init(d.Native);
-            var status=(StatusManager)body.Status;
+            status=(StatusManager)body.Status;
             fight.statuses.Add(d.Native,status);
-            if(state!=null)ownedSeats.Add(status);
+            if(deck!=null)ownedSeats.Add(status);
             body.InitBound();
             status.animatedState=IStatusManager.AnimatedState.Idle;
             var offset=caster.transform.position;
             offset.x-=1.7f;status.SetPosition(offset);
             if(!view.StatusList.Contains(status))view.StatusList.Add(status);
-            if(state!=null)
+            SeatLayout(status,true);
+            Aura.Core.Presentation.Media.NativeMediaSignals.FormChanged(status,role.career,false,true);
+            var applying=status.IsApplyingAuthoritativeStatus;
+            status.IsApplyingAuthoritativeStatus=true;
+            try
             {
-                if(!NativeCompanions.IsRoleWriter(status))throw new InvalidOperationException("未能取得队友的状态写入权。");
-                NativeCareerStatusImage.RestoreSeat(status,state.Buffs);
+                if(deck!=null)
+                {
+                    if(!NativeCompanions.IsRoleWriter(status))throw new InvalidOperationException("未能取得队友的状态写入权。");
+                    NativeCareerStatusImage.RestoreSeat(status,deck.State.Buffs);
+                    // These are effective values, including the buffs just restored.
+                    status.SetDynamicVariable("RoundCard",deck.State.RoundCard,false);
+                    status.SetDynamicVariable("RetainCard",deck.State.RetainCard,false);
+                    status.SetDynamicVariable("BurnCount",deck.State.BurnCount,false);
+                }
+                else BindSeatDisplay(status,d);
+                // StatusDataTransfer already contains defense. Using the property
+                // outside snapshot application would also enqueue a shield delta.
+                status.defend=d.Defense;status.state=d.RoleState;
+                var unit=Require(snapshot(scope)).Units.Single(u=>u.InstanceId==d.Native);
+                // SeatRestored needs the real actor and deck, but no external observer
+                // should see Joined or a playable seat before restoration completes.
+                actor=new Actor{Unit=unit.Unit,Data=d,Seat=body,VerifiedReplica=deck==null,Admitting=true};
+                actors.Add((scope,d.Native),actor);
+                if(deck!=null)
+                {
+                    deck.Body=body;
+                    CareerScriptBridge.Current?.CaptureSeatRanks(scope,d.Owner,status);
+                    SeatStatus(status,CareerMoment.SeatRestored,deck.Career);
+                    if(!OwnsSeat(status)||!ReferenceEquals(fight,FightManager.Instance)||!scopes.IsLive(scope)||status.CurHp<=0)
+                        throw new InvalidOperationException("队友恢复期间原战斗已失效。");
+                    fight.statusData[d.Native]=new StatusDataTransfer(status);
+                }
             }
-            status.Defend=d.Defense;status.state=d.RoleState;
-            if(fight.isServer)fight.statusData[d.Native]=new StatusDataTransfer(status);
-            var unit=Require(snapshot(scope)).Units.Single(u=>u.InstanceId==d.Native);
-            Install(scope,unit.Unit,d);
-            var actor=actors[(scope,d.Native)];actor.Seat=body;actor.VerifiedReplica=state==null;
-            return body;
+            finally{status.IsApplyingAuthoritativeStatus=applying;}
+            if(operation is {} op)
+            {
+                var projection=Projection(actor);
+                created[(scope,op)]=known[(scope,d.Native,actor.Unit.Generation)]=projection;
+            }
+            actor.Admitting=false;
         }
         catch
         {
+            if(actor!=null&&actors.TryGetValue((scope,d.Native),out var registered)&&ReferenceEquals(registered,actor))
+                actors.Remove((scope,d.Native));
             fight.roleQueue.Remove(role);
-            if(fight.statuses.TryGetValue(d.Native,out var spawned)&&spawned.gameObject==clone)
-            {ownedSeats.Remove(spawned);view.StatusList.Remove(spawned);fight.statuses.Remove(d.Native);fight.statusData.Remove(d.Native);}
+            if(!ReferenceEquals(status,null))
+            {
+                ownedSeats.Remove(status);view.StatusList.Remove(status);
+                if(fight.statuses.TryGetValue(d.Native,out var spawned)&&ReferenceEquals(spawned,status))
+                {fight.statuses.Remove(d.Native);fight.statusData.Remove(d.Native);}
+                try{CareerScriptBridge.Current?.ReleaseSeatRanks(scope,status);}
+                catch(Exception error){SeatNotice(d.Native,"release-ranks",error);}
+            }
             UnityEngine.Object.Destroy(clone);
             throw;
         }
+        dirty=true;
+        SeatLayout(status,false);
+        try{ObserveUnit(actor,"Joined");}
+        catch(Exception error){SeatNotice(d.Native,"joined",error);}
     }
     private void ReleaseSeat(Actor actor)
     {
+        Strategies.Tactics?.Stop(actor.Unit.Battle,actor.Data.Native);
         var seat=actor.Seat;actor.Seat=null;
         if(ReferenceEquals(seat,null))return;
         string id=actor.Data.Native;
@@ -157,12 +224,14 @@ internal sealed partial class CompanionProjectionService
         scopes.IsAuthority&&scopes.IsLive(scope)&&fight!=null&&fight==FightManager.Instance&&fight.isServer&&
         !fight.IsFake&&!FightUI.IsReset&&fight.fightType==FightType.Player&&BatchOf(fight)==batch&&
         network?.CurrentMembership.Connected==true&&authority!=null&&authority.IsProfileReady&&
-        !actor.Data.Retired&&actor.Data.RoleWriter==authority.LocalPlayer.Id&&actor.Seat!=null&&
+        !actor.Admitting&&!actor.Data.Retired&&actor.Data.RoleWriter==authority.LocalPlayer.Id&&actor.Seat!=null&&
         ReferenceEquals(actor.Seat,deck.Body)&&actor.Seat.Status is StatusManager body&&!body.isResurrecting&&
         ReferenceEquals(body,RoleBody(actor.Data.Native))&&OwnsSeat(body)&&NativeCompanions.IsRoleWriter(body);
     private void EndUnavailable(Actor actor,RoleDeck deck,int batch,string reason)
     {
         if(deck.CompletedBatch==batch)return;
+        Strategies.Tactics?.Stop(actor.Unit.Battle,actor.Data.Native);
+        deck.DeferredDecisionRandom=null;
         deck.CompletedBatch=batch;
         if(actor.Seat!=null&&ReferenceEquals(actor.Seat,deck.Body))actor.Seat.isEnd=true;
         Diag.For(log,"companion.seat-turn-ended")?.Write(("unit",actor.Data.Native),("batch",batch),("reason",reason));
@@ -178,6 +247,7 @@ internal sealed partial class CompanionProjectionService
         int batch=BatchOf(fight);bool waiting=false;
         foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)&&!a.Data.Retired&&a.Data.RoleMaximum>0).ToArray())
         {
+            if(actor.Admitting){waiting=true;continue;}
             if(!roleDecks.TryGetValue((scope,actor.Data.Token),out var deck)||deck.CompletedBatch==batch)continue;
             bool CanFinish()=>CanAdvance(scope,fight,batch,actor,deck);
             if(!CanFinish()){EndUnavailable(actor,deck,batch,"SeatUnavailable");continue;}
@@ -213,7 +283,7 @@ internal sealed partial class CompanionProjectionService
         internal int Batch,Attempts;
         internal long Generation;
         internal string Room="";
-        internal DateTime Retry;
+        internal TimeSpan Retry;
         internal NetworkTicket? Ticket;
     }
     private readonly Dictionary<(ScopeRef Scope,string Player),StopRequest> pendingStops=new();
@@ -253,9 +323,9 @@ internal sealed partial class CompanionProjectionService
                 if(receipt.IsSuccess&&receipt.Value.Status!=OperationStatus.Accepted)
                 {Close(receipt.Value.Error?.Message??receipt.Value.Status.ToString());continue;}
             }
-            if(DateTime.UtcNow<request.Retry)continue;
+            if(RuntimeClock.Elapsed<request.Retry)continue;
             if(request.Attempts>=2){Close("HostReceiptUnconfirmed");continue;}
-            request.Attempts++;request.Retry=DateTime.UtcNow.AddSeconds(2);
+            request.Attempts++;request.Retry=RuntimeClock.AfterSeconds(2);
             var sent=sender.SubmitNetworkAction(new NetworkActionRequest<EndSeat>(commandPrefix+"EndSeat",1,scope,
                 "end/"+player+"/"+Invariant(request.Batch),new EndSeat{Batch=request.Batch}));
             if(sent.IsSuccess)request.Ticket=sent.Value;
@@ -293,6 +363,7 @@ internal sealed partial class CompanionProjectionService
         if(!scopes.IsAuthority||fight==null||!fight.isServer||fight.IsFake||FightUI.IsReset)return;
         foreach(var actor in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)&&!a.Data.Retired&&a.Data.RoleMaximum>0).ToArray())
         {
+            if(actor.Admitting)continue;
             var seat=actor.Seat;
             if(seat!=null&&seat.Status is StatusManager {isResurrecting:true})continue;
             if(seat==null||RoleBody(actor.Data.Native)==null)

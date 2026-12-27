@@ -25,8 +25,28 @@ namespace Aura.Core.Presentation
         bool moving,landHere;
         public bool KeyboardActivation {get;private set;}
         public float FootX=>x;
+        public static HouseEntranceView PlaceGate(Transform layer,GameObject scene,TMP_FontAsset? font,string title,Action click)
+        {
+            // Keep the caption above the native character and vegetation on the near bank.
+            var hit=TravelSurface.Box(layer,"Aura.WorldGate",0,155,210,290);
+            var gate=hit.gameObject.AddComponent<HouseEntranceView>();
+            gate.MountGate(scene,font,title,click);
+            return gate;
+        }
+        private void MountGate(GameObject scene,TMP_FontAsset? font,string title,Action click)
+        {
+            dragSurface=scene;
+            ready=true;
+            var face=gameObject.AddComponent<Image>();
+            face.color=Color.clear;targetGraphic=face;transition=Transition.None;
+            var plaque=TravelSurface.Box(transform,"Destination",0,-101,201,54);
+            var frame=SceneSurface.Frame(plaque,SceneFrame.Kind.Button);
+            frame.Track(this);
+            TravelSurface.Label(plaque,font,title,28);
+            onClick.AddListener(()=>{if(ready&&interactable&&!dragged)click();});
+        }
         public bool Selected=>hovering||focused||press!=null;
-        public bool Walking=>spec.Anchor==HouseAnchor.Shore;
+        public bool Walking=>spec!=null&&spec.Anchor==HouseAnchor.Shore;
         public void Mount(HouseEntrance entry,Texture2D atlas,Image? reflection,GameObject scene,string title,
             TMP_FontAsset? font,Action click)
         {
@@ -89,7 +109,7 @@ namespace Aura.Core.Presentation
         float Margin=>spec.Width*.59f+4;
         public void Advance(float dt,bool dialogue,bool input,float boundary=float.PositiveInfinity)
         {
-            if(!ready)return;
+            if(!ready||spec==null)return;
             bool visible=!dialogue||!Walking;
             if(gameObject.activeSelf!=visible)gameObject.SetActive(visible);
             if(mirror!=null&&mirror.gameObject.activeSelf!=visible)mirror.gameObject.SetActive(visible);
@@ -277,14 +297,16 @@ namespace Aura.Core.Presentation
     [RequireComponent(typeof(CanvasRenderer))]
     internal sealed class HouseAura : MaskableGraphic
     {
+        internal bool PreserveHue;
         protected override void OnPopulateMesh(VertexHelper mesh)
         {
             mesh.Clear();var r=rectTransform.rect;
             mesh.AddVert(Vector3.zero,color,Vector2.zero);
+            var edge=PreserveHue?new Color(color.r,color.g,color.b,0):Color.clear;
             for(int i=0;i<=24;i++)
             {
                 float a=i*Mathf.PI/12;
-                mesh.AddVert(new Vector3(Mathf.Cos(a)*r.width*.5f,Mathf.Sin(a)*r.height*.5f,0),Color.clear,Vector2.zero);
+                mesh.AddVert(new Vector3(Mathf.Cos(a)*r.width*.5f,Mathf.Sin(a)*r.height*.5f,0),edge,Vector2.zero);
                 if(i!=0)mesh.AddTriangle(0,i+1,i);
             }
         }

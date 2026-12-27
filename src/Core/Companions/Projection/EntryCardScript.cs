@@ -92,13 +92,7 @@ internal sealed partial class CompanionProjectionService
         var fields=new Dictionary<string,string>(raw.data,StringComparer.Ordinal);
         var formats=IssuedEffect(battle,local.Offer.Template,local.Offer.DeploySignature)?.EntryPresentation;
         var species=GameConfigManager.Instance?.GetOne(DataType.Enemy,local.Offer.Load.Species);
-        if(species!=null)foreach(string language in new[]{"","_en","_zh-Hant","_ja"})
-        {
-            string label=species.GetValueOrDefault("Name"+language,"")??"";
-            if(string.IsNullOrWhiteSpace(label))label=species.GetValueOrDefault("Name",local.Offer.Load.Species);
-            foreach(string prop in new[]{"Name"+language,"Description"+language})
-                if(formats!=null&&formats.TryGetValue(prop,out var text))fields[prop]=text.Replace("{name}",label);
-        }
+        if(species!=null&&formats!=null)CompanionNames.FormatEntry(fields,formats,species);
         raw.data=fields;
     }
 }

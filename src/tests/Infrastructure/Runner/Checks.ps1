@@ -11,10 +11,63 @@ function Assert-Rejection([scriptblock]$operation){
 }
 $cases=@(Get-TestCatalog)
 Assert-TestCatalog $cases
+# Evaluate all production and test inputs independently of the current diff.
+$sources=@(foreach($dir in 'src/Core','src/Foundation','src/Mods','src/tests','src/resource/Terrias','src/resource/AuraTools'){
+    $filter=if($dir.StartsWith('src/resource/')){'*.csv'}else{'*.cs'}
+    foreach($f in Get-ChildItem -LiteralPath $dir -File -Recurse -Filter $filter){
+        [IO.Path]::GetRelativePath($root,$f.FullName).Replace('\','/')
+    }
+})
+$coverage=Select-TestCases $cases -Paths $sources -ByChange
+Assert-Runner (!$coverage.Unmatched.Count) ("No automatic case for "+($coverage.Unmatched -join ', '))
+foreach($pair in @{
+    'src/Core/Hosting/RuntimeClock.cs'='scheduler,modes,wallets,projection,shop,cards,collection,workshop'
+    'src/Core/Networking/Commands/NetworkReceiptPoll.cs'='actions,masquerade,modes,endless-abyss,shop'
+    'src/Core/Adventure/Modes/NativeWriteReceipt.cs'='shop,solar-preparation,masquerade,collection,endless-abyss,modes'
+    'src/Core/Combat/Careers/CareerPaidActions.cs'='cards,olimya'
+    'src/Core/Companions/Intents/CompanionIntentExecution.cs'='projection,elements'
+    'src/Mods/Terrias/Companions/ProjectionIntents.cs'='projection'
+    'src/resource/Terrias/Data/CardPack/terrias.csv'='tables,rewards'
+    'src/resource/Terrias/Text/RoleData/solar_memory.csv'='tables,solar-preparation'
+}.GetEnumerator()){
+    $single=Select-TestCases $cases -Paths $pair.Key -ByChange
+    foreach($consumer in $pair.Value.Split(',')){
+        Assert-Runner ($consumer -in $single.Selected.Name) "Missing $consumer for $($pair.Key)"
+    }
+}
 Assert-Rejection {Assert-TestCatalog ($cases+$cases[0])}
+# The change set lists deleted and added paths independently, even for a rename.
+$renamed=Select-TestCases $cases -ByChange -Paths @('src/Core/Combat/Careers/CareerPaidFormer.cs','src/Core/Companions/Intents/CompanionIntentMoved.cs')
+Assert-Runner (!$renamed.Unmatched.Count -and 'olimya' -in $renamed.Selected.Name -and 'cards' -in $renamed.Selected.Name -and
+    'projection' -in $renamed.Selected.Name -and 'elements' -in $renamed.Selected.Name) 'A move lost the original or new consumer'
+$deleted=Select-TestCases $cases -ByChange -Paths 'src/resource/Terrias/Text/RoleData/deleted.csv'
+Assert-Runner ('tables' -in $deleted.Selected.Name -and 'content' -in $deleted.Selected.Name) 'Deleted text table did not recheck its pair'
 Assert-Rejection {Select-TestCases $cases -Names 'absent'}
 $one=Select-TestCases $cases -Paths 'src/Mods/Terrias/Roles/WunaSolar.cs' -ByChange
-Assert-Runner ($one.Selected.Count -eq 1 -and $one.Selected[0].Name -eq 'wuna') 'A single role leaked to unrelated tests'
+Assert-Runner ($one.Selected.Count -eq 2 -and 'wuna' -in $one.Selected.Name -and 'content-ownership' -in $one.Selected.Name) 'A single role leaked to unrelated tests'
+$resources=@(foreach($product in 'Terrias','AuraTools'){
+    (Get-Content -Raw -LiteralPath "src/Mods/$product/Package/Product.json" | ConvertFrom-Json).resources.source
+})
+$inputs=@($resources | Sort-Object -Unique)
+$assets=Select-TestCases $cases -Paths $inputs -ByChange
+foreach($name in 'content-ownership','release'){
+    $hit=@(($assets.Selected | Where-Object Name -eq $name).Matches | Sort-Object -Unique)
+    Assert-Runner ($hit.Count -eq $inputs.Count -and !(Compare-Object $inputs $hit)) "Declared resource missing from $name"
+}
+foreach ($path in 'src/Mods/Terrias/Package/Product.json','src/Mods/AuraTools/Package/Product.json',
+    'src/Mods/AuraTools/Tools/Settings/Directory.json','src/resource/AuraTools/Resources/Media/Skins/removed.png',
+    'src/resource/UnityProject/Assets/Terrias/GUI/New.cs','src/Core/Public/Content/New.cs','tools/Verification/ContentOwnership/Scan.cs',
+    'src/Core/Public/Aura.Core.Api.csproj','src/Foundation/Aura.Foundation.csproj','tools/Knowledge/Books.targets'){
+    $choice=Select-TestCases $cases -Paths $path -ByChange
+    Assert-Runner ('content-ownership' -in $choice.Selected.Name) "Ownership not selected for $path"
+}
+foreach ($path in 'src/resource/AuraTools/Resources/Media/Skins/unknown.png','src/resource/Terrias/Resources/Nebula/new.png'){
+    $choice=Select-TestCases $cases -Paths $path -ByChange
+    Assert-Runner ('release' -in $choice.Selected.Name) "Unlisted delivery input missed by packaging $path"
+}
+$uncategorized='src/Mods/Terrias/Nebula/Example.cs'
+$choice=Select-TestCases $cases -Paths $uncategorized -ByChange
+Assert-Runner ('content-ownership' -in $choice.Selected.Name -and $uncategorized -in $choice.Unmatched) 'Architecture hid a missing consumer'
 $api=Select-TestCases $cases -Paths 'src/Core/Public/Combat/Careers/CareerRules.cs' -ByChange
 Assert-Runner ($api.Selected.Name -contains 'wuna' -and $api.Selected.Name -contains 'projection' -and $api.Selected.Name -notcontains 'shop') 'Career consumer selection'
 $media=Select-TestCases $cases -Paths 'src/Core/Presentation/Media/Resources/MediaFile.cs' -ByChange
@@ -80,7 +133,7 @@ $wrong=Select-TestCases $cases -Scope 'Core.Unknown' -Extra 'wallets'
 Assert-Runner ($wrong.PrimaryCount -eq 0 -and $wrong.Selected.Count -eq 1) 'A supplement disguised an empty scope'
 $overlap=Select-TestCases $cases -Names 'wallets' -Extra 'wallets'
 Assert-Runner ($overlap.PrimaryCount -eq 1 -and $overlap.Selected.Count -eq 1) 'Supplement must not shadow main selection'
-foreach($path in 'src/resource/Terrias/Configuration.json','src/resource/Terrias/Resources/Companions/spirit-training.json'){
+foreach($path in 'src/Core/Public/Companions/Collection/CompanionRosterBootstrap.cs','src/resource/Terrias/Resources/Companions/spirit-training.json'){
     $picked=Select-TestCases $cases -Paths $path -ByChange
     Assert-Runner ($picked.Selected.Name -contains 'initial-roster') 'Initial grant input was missed'
 }

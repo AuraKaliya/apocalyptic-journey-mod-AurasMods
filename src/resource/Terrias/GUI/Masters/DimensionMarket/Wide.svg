@@ -1131,9 +1131,9 @@
 <g transform="translate(24 86) scale(1.1255813953488372)">
 <g data-part="FullCard">
 <rect x="1" y="2" width="211" height="328" fill="#06052b"/>
-<image xlink:href="../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
+<image xlink:href="../../../../Terrias/Resources/Media/Cards/Frames/solar/background.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
 <image xlink:href="../../../ModResource/Images/Card/Terrias/solar_return.png" x="4" y="39" width="206" height="194" preserveAspectRatio="xMidYMid meet"/>
-<image xlink:href="../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
+<image xlink:href="../../../../Terrias/Resources/Media/Cards/Frames/solar/frame.png" x="-81" y="-20" width="384" height="384" preserveAspectRatio="xMidYMid meet"/>
 <text x="21" y="30" fill="#fff1b4" font-size="24" font-weight="500" text-anchor="middle" data-limit="24">0</text>
 <text x="112" y="28" fill="#fff8e2" font-size="21" font-weight="500" text-anchor="middle" data-limit="141">日耀：回转</text>
 <g transform="translate(6 41) scale(1)">

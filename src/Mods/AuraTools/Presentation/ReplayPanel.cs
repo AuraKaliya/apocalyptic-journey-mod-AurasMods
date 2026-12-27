@@ -21,6 +21,10 @@ namespace AuraTools.Presentation
         private PlaybackSession? session;
         private ReplaySegment? section;
         private ReplayFrame? frame;
+        private ReplayReview? review;
+        private readonly Stack<long> reviewHistory=new();
+        private long reviewPage;
+        private void CloseReview(){review=null;reviewHistory.Clear();}
         private VideoPlan? plan;
         private VideoExport? export;
         private IDisposable? watch,progress;
@@ -60,7 +64,7 @@ namespace AuraTools.Presentation
         private void Select(ReplaySegment value,long sequence)
         {
             var seek=replay.Seek(session!,sequence);if(!seek.IsSuccess){message=seek.Error.Message;return;}
-            section=value;frame=seek.Value;rememberedSequence=frame.Sequence;from=value.FirstSequence;to=value.LastSequence;plan=null;selecting=false;exporting=false;message="";analysis.Dispose();
+            CloseReview();section=value;frame=seek.Value;rememberedSequence=frame.Sequence;from=value.FirstSequence;to=value.LastSequence;plan=null;selecting=false;exporting=false;message="";analysis.Dispose();
             filename="战斗-"+DateTime.Now.ToString("yyyyMMdd-HHmmss",CultureInfo.InvariantCulture);
         }
         private void Seek(long sequence)
@@ -223,6 +227,45 @@ namespace AuraTools.Presentation
             infoItems.Add(GuiControls.Section("CurrentFactHeading","当前动作"));
             infoItems.Add(Text(RecordsPanel.EventTitle(fact.Kind)+" · 损血 "+fact.HealthLost+" · 破盾 "+fact.ShieldAbsorbed));
 
+            if(replay is IReplayReviewApi reviews)
+            {
+                void LoadReview(long start,bool back=false)
+                {
+                    var pause=replay.SetPlayback(playback,PlaybackState.Paused);
+                    if(!pause.IsSuccess){message=pause.Error.Message;return;}
+                    var page=reviews.Review(playback,start);
+                    if(!page.IsSuccess){message=page.Error.Message;return;}
+                    if(back)reviewHistory.Pop();
+                    else if(review!=null)reviewHistory.Push(reviewPage);
+                    review=page.Value;reviewPage=start;message="";
+                }
+                infoItems.Add(Btn("Review",review==null?"关键分歧":"收起分歧",()=>
+                {
+                    if(review==null)LoadReview(span.FirstSequence);else CloseReview();
+                },GuiActionRole.Switch,review!=null));
+                if(review is {} page)
+                {
+                    infoItems.Add(Text("本地复盘 · 检查 "+page.Examined+" 个时点，最多展示 3 处首步差异。"));
+                    if(page.Missing>0)infoItems.Add(Text(page.Missing+" 处缺少可核对的手牌、规则或结算，已跳过。"));
+                    if(page.Partial>0)infoItems.Add(Text(page.Partial+" 处只核对了部分备选，每步最多检查 16 个候选。"));
+                    if(page.Decisions.Count==0)infoItems.Add(Text("本页没有可核实的首步差异。"));
+                    foreach(var row in page.Decisions)
+                    {
+                        infoItems.Add(GuiControls.Section("Decision"+row.Sequence,Time(row.Milliseconds)+" · 当时的选择"));
+                        infoItems.Add(Text(row.Played+"\n实况　"+row.Observed));
+                        infoItems.Add(Text("当时可选 · 本地试算\n"+row.Alternative));
+                        infoItems.Add(Text(row.Comparison));
+                        infoItems.Add(Btn("Revisit"+row.Sequence,"回到出牌前",()=>
+                        {
+                            var pause=replay.SetPlayback(playback,PlaybackState.Paused);
+                            if(!pause.IsSuccess){message=pause.Error.Message;return;}
+                            Seek(row.Sequence);
+                        }));
+                    }
+                    if(reviewHistory.Count>0)infoItems.Add(Btn("ReviewPrev","前一组",()=>LoadReview(reviewHistory.Peek(),true)));
+                    if(page.Next is long next)infoItems.Add(Btn("ReviewNext","继续复盘",()=>LoadReview(next)));
+                }
+            }
             if(showStatus)
             {
                 infoItems.Add(GuiControls.Section("UnitsStatusHeading","场上战况"));
@@ -338,7 +381,7 @@ namespace AuraTools.Presentation
         }
         public void Dispose()
         {
-            watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
+            CloseReview();watch?.Dispose();watch=null;progress?.Dispose();progress=null;analysis.Dispose();
             if(session!=null)replay.CloseReplay(session);session=null;frame=null;section=null;plan=null;export=null;
             selecting=false;exporting=false;showStatus=false;showGaps=false;showTech=false;segmentPage=0;actions.Clear();speed=1;message="";
         }

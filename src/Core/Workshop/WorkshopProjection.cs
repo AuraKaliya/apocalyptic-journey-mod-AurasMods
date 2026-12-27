@@ -20,6 +20,7 @@ namespace Aura.Core.Workshop
         private readonly HashSet<PublishedResourceRef> projected = new HashSet<PublishedResourceRef>();
         private readonly Dictionary<PublishedResourceRef, WorkshopImageRedirect> imageRedirects = new();
         private bool loadedArchive, projecting, projectAgain;
+        private readonly HashSet<PublishedResourceRef> installedExamples=new();
         private long observedWorkRoom;
         private string? currentAuthor;
 
@@ -27,10 +28,22 @@ namespace Aura.Core.Workshop
         {
             var found = resources.ResolveResource(reference, storage.Runtime);
             if (!found.IsSuccess) return Result<WorkPublication>.Failure(found.Error);
+            if (WorkFormat.Example(found.Value))
+            {
+                var current = catalog.ResourceStore.Active(reference.Id);
+                if (!current.IsSuccess || !current.Value.Identity.Equals(reference) || !WorkFormat.Example(current.Value))
+                    return Result<WorkPublication>.Failure(CoreErrorCode.SourceUnavailable, "提供者案例已撤回或切换版本。");
+            }
             if (found.Value.ByteLength > WorkFormat.MaxBytes) return Result<WorkPublication>.Failure(CoreErrorCode.InvalidInput, "作品原件过大 " + reference);
             var bytes = resources.ReadPublished(reference, storage.Runtime);
             if (!bytes.IsSuccess) return Result<WorkPublication>.Failure(bytes.Error);
-            try { return WorkPublication.Read(found.Value, bytes.Value, d => resources.ResolveResource(d, storage.Runtime), StatusSource); }
+            try
+            {
+                var read=WorkPublication.Read(found.Value,bytes.Value,d=>resources.ResolveResource(d,storage.Runtime),StatusSource);
+                if (read.IsSuccess && read.Value.Release.CanCopy)
+                    read.Value.Release.CanCopy=catalog.ResourceStore.OwnExample(reference);
+                return read;
+            }
             catch (Exception ex) when (Recoverable(ex))
             { return Result<WorkPublication>.Failure(new CoreError(CoreErrorCode.InvalidInput, ex.GetBaseException().Message, "work", null, new[] { reference.ToString() })); }
         }
@@ -189,7 +202,14 @@ namespace Aura.Core.Workshop
                         if (parsed.Value.Program.Blueprint != null) IndexSharedCraft(parsed.Value);
                         localFailures.Remove(reference);
                     }
-                    if (observedWorkRoom!=catalog.ResourceStore.RoomEpoch||previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
+                    var templates = catalog.ResourceStore.Templates().Select(r=>r.Identity).ToArray();
+                    bool templatesChanged = !templateRefs.SequenceEqual(templates);
+                    templateRefs = templates;
+                    var local=desired.Values.Where(r=>WorkFormat.Example(r)&&catalog.ResourceStore.OwnExample(r.Identity))
+                        .Select(r=>r.Identity).ToArray();
+                    bool grantsChanged=!installedExamples.SetEquals(local);
+                    if(grantsChanged){installedExamples.Clear();installedExamples.UnionWith(local);}
+                    if (grantsChanged||templatesChanged||observedWorkRoom!=catalog.ResourceStore.RoomEpoch||previous.Count != available.Count || previous.Values.Any(r => !available.ContainsKey(r)))
                     {
                         observedWorkRoom=catalog.ResourceStore.RoomEpoch;
                         foreach (var pair in sharedCraftSources.ToArray())

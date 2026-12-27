@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "id": "Card.Enemy",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "随机敌人和空目标分支",
+  "category": "Condition",
+  "order": 11,
+  "combination": true,
+  "previewCard": "Terrias_terrias_solar_prayer",
+  "caption": "随机对一名敌人造成 6 点伤害。没有可选敌人时，获得 3 点护盾。",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "node.PickEnemy",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "variable": "本次选中的敌人"
+      },
+      {
+        "id": "n2",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "actor": "Self",
+        "numbers": {
+          "a": {
+            "value": 6,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n3",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 728,
+        "y": 268,
+        "numbers": {
+          "a": {
+            "value": 3,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "then",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "result",
+        "input": "object"
+      },
+      {
+        "from": "n1",
+        "to": "n3",
+        "output": "else",
+        "input": "in"
+      }
+    ]
+  }
+}

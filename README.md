@@ -8,4 +8,6 @@
 
 本机 Unity 工程入口、游戏反编译与资源索引见[开发环境与游戏资料](docs/构建发布/开发环境.md)。
 
+发布前从 [MOD 文案维护](docs/构建发布/MOD信息/文案维护.md)进入两款 MOD 的介绍、公告和游戏内概要。用 [MOD 信息更新 Skill](.codex/skills/aura-update-mod-info/SKILL.md) 按各自上次实际发布的提交整理变化。
+
 设计 MOD 调用时查阅 [Core 公共接口的 C# 类型与服务目录](docs/Core系统/Core公共接口.md#c-调用入口与类型)，或直接看[自制卡联机与战后领奖](docs/Core系统/Core公共接口.md#两条端到端调用)。从宿主流程推导接口的查证方法见[业务接口设计 skill](.codex/skills/aura-design-core-interfaces/SKILL.md)。

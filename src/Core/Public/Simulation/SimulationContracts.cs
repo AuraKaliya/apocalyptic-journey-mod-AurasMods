@@ -39,6 +39,14 @@ namespace Aura.Core.Api.Simulation
         public int RequiredPower { get; }
         public int ChargedPower { get; }
         public bool Usable { get; }
+        internal bool RecheckEnergy { get; set; }
+        internal VisibleHandCard WithPower(int power)
+        {
+            bool allowed=power>=RequiredPower&&power>=ChargedPower;
+            if(!RecheckEnergy||allowed==Usable)return this;
+            return new VisibleHandCard(InstanceId,DefinitionId,Name,RequiredPower,ChargedPower,allowed,Target,
+                UnavailableReason,LegalTargets){RecheckEnergy=true};
+        }
         public string? UnavailableReason { get; }
         public IReadOnlyList<string>? LegalTargets { get; }
         public SimulationTarget Target { get; }
@@ -110,19 +118,53 @@ namespace Aura.Core.Api.Simulation
         public IReadOnlyList<SimulationDelta> Changes { get; }
         public IReadOnlyList<string> UsedRandomInputs { get; }
         public SimulationGap? FirstGap { get; }
+        public SimulationEstimate? Estimate { get; }
         internal SimulationStep(int index, BattleSnapshot snapshot, IEnumerable<SimulationDelta> changes,
-            IEnumerable<string> inputs, SimulationGap? gap)
+            IEnumerable<string> inputs, SimulationGap? gap,SimulationEstimate? estimate=null)
         {
             Index = index; Snapshot = snapshot; Changes = Array.AsReadOnly(changes.ToArray());
-            UsedRandomInputs = Array.AsReadOnly(inputs.ToArray()); FirstGap = gap;
+            UsedRandomInputs = Array.AsReadOnly(inputs.ToArray()); FirstGap = gap; Estimate=estimate;
         }
     }
 
+    /// <summary>One isolated step, linked to its completed prefix. No command or live battle handle.</summary>
+    public sealed class SimulationBranch
+    {
+        public SimulationBranch? Parent { get; }
+        public string CardInstance { get; }
+        public string? TargetInstance { get; }
+        public int Depth { get; }
+        public SimulationStep Result { get; }
+        internal SimulationBranch(SimulationBranch? parent, SimulationAction action, SimulationStep result)
+        {
+            Parent=parent; CardInstance=action.CardInstance; TargetInstance=action.TargetInstance;
+            Depth=(parent?.Depth??0)+1; Result=result;
+        }
+    }
+
+    /// <summary>One hypothetical sequence of random choices. Never consumed by the live game or caller's session.</summary>
+    public sealed class SimulationOutcome
+    {
+        public IReadOnlyList<string> Targets {get;}
+        public SimulationStep Step {get;}
+        internal SimulationOutcome(string[] targets,SimulationStep step)
+        {Targets=Array.AsReadOnly(targets);Step=step;}
+    }
+    public sealed class SimulationOutcomes
+    {
+        public IReadOnlyList<SimulationOutcome> Items {get;}
+        public bool Truncated {get;}
+        internal SimulationOutcomes(List<SimulationOutcome> items,bool truncated)
+        {Items=items.AsReadOnly();Truncated=truncated;}
+    }
     public interface ISimulationApi
     {
         Result<BattleSnapshot> CaptureBattle(ScopeRef battle, OwnerRef perspective);
+        /// <summary>Explore up to 3 steps and 96 branches. Unknown continuations are terminal.</summary>
+        Result<IReadOnlyList<SimulationBranch>> ExploreBattle(BattleSnapshot snapshot, int depth, int budget);
         Result<SimulationHandle> CreateSimulation(BattleSnapshot snapshot);
         Result<IReadOnlyList<SimulationAction>> ListCandidates(SimulationHandle session);
+        Result<SimulationOutcomes> ExploreOutcomes(SimulationHandle session,SimulationAction action,int budget);
         /// <summary>Each random input is the concrete observed target ID. A missing rule/input returns the first gap and retains the last complete state.</summary>
         Result<SimulationStep> StepSimulation(SimulationHandle session, SimulationAction action, IReadOnlyList<string> randomInputs);
         Result<IReadOnlyList<SimulationDelta>> CompareStep(BattleSnapshot expected, BattleSnapshot actual);

@@ -34,6 +34,7 @@ namespace Aura.Core.Combat.Careers
         private int OwnerTurn(ScopeRef battle,string actor)=>actorStarts.TryGetValue((battle,actor),out int n)?n:0;
         private void RecordMarkTurn(ScopeRef battle,string actor)=>actorStarts[(battle,actor)]=(int)Math.Min(int.MaxValue,(long)OwnerTurn(battle,actor)+1);
 
+        internal bool AwaitingSkill(ScopeRef scope,string id)=>awaitingMarks.ContainsKey((scope,id));
         private void ConfigureTargetedSkills()
         {
             var registered=commands.RegisterNetworkAction<MarkRequest>(new NetworkActionSpec("UseTargetedCareerBuff",1,ScopeKind.Battle,NetworkInitiator.RoomMember,

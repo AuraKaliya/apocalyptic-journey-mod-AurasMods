@@ -168,6 +168,7 @@ internal sealed partial class RuntimeDiagnostics
         var row = new DiagnosticEntry(System.Threading.Interlocked.Increment(ref sequence), DateTime.UtcNow, name, provider, operation, safeResult)
         {
             Level = spec.Level, Category = spec.Category, Module = module, System = spec.System, Trace = trace,
+            SystemAlias = spec.SystemAlias,
             Scope = Token(scope), ScopeKind = SafeTag(kind), ParentOperation = parent, Step = step,
             Battle = Token(battle), Adventure = Token(adventure), Actor = Token(actor), Role = role,
             Intent = intent, Ticket = ticket, Revision = context?.Revision ?? (long.TryParse(Read("revision"), out long rev) ? rev : (long?)null)

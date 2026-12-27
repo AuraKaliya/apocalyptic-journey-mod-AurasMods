@@ -13,6 +13,7 @@ namespace Aura.Core.Combat;
 internal sealed class AutoStrategies
 {
     internal const string Default="Core/Heuristic";
+    internal Tactics.TacticalService? Tactics;
     internal sealed class Choice
     {
         internal readonly SessionAccess? Owner;

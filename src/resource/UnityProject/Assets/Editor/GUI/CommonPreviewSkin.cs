@@ -50,6 +50,7 @@ namespace Aura.Gui.Editor
             else if(key=="Clear")face=ControlFace.Clear;
             else if(part?.HeaderClose==true)face=ControlFace.Close;
             else if(part?.HeaderBack==true)face=ControlFace.DetailBack;
+            else if(part?.Resource=="detail.selection/Catalog")face=ControlFace.DetailEntry;
             else if(part?.Resource=="detail.disclosure")face=ControlFace.DetailDisclosure;
             else if(part?.Resource=="detail.link")face=ControlFace.DetailLink;
             else if(part?.Role=="Danger"||key=="Confirm"&&t.parent.name is "ConfirmDialog" or "ReplaceDialog")face=ControlFace.Danger;

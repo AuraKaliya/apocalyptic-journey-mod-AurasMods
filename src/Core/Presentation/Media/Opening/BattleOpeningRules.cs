@@ -53,7 +53,7 @@ internal sealed partial class MediaService
     {
         public Result<Revision> RegisterBattleOpening(BattleOpeningDefinition definition,Revision? expected=null)
         {
-            var access=actor.CheckControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
+            var access=actor.CheckContentControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
             if(definition==null||!Id(definition.LocalId)||!Name(definition.PersonalSetting,180)||
                 !definition.PersonalSetting.StartsWith(actor.Provider.Value+"/",StringComparison.Ordinal)||
                 !(definition.LetterboxRatio>=0&&definition.LetterboxRatio<=.4f)||!(definition.StartDelaySeconds>=0&&definition.StartDelaySeconds<=2))

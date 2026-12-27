@@ -50,7 +50,7 @@ def load_source(board, label, job, take=None):
     name=board["id"]
     base=SOURCE/label
     action=read(base/"Action.json")[name]
-    provider="AuraTools" if name=="Amilia" else "Terrias"
+    provider="Terrias"
     src=ROOT/f"src/resource/{provider}/GUI/Masters/SkillCinematics/{name}/Direction/Board.json"
     source_board=read(src)
     check(action["board"]==digest(src) and action["durationMs"]==board["duration"] and

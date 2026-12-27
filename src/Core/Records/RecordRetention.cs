@@ -46,7 +46,7 @@ internal sealed partial class AdventureRecordService
                     continue;
                 }
                 if(InUse(view))continue;
-                if(!Settled(view,related[row.AdventureId]))continue;
+                if(!Settled(view))continue;
                 candidates.Add(new RetentionCandidate{Row=row,Book=view,Adventure=row.AdventureId,Related=related[row.AdventureId]});
             }
             // 1. Oldest finished adventures beyond the adventure limit are removed with their sealed views.
@@ -148,13 +148,9 @@ internal sealed partial class AdventureRecordService
         return false;
     }
 
-    // A finished adventure has a sealed view or an observed closure. Interrupted unsealed records stay protected.
-    private static bool Settled(RecordBook book,string[] related)
-    {
-        if(book.Corrupt.Count>0)return false;
-        if(related.Length>1)return true;
-        return book.Facts.Values.Any(entry=>entry.Fact.Kind==RecordEventKind.AdventureClosed);
-    }
+    // Seals freeze a view at any step. A prior closure cannot settle a resumed or missing tail.
+    private static bool Settled(RecordBook book)=>book.Corrupt.Count==0&&
+        book.Facts.TryGetValue(book.Head,out var tail)&&tail.Fact.Kind==RecordEventKind.AdventureClosed;
 
     private bool InUse(RecordBook book)
     {
@@ -165,7 +161,7 @@ internal sealed partial class AdventureRecordService
         if(journey!=null&&ReferenceEquals(journey.Book,book))return true;
         string owner=book.Header.Perspective,adventure=book.Header.Adventure;
         bool Same(RecordBook? other)=>other!=null&&other.Header.Perspective==owner&&other.Header.Adventure==adventure;
-        if(Same(active)||Same(replicaArchive)||Same(temporaryBook))return true;
+        if(Same(active)||Same(replicaArchive)||Same(temporaryBook)||Same(pausedReplica?.Book))return true;
         if(journey!=null&&Same(journey.Book))return true;
         foreach(var queue in closingDelivery.Values)
             foreach(var item in queue)

@@ -25,7 +25,7 @@ internal sealed partial class CompanionProjectionService
         internal string Room="",Token="",Native="",Writer="",Play="",Step="";
         internal long Members;
         internal int Batch;
-        internal DateTime Until;
+        internal TimeSpan Until;
     }
     private readonly Dictionary<(ScopeRef Scope,string Key),RoleTurnFact> roleCompletions=new();
     private static string RoleTurnKey(string roomId,long members,string token,string source,int batch)=>
@@ -39,7 +39,7 @@ internal sealed partial class CompanionProjectionService
         int batch=BatchOf(fight);
         if(!member.Connected||d.RoleWriter!=member.HostMember||batch<=0)return null;
         return new RoleTurnWindow{Scope=scope,Room=member.RoomId,Members=member.Generation,Fight=fight,Epoch=fight.TempVarsMap,
-            Body=body,Status=body.Status,Token=d.Token,Native=d.Native,Writer=d.RoleWriter,Play=d.Play,Step=d.Step,Batch=batch,Until=DateTime.UtcNow.AddSeconds(12)};
+            Body=body,Status=body.Status,Token=d.Token,Native=d.Native,Writer=d.RoleWriter,Play=d.Play,Step=d.Step,Batch=batch,Until=RuntimeClock.AfterSeconds(12)};
     }
     private bool IsOriginalSeat(RoleTurnWindow w)
     {
@@ -70,7 +70,7 @@ internal sealed partial class CompanionProjectionService
         if(scopes.IsAuthority||!IsOriginalSeat(w))return false;
         string key=RoleTurnKey(w.Room,w.Members,w.Token,w.Step,w.Batch);
         if(roleCompletions.TryGetValue((w.Scope,key),out var fact)&&fact.Native==w.Native&&fact.Play==w.Play&&fact.Writer==w.Writer)return false;
-        if(DateTime.UtcNow<w.Until)return true;
+        if(RuntimeClock.Elapsed<w.Until)return true;
         Diag.For(log, "companion.role-completion-unconfirmed")?.Write(("token", w.Token), ("batch", w.Batch), ("original", w.Native));
         return false;
     }

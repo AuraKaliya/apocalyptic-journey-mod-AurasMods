@@ -321,7 +321,9 @@ namespace Aura.Core.Api.Records
         Result<IReadOnlyList<RecordInfo>> ListRecords();
         /// <summary>Read the record for the current adventure or battle without creating, sealing or pruning anything.</summary>
         Result<RecordInfo> ReadCurrentRecord(ScopeRef scope,OwnerRef perspective);
-        /// <summary>Open an active per-battle DPT capture that lives only in this battle's memory. Closing the battle or calling EndTemporaryDpt releases it.</summary>
+        /// <summary>With personal recording disabled, only facts from the first new round of this battle
+        /// are readable. Stopping or leaving revokes the temporary ID and its event subscriptions.
+        /// A repeated start while active returns the same handle. Personal recording takes precedence.</summary>
         Result<RecordInfo> BeginTemporaryDpt(ScopeRef battle,OwnerRef perspective);
         Result<Unit> EndTemporaryDpt(ScopeRef battle,OwnerRef perspective);
         Result<RecordRetentionInfo> ReadRetention();

@@ -44,6 +44,8 @@ public sealed class WunaPortrait : ICoreModule
     private static readonly Version ModelVersion = new(1, 3, 0);
     private static readonly Version PosterVersion = new(1, 3, 0);
     private static readonly Version LayoutVersion = new(1, 1, 0);
+    private static readonly Version SpriteVersion = new(1, 0, 0);
+    private static readonly Version PoseVersion = new(1, 0, 1);
 
     public Result<Unit> Activate(ICoreSession session)
     {
@@ -77,10 +79,10 @@ public sealed class WunaPortrait : ICoreModule
         }
 
         var artwork = new Dictionary<string, PublishedResourceRef>(StringComparer.Ordinal);
-        var spriteVersion = new Version(1, 0, 0);
         foreach (var (key, hash) in WhiteSunAssets.Files)
         {
             string id = Skin + "." + key.Replace('/', '.');
+            var spriteVersion = key is "Attack" or "Skill" or "Defend" or "Hit" ? PoseVersion : SpriteVersion;
             var use = key switch
             {
                 "Status" => ResourceUse.CharacterPortrait,
@@ -96,6 +98,24 @@ public sealed class WunaPortrait : ICoreModule
             artwork.Add(key, new PublishedResourceRef(new ResourceId(session.Provider, id), spriteVersion, hash));
         }
 
+        var poses = new Dictionary<string, PublishedResourceRef>(StringComparer.Ordinal);
+        PublishedResourceRef transition = default;
+        foreach (var (state, hash) in new[] {
+            ("Idle", WhiteSunCrown.Idle), ("Attack", WhiteSunCrown.Attack), ("Skill", WhiteSunCrown.Skill),
+            ("Defend", WhiteSunCrown.Defend), ("Hit", WhiteSunCrown.Hit) })
+        {
+            bool idleFrames = state == "Idle";
+            string id = Skin + ".Crown." + state;
+            var resource = new ResourceDescriptor(id, idleFrames ? ResourceKind.Other : ResourceKind.Image, SpriteVersion,
+                WhiteSunAssets.Root + "Crown/" + state + (idleFrames ? ".bytes" : ".png"), hash, ResourceSyncPolicy.SyncFromHost)
+                .WithUsage(idleFrames ? ResourceUse.RoleFrameTransition : ResourceUse.RoleAnimationFrame, Career, ResourceVisibility.Internal);
+            var added = resources.Value.RegisterResource(resource);
+            if (!added.IsSuccess) return Result<Unit>.Failure(added.Error);
+            var reference = new PublishedResourceRef(new ResourceId(session.Provider, id), SpriteVersion, hash);
+            if (idleFrames) transition = reference;
+            else poses.Add(state, reference);
+        }
+
         var registered = portraits.RegisterCareerPortrait(new CareerPortraitDefinition(Career,
             skin: new ResourceId(session.Provider, Skin).ToString(), mode: PortraitMode.Live2D,
             model: files[Model], poster: files[Poster], layout: files[Layout],
@@ -103,38 +123,15 @@ public sealed class WunaPortrait : ICoreModule
         if (!registered.IsSuccess) return Result<Unit>.Failure(registered.Error);
         var idle = Enumerable.Range(1, 72).Select(i => artwork["Idle/" + i.ToString("D3", CultureInfo.InvariantCulture)]);
         RoleAnimationTrack Pose(string state, bool loop) => new(state, .06, loop, true, new[] { artwork[state] });
-        var skin = media.Value.RegisterPresentation(new PresentationDefinition(Skin, "白曜圣女",
+        var skin = media.Value.RegisterPresentation(new PresentationDefinition(Skin, "碎镜烛火",
             PresentationSlot.RoleSkin, Career, files[Poster].Id.ToString())
             .WithRoleAnimations(new RoleAnimationTrack("Idle", 1d / 12, true, true, idle),
                 Pose("Attack", true), Pose("Skill", true), Pose("Defend", false), Pose("Hit", false))
-            .WithLocalRoleArtwork(new RoleSkinArtwork(artwork["Status"], artwork["Avatar"], artwork["ChoiceIcon"])));
+            .WithLocalRoleArtwork(new RoleSkinArtwork(artwork["Status"], artwork["Avatar"], artwork["ChoiceIcon"],
+                new RoleBuffAppearance(Roles.WunaSolar.Crown, 1.32, .83, transition, poses))));
         return skin.IsSuccess ? Result<Unit>.Success(Unit.Value) : Result<Unit>.Failure(skin.Error);
     }
 
-    private static IPortraitGaze CreateGaze() => new WunaPortraitInteraction();
+    private static IPortraitGaze CreateGaze() => new PortraitGaze("ArtMeshLayer41", "ArtMeshLayer45");
     public void Deactivate(ModuleStopReason reason) { }
-}
-
-internal sealed class WunaPortraitInteraction : IPortraitGaze
-{
-    // P07 EyeWhiteL/R follow the face independently of the gaze applied to the irises.
-    public string LeftEyeDrawable => "ArtMeshLayer41";
-    public string RightEyeDrawable => "ArtMeshLayer45";
-    private float x, y, attention;
-
-    public (float X, float Y) Evaluate(bool tracking, float offsetX, float offsetY, float idleX, float idleY, float deltaSeconds)
-    {
-        float dt = Math.Clamp(deltaSeconds, 0, .1f);
-        if (tracking)
-        {
-            float u = 2.14f * offsetX, v = 1.95f * offsetY;
-            float length = Math.Max(1f, (float)Math.Sqrt(u*u + v*v));
-            float follow = 1f - (float)Math.Exp(-dt / .072);
-            x += (u / length - x) * follow;
-            y += (v / length - y) * follow;
-        }
-        attention += ((tracking ? 1f : 0f) - attention) * (1f - (float)Math.Exp(-dt / (tracking ? .11 : .31)));
-        if (!tracking && attention < .001f) attention = x = y = 0;
-        return (idleX + (x - idleX) * attention, idleY + (y - idleY) * attention);
-    }
 }

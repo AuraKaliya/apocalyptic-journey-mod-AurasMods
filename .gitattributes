@@ -8,6 +8,10 @@ src/resource/Terrias/Resources/Companions/spirit-artifacts.json text eol=crlf
 
 # Unity serializes empty YAML scalars with a space after the colon.
 src/resource/UnityProject/**/*.meta whitespace=-blank-at-eol
+src/resource/UnityProject/**/*.mat whitespace=-blank-at-eol
 src/resource/UnityProject/**/*.prefab whitespace=-blank-at-eol
 src/resource/UnityProject/**/*.unity whitespace=-blank-at-eol
 src/resource/UnityProject/**/*.asset whitespace=-blank-at-eol
+
+# Preserve the upstream Node.js notice, including its indented license URL.
+src/Agent/node-license.txt text eol=lf whitespace=-space-before-tab

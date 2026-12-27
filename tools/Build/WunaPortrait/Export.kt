@@ -11,6 +11,8 @@ import io.github.psd2live.targets.cubism.Moc3Target
 import java.awt.image.BufferedImage
 import java.io.BufferedOutputStream
 import java.io.DataOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import javax.imageio.ImageIO
@@ -54,34 +56,77 @@ internal fun separateBindings(ir: RigIR): RigIR {
         } })
 }
 
+// Cubism 5.0 does not have the author's Screen mode. For a local backplate
+// colour B, Screen(S, B) = S + (1 - S) * B. Use this tint with normal alpha
+// over the actual surface. Keep all additive shape deltas relative to it.
+private fun calibratedLight(m:Mesh, invitation:Boolean):Mesh{
+    if(m.blend!=ColorBlend.SCREEN)return m
+    check(m.alphaBlend==AlphaBlend.OVER && Channel.SCREEN_COLOR !in m.channels)
+    val base=if(invitation)when(m.name){
+        "Amethyst","Gem","StarFire","DropFire","Fob","Tassel" -> Rgb(.38f,.22f,.48f)
+        "Wax","Foil","BellGold","CuffGold","Links","HemGoldL","HemGoldR","Glass","Lotus" -> Rgb(.77f,.62f,.44f)
+        "MilkyWay","CapeStars","HookGold","HairRim" -> Rgb(.27f,.25f,.38f)
+        "Sea","VineSun","LeafLight","Finial","GoldDust" -> Rgb(.65f,.52f,.38f)
+        else -> Rgb(.36f,.27f,.24f)
+    } else when(m.name){
+        "BraidSun","BraidMoon","VeilSilver","BowSilver" -> Rgb(.73f,.75f,.85f)
+        "FaceDawn","AnklePearl","FarPearl","PalmLight" -> Rgb(.92f,.79f,.77f)
+        "TouchLight","Ivory" -> Rgb(.81f,.77f,.81f)
+        "EarringR","EarringL","CharmFire","ChainStar","ChainFire" -> Rgb(.66f,.60f,.55f)
+        "WatchGlass","StitchLeft","StitchRight","StarSeamsL","StarSeamsR" -> Rgb(.25f,.30f,.47f)
+        "Sunburst","Satellites" -> Rgb(.42f,.38f,.39f)
+        "EastSilk","WestSilk","OpalNear","OpalFar" -> Rgb(.09f,.14f,.24f)
+        else -> Rgb(.17f,.21f,.32f)
+    }
+    return m.copy(blend=ColorBlend.NORMAL,screen=base,shapes=m.shapes.map{b->
+        b.copy(shapes=b.shapes.map{s->s?.copy(screen=base)})
+    })
+}
+
 suspend fun main(args: Array<String>) {
+    val starlake = "--starlake" in args
+    val invitation = "--invitation" in args
+    val (actor, clipName, skin) = when {
+        invitation -> Triple("Olimya","GoldenLetterIdle","Invitation")
+        starlake -> Triple("Loneer","StarlakeIdle","Starlake")
+        else -> Triple("Wuna","FloatIdle","WhiteSun")
+    }
     val output = Files.createDirectories(Path.of(args[1]))
-    val out = Files.createDirectories(output.resolve("Skins/WhiteSun/Live2D"))
+    val out = Files.createDirectories(output.resolve("Skins/$skin/Live2D"))
     Files.createDirectories(out.resolve("Textures"))
     Files.createDirectories(out.resolve("Motions"))
     ProjectRepository(writeHeadCache = false).open(Path.of(args[0])).use { repo ->
         val doc = repo.history.head().snapshot
         val preview = WorkspacePreviewBuilder(deferRuntimeBundles = true).build(doc)
-        val idle = doc.rigEdits.motionClips.single { it.name == "FloatIdle" }
+        val idle = doc.rigEdits.motionClips.single { it.name == clipName }
+        check(idle.loop && idle.duration.toDouble()==12.0)
         val ir = RigIrCompiler.compile(preview)
         check(ir.authoring.runtime == "Cubism50")
-        val runtime = separateBindings(ir)
-        val bundle = Moc3Target.bundle(runtime, ExportOptions("Wuna", emptyMap(), emptyMap()))
+        val lit = if (starlake || invitation) ir.copy(meshes = ir.meshes.map { calibratedLight(it,invitation) }) else ir
+        if (invitation) println("Light layers: " + ir.meshes.filter { it.blend == ColorBlend.SCREEN }.map { it.name })
+        val runtime = separateBindings(lit)
+        val bundle = Moc3Target.bundle(runtime, ExportOptions(actor, emptyMap(), emptyMap()))
         fun content(name: String) = bundle.files.single { it.name.substringAfterLast('/') == name }.bytes
-        check(bundle.files.count { it.name.endsWith(".png") } == 2)
-        Files.write(out.resolve("Textures/Texture00.png"), content("texture_00.png"))
-        Files.write(out.resolve("Textures/Texture01.png"), content("texture_01.png"))
-        Files.write(out.resolve("Wuna.moc3"), content("Wuna.moc3"))
-        Files.write(out.resolve("Wuna.cdi3.json"), content("Wuna.cdi3.json"))
-        val motion = Json.parseToJsonElement(content("Wuna.floatIdle.motion3.json").decodeToString())
-        Files.writeString(out.resolve("Motions/FloatIdle.motion3.json"), motion.toString() + "\n")
+        val pages=bundle.files.count { it.name.endsWith(".png") }
+        println("Texture pages $pages, eyes "+preview.rig.layerIdByDrawableId.filterValues{it.startsWith("Eye")})
+        check(pages==(if(starlake || invitation) 1 else 2)) { "Update the model entry and registered atlas dependencies together." }
+        repeat(pages) {
+            val index=it.toString().padStart(2,'0')
+            Files.write(out.resolve("Textures/Texture$index.png"),content("texture_$index.png"))
+        }
+        for(file in listOf("$actor.moc3","$actor.cdi3.json"))Files.write(out.resolve(file),content(file))
+        val motion = Json.parseToJsonElement(content("$actor.${clipName.replaceFirstChar{it.lowercase()}}.motion3.json").decodeToString())
+        Files.writeString(out.resolve("Motions/$clipName.motion3.json"), motion.toString() + "\n")
         Files.writeString(output.resolve("export-report.txt"), bundle.report.toString())
         val width = ir.canvas.width.toInt()
         val height = ir.canvas.height.toInt()
         val spec = FrameSpec(0f, 0f, ir.canvas.width, ir.canvas.height, width, height)
-        val renderer = IrFrameRenderer.open(ir, false)
+        val renderer = IrFrameRenderer.open(lit, false)
+        fun sample(time:Double) = renderer.render(MotionClips.sampleAll(idle,time).mapKeys { it.key.raw },0f,spec,null)
         val frame = try {
-            renderer.render(MotionClips.sampleAll(idle, 0.0).mapKeys { it.key.raw }, 0f, spec, null)
+            val video=args.indexOf("--video")
+            if(video>=0)reviewVideo(args[video+1],args[video+2],width,height){sample(it).argb}
+            sample(0.0)
         } finally {
             renderer.close()
         }
@@ -110,5 +155,28 @@ suspend fun main(args: Array<String>) {
                 }
             }
         }
+    }
+}
+
+// Authoring preview of the same colour conversion used by the poster and MOC.
+// Pipe straight BGRA pixels so transparent edges are composited only once.
+private fun reviewVideo(ffmpeg:String,target:String,w:Int,h:Int,frame:(Double)->IntArray) {
+    val process=ProcessBuilder(ffmpeg,"-v","error","-y","-f","rawvideo","-pixel_format","bgra",
+        "-video_size","${w}x$h","-framerate","60","-i","pipe:0","-f","lavfi","-i",
+        "color=c=0x10192f:s=${w}x$h:r=60:d=12","-filter_complex",
+        "[1:v][0:v]overlay=shortest=1:format=auto,format=yuv420p","-an","-c:v","libx264",
+        "-threads","4","-crf","15","-preset","veryfast","-movflags","+faststart",target)
+        .redirectError(ProcessBuilder.Redirect.INHERIT).start()
+    try {
+        val data=ByteBuffer.allocate(w*h*4).order(ByteOrder.LITTLE_ENDIAN)
+        process.outputStream.use { pipe ->
+            for(i in 0 until 720) {
+                data.asIntBuffer().put(frame(i/60.0))
+                pipe.write(data.array())
+            }
+        }
+        check(process.waitFor()==0){"Portrait preview encoding failed"}
+    } finally {
+        if(process.isAlive)process.destroy()
     }
 }

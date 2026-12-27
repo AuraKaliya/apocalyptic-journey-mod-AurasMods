@@ -86,26 +86,22 @@ internal sealed partial class CompanionProjectionService
             portions.Add(new IntentPortion{Kind=e.Kind,Buff=e.Buff,BuffSource=status,Policy=e.Policy,Hits=e.Hits,Layers=e.Layers,Display=e.Display,Value=ResolveIntentValue(actor,src,e,targets),
                 Targets=targets.Select(s=>s.InstanceId).ToArray(),Generations=stamps,Owners=owners});
         }
-        if(first==null||src.Eligibility=="missing-magic-at-least-2"&&deck.Maximum-deck.Magic<2||
-            src.Eligibility=="no-pending-numeric-bonus"&&deck.PreparedCharges>0||
-            src.Eligibility=="full-magic-and-no-overflow"&&(deck.Magic!=deck.Maximum||deck.PreparedCharges>0))return null;
+        if(first==null||!CompanionIntentScoring.ResourcesAllow(src.Eligibility,deck.Magic,deck.Maximum,deck.PreparedCharges))return null;
         ApplySchoolModifiers(actor,deck,src,portions,out bool passiveBonus);
         var gear=FreezeSetPlan(actor,deck,src,portions,cost);
-        int enemyPressure=5*FightManager.Instance.statuses.Values.Where(Alive).Distinct().Count(t=>EffectiveSide(t)!=actor.Data.Side);
-        int missing=Math.Max(0,12-first.Defend),hp=PercentLife(first);
-        int threat=Math.Min(100,(int)Math.Round(Math.Min(160,deck.Threat+deck.PreviewThreat)*100d/160,MidpointRounding.AwayFromZero));
-        int priority=src.Priority+(src.Type switch{
-            "Attack"=>16+enemyPressure-(PercentLife((StatusManager)actor.Model!.Status)<=35?threat/5:0),
-            "Defense"=>8+missing+threat/4,"Support"=>6+missing/2,"Recovery"=>12+Math.Max(0,60-hp)+threat/5,"Interference"=>9+enemyPressure/2,_=>5});
-        long output=(long)portions[0].Value*Math.Max(1,portions[0].Hits);
-        if(src.Bonus=="execute_low_hp"){if(first.CurHp<=output)priority+=40;else if(hp<=30)priority+=15;}
-        if(src.Bonus=="low_hp_or_no_block"){if(hp<=35)priority+=35;if(first.Defend<=0)priority+=10;}
+        int opponents=FightManager.Instance.statuses.Values.Where(Alive).Distinct().Count(t=>EffectiveSide(t)!=actor.Data.Side);
+        int hp=PercentLife(first);
         var firstEffect=portions[0];
-        if(firstEffect.Kind=="buff.apply"&&IntentBodies(actor,firstEffect).All(t=>(t.GetBuff(firstEffect.Buff)?.buffConfig.Level??0)>=firstEffect.Layers))priority-=25;
+        long output=(long)firstEffect.Value*Math.Max(1,firstEffect.Hits);
+        bool actorWounded=src.Type=="Attack"&&PercentLife((StatusManager)actor.Model!.Status)<=35;
+        bool alreadyApplied=firstEffect.Kind=="buff.apply"&&IntentBodies(actor,firstEffect)
+            .All(t=>(t.GetBuff(firstEffect.Buff)?.buffConfig.Level??0)>=firstEffect.Layers);
+        int priority=CompanionIntentScoring.Priority(src.Priority,src.Type,src.Bonus,opponents,deck.Threat+deck.PreviewThreat,
+            actorWounded,first.CurHp,hp,first.Defend,output,alreadyApplied);
         return new FrozenIntent{Id=src.Id,Card=src.Card,Catalog=src.Origin.Id,Source=src.Origin.Definition.Source.Sha256,Donor=c.DonorSource,Adapter=c.AdapterSource,
             AbilityType=src.Type,PassiveTerm=deck.School.Term,Discounted=cost!=src.Cost,PassiveBonus=passiveBonus,
             Element=portions.Any(e=>e.Kind.StartsWith("damage.",StringComparison.Ordinal))?elements.Value:null,
-            Cost=gear.Cost,SetSpend=gear.Consume.OrderBy(k=>k,StringComparer.Ordinal).ToArray(),ReadyTurn=checked(deck.Turn+src.Cooldown+1),Effects=portions.ToArray(),Priority=Math.Max(1,priority),TargetLife=hp,
+            Cost=gear.Cost,SetSpend=gear.Consume.OrderBy(k=>k,StringComparer.Ordinal).ToArray(),ReadyTurn=checked(deck.Turn+src.Cooldown+1),Effects=portions.ToArray(),Priority=priority,TargetLife=hp,
             Threat=(int)Math.Min(60,src.UseThreat+output/10),Preview=(int)Math.Min(40,src.PreviewThreat+output/20),Decay=Math.Max(1,Math.Min(30,src.Decay))};
     }
     private IntentChoices PrepareIntentCandidates(Actor actor,IntentDeck deck,Lazy<ElementPlan?> elements)
@@ -134,7 +130,7 @@ internal sealed partial class CompanionProjectionService
     private static FrozenIntent? ChooseIntentRoll(IntentChoices choices,CompanionIntentProfile p)
     {
         int wounded=choices.Defense.Where(c=>c.Card.Definition.Type=="Recovery").Select(c=>c.Plan.TargetLife).DefaultIfEmpty(100).Min();
-        int urgent=wounded<=20?60:wounded<=35?30:0;
+        int urgent=CompanionIntentScoring.Urgency(wounded);
         bool attack=choices.Defense.Count==0||choices.Attack.Count!=0&&UnityEngine.Random.Range(0,p.AttackWeight+p.DefenseWeight+urgent)<p.AttackWeight;
         var options=attack?choices.Attack:choices.Defense;if(options.Count==0)return null;
         if(options.Count==1)return options[0].Plan;

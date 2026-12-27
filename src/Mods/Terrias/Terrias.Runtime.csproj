@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <Compile Remove="Entry/**/*.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Terrias/GUI/TerriusWalker.cs" Link="Adventure/TerriusWalker.cs" />
+    <Compile Include="../../resource/UnityProject/Assets/Terrias/GUI/CanopySheet.cs" Link="Presentation/CanopySheet.cs" />
     <Compile Include="../../resource/UnityProject/Assets/Terrias/GUI/CompanionEntrances.cs" Link="Companions/CompanionEntrances.cs" />
     <ProjectReference Include="../../Core/Public/Aura.Core.Api.csproj" />
   </ItemGroup>
+  <PropertyGroup><KnowledgeSource>Terrias</KnowledgeSource></PropertyGroup>
+  <Import Project="../../../tools/Knowledge/Books.targets" />
 </Project>

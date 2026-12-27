@@ -1,7 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/ConversationInk.cs" Link="GUI/Rendering/ConversationInk.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/GuidanceInk.cs" Link="GUI/Rendering/GuidanceInk.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/ConversationSurface.cs" Link="GUI/Rendering/ConversationSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/Travel*.cs" Link="GUI/Rendering/%(Filename)%(Extension)" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/Market*.cs" Link="GUI/Rendering/%(Filename)%(Extension)" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/Battlefield*.cs" Link="Presentation/Media/%(Filename)%(Extension)" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneFrame.cs" Link="GUI/Rendering/SceneFrame.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/ToolboxLayout.cs" Link="GUI/Extensions/ToolboxLayout.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/ToolboxButton.cs" Link="GUI/Extensions/ToolboxButton.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/SceneSurface.cs" Link="GUI/Rendering/SceneSurface.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/HouseEntranceView.cs" Link="GUI/Rendering/HouseEntranceView.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/PanelSurface.cs" Link="GUI/Rendering/PanelSurface.cs" />
@@ -13,6 +20,7 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/FrameStrip.cs" Link="GUI/Rendering/FrameStrip.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/InventoryLayout.cs" Link="GUI/Rendering/InventoryLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/CardDisplay.cs" Link="GUI/Rendering/CardDisplay.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/CardPickerSurface.cs" Link="GUI/Rendering/CardPickerSurface.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioLayout.cs" Link="GUI/Rendering/StudioLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioCollection.cs" Link="GUI/Rendering/StudioCollection.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/StudioFinishing.cs" Link="GUI/Rendering/StudioFinishing.cs" />
@@ -22,9 +30,13 @@
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/ToolCardSurface.cs" Link="GUI/Rendering/ToolCardSurface.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailLayout.cs" Link="GUI/Rendering/DetailLayout.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailSurface.cs" Link="GUI/Rendering/DetailSurface.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/MediaSymbol.cs" Link="GUI/Rendering/MediaSymbol.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/SelectionCard.cs" Link="GUI/Rendering/SelectionCard.cs" />
+    <Compile Include="../resource/UnityProject/Assets/Core/GUI/ChoicePopup.cs" Link="GUI/Rendering/ChoicePopup.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/DetailCard.cs" Link="GUI/Rendering/DetailCard.cs" />
     <Compile Include="../resource/UnityProject/Assets/Core/GUI/CommonSkin.cs" Link="GUI/Rendering/CommonSkin.cs" />
     <Compile Remove="Public/**/*.cs;Hosting/Bootstrap/**/*.cs" />
+    <EmbeddedResource Include="../resource/Core/GUI/aura-battlefield-surface.bundle" LogicalName="Aura.Core.GUI.BattlefieldSurface.bundle" />
     <EmbeddedResource Include="../resource/Core/GUI/Floating/toolbox.png;../resource/Core/GUI/Floating/claim.png" LogicalName="Aura.Core.GUI.Icons.%(Filename).png" />
     <EmbeddedResource Include="../resource/UnityProject/Assets/Core/GUI/Settings/Icons/all.png;../resource/UnityProject/Assets/Core/GUI/Settings/Icons/search.png;../resource/UnityProject/Assets/Core/GUI/Settings/Icons/settings.png" LogicalName="Aura.Core.GUI.Icons.%(Filename).png" />
     <Compile Include="Hosting/Bootstrap/BootstrapPackage.cs;Hosting/Bootstrap/VerifiedPackageUpdate.cs" />
@@ -71,4 +83,6 @@
     <Reference Include="MemoryPack.Core" HintPath="$(GameManagedDir)/MemoryPack.Core.dll" Private="false" />
     <Reference Include="Unity.InputSystem" HintPath="$(GameManagedDir)/Unity.InputSystem.dll" Private="false" />
   </ItemGroup>
+  <PropertyGroup><KnowledgeSource>Game</KnowledgeSource></PropertyGroup>
+  <Import Project="../../tools/Knowledge/Books.targets" />
 </Project>

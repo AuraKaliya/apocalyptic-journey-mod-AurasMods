@@ -2,7 +2,7 @@
   "regular": "Roles01",
   "restore": "Regular01",
   "Amilia": {
-    "provider": "AuraTools",
+    "provider": "Terrias",
     "file": "AmiliaSelection",
     "source": "Skills",
     "still": 35,

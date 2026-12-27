@@ -1,0 +1,6 @@
+{
+  "Attack": { "title": "攻击 · 旋身引潮", "sole": 1235, "anchor": 640, "scale": 5.25 },
+  "Skill":  { "title": "技能 · 月神降临", "sole": 1230, "anchor": 627, "scale": 5.25 },
+  "Defend": { "title": "防御 · 折翼守护", "sole": 1238, "anchor": 620, "scale": 5.25 },
+  "Hit":    { "title": "受击", "sole": 1203, "anchor": 660, "scale": 5 }
+}

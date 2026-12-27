@@ -50,7 +50,7 @@ internal sealed partial class WorkshopPanel
             case "导入预览":
                 var candidate=emojiPreview!;
                 Add(G.Heading("FileInfo",candidate.Width+" × "+candidate.Height+"    ·    "+candidate.Frames.Count+" 帧    ·    "+candidate.Frames.Sum(x=>x.DurationMs)+" 毫秒"),
-                    EmojiImage("Imported",candidate,0,true),Label("Mode",candidate.PlayOnce?"单次播放":"循环播放"));
+                    EmojiImage("Imported",candidate,0,true),Input("ImportName",importName,"副本名称"),Label("Mode",candidate.PlayOnce?"单次播放":"循环播放"));
                 commands.Add(G.Primary("AcceptFrames","导入为副本"));break;
             case "参考图":
                 Add(Label("Info","参考图只在编辑画布中显示，不写入作品和导出的 PNG。"),Button("ChooseReference",reference==null?"选择 PNG 或 JPEG":"更换参考图"));
@@ -84,7 +84,8 @@ internal sealed partial class WorkshopPanel
         }
         var body=emojiDialog switch
         {
-            "更新收藏" or "适配两秒" or "导入预览"=>EV("Prompt","Tight",new[]{82,-1,88},items.ToArray()),
+            "导入预览"=>EV("Prompt","Tight",new[]{82,-1,60,66},items.ToArray()),
+            "更新收藏" or "适配两秒"=>EV("Prompt","Tight",new[]{82,-1,88},items.ToArray()),
             "自定义颜色"=>EV("Prompt","Tight",new[]{64,68,68,-1,64,120},items.ToArray()),
             _=>G.List("Prompt",items)
         };
@@ -113,7 +114,10 @@ internal sealed partial class WorkshopPanel
             if(key=="SaveLeave"){var stored=SaveStudioDocument();if(!stored.IsSuccess||dirty)return stored;}
             return LeaveEmoji(next);
         }
-        if(key=="Library"||key=="Releases"){emojiPage=0;page=key=="Library"?Page.Library:Page.Releases;return Message("");}
+        if(key is "CreateEmoji" or "ReceiveEmoji"){importingEmoji=key=="ReceiveEmoji";return Refresh();}
+        if(key=="EmojiQuery"){emojiQuery=value;emojiPage=0;return Refresh();}
+        if(key=="OnlyFavorite"){favoritesOnly=!favoritesOnly;emojiPage=0;return Refresh();}
+        if(key=="Library"||key=="Releases"){emojiPage=0;emojiQuery="";page=key=="Library"?Page.Library:Page.Releases;return Message("");}
         if(key=="PrevEmoji"||key=="NextEmoji"){emojiPage+=key=="NextEmoji"?1:-1;return Refresh();}
         if(key=="ResumeEmoji")
         {
@@ -136,16 +140,17 @@ internal sealed partial class WorkshopPanel
                     choosing=null;
                     if(!visible||kind!=WorkKind.PixelEmoji||page!=Page.Library)return;
                     if(!read.IsSuccess){Fault(read.Error);return;}
-                    emojiPreview=read.Value;PromptEmoji("导入预览");
+                    importName="导入的表情";emojiPreview=read.Value;PromptEmoji("导入预览");
                 });
                 if(!picker.IsSuccess)return Fault(picker.Error);
                 choosing=picker.Value;return Refresh();
             }
+            if(key=="ImportName"&&emojiPreview!=null){importName=value;return Result<Unit>.Success(Unit.Value);}
             if(key=="AcceptFrames"&&emojiPreview!=null)
             {
                 var copy=workshop.OpenDraft(WorkKind.PixelEmoji,"w"+Guid.NewGuid().ToString("N"),true);
                 if(!copy.IsSuccess)return Fault(copy.Error);
-                copy.Value.Content.Name=newId.Trim().Length==0?"导入的表情":newId.Trim();copy.Value.Content.Art=emojiPreview;
+                copy.Value.Content.Name=importName.Trim().Length==0?"导入的表情":importName.Trim();copy.Value.Content.Art=emojiPreview;
                 return ActivateDraft(copy.Value,"副本尚未保存。");
             }
         }

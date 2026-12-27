@@ -6,8 +6,6 @@ using Aura.Core.Hosting;
 using Aura.Core.Hosting.Modules;
 using Data.Save;
 using Witch;
-using Witch.UI;
-using Witch.UI.Window;
 
 namespace Aura.Core.Inventory;
 
@@ -17,7 +15,16 @@ internal sealed class LocalMealCursor
 {
     private readonly int portions,limit;
     private int position,eaten;
-    private bool done;
+    private bool done,uncertain;
+    // The native click settled the first portion before this cursor was created.
+    internal string Feedback()
+    {
+        int missing=Math.Min(portions,limit)-eaten;
+        if(missing<=0)return "";
+        int skipped=missing-(uncertain?1:0);
+        return "已享用 "+(1+eaten)+" 份"+(skipped>0?"，未执行 "+skipped+" 份":"")+
+            (uncertain?"，另有 1 份结果待核对。":"。");
+    }
     internal LocalMealCursor(int portions,int limit){this.portions=portions;this.limit=limit;}
     internal bool Advance(int currentLimit,Func<int,bool> eat)
     {
@@ -26,7 +33,8 @@ internal sealed class LocalMealCursor
         int maximum=Math.Min(limit,currentLimit);
         while(position<portions&&eaten<maximum)
         {
-            if(!eat(position++))continue;
+            try{if(!eat(position++))continue;}
+            catch{uncertain=true;throw;}
             eaten++;
         }
         return done=position>=portions||eaten>=maximum;
@@ -85,22 +93,26 @@ internal sealed partial class InventoryService
             var player=access.LocalPlayer;
             // The native click has settled the first portion, including its audio.
             // Capture this rest once and finish before Unity renders another frame.
+            if(!NativeInventoryHost.CanEatIn(rest,true,out bool revealing))return false;
             var portions=rest.GetComponentsInChildren<FoodItem>(false)
-                .Where(f=>!ReferenceEquals(f,first)&&host.Edible(f))
+                .Where(f=>!ReferenceEquals(f,first)&&host.Edible(f,rest))
                 .OrderBy(f=>f.GetInstanceID()).Select(f=>(Item:f,Data:f.dataConfig,Id:f.dataConfig.InstanceID)).ToArray();
-            if(portions.Length==0)return false;
             var operation="local-meal/"+Guid.NewGuid().ToString("N");
+            int consumed=1;
+            void Report()=>Diag.For(log,"inventory.meal")?.Write(("operation",operation),("provider",access.Provider.Value),
+                ("revealing",revealing),("limit",limit),("available",portions.Length+1),("consumed",consumed));
+            if(portions.Length==0){Report();return false;}
             var token=currentBatch=new object();
             var cursor=new LocalMealCursor(portions.Length,limit-1);
             bool Live()=>ReferenceEquals(currentBatch,token)&&ReferenceEquals(mealPolicy,policy)&&ReferenceEquals(native,host)&&
-                rest!=null&&rest.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.breakObj,rest)&&
+                NativeInventoryHost.CanEatIn(rest,true,out _)&&
                 access.HasLocalPlayer&&access.CheckWrite(scope).IsSuccess&&ReferenceEquals(role,RoleTable.Instance)&&
-                role.Id==access.LocalPlayer.Id&&UIManager.Instance is {} ui&&ui.GetUI<CurtainTurnUI>("CurtainTurnUI")?.isActiveAndEnabled!=true;
+                role.Id==access.LocalPlayer.Id;
             bool TryEat(int index)
             {
                 var part=portions[index];
                 var food=part.Item;
-                if(!Live()||!host.Edible(food)||!ReferenceEquals(food.dataConfig,part.Data)||food.dataConfig.InstanceID!=part.Id)
+                if(!Live()||!host.Edible(food,rest)||!ReferenceEquals(food.dataConfig,part.Data)||food.dataConfig.InstanceID!=part.Id)
                 {
                     Diag.For(log,"inventory.item")?.Write(("operation",operation),("provider",access.Provider.Value),
                         ("player",role.Id),("instance",part.Id),("status","skipped"),("reason","portion-unavailable"));
@@ -112,6 +124,8 @@ internal sealed partial class InventoryService
                 Dining=(operation,part.Id);
                 try{NativeInventoryHost.Consume(food,quiet:true);}
                 finally{Dining=previous;}
+                if(!host.AlreadyEaten(food))throw new InvalidOperationException("Missing native meal confirmation.");
+                consumed++;
                 Diag.For(log,"inventory.item")?.Write(("operation",operation),("provider",access.Provider.Value),
                     ("player",role.Id),("instance",part.Id),("status","applied"),("hp",role.San+"/"+role.MaxSan));
                 return true;
@@ -121,11 +135,17 @@ internal sealed partial class InventoryService
                 cursor.Advance(limit-1,TryEat);
             }
             catch(Exception ex){access.ReportCallback("inventory.meal-batch-failed",ex);}
-            finally{currentBatch=null;}
+            finally{currentBatch=null;Report();}
             if(ReferenceEquals(role,RoleTable.Instance)&&access.HasLocalPlayer&&access.LocalPlayer.Equals(player)&&
                 access.CheckRead(scope).IsSuccess&&rest!=null&&rest.activeInHierarchy&&ReferenceEquals(GameApp.Instance?.breakObj,rest))
+            {
+                string message=cursor.Feedback();
+                if(message.Length!=0)
+                    try{Witch.UI.UIManager.Instance?.ShowTip(message);}
+                    catch(Exception ex){access.ReportCallback("inventory.meal-presentation-failed",ex);}
                 try{CompletedMeal?.Invoke(scope,player,operation,firstId);}
                 catch(Exception ex){access.ReportCallback("inventory.meal-presentation-failed",ex);}
+            }
             return true;
         }
         catch(Exception ex){currentBatch=null;access.ReportCallback("inventory.meal-batch-failed",ex);return false;}

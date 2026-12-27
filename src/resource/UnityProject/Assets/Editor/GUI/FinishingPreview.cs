@@ -15,6 +15,9 @@ namespace Aura.Gui.Editor
         // Only the editor fixture can resolve this closed list of local example names.
         static Texture2D LoadStudy(string id)
         {
+            const string prefix="Terrias_terrias_";
+            if(id.StartsWith(prefix,StringComparison.Ordinal))id=id.Substring(prefix.Length);
+            if(id=="gilded_butterfly")id="gold_butterfly";
             string file=id switch {
                 "garden"=>"Resources/Media/Scenery/samsara_garden.png",
                 "void_study"=>"../AuraTools/GUI/Masters/CardStudio/Finishing/VoidStudy.png",
@@ -137,7 +140,7 @@ namespace Aura.Gui.Editor
                         !swatches||!(swatches.canvasRenderer.GetMesh()?.vertexCount>=32*4))
                         throw new InvalidDataException(filename+" drawing surface or palette has not finished layout");
                 }
-                var selected=filename=="CardStudioAliases"?"ArtPick/void_study":"ArtPick/morning_light_bulwark";
+                var selected=filename=="CardStudioAliases"?"ArtPick/void_study":"ArtPick/Terrias_terrias_morning_light_bulwark";
                 if(nodes.TryGetValue(selected,out var choice))
                 {
                     var name=choice.GetComponentInChildren<Text>(true);

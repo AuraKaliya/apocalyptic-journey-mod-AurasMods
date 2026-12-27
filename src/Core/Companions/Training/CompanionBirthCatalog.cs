@@ -65,7 +65,7 @@ internal sealed partial class CompanionProjectionService
     {if(trainingTables.TryGetValue(key,out var table)&&table.Holders.Remove(holder)&&table.Holders.Count==0)trainingTables.Remove(key);}
     private Result<CompanionTrainingRegistration> SetTrainingTable(SessionAccess actor,CompanionTrainingCatalog spec,CompanionTrainingRegistration? original)
     {
-        var allowed=actor.CheckControl();if(!allowed.IsSuccess)return Result<CompanionTrainingRegistration>.Failure(allowed.Error);
+        var allowed=actor.CheckContentControl();if(!allowed.IsSuccess)return Result<CompanionTrainingRegistration>.Failure(allowed.Error);
         if(spec==null||!IntentName(spec.LocalId)||spec.LocalId.Contains("/")||!Named(spec.Collection)||
             !spec.Training.Id.Provider.Equals(actor.Provider)||!spec.Elements.Id.Provider.Equals(actor.Provider)||
             !Digest(spec.Training.Sha256)||!Digest(spec.Elements.Sha256)||spec.Reactions.HasValue&&

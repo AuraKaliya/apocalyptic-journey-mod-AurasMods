@@ -25,7 +25,6 @@ internal sealed partial class WorkshopPanel
     private IEnumerable<DraftSummary> Filtered()
     {
         var rows=Inventory().Where(row=>(!starred||row.Favorite)&&
-            (row.Name.Contains(librarySearch,StringComparison.OrdinalIgnoreCase)||row.Title.Contains(librarySearch,StringComparison.OrdinalIgnoreCase))&&
             (filters[4]==0||PublicationState(row)==filters[4]));
         if(filters.Take(4).Any(i=>i>0))rows=rows.Where(row=>
         {
@@ -35,8 +34,10 @@ internal sealed partial class WorkshopPanel
             return(filters[0]==0||filters[0]==Math.Min(3,c.Cost)+1)&&(filters[1]==0||filters[1]==c.Rarity)&&
                 (filters[2]==0||filters[2]==(c.Blueprint?.Targeted==true?1:2))&&(filters[3]==0||filters[3]==(Valid(card)?1:2));
         });
-        return alphabetical?rows.OrderBy(r=>r.Title,StringComparer.CurrentCulture):rows;
+        return GuiDirectory.Filter(alphabetical?rows.OrderBy(r=>r.Title,StringComparer.CurrentCulture):rows,
+            librarySearch,row=>row.Title,row=>row.Name);
     }
+    private string manageWork="";
     private ViewComponent PersonalShelf()
     {
         var toolbar=Band("ShelfTools","Line",new[]{-3,-1,-1,-1,-1},GuiControls.Search("LibrarySearch",librarySearch,"搜索作品名或卡牌名"),
@@ -56,7 +57,7 @@ internal sealed partial class WorkshopPanel
         if(visible.Length==0)
         {
             tiles.Add(Label("Center/NoWorks",Inventory().Count==0?"还没有保存的作品":"没有符合条件的作品"));
-            tiles.Add(Line("GettingStarted",Command("Blank","新建蓝图"),Command("AllIdeas","从模板开始"),Command("ClearSearch","清除筛选")));
+            tiles.Add(Inventory().Count==0?Command("AllIdeas","从模板开始"):Command("ClearSearch","清除筛选"));
         }
         else for(int row=0;row<2;row++)
         {
@@ -74,8 +75,8 @@ internal sealed partial class WorkshopPanel
             }
             tiles.Add(Line("Cards/"+row,cells.ToArray()));
         }
-        tiles.Add(Pager("Shelf",libraryPage,rows.Length,capacity));
-        var gallery=Stack("SavedWorks","Sheet",visible.Length==0?new[]{46,-1,52,42}:new[]{46,-1,-1,42},tiles.ToArray());
+        if(rows.Length>capacity)tiles.Add(Pager("Shelf",libraryPage,rows.Length,capacity));
+        var gallery=Stack("SavedWorks","Sheet",tiles.Select((tile,i)=>i==0?46:tile.Key=="ShelfPages"?42:tile.Key=="AllIdeas"||tile.Key=="ClearSearch"?52:-1).ToArray(),tiles.ToArray());
         return Band("Works","Plain",new[]{-67,-33},gallery,bulk?BatchDetails():WorkDetails(choice));
     }
 
@@ -112,7 +113,7 @@ internal sealed partial class WorkshopPanel
         var spans=new List<int>{44,-1,38,31,36,36};
         if(!compact)
         {
-            items.Add(valid?Hint("Private","个人备注    "+(work.Content.PersonalNote.Length==0?"未填写":work.Content.PersonalNote)):
+            items.Add(valid?Hint("Private",work.Content.PersonalNote.Length==0?"":"个人备注    "+work.Content.PersonalNote):
                 Label("Warn/Invalid","请先修复效果或核对说明，设计稿仍可导出。"));
             spans.Add(40);
         }
@@ -120,8 +121,15 @@ internal sealed partial class WorkshopPanel
         string action=locate?"定位并编辑":!valid?"尝试打开":draft?.LocalId==row.LocalId?"继续编辑":"打开编辑";
         items.Add(Line("EntryActions",GuiControls.Primary((locate?"Repair/":"Open/")+row.LocalId,action),
             Command("ReleaseSelected",last==null?"发布作品":"发布新版",valid)));
-        items.Add(Line("EntryManage",Command("DuplicateSelected","复制"),Command("ExportSelected","导出"),Command("EditSelected","作品信息")));
+        bool managing=manageWork==row.LocalId;
+        items.Add(Band("MoreActions","Line",new[]{-1,176},Label("MoreSpace",""),
+            Tab("ManageWork",managing?"收起管理  ﹀":"管理作品  ›",managing)));
         spans.AddRange(new[]{50,44});
+        if(managing)
+        {
+            items.Add(Line("EntryManage",Command("DuplicateSelected","复制"),Command("ExportSelected","导出"),Command("EditSelected","作品信息")));
+            spans.Add(44);
+        }
         return Stack("WorkDetails","Sheet",spans.ToArray(),items.ToArray());
     }
 
@@ -218,7 +226,7 @@ internal sealed partial class WorkshopPanel
             var row=Inventory().FirstOrDefault(r=>r.LocalId==draft!.LocalId);
             Add(Head("CardName",TitleOf(draft!.Content)+"　·　卡牌名称在属性中修改"));
             Add(Line("TitleField",Label("TitleCaption","作品名称"),BookInput("PersonalTitle",infoName,"默认沿用牌名")));
-            Add(Line("NoteField",Label("NoteCaption","个人备注"),BookInput("PersonalNote",infoNote,"仅自己可见")),94);
+            Add(Line("NoteField",Label("NoteCaption","个人备注"),GuiControls.MultilineInput("PersonalNote","仅自己可见",infoNote)),150);
             Add(Hint("Private","导出和发布不包含个人备注。保存作品信息时会一并保存当前编辑。"));
             Add(Hint("Time","创建   "+When(row?.CreatedUtc??0)+"　　 上次保存   "+When(row?.SavedUtc??0)));
             Add(Hint("Source","作品来源　 "+(draft.Content.Origin.Length==0?"自建":draft.Content.Origin)));

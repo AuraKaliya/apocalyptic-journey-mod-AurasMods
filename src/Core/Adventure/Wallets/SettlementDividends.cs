@@ -74,7 +74,7 @@ namespace Aura.Core.Adventure.Wallets
             row.Sequence=++sequence;
             pendingAdmissions.Add(row.Id,row);
             PersistAdmissions();
-            next=DateTime.MinValue;
+            next=TimeSpan.MinValue;
         }
     }
 }

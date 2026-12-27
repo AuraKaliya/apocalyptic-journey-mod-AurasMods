@@ -21,7 +21,7 @@ namespace Aura.Core.Companions
             public string Career="",Source="",Grant="",TemplateSource="",Issue="",Physical="";
             public string[] UnlockedForms=Array.Empty<string>();
             public int Batch;
-            public string? ClockCard;
+            public string? ClockCard,FormOrigin;
             public int? Remaining;
             public RoleBattleSnapshot? State;
         }
@@ -38,7 +38,7 @@ namespace Aura.Core.Companions
             internal IStatusManager Body=null!;
             internal string Template="",Room="",PlannedPhysical="";
             internal long Membership;
-            internal DateTime Deadline;
+            internal long Deadline;
             internal bool Attempted,Delivered,Finished;
             internal DataConfig? Generated;
         }
@@ -51,6 +51,18 @@ namespace Aura.Core.Companions
             internal IStatusManager? OriginalBody;
         }
         private readonly Dictionary<(ScopeRef Scope,string Play),LocalRoleCard> localRoleInputs=new();
+        // Payment owns the source. Only an actual successful UseScript determines a grant's career.
+        private sealed class PaidGrant
+        {
+            internal RoleTable Owner=null!;
+            internal FightManager Fight=null!;
+            internal IStatusManager Body=null!;
+            internal CompanionCardEffect Rule=null!;
+            internal string Signature="",Room="",Physical="";
+            internal long Membership;
+            internal int Batch;
+        }
+        private readonly Dictionary<(ScopeRef Scope,string Play),PaidGrant> paidGrants=new();
         private readonly Dictionary<(ScopeRef Scope,string Owner,string Grant),RoleAdmission> roleOffers=new();
         private const string RoleGrantKey="Aura.Companion.RoleGrant";
         private const string RoleSourceKey="Aura.Companion.RoleSource";
@@ -73,6 +85,7 @@ namespace Aura.Core.Companions
         private static string RoleProof(string declaration,RoleInput p)
         {
             string original=Hash(declaration,p.Career,p.Source,p.Grant,p.TemplateSource,p.Issue,p.Physical,Invariant(p.Batch));
+            if(p.FormOrigin!=null)original=Hash(original,"form",p.FormOrigin);
             if(p.UnlockedForms is {Length:>0})original=Hash(original,"forms",Hash(p.UnlockedForms));
             return p.ClockCard==null && p.Remaining==null ? original : Hash(original,p.ClockCard??"",p.Remaining.HasValue?Invariant(p.Remaining.Value):"absent");
         }
@@ -95,14 +108,17 @@ namespace Aura.Core.Companions
             var variant=Variant(effect,career,template);
             return variant==template?InstalledCard(template):Hash(InstalledCard(template),InstalledCard(variant));
         }
-        private static RoleFace ReadRoleFace(RoleTable role)
-            =>ReadRoleFace(role.Career);
+        private static RoleFace ReadRoleFace(RoleTable role)=>ReadRoleFace(role.Career);
         private static RoleFace ReadRoleFace(DataConfig career)
         {
             if(career?.data==null||!career.data.TryGetValue("Id",out string id))throw new InvalidOperationException("原玩家缺少真实职业。");
+            return ReadRoleFace(id,career.data);
+        }
+        private static RoleFace ReadRoleFace(string id,IDictionary<string,string>? current=null)
+        {
             var game=GameConfigManager.Instance;var schema=game.AllowedRow(DataType.Career,id);
             if(schema==null||!game.DataConfigCache.TryGetValue(id,out var cache)||cache.Type!=DataType.Career||cache.isCompiling||
-                RowHash(schema)!=RowHash(career.data)||RowHash(cache.data)!=RowHash(schema))throw new InvalidOperationException("原职业与本机生效的职业行不一致。");
+                current!=null&&RowHash(schema)!=RowHash(current)||RowHash(cache.data)!=RowHash(schema))throw new InvalidOperationException("原职业与本机生效的职业行不一致。");
             var profile=game.GetOne(DataType.RoleData,id);
             string First(params string?[] possible)=>possible.FirstOrDefault(s=>!string.IsNullOrWhiteSpace(s))??"";
             string Field(IDictionary<string,string>? row,string key)=>row!=null&&row.TryGetValue(key,out var value)?value:"";
@@ -137,11 +153,37 @@ namespace Aura.Core.Companions
                 if(a.Data.Owner==owner.Id)return "本人已有在场投影。";
                 count++;
             }
-            if(count>=4)return "玩家位已满。";
+            if(count>=4||fight.roleQueue.Count>=4)return "玩家位已满。";
             if(localRoleInputs.Any(x=>x.Key.Scope.Equals(scope)&&x.Key.Play!=x.Value.Input.Grant&&
-               !x.Value.Finished&&x.Value.Deadline>DateTime.UtcNow&&ReferenceEquals(x.Value.Owner,issued.Owner)))
+               !x.Value.Finished&&x.Value.Deadline>ProjectionNow&&ReferenceEquals(x.Value.Owner,issued.Owner)))
                 return "前一次召唤尚未完成。";
             return null;
+        }
+        internal static string EffectKey(string play,int step,bool grant)=>grant?play+"/"+Invariant(step):play;
+        private string? CaptureGrantStep(ScopeRef scope,OwnerRef owner,string play,int step)
+        {
+            if(!paidGrants.TryGetValue((scope,play),out var paid)||paid.Owner.Id!=owner.Id||!scopes.IsLive(scope)||
+                !ReferenceEquals(paid.Owner,RoleTable.Instance)||!ReferenceEquals(paid.Body,FightPlayer.Instance?.Status)||
+                !ReferenceEquals(paid.Fight,FightManager.Instance)||FightUI.IsReset||BatchOf(paid.Fight)!=paid.Batch||
+                network?.CurrentMembership.Connected!=true||paid.Room!=network.CurrentMembership.RoomId||
+                paid.Membership!=network.CurrentMembership.Generation||paid.Fight.fightType!=FightType.Player)return null;
+            var key=EffectKey(play,step,true);
+            if(localRoleInputs.TryGetValue((scope,key),out var known))return RoleProof(paid.Signature,known.Input);
+            try
+            {
+                var face=ReadRoleFace(paid.Owner);
+                var template=paid.Rule.RoleCardTemplate!;
+                string physical="battle-role-"+Hash(paid.Physical,key,Guid.NewGuid().ToString("N")).Substring(0,32);
+                var issue=PhysicalIssue(paid.Room,paid.Membership,owner.Id,key,physical);
+                var input=new RoleInput{Grant=key,Career=face.Career,Source=face.Source,Batch=paid.Batch,
+                    FormOrigin=Combat.Careers.CareerScriptBridge.Current?.SeatFormOrigin(scope,owner.Id,face.Career),
+                    Issue=issue,Physical=issue,TemplateSource=RoleTemplateHash(paid.Rule,face.Career,template)};
+                localRoleInputs.Add((scope,key),new LocalRoleCard{Input=input,Face=face,Fight=paid.Fight,Body=paid.Body,
+                    Owner=paid.Owner,Room=paid.Room,Membership=paid.Membership,Template=template,
+                    Deadline=ProjectionAfter(30000),PlannedPhysical=physical});
+                return RoleProof(paid.Signature,input);
+            }
+            catch(Exception e){RoleIssue(play,"投影牌初始化失败，请检查角色与卡牌来源。",e);return null;}
         }
         private string? CaptureRoleInput(ScopeRef scope,OwnerRef owner,string play,string physical,EffectRegistration effect)
         {
@@ -153,57 +195,74 @@ namespace Aura.Core.Companions
                 var declaration=effect.Spec;bool grants=declaration.Kind==CompanionCardEffectKind.GrantRoleCard;
                 var original=nativeCards.OriginalPhysicalCard(physical);
                 if(original?.data.TryGetValue("Id",out var id)!=true||id!=declaration.CardDefinition)return null;
-                string template=grants?declaration.RoleCardTemplate!:declaration.CardDefinition;
-                var face=ReadRoleFace(role);
-                string origin=play;
                 var member=network.CurrentMembership;
-                string originalIssue=grants?"battle-role-"+Guid.NewGuid().ToString("N"):physical;
-                if(!grants)
+                if(grants)
                 {
-                    if(!original.Vars.TryGetValue(RoleGrantKey,out origin)||!original.Vars.TryGetValue(RoleSourceKey,out var source)||
+                    paidGrants.Add((scope,play),new PaidGrant{Owner=role,Fight=fight,Body=body,Rule=declaration,Signature=effect.Signature,
+                        Room=member.RoomId,Membership=member.Generation,Batch=BatchOf(fight),Physical=physical});
+                    return effect.Signature;
+                }
+                var template=declaration.CardDefinition;
+                if(!original.Vars.TryGetValue(RoleGrantKey,out var origin)||!original.Vars.TryGetValue(RoleSourceKey,out var source)||
                         !localRoleInputs.TryGetValue((scope,origin),out var previous)||previous.Generated==null||previous.Input.Source!=source||previous.Template!=template||
                         !nativeCards.IsIssuedOrCopied(scope,previous.PlannedPhysical,previous.Generated,physical,original)||
                         previous.Room!=member.RoomId||previous.Membership!=member.Generation||
                         !ReferenceEquals(previous.Owner,role)||!ReferenceEquals(previous.Body,body)||!ReferenceEquals(previous.Fight,fight))
                         throw new InvalidOperationException("这张衍生卡无法对应本人的职业、原战斗与已发放的原单。");
-                    face=previous.Face;originalIssue=previous.PlannedPhysical;
-                }
+                var face=previous.Face;var originalIssue=previous.PlannedPhysical;
                 var input=new RoleInput{Grant=origin,Career=face.Career,Source=face.Source,TemplateSource=RoleTemplateHash(declaration,face.Career,template),Batch=BatchOf(fight),
-                    Physical=PhysicalIssue(member.RoomId,member.Generation,owner.Id,origin,grants?originalIssue:physical),
+                    Physical=PhysicalIssue(member.RoomId,member.Generation,owner.Id,origin,physical),
                     Issue=PhysicalIssue(member.RoomId,member.Generation,owner.Id,origin,originalIssue)};
-                if(!grants)input.UnlockedForms=Combat.Careers.CareerScriptBridge.Current?.UnlockedSeatForms()??Array.Empty<string>();
-                if(!grants && VerifiedClockCard(face.Career) is {} clockCard)
+                input.UnlockedForms=Combat.Careers.CareerScriptBridge.Current?.UnlockedSeatForms()??Array.Empty<string>();
+                if(VerifiedClockCard(face.Career) is {} clockCard)
                 {
                     input.ClockCard=clockCard;
                     if(role.SkillTime?.TryGetValue(clockCard,out var remaining)==true)input.Remaining=Math.Max(0,remaining);
                 }
                 localRoleInputs[(scope,play)]=new LocalRoleCard{Input=input,Face=face,Fight=fight,Body=body,Owner=role,Template=template,
-                    Room=member.RoomId,Membership=member.Generation,Deadline=DateTime.UtcNow.AddSeconds(30),PlannedPhysical=originalIssue};
+                    Room=member.RoomId,Membership=member.Generation,Deadline=ProjectionAfter(30000),PlannedPhysical=originalIssue};
                 return RoleProof(effect.Signature,input);
             }
-            catch(Exception e){RoleIssue(play,e.GetBaseException().Message);return null;}
+            catch(Exception e){RoleIssue(play,"无法确认投影牌的来源。",e);return null;}
         }
-        private void RoleIssue(string play,string why)
-        {Diag.For(log, "companion.role-card-unavailable")?.Write(("play", play), ("reason", why));Witch.UI.UIManager.Instance?.ShowTip(why);}
+        private void RoleIssue(string play,string why,Exception? error=null)
+        {Diag.For(log, "companion.role-card-unavailable")?.Write(("play", play), ("reason", error?.GetBaseException().Message??why));Witch.UI.UIManager.Instance?.ShowTip(why);}
         private Result<Unit> CheckRoleInput(NetworkActionContext<EffectRequest> c,CompanionCardEffect spec,PublicCardPlay play)
         {
             var input=c.Payload.Role;bool grants=spec.Kind==CompanionCardEffectKind.GrantRoleCard;
             var role=NativeRole(c.Player.Id);
             if(!play.NativeAdventure||input==null||!Named(input.Career)||!Named(input.Grant)||!Digest(input.Source)||!Digest(input.TemplateSource)||!Digest(input.Issue)||!Digest(input.Physical)||
+                input.FormOrigin!=null&&(!grants||!Named(input.FormOrigin,64))||
                 input.UnlockedForms is not {Length:<=256}||input.UnlockedForms.Any(x=>!Named(x))||
                 input.UnlockedForms.Distinct(StringComparer.Ordinal).Count()!=input.UnlockedForms.Length||grants&&input.UnlockedForms.Length!=0||
                 FightManager.Instance==null||FightManager.Instance.IsFake||FightManager.Instance.fightType!=FightType.Player||FightUI.IsReset||
                 RoleBody(c.Player.Id)==null||BatchOf(FightManager.Instance)!=input.Batch||!FightManager.Instance.TempRoleList.ContainsKey(c.Player.Id))
                 return Fail<Unit>(CoreErrorCode.NotAuthorized,"投影需要正式冒险中已付款的原行动、实际成员与职业。");
-            if(role==null)return Fail<Unit>(CoreErrorCode.SourceUnavailable,WaitingRoleTable);
+            if(role==null)return AwaitOriginalRole();
             try
             {
-                var face=ReadRoleFace(role);string template=grants?spec.RoleCardTemplate!:spec.CardDefinition;
-                if(grants&&(input.Source!=face.Source||input.Career!=face.Career)||RoleTemplateHash(spec,input.Career,template)!=input.TemplateSource)
+                string template=grants?spec.RoleCardTemplate!:spec.CardDefinition;
+                if(RoleTemplateHash(spec,input.Career,template)!=input.TemplateSource)
                     throw new InvalidOperationException("受理时的职业或衍生卡原件已更换。");
                 if(input.ClockCard!=(grants?null:VerifiedClockCard(input.Career)) || input.Remaining<0 || input.ClockCard==null&&input.Remaining.HasValue)
                     return Fail<Unit>(CoreErrorCode.InvalidInput,"原付款凭据的技能计时键与本人当前生效的原职业不匹配。");
-                if(grants)return input.Grant==play.PlayId?Ok():Fail<Unit>(CoreErrorCode.InvalidInput,"发牌原单不匹配。");
+                if(grants)
+                {
+                    if(input.Grant!=EffectKey(play.PlayId,c.Payload.Step,true)||input.Issue!=input.Physical||input.State!=null||
+                        ReadRoleFace(input.Career).Source!=input.Source)
+                        return Fail<Unit>(CoreErrorCode.InvalidInput,"发牌原单不匹配。");
+                    // A host may already have left the borrowed form by the time it processes the request.
+                    if(c.Player.Id==authority?.LocalPlayer.Id)
+                    {
+                        if(!localRoleInputs.TryGetValue((c.Scope,input.Grant),out var local)||!ReferenceEquals(local.Body,RoleBody(c.Player.Id)))
+                            return Fail<Unit>(CoreErrorCode.SourceUnavailable,"发牌时的战斗角色已离场。");
+                    }
+                    else if(input.FormOrigin is {} origin?
+                        Combat.Careers.CareerScriptBridge.Current?.HasSeatForm(c.Scope,c.Player.Id,input.Career,origin)!=true:
+                        ReadRoleFace(role).Career!=input.Career)
+                        return AwaitOriginalRole();
+                    return Ok();
+                }
                 if(!roleOffers.TryGetValue((c.Scope,c.Player.Id,input.Grant),out var offer)||offer.Definition!=template||offer.Face.Source!=input.Source||offer.Face.Career!=input.Career||
                     offer.Issue!=input.Issue||offer.Room!=room||offer.Membership!=roomGeneration||!ReferenceEquals(offer.OriginalBody,RoleBody(c.Player.Id)))
                     throw new InvalidOperationException("原房间没有批准这一玩家和原职业的衍生卡。");
@@ -220,19 +279,21 @@ namespace Aura.Core.Companions
             var input=c.Payload.Role!;var role=NativeRole(c.Player.Id)??throw new InvalidOperationException("原玩家的职业已离场。");
             if(spec.Kind==CompanionCardEffectKind.GrantRoleCard)
             {
-                roleOffers.Add((c.Scope,c.Player.Id,input.Grant),new RoleAdmission{Owner=c.Player.Id,OriginalBody=RoleBody(c.Player.Id),Face=ReadRoleFace(role),
+                roleOffers.Add((c.Scope,c.Player.Id,input.Grant),new RoleAdmission{Owner=c.Player.Id,OriginalBody=RoleBody(c.Player.Id),
+                    Face=ReadRoleFace(input.Career),
                     Room=room,Membership=roomGeneration,Definition=spec.RoleCardTemplate!,Issue=input.Issue});
                 Diag.For(log, "companion.role-card-admitted")?.Write(
                     ("player", c.Player.Id), ("play", c.Payload.Play), ("step", step),
                     ("career", input.Career));return;
             }
             var issued=roleOffers[(c.Scope,c.Player.Id,input.Grant)];
-            issued.Consumed.Add(input.Physical,c.Payload.Play);
             SpawnRoleBody(c.Scope,operation,c.Player,role,issued.Face,input,spec,c.Payload.Play,step);
+            issued.Consumed.Add(input.Physical,c.Payload.Play);
         }
         private void ReceiveRoleGrant(ScopeRef scope,PendingEffect p)
         {
-            if(!localRoleInputs.TryGetValue((scope,p.Play),out var local)||local.Attempted||local.Input.Grant!=p.Play)return;
+            var grant=EffectKey(p.Play,p.Step,true);
+            if(!localRoleInputs.TryGetValue((scope,grant),out var local)||local.Attempted||local.Input.Grant!=grant)return;
             local.Attempted=true;
             try
             {
@@ -248,33 +309,27 @@ namespace Aura.Core.Companions
                 var card=new DataConfig(variant,DataType.Card);
                 card.Vars["Aura.Companion.TemplateRow"]=variant;
                 card.Vars["Id"]=local.Template;
-                card.Vars[RoleGrantKey]=p.Play;card.Vars[RoleSourceKey]=local.Input.Source;
+                card.Vars[RoleGrantKey]=grant;card.Vars[RoleSourceKey]=local.Input.Source;
                 card.Vars[SeatRoleKey]=local.Input.Career;
-                local.Generated=card;
-                var fields=new Dictionary<string,string>(card.data,StringComparer.Ordinal){["Id"]=local.Template};
-                if(local.Face.Image.Length!=0)fields["Icon"]=local.Face.Image;
-                var career=GameConfigManager.Instance.AllowedRow(DataType.Career,local.Input.Career);
-                foreach(var suffix in new[]{"","_en","_zh-Hant","_ja"})
-                {
-                    string name=career?.GetValueOrDefault("Name"+suffix)??local.Face.Name;
-                    if(declaration?.RoleTitles?.TryGetValue(suffix,out string pattern)==true)
-                        fields["Name"+suffix]=pattern.Replace("{role}",name);
-                }
-                card.data=fields;
+                var career=GameConfigManager.Instance.AllowedRow(DataType.Career,local.Input.Career)??throw new InvalidOperationException("投影职业已失效。");
+                RoleCardFace.Apply(card,local.Template,career,local.Face.Name,local.Face.Image,declaration.RoleTitles);
                 string physical=local.PlannedPhysical;
                 nc.RegisterIssuedOriginal(card,physical);
+                local.Generated=card;
                 ui.CreateCardItem(card);
                 var actual=nc.Read(authority!.LocalPlayer).Find(physical);
-                local.Delivered=actual!=null;
+                local.Delivered=actual!=null&&actual.Definition==local.Template&&actual.Zone is CardZone.Hand or CardZone.QueuedHand or CardZone.DrawPile;
+                if(!local.Delivered)throw new InvalidOperationException("无法确认投影牌去向。");
                 Diag.For(log, "companion.role-card-delivered")?.Write(
-                    ("player", p.Player), ("play", p.Play), ("physical", physical),
+                    ("player", p.Player), ("play", p.Play), ("step",p.Step), ("physical", physical),
                     ("zone", (actual?.Zone.ToString()??"awaiting-entry")));
             }
-            catch(Exception e){RoleIssue(p.Play,e.GetBaseException().Message);}
+            catch(Exception e){RoleIssue(p.Play,"投影牌的发放结果未确认，请查看手牌和抽牌堆。",e);}
         }
         private void ClearRoleBattle(ScopeRef scope)
         {
             (native as NativeCompanions)?.ResetSeatWait();
+            foreach(var key in paidGrants.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())paidGrants.Remove(key);
             foreach(var key in pendingStops.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())pendingStops.Remove(key);
             foreach(var key in replicaRetries.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())replicaRetries.Remove(key);
             foreach(var key in stoppedSeats.Keys.Where(k=>k.Scope.Equals(scope)).ToArray())stoppedSeats.Remove(key);
@@ -284,7 +339,12 @@ namespace Aura.Core.Companions
             foreach(var key in roleOffers.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())roleOffers.Remove(key);
             foreach(var key in roleDecks.Keys.Where(x=>x.Scope.Equals(scope)).ToArray())roleDecks.Remove(key);
         }
-        private const string WaitingRoleTable="正在等待原召唤者的主机角色表。";
+        // The fault travels through the existing structured field on the network receipt.
+        internal const string SummonerTableField="projection.summoner.roleTable";
+        private static Result<Unit> AwaitOriginalRole()=>Result<Unit>.Failure(new CoreError(
+            CoreErrorCode.SourceUnavailable,"正在等待原召唤者的主机角色表。",SummonerTableField,null,null));
+        internal static bool WaitingForRole(CoreError? error)=>
+            error is {Code:CoreErrorCode.SourceUnavailable,FieldPath:SummonerTableField};
         private Result<Unit> CheckRoleSeat(ScopeRef scope,OwnerRef owner,string nativeId)
         {
             var fight=FightManager.Instance;var party=fight?.patternManager;
@@ -292,13 +352,15 @@ namespace Aura.Core.Companions
                 GameConfigManager.Instance.GetOne(DataType.FightParent,nativeId)==null)
                 return Fail<Unit>(CoreErrorCode.SourceUnavailable,"缺少原生投影载体、玩家身体或房主席位。");
             int shown=actors.Values.Count(a=>a.Unit.Battle.Equals(scope)&&a.Data.RoleCareer.Length!=0&&!a.Data.Retired);
-            return fight.TempRoleList.Count+shown<4?Ok():Fail<Unit>(CoreErrorCode.Conflict,"四个玩家和职业投影席位均已占用。");
+            return fight.TempRoleList.Count+shown<4&&fight.roleQueue.Count<4?Ok():Fail<Unit>(CoreErrorCode.Conflict,"四个玩家和职业投影席位均已占用。");
         }
         internal bool AwaitRolePayments(FightManager fight,string player)
         {
             if(Battle is not ScopeRef scope||network?.CurrentMembership.Connected!=true||fight.fightType!=FightType.Player||fight.IsFake||
                 RoleTable.Instance?.Id!=player||FightUI.IsReset||RoleBody(player)==null)return false;
-            var now=DateTime.UtcNow;int batch=BatchOf(fight);
+            // Drain decisions received since the last network tick before allowing CmdAnnounceDone.
+            AdvanceEffects(scope,localOnly:true);
+            long now=ProjectionNow;int batch=BatchOf(fight);
             if(localCarries.Any(k=>k.Key.Battle.Equals(scope)&&k.Value.Paying!=""&&k.Value.PaymentDeadline>now&&
                 ActualCarryOwner(scope,k.Value)&&carryPayments.TryGetValue((scope,k.Value.Paying),out var original)&&original.Batch==batch))return true;
             foreach(var row in localRoleInputs.Where(x=>x.Key.Scope.Equals(scope)&&!x.Value.Finished).ToArray())

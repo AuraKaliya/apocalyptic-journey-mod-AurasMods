@@ -90,7 +90,7 @@ namespace Aura.Core.Adventure.Modes
         }
 
         // Build metadata only for the editor. Never create a card, invoke its script or evaluate a live expression.
-        private sealed class CandidateText
+        internal sealed class CandidateText
         {
             private readonly GameConfigManager game;
             private readonly Func<DataType,string,string> provider;
@@ -131,7 +131,7 @@ namespace Aura.Core.Adventure.Modes
                 if(name.Length==0)name=Field(row,"Keywords");
                 return name.Length==0?null:name;
             }
-            private string Tag(string id)
+            internal string Tag(string id)
             {
                 if(!tags.TryGetValue(id,out var name))tags[id]=name=Plain(id.Localize("Glossary"));
                 return name;
@@ -141,6 +141,11 @@ namespace Aura.Core.Adventure.Modes
                 string id=row["Id"],name=Plain(Field(row,"Name"));
                 if(name.Length==0)name="未命名";
                 string source=provider(type,id);
+                if(type==DataType.Bless)
+                {
+                    int.TryParse(row.GetValueOrDefault("Rarity"),out int rank);
+                    return new OpeningCandidate(id,name,rank,Description(Field(row,"Description"),null,Reference),"","",source,"","","",rank);
+                }
                 if(type is not (DataType.Card or DataType.Relic))
                     return new OpeningCandidate(id,name,0,"","","",source,"","","",0);
                 string pack=game.GetPackBelong(row);

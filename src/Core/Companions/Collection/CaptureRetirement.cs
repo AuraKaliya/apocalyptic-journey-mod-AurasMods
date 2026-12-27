@@ -18,9 +18,9 @@ namespace Aura.Core.Companions.Collection
                 if(original.Retired&&!original.FileSettled)
                 {
                     string inspect="checkpoint/"+original.Id;
-                    if(!sends.TryGetValue(inspect,out var next)||DateTime.UtcNow.Ticks>=next)
+                    if(!sends.TryGetValue(inspect,out var next)||RuntimeClock.Elapsed.Ticks>=next)
                     {
-                        sends[inspect]=DateTime.UtcNow.AddSeconds(2).Ticks;var confirmed=RecheckPending(original);
+                        sends[inspect]=RuntimeClock.AfterSeconds(2).Ticks;var confirmed=RecheckPending(original);
                         if(confirmed.Work!=original.Work||confirmed.Status!=original.Status||confirmed.Reason!=original.Reason)Store(confirmed);
                     }
                     continue;
@@ -32,8 +32,8 @@ namespace Aura.Core.Companions.Collection
                 if(original.Work!=""||original.Retired||!original.Passed||original.Status!=CaptureStatus.AwaitingRetirement&&original.Status!=CaptureStatus.NeedsReconciliation)continue;
                 if(original.FileRevision<1)continue;
                 string retryKey="world/"+original.Id;
-                if(sends.TryGetValue(retryKey,out var after)&&DateTime.UtcNow.Ticks<after)continue;
-                sends[retryKey]=DateTime.UtcNow.AddSeconds(3).Ticks;
+                if(sends.TryGetValue(retryKey,out var after)&&RuntimeClock.Elapsed.Ticks<after)continue;
+                sends[retryKey]=RuntimeClock.AfterSeconds(3).Ticks;
                 Retire(original);
             }
         }
@@ -44,6 +44,9 @@ namespace Aura.Core.Companions.Collection
             string key="Aura.Core.Capture."+order.Id;
             try
             {
+                // A different transaction on the same save can block the checkpoint.
+                // Reconcile it before removing an enemy, which cannot be undone.
+                Adventure.Modes.NativeWriteReceipt.Check(active);
                 RetirementProof? nativeProof=null;
                 if(order.StartedRemoval)nativeProof=ReadCheckpoint(active,key,order);
                 if(nativeProof==null)
@@ -66,9 +69,7 @@ namespace Aura.Core.Companions.Collection
                     if(!ReferenceEquals(GameSaveManager.GetNowSave(),active)||!Host)return;
                     string body=CaptureLedger.Json(observed);
                     if(active.GameVars.TryGetValue(key,out var previous)&&previous!=body)throw new InvalidOperationException("The original native capture checkpoint is in conflict.");
-                    active.GameVars[key]=body;
-                    try{Adventure.Modes.NativeAdventureSave.Write(active);}
-                    catch{if(previous==null)active.GameVars.Remove(key);else active.GameVars[key]=previous;throw;}
+                    Adventure.Modes.NativeWriteReceipt.StoreField(active,key,body);
                     nativeProof=ReadCheckpoint(active,key,order);
                     if(nativeProof==null)throw new InvalidOperationException("The native save did not retain the retirement receipt.");
                 }
@@ -80,11 +81,17 @@ namespace Aura.Core.Companions.Collection
         }
         private static RetirementProof? ReadCheckpoint(SaveInfo active,string key,CaptureOrder order)
         {
+            Adventure.Modes.NativeWriteReceipt.Check(active);
             var saved=SaveInfo.Load(active.Name);
-            if(saved==null||saved.Name!=active.Name||saved.CreatedTime!=active.CreatedTime||!saved.GameVars.TryGetValue(key,out var json))return null;
+            if(saved?.GameVars==null||saved.Name!=active.Name||saved.CreatedTime!=active.CreatedTime)
+                throw new InvalidOperationException("原冒险存档暂时无法核对，保留原捕获记录。");
+            if(!saved.GameVars.TryGetValue(key,out var json))return null;
             var p=CaptureLedger.Parse<RetirementProof>(json);
             if(p.Capture!=order.Id||p.Host!=order.Host||p.Player!=order.Player||p.Save!=order.Save||p.Target!=order.Target||p.Individual!=order.Individual||p.Instance!=order.Native||p.Species!=order.Species||p.Variant!=order.Variant||p.Victory&&p.Wave)
                 throw new InvalidOperationException("The persisted retirement proof differs from the original capture.");
+            if(active.GameVars.TryGetValue(key,out var held)&&held!=json)
+                throw new InvalidOperationException("原捕获退场凭据与当前记录不一致。");
+            active.GameVars[key]=json;
             return p;
         }
         private CaptureOrder RecheckPending(CaptureOrder row)

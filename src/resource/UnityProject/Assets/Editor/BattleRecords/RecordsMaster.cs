@@ -183,6 +183,9 @@ namespace Aura.Gui.Editor
                 Fill(root,Tint("04031BBF")).raycastTarget=true;
                 var panel=Box(root,"Panel",470,138,660,624);
                 Panel(panel);
+                var rim=(RectTransform)panel.Find("Rim");
+                rim.anchorMin=Vector2.zero;rim.anchorMax=Vector2.one;
+                rim.offsetMin=rim.offsetMax=Vector2.zero;
                 Heading(panel,"Heading","切换冒险",32,24,530);
                 Action(panel,"Close","×",580,21,50,46,28,true);
                 var body=Scroll(panel,"Choices",30,87,588,510);

@@ -49,6 +49,7 @@ namespace Aura.Core.Simulation
             else
                 rule = CardRule.Read(compiled.Script(WorkTrigger.Use), requiredTarget, false, rules.WorkUseCount.Value, null);
             if(draft.Content.Burnout)rule=new CardRule(rule.Script,false,rule.Repeats,rule.Effects,rule.Gap,true);
+            rule=rule.Subsequent(1);
             const string card = "work-preview";
             if (source.Hand.Any(h => h.InstanceId == card))
                 return Result<SimulationStep>.Failure(CoreErrorCode.Conflict, "该快照已经包含工坊试算牌。");

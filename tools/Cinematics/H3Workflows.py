@@ -207,7 +207,7 @@ def prepare():
         d.mkdir(parents=True,exist_ok=True)
     sources={}
     for rel in ["Terrias/GUI/Masters/SkillCinematics/Crown/Eclipse.png",
-                "AuraTools/GUI/Masters/SkillCinematics/Amilia/Invocation.png"]:
+                "Terrias/GUI/Masters/SkillCinematics/Amilia/Invocation.png"]:
         name=Path(rel).name
         sources[name]=preserve(inputs/name,(assets/rel).read_bytes()).name
     # Motion reference comes from our Blender pass, before any post-effects.

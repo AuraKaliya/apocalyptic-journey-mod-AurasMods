@@ -9,5 +9,5 @@ public static class MasqueradeCardRules
     public const int BuffIncrease = 1;
     public const int GildPercent = 10;
     public const int ExchangeDraw = 2;
-    public static int StaffDamage(int level, CareerStatusImage? record) => Math.Max(0, Math.Min(99, level)) * (record?.BuffCount ?? 0);
+    public static int StaffDamage(int level, CareerStatusImage? record) => 1 + Math.Clamp(level, 0, 99) * (record?.BuffCount ?? 0);
 }

@@ -160,8 +160,15 @@ internal sealed partial class CompanionProjectionService
         }
         var physical=new ObjectCard{status=(StatusManager)unit.Status};
         physical.Init(data);
-        data.Vars["Priority"]=Invariant(intent.Priority);data.Vars["CD"]=Invariant(intent.Cooldown);
+        SetNativeIntentFields(physical,intent.Priority,intent.Cooldown);
         return new IntentCard{Definition=intent,Physical=physical,DonorSource=donor,AdapterSource=adapter};
+    }
+    // ObjectAction.AddCard builds the host queue immediately, before our first plan.
+    internal static void SetNativeIntentFields(ObjectCard card,int priority,int cooldown)
+    {
+        var vars=card.dataConfig.Vars;
+        vars["priority"]=Invariant(priority);
+        vars["CD"]=Invariant(cooldown);
     }
     internal bool PlannerOwns(Partner unit,ObjectAction deck)=>plannerDecks.TryGetValue(unit,out var loaded)&&ReferenceEquals(loaded.Deck,deck)&&
         Battle is ScopeRef b&&actors.TryGetValue((b,unit.InstanceId),out var a)&&!a.Data.Retired&&a.Data.Token==loaded.Token&&ReferenceEquals(a.Model,unit)&&

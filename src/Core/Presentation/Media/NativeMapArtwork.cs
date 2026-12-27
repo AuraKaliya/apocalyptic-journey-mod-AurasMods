@@ -215,7 +215,7 @@ internal sealed partial class NativeMediaSignals
                     name.rect.height*name.pivot.y*Math.Abs(name.localScale.y));
                 OrderBuildingArtwork(b);
             }
-            float scale=Mathf.Min(1f,160f/Math.Max(1f,width-left-right),heightLimit/Math.Max(1f,height-top-bottom));
+            float scale=MapArtworkBounds.Fit(width-left-right,height-top-bottom,heightLimit);
             b.WrittenScale=new Vector3(width*scale,height*scale,b.NativeScale.z);
             b.WrittenPosition=origin+new Vector2(right-left,top-bottom)*(.5f*scale);
             b.WrittenTiling=new Vector2(width/t.width,height/t.height);b.WrittenOffset=new Vector2(rect.x/t.width,rect.y/t.height);
@@ -374,6 +374,13 @@ internal sealed partial class NativeMediaSignals
 
 internal static class MapArtworkBounds
 {
+    internal static float Fit(float width,float height,float heightLimit)=>
+        Math.Min(1f,Math.Min(160f/Math.Max(1f,width),heightLimit/Math.Max(1f,height)));
+    internal static Vector3 FightFrame(int width,int height,float z)
+    {
+        float scale=Fit(width,height,238);
+        return new Vector3(width*scale,height*scale,z);
+    }
     internal static float BuildingHeight(float center,float labelCenter,float lowerExtent)
     {
         float space=labelCenter-lowerExtent-center-8f;

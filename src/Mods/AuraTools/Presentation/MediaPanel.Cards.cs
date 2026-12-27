@@ -16,6 +16,10 @@ namespace AuraTools.Presentation;
 
 internal sealed partial class MediaPanel
 {
+    private readonly GuiPicker selectors=new();
+    private string skinQuery="",skinSource="",pictureQuery="";
+    private int skinPage,picturePage,reviewPage;
+    private bool reviewAll;
     private readonly IContentApi? visualCatalog;
     private static readonly S[] CardSlots={S.CardArtwork,S.CardFrame,S.CardMaterial};
     private readonly Dictionary<S,(PresentationChoices Before,string? Pick)> layers=new();
@@ -27,7 +31,7 @@ internal sealed partial class MediaPanel
     private readonly HashSet<string> withParameters=new(StringComparer.Ordinal);
     private bool resetParameters;
     private string mode="单卡",visualPage="外观编辑",rule="卡包",proofMode="对照",activePack="",kind="",rank="",cost="",filter="",visualPrompt="";
-    private bool advancedPaper,backFace,paused,includeSpecific,filters,compactCards;
+    private bool backFace,paused,includeSpecific,filters,compactCards;
     private string sourceFilter="";
     private readonly Dictionary<string,bool> missingCache=new(StringComparer.Ordinal);
     private string? pendingExit;
@@ -57,7 +61,8 @@ internal sealed partial class MediaPanel
     }
     private void ReleaseVisuals()
     {
-        DiscardStyle();visualCards=null;savedVisuals.Clear();parameterOverrides=null;withParameters.Clear();marked.Clear();includeSpecific=filters=backFace=advancedPaper=false;
+        selectors.Close();pictureType=pictureQuery=skinQuery=skinSource=styleQuery="";stylePage=0;picturePage=skinPage=0;
+        DiscardStyle();visualCards=null;savedVisuals.Clear();parameterOverrides=null;withParameters.Clear();marked.Clear();includeSpecific=filters=backFace=false;
         sourceFilter="";compactCards=false;mode="单卡";visualPage="外观编辑";rule="卡包";proofMode="对照";activePack=rank=cost=kind=filter="";visualIndex=0;
         ReleaseMaterials();ResetSkinView();
     }
@@ -90,8 +95,13 @@ internal sealed partial class MediaPanel
         if(subject=="*"&&visualCards.Length>0)subject=visualCards[0].NativeId!;
     }
     private bool HasStyle(string id)=>savedVisuals[S.CardArtwork].ContainsKey(VisualScope.BackArt(id))||withParameters.Contains(id)||savedVisuals.Values.Any(x=>x.ContainsKey(id)||x.ContainsKey(VisualScope.Paper(id)));
-    private static string Provider(ContentSnapshot item)=>item.Source==ContentSource.Game?"游戏本体":
-        item.Id.Provider.Value=="Terrias"?"Terrias":item.Id.Provider.Value.Contains("Workshop",StringComparison.OrdinalIgnoreCase)?"自制卡牌":"其他模组";
+    private static string Provider(ContentSnapshot item)=>item.Source switch
+    {
+        ContentSource.Game=>"游戏本体",
+        ContentSource.Workshop=>"自制卡牌",
+        ContentSource.Unknown=>"来源未知",
+        _=>item.Id.Provider.Value
+    };
     private IEnumerable<string> MatchingScopes(ContentSnapshot item)
     {
         yield return item.NativeId!;
@@ -131,8 +141,6 @@ internal sealed partial class MediaPanel
             if(visualPage=="已应用外观"&&!MatchingScopes(item).Any(HasStyle))continue;
             if(filter=="待修复"&&!NeedsRepair(item))continue;
             if(filter=="未设置"&&HasStyle(item.NativeId!))continue;
-            if(subjectQuery.Length>0&&!string.Join(" ",CardName(item),item.Description,item.Localize("Tag"),PackName(Pack(item)),
-                item.Id.Provider.Value,item.Localize("Type")).Contains(subjectQuery.Trim(),StringComparison.OrdinalIgnoreCase))continue;
             yield return item;
         }
     }
@@ -147,13 +155,20 @@ internal sealed partial class MediaPanel
         if(visualPrompt=="离开")return LeaveWindow(false);
         if(visualPage=="个人素材")return MaterialWindow(false);
         var current=visualCards!.FirstOrDefault(x=>x.NativeId==subject);
-        var filtered=FilterCards().ToArray();
-        if(current==null||!Changed&&filtered.Length>0&&!filtered.Contains(current))
+        var filtered=GuiDirectory.Filter(FilterCards(),subjectQuery,CardName,item=>string.Join(" ",
+            item.Description,item.Localize("Tag"),PackName(Pack(item)),item.Id.Provider.Value,item.Localize("Type")));
+        if(!Changed&&mode=="批量"&&marked.Count>0&&(current==null||!marked.Contains(subject)||!filtered.Contains(current)))
+        {
+            current=filtered.FirstOrDefault(c=>marked.Contains(c.NativeId!))??visualCards!.FirstOrDefault(c=>marked.Contains(c.NativeId!));
+            if(current!=null)subject=current.NativeId!;
+        }
+        else if(current==null||!Changed&&filtered.Length>0&&!filtered.Contains(current))
         {
             current=filtered.FirstOrDefault()??current;
             if(current!=null)subject=current.NativeId!;
         }
-        if(visualPage=="已应用外观"&&filtered.Length==0&&!Changed)current=null;
+        bool outside=current!=null&&!filtered.Contains(current);
+        if(outside&&!Changed)current=null;
         var target=TargetOf(current);
         if(visualPrompt=="应用")return ReviewCards(current);
         var head=new List<V>{L("WorkTitle","卡牌视觉")};
@@ -173,13 +188,13 @@ internal sealed partial class MediaPanel
         V proof=current!=null?ProofArea(current):L("NoCard","暂时没有可预览的卡牌。");
         V inspector=current==null?D("VisualControls","Sheet",new[]{54,-1},Row("Layers",CardSlots.Select(x=>
             Pick("SubSlot."+x,LayerName(x),slot==x,()=>slot=x)).ToArray()),L("NothingApplied","当前范围内没有可编辑的卡牌。")):visualPage=="已应用外观"?Applied(target):CardInspector(target);
-        string status=message.Length>0?message:Changed?"待应用    "+StyleSummary():mode=="规则"?"规则将持续匹配当前及后续卡牌，保留单卡例外。":
+        string status=message.Length>0?message:outside&&Changed&&current!=null?"筛选范围外 · 正在编辑「"+CardName(current)+"」   "+StyleSummary():Changed?"应用或放弃修改后可切换对象    ·    "+StyleSummary():mode=="规则"?"规则将持续匹配当前及后续卡牌，保留单卡例外。":
             mode=="批量"?"本次仅修改所选卡牌，已有设置默认保留。":"试配只在此窗口显示。";
         return G.Workspace("CardVisual",G.Toolbar("DocumentBar",head.ToArray()),
             H("VisualBody","Line",new[]{-23,-49,-28},left,proof,inspector),
             G.Toolbar("VisualBar",L("Notice",status),Button("Revert","恢复继承",()=>RestoreLayers(target),CanEdit&&current!=null),
                 Button("Discard","放弃修改",DiscardStyle,Changed),Button("Save",mode=="单卡"?"应用":"核对范围",
-                    ()=>{if(mode=="单卡")ApplyStyle(false);else visualPrompt="应用";},Changed&&CanEdit&&current!=null&&(mode!="批量"||marked.Count>0),true)));
+                    ()=>{if(mode=="单卡")ApplyStyle(false);else {reviewPage=0;reviewAll=false;visualPrompt="应用";}},Changed&&CanEdit&&current!=null&&(mode!="批量"||marked.Count>0),true)));
     }
     private string StyleSummary()=>string.Join("  /  ",layers.Select(p=>p.Value.Pick==null?"继承"+LayerName(p.Key):
         p.Value.Before.Options.FirstOrDefault(x=>x.Id==p.Value.Pick)?.Title??Unavailable).Concat(newPaper.HasValue?new[]{"牌底"}:Array.Empty<string>())
@@ -203,23 +218,26 @@ internal sealed partial class MediaPanel
             if(!keys.Contains(rule))rule="卡包";
             Add(Row("RuleKinds",keys.Select(k=>Pick("Rule/"+k,k,k==rule,()=>rule=k,!Changed)).ToArray()),46);
         }
-        string Next(string previous,IEnumerable<string> alternatives)
+        V Filter(string key,string title,string value,IEnumerable<string> values,Action<string> choose,Func<string,string>? caption=null)
         {
-            var items=alternatives.Where(x=>x.Length>0).Distinct().OrderBy(x=>x).Prepend("").ToList();
-            visualIndex=0;return items[(items.IndexOf(previous)+1)%items.Count];
+            string Name(string id)=>id.Length==0?title:caption?.Invoke(id)??id;
+            return selectors.Field(key,Name(value),()=>values.Where(x=>x.Length>0).Distinct().OrderBy(Name).Prepend("")
+                .Select((option,i)=>Pick(key+"/Value"+i,Name(option),value==option,()=>{choose(option);visualIndex=0;})),language:language);
         }
-        Add(H("CardFilters","Line",new[]{-2,-1},Button("Pack",activePack==""?"所有卡包":PackName(activePack),
-            ()=>activePack=Next(activePack,visualCards!.SelectMany(CardPacks))),Pick("Filters","筛选",filters,()=>filters=!filters)),48);
+        bool narrowed=rank!=""||cost!=""||kind!=""||filter!=""||sourceFilter!="";
+        Add(H("CardFilters","Line",new[]{-2,-1},Filter("Pack","所有卡包",activePack,visualCards!.SelectMany(CardPacks),x=>activePack=x,PackName),
+            Pick("Filters",narrowed?"筛选 ·":"筛选",filters,()=>filters=!filters)),52);
         if(filters)
         {
-            Add(Row("FilterTop",Button("Rank",rank==""?"稀有度":RankName(rank),()=>rank=Next(rank,visualCards!.Select(x=>Field(x,"Rarity")))),
-                Button("Expend",cost==""?"费用":cost+" 费",()=>cost=Next(cost,visualCards!.Select(x=>Field(x,"Expend"))))),46);
-            Add(Row("FilterMore",Button("Kind",kind==""?"类别":kind,()=>kind=Next(kind,visualCards!.Select(x=>x.Localize("Type")))),
-                Button("Config",filter==""?"配置":filter,()=>filter=Next(filter,new[]{"已设置","未设置","待修复"}))),46);
-            Add(Row("FilterSource",Button("Provider",sourceFilter==""?"全部来源":sourceFilter,()=>sourceFilter=Next(sourceFilter,visualCards!.Select(Provider))),
-                Pick("Compact",compactCards?"紧凑列表":"缩略图",compactCards,()=>{compactCards=!compactCards;visualIndex=0;})),46);
+            Add(Row("FilterTop",Filter("Rank","稀有度",rank,visualCards!.Select(x=>Field(x,"Rarity")),x=>rank=x,RankName),
+                Filter("Expend","费用",cost,visualCards!.Select(x=>Field(x,"Expend")),x=>cost=x,x=>x+" 费")),52);
+            Add(Row("FilterMore",Filter("Kind","类别",kind,visualCards!.Select(x=>x.Localize("Type")),x=>kind=x),
+                Filter("Config","配置",filter,new[]{"已设置","未设置","待修复"},x=>filter=x)),52);
+            Add(Row("FilterSource",Filter("Provider","全部来源",sourceFilter,visualCards!.Select(Provider),x=>sourceFilter=x),
+                Button("ClearFilters","重置筛选",()=>{sourceFilter=activePack=kind=rank=cost=filter="";visualIndex=0;},narrowed||activePack!="")),52);
+            Add(Pick("Compact",compactCards?"紧凑列表":"缩略图",compactCards,()=>{compactCards=!compactCards;visualIndex=0;}),42);
         }
-        if(mode=="批量")Add(Row("BatchMark",Button("MarkAll","选中筛选结果",()=>marked.UnionWith(rows.Select(x=>x.NativeId!))),
+        if(mode=="批量")Add(Row("BatchMark",Button("MarkAll","选中结果 · "+rows.Length,()=>marked.UnionWith(rows.Select(x=>x.NativeId!)),rows.Length>0),
             Button("ClearMarks","清空",marked.Clear)),44);
         int size=filters||mode!="单卡"?6:9;
         visualIndex=Math.Clamp(visualIndex,0,Math.Max(0,(rows.Length-1)/size));
@@ -228,8 +246,9 @@ internal sealed partial class MediaPanel
         {
             var id=item.NativeId!;
             var choice=Pick("Card/"+id,CardName(item),mode=="批量"?marked.Contains(id):subject==id,()=>{
-                if(mode=="批量"&&!marked.Add(id))marked.Remove(id);
-                if(!Changed){subject=id;backFace=false;DiscardStyle();}
+                bool removed=mode=="批量"&&!marked.Add(id);
+                if(removed)marked.Remove(id);
+                if(!Changed){if(!removed||marked.Count==0)subject=id;backFace=false;DiscardStyle();}
             },!Changed||mode=="批量"||subject==id);
             cells.Add(compactCards?choice:choice.WithArtwork(new SelectionArtwork(ContentKind.Card,id)));
         }
@@ -297,9 +316,11 @@ internal sealed partial class MediaPanel
             center=H("SceneScale","Line",new[]{-38,-34,-28},Scene("Book","图鉴",18),Scene("Market","商店",52),Scene("Hand","手牌",86));
         }
         else center=Row("Compare",Preview("Worn","当前外观",false),Preview("Trial","本次试配",true));
+        var tools=new List<V>{L("SourceInfo",PackName(Pack(row))+"   ·   "+RankName(Field(row,"Rarity"))+"   ·   "+
+            (row.Id.Provider.Value=="Game"?"游戏本体":row.Id.Provider.Value))};
+        if(mode=="单卡"&&Field(row,"BackIcon").Length>0)tools.Add(Button("FlipFace",backFace?"查看正面":"查看背面",()=>backFace=!backFace));
+        tools.Add(Button("Enlarge",proofMode=="单卡"?"对照":"放大",()=>proofMode=proofMode=="单卡"?"对照":"单卡"));
         return D("ProofSheet","Stage",new[]{50,-1,46},G.Toolbar("ViewModes",controls.ToArray()),center,
-            G.Toolbar("ProofInfo",L("SourceInfo",PackName(Pack(row))+"   ·   "+RankName(Field(row,"Rarity"))+"   ·   "+(row.Id.Provider.Value=="Game"?"游戏本体":row.Id.Provider.Value)),
-                Button("FlipFace",backFace?"查看正面":"查看背面",()=>backFace=!backFace,Field(row,"BackIcon").Length>0),
-                Button("Enlarge",proofMode=="单卡"?"对照":"放大",()=>proofMode=proofMode=="单卡"?"对照":"单卡")));
+            G.Toolbar("ProofInfo",tools.ToArray()));
     }
 }

@@ -23,7 +23,7 @@ internal sealed partial class CareerRuleService
         internal FightManager Fight=null!;
         internal Fight_PlayerTurn Turn=null!;
         internal int Number;
-        internal double Since;
+        internal double Since,FeedbackUntil;
         internal bool Issued,Ready,Started,Bound;
         internal Action? Resume;
         internal OpeningFacts? Snapshot;
@@ -99,6 +99,8 @@ internal sealed partial class CareerRuleService
                 var slot=FieldSlot(w.Scope);
                 var result=slot.Opening??=new OpeningFacts{Round=w.Number};
                 FreezeOpening(w,result);
+                w.FeedbackUntil=UnityEngine.Time.realtimeSinceStartupAsDouble+1.5;
+                ConfirmOpening(slot,w);
                 network.ProjectionsChanged();
             }
             if(fieldSlots.TryGetValue(w.Scope,out var known)&&known.Room==room.RoomId&&known.Membership==room.Generation&&
@@ -168,6 +170,7 @@ internal sealed partial class CareerRuleService
         }
         catch(Exception error){Diag.For(log,"career.round-opening-failed")?.Write(("signal",signal),("reason",error.GetBaseException()));}
     }
+    internal int VisibleRound(ScopeRef battle)=>TurnNumber(battle);
 
     // 生命先扣，死亡稍后才由主机裁定。此时原生灼烧读到负生命会把伤害算成治疗。
     // 只拦截已登记的灼烧，其他状态（包括治疗和重生）仍按各自的规则处理。

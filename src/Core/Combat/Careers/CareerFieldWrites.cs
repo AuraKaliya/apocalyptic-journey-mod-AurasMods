@@ -154,6 +154,7 @@ namespace Aura.Core.Combat.Careers
         {
             if(fieldCompletions.ContainsKey((scope,receipt.Id)))return;
             fieldCompletions[(scope,receipt.Id)]=receipt;
+            ConfirmLateReceipt(scope,receipt);
             Diag.For(log, "field.owner-receipt")?.Write(
                 ("original", receipt.Id), ("permit", receipt.Permit), ("actor", receipt.Actor),
                 ("round", receipt.Round), ("requested", receipt.Requested), ("before", receipt.Prior),

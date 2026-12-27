@@ -68,8 +68,9 @@ namespace Aura.Core.Content.Catalog
         private Revision revision;
         private bool closed;
         private int batching;
-        private bool batchChanged;
+        private bool batchChanged,batchDefinitions;
         internal event Action? ResourcesChanged;
+        internal event Action? DefinitionsChanged;
 
         internal Presentation.Media.MediaResourcePool MediaResources {get;}
         internal ContentCatalog(string dataRoot, Action<string> log)
@@ -78,13 +79,17 @@ namespace Aura.Core.Content.Catalog
             MediaResources=new Presentation.Media.MediaResourcePool(this,
                 ex=>Diag.For(log,"resource.release-failed")?.Write(("reason",ex.GetBaseException())),
                 (hit,start)=>Diag.Owner(log)?.Measure(hit?"media.reuse":"media.open",1,Hosting.FrameWork.Elapsed(start)));
-            resources = new ResourceCatalog(dataRoot, packages, Next, log, () => { Changed(); ResourcesChanged?.Invoke(); });
+            resources = new ResourceCatalog(dataRoot, packages, Next, log, () => { NotifyCatalog(false); ResourcesChanged?.Invoke(); });
             definitions = new CatalogDeclarations<ContentDefinition>(CatalogDeclarationKind.Definition,CatalogRules.Equal,Next,PublishDefinition,log,Changed);
             overrides = new CatalogDeclarations<CardTableOverride>(CatalogDeclarationKind.CardOverride,CatalogRules.Equal,Next,PublishOverride,log,Changed);
         }
         internal void AddPackage(string provider, Version productVersion, string root, IReadOnlyDictionary<string,PublishedFile> files) =>
             packages.Add(provider,new ContentPackage(provider,productVersion,root,files));
         internal string? PackageRoot(string provider) => packages.TryGetValue(provider, out var package) ? package.Root : null;
+        internal PublishedFile? TacticalAgent()=>
+            packages.TryGetValue(ProviderRoles.Tools,out var package)&&
+            package.Files.TryGetValue("Resources/TacticalAgent/Aura.TacticalAgent.exe",out var file)&&
+            file.Role=="resource"&&file.Size is >0 and <160*1024*1024?file:null;
         internal byte[] ReadLibrarySearch(string digest)=>ReadSharedGui("librarysearch.bundle",digest);
         internal byte[] ReadCommonControls()=>ReadSharedGui(Aura.Core.Presentation.CommonBindings.BundleName,
             Aura.Core.Presentation.CommonBindings.BundleSha256);
@@ -93,7 +98,7 @@ namespace Aura.Core.Content.Catalog
             string path="Resources/GUI/"+name;
             foreach(var package in packages.Values.OrderBy(p=>p.Provider,StringComparer.Ordinal))
             {
-                if(package.Provider!="Terrias" && package.Provider!="AuraTools")continue;
+                if(!ProviderRoles.ShipsSharedGui(package.Provider))continue;
                 if(!package.Files.TryGetValue(path,out var file) || file.Role!="resource" ||
                    !string.Equals(file.Digest,digest,StringComparison.OrdinalIgnoreCase))continue;
                 try { return file.ReadVerified(); }
@@ -105,7 +110,7 @@ namespace Aura.Core.Content.Catalog
         internal string ReplayEncoder()
         {
             const string folder="Resources/Encoder/win-x64/";
-            if(!packages.TryGetValue("AuraTools",out var package))
+            if(!packages.TryGetValue(ProviderRoles.Tools,out var package))
                 throw new FileNotFoundException("当前未安装视频导出组件。");
             // Only the shipped executable and matching shared libraries may be started.
             void Verify(string name,string digest)
@@ -125,12 +130,21 @@ namespace Aura.Core.Content.Catalog
             Verify("swscale-10.dll","2c6cac81912ed847eb52c73a3d329292b7ab3f3a50eb30e6f41d34bf2b29255b");
             return package.Files[folder+"ffmpeg.exe"].FullPath;
         }
+        internal byte[] ReadWorldAsset(string provider,string path)
+        {
+            if(!packages.TryGetValue(provider,out var package)||!package.Files.TryGetValue(path,out var file)||
+                file.Role!="resource"||file.Size<=0||file.Size>32*1024*1024||
+                !path.EndsWith(".png",StringComparison.OrdinalIgnoreCase)&&
+                !(path.StartsWith("Resources/Audio/",StringComparison.Ordinal)&&path.EndsWith(".wav",StringComparison.Ordinal)&&file.Size<=960044))
+                throw new InvalidDataException("Missing registered world asset "+provider+"/"+path);
+            return resources.ReadPackageOriginal(file);
+        }
         internal byte[] ReadArchiveAsset(string provider,string name)
         {
             string path="Resources/GUI/"+name;
             if(!packages.TryGetValue(provider,out var package) || !package.Files.TryGetValue(path,out var file) ||
                 file.Role!="resource")throw new InvalidDataException("缺少已登记的档案资源 "+provider+"/"+path);
-            return file.ReadVerified();
+            return resources.ReadPackageOriginal(file);
         }
         internal void AttachNative() => AttachNative(new GameContentBoundary(log, Changed, id =>
             rows.TryGetValue((ContentKind.Card,id),out var row) ? row.Id.Provider.Value : null, MediaResources));
@@ -196,17 +210,19 @@ namespace Aura.Core.Content.Catalog
             try
             {
                 foreach(var watch in observers.ToArray())watch.Release();
-                ResourcesChanged=null;
+                ResourcesChanged=null;DefinitionsChanged=null;
                 native?.Close();
             }
             finally { workImages.Clear();MediaResources.Dispose(); }
         }
         private Revision Next() => new Revision(++sequence);
-        private void Changed()
+        private void Changed()=>NotifyCatalog(true);
+        private void NotifyCatalog(bool definitionsUpdated)
         {
             if (closed) return;
-            if (batching > 0) { batchChanged = true; return; }
+            if (batching > 0) { batchChanged = true; batchDefinitions|=definitionsUpdated; return; }
             revision = Next();
+            if(definitionsUpdated)DefinitionsChanged?.Invoke();
             foreach (var observer in observers.ToArray())
             {
                 if (!observers.Contains(observer) || !observer.Access.CheckRead(observer.Query.Scope).IsSuccess) continue;
@@ -217,7 +233,7 @@ namespace Aura.Core.Content.Catalog
         internal IDisposable BatchNotifications()
         {
             batching++;
-            return new ReleaseAction(() => { if (--batching == 0 && batchChanged) { batchChanged = false; Changed(); } });
+            return new ReleaseAction(() => { if (--batching == 0 && batchChanged) { bool definitionsUpdated=batchDefinitions;batchDefinitions=batchChanged=false;NotifyCatalog(definitionsUpdated); } });
         }
 
         private Row Original(NativeDefinition n) => new Row(new DefinitionId(new ProviderId(n.Provider),n.Kind,n.Id),
@@ -301,7 +317,7 @@ namespace Aura.Core.Content.Catalog
         }
 
         private Result<Unit> Apply((ContentKind Kind,string Id) key, NativeDefinition? original, CatalogDeclarations<ContentDefinition>.Entry? def,
-            IEnumerable<CatalogDeclarations<CardTableOverride>.Entry> changes)
+            IEnumerable<CatalogDeclarations<CardTableOverride>.Entry> changes, bool workshop=false)
         {
             rows.TryGetValue(key,out var before);
             Row? after = null;
@@ -332,7 +348,7 @@ namespace Aura.Core.Content.Catalog
                 }
                 var id = def != null ? new DefinitionId(def.Handle.Provider,key.Kind,def.Value.LocalId) :
                     new DefinitionId(new ProviderId(original!.Provider),key.Kind,key.Id);
-                after = new Row(id,hasNative ? key.Id : null,original?.Source ?? ContentSource.Registered,
+                after = new Row(id,hasNative ? key.Id : null,original?.Source ?? (workshop || key.Kind==ContentKind.Card && workCards.ContainsKey(key.Id) ? ContentSource.Workshop : ContentSource.Registered),
                     packages.TryGetValue(id.Provider.Value,out var pkg) ? pkg.Version : null,baseline,ContentValues.Fields(values),
                     ContentValues.Fields(owners),def?.Value.Requires ?? Array.Empty<PublishedResourceRef>(),original != null);
             }
@@ -372,11 +388,13 @@ namespace Aura.Core.Content.Catalog
                 row.Id.Kind==ContentKind.CardPack && row.NativeId!=null && native is INativeCardPackSelection packs
                     ? packs.IsLocalPackEnabled(row.NativeId) : null);
         }
+        private bool CurrentEntry(Row row) => row.Id.Kind!=ContentKind.Card || row.NativeId == null ||
+            !workCards.TryGetValue(row.NativeId, out var work) || work.Value.Fields["PackBelong"] != Workshop.WorkFormat.HistoryPack;
+
         private ContentList Query(ContentQuery q, bool cards)
         {
             IEnumerable<Row> selected = rows.Values;
-            if (q.NativeId == null) selected = selected.Where(row => row.NativeId == null || !workCards.TryGetValue(row.NativeId, out var work) ||
-                work.Value.Fields["PackBelong"] != Workshop.WorkFormat.HistoryPack);
+            if (q.NativeId == null) selected = selected.Where(CurrentEntry);
             if (cards) selected = selected.Where(x=>x.Id.Kind == ContentKind.Card);
             if (q.Kind.HasValue) selected = selected.Where(x=>x.Id.Kind == q.Kind.Value);
             if (q.Provider.HasValue) selected = selected.Where(x=>x.Id.Provider.Equals(q.Provider.Value));
@@ -396,7 +414,7 @@ namespace Aura.Core.Content.Catalog
             private readonly ContentCatalog owner; private readonly SessionAccess access;
             internal Session(ContentCatalog owner, SessionAccess access) { this.owner=owner; this.access=access; }
             public Result<Unit> RegisterAdventureBlessings(IEnumerable<string> permanentBlessings)=>
-                owner.AdventureContent.Register(access,permanentBlessings);
+                access.CheckContentControl() is { IsSuccess:false } denied?denied:owner.AdventureContent.Register(access,permanentBlessings);
             public Result<CatalogHandle> RegisterContent(ContentDefinition definition) => Content(definition,null,null);
             public Result<CatalogHandle> UpdateContent(CatalogHandle handle, Revision expected, ContentDefinition definition) =>
                 handle == null ? BadHandle() : Content(definition,handle,expected);

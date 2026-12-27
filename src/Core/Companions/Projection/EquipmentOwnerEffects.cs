@@ -180,9 +180,9 @@ internal sealed partial class CompanionProjectionService
             if(req.Wearer==authority.LocalPlayer.Id)PerformSetPrelude(scope,state,req);
         }
         if(requested.Count==0)yield break;
-        network?.ProjectionsChanged();long until=DateTime.UtcNow.AddSeconds(4).Ticks;
+        network?.ProjectionsChanged();long until=RuntimeClock.AfterSeconds(4).Ticks;
         while(scopes.IsLive(scope)&&ReferenceEquals(FightManager.Instance,fight)&&ReferenceEquals(fight.TempVarsMap,epoch)&&!FightUI.IsReset&&
-            requested.Any(r=>r.Room==room&&r.Membership==roomGeneration&&!state.Results.ContainsKey(r.Id))&&DateTime.UtcNow.Ticks<until)yield return null;
+            requested.Any(r=>r.Room==room&&r.Membership==roomGeneration&&!state.Results.ContainsKey(r.Id))&&RuntimeClock.Elapsed.Ticks<until)yield return null;
         foreach(var req in requested.Where(r=>!state.Results.ContainsKey(r.Id)))
         {
             state.Expired.Add(req.Id);Diag.For(log, "equipment.owner-prelude-unavailable")?.Write(("unit", req.Unit), ("batch", batch), ("original", req.Id));

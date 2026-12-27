@@ -33,6 +33,11 @@ internal sealed partial class LibraryArchiveHost
     private Vector2 lastArea;
     private Func<bool>? panelLive;
     private HouseEntranceView? returnFocus;
+    internal RectTransform? Gate {get;private set;}
+    internal GameObject? HouseScene=>menu==null?null:menu.gameObject;
+    internal TMP_FontAsset? HouseFont=>houseFont;
+    internal bool MayTravel=>available&&!IsOpen;
+    internal bool CanTravel()=>MayTravel&&!choices.Pending&&HouseInput();
 
     private void ScanEntrances()=>entranceCount=catalog.Pages.Values.Count(x=>x.Book?.Entrance!=null);
     private void CatalogChanged()
@@ -41,9 +46,13 @@ internal sealed partial class LibraryArchiveHost
     }
 
     // GameApp reuses an inactive scene between visits. Find it only on an actual entry or after replacement.
-    internal void TickHouse(bool free)
+    internal void TickHouse(bool free,bool observeGate)
     {
-        if(entranceCount==0)return;
+        if(entranceCount==0&&!observeGate)
+        {
+            if(houseSeen)DropHouse();
+            return;
+        }
         if(GameApp.Instance==null||!GameApp.Instance.IsHouseOpen)
         {
             if(houseSeen)DropHouse();
@@ -60,6 +69,7 @@ internal sealed partial class LibraryArchiveHost
             houseRay=active.GetComponent<GraphicRaycaster>();
             houseFont=active.GetComponentInChildren<TMP_Text>(true)?.font??TMP_Settings.defaultFontAsset;
             shore=scene.sceneRoot.Find("CharacterWitch") as RectTransform;
+            Gate=scene.sceneRoot.Find("Gate") as RectTransform;
             bubble=DialogueBubble(active);
             foreach(var page in catalog.Pages.Where(p=>p.Value.Book?.Entrance!=null))
                 MountEntrance(page.Key,page.Value,scene);
@@ -220,6 +230,6 @@ internal sealed partial class LibraryArchiveHost
             slot.Texture.Dispose();
         }
         entrances.Clear();
-        menu=null;grove=null;houseRay=null;houseFont=null;shore=null;bubble=null;
+        menu=null;grove=null;houseRay=null;houseFont=null;shore=null;bubble=null;Gate=null;
     }
 }

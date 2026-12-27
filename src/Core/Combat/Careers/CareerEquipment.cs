@@ -33,7 +33,7 @@ namespace Aura.Core.Combat.Careers
             {
                 var role=Adventure.Wallets.WalletNative.HostRole(member);
                 if(role?.relicList==null||!role.relicList.Any(r=>r!=null&&r.data.TryGetValue("Id",out var id)&&id==trigger.Definition))continue;
-                FieldChange(slot.State,entry,trigger,out var next);slot.State=next;
+                FieldChange(slot.State,entry,trigger,out var next);slot.Change(next);
                 fieldDirty.Add(scope);
                 Diag.For(log, "career.equipment-opening-field")?.Write(
                     ("member", member), ("relic", trigger.Definition), ("field", next.Field),

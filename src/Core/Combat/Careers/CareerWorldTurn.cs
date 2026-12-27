@@ -95,6 +95,7 @@ namespace Aura.Core.Combat.Careers
                     return;
                 }
                 bool Live()=>OriginalBoard(battle,player,room);
+                var suggested=host.choiceRouter.HandSuggestion?.Invoke(battle,PlayId,exclude);
                 var row=new WaitingHandChoice{Scope=battle,Player=player,Live=Live};
                 row.Start=()=>
                 {
@@ -109,7 +110,7 @@ namespace Aura.Core.Combat.Careers
                             if(card!=null){next.selectedForBurn=card.InstanceId;selected(next,card,next.GetPrice(card.InstanceId));}
                         }
                             finally{next.Closed=true;}
-                        },Live,()=>row.Done=true);
+                        },Live,()=>row.Done=true,suggested);
                     if(!opened.IsSuccess)throw new InvalidOperationException(opened.Error.Message);
                     return row.Done;
                 };

@@ -43,6 +43,7 @@ namespace Aura.Gui.Editor
                     canvas.scaleFactor=1;
                     using var view=new Showcase(stage);
                     if(path==GamePath)view.CaptureGame(canvas,camera);else view.Capture(canvas,camera,path==GalleryPath);
+                    if(visualsOnly)view.CaptureFieldPages(camera,canvas);
                 }
                 finally{EditorSceneManager.ClosePreviewScene(scene);}
             }
@@ -51,10 +52,64 @@ namespace Aura.Gui.Editor
 
         sealed partial class Showcase
         {
-            public static bool HasData=>new[]{"SettingsFields","RoleOverview","RoleSelection","MaterialOverview","MaterialPreview","Settings-records","Settings-logs",
-                "Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session","Settings-form-data","Settings-logs-disabled",
+            public static bool HasData=>new[]{"SettingsFields","MediaMusic","MediaEffects","MediaPicker","MediaVoice","MediaVoiceSettings","MediaOptions","MediaSkill","MediaCard","RoleOverview","RoleSelection","MaterialOverview","MaterialPreview","Settings-records","Settings-logs",
+                "FieldSettingsCanopy","FieldSettingsGarden","FieldSettingsMoon","Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session","Settings-form-data","Settings-logs-disabled",
                 "RoleInitial","RoleOptions","RoleHeroAlpha","RoleHeroGamma","RoleGeneral","RoleApplied","SourceDirectory","MaterialSecond","MaterialSounds","MaterialSoundChoice",
                 "CardStudioWelcome","CardStudioTemplate"}.All(Exists)&&StudioExamples.All(item=>Exists(item.sample));
+            public void CaptureFieldPages(Camera camera,Canvas canvas)
+            {
+                void Paint(string name)=>Render(camera,canvas,name);
+                Show(false);nodes["Category/media"].GetComponent<Button>().onClick.Invoke();
+                CaptureFieldSettings(Paint);
+                Show(true);Choose(13);CaptureFieldGallery(Paint);
+            }
+            void CaptureFieldSettings(Action<string> paint)
+            {
+                void Fire(string key)=>nodes[key].GetComponent<Button>().onClick.Invoke();
+                Fire("Open/tool:AuraTools/Media.Scenery");
+                foreach(var id in FieldNames)
+                {
+                    Fire("FieldTarget/"+id);
+                    var picture=nodes["FieldPreview"].GetComponentInChildren<RawImage>();
+                    if(!picture||picture.raycastTarget||picture.texture is not RenderTexture target||!target.IsCreated()||!sample["FieldTarget/"+id].Selected)
+                        throw new InvalidDataException("No live field "+id);
+                    paint("SettingsShowcase-Detail-Field"+id);
+                }
+                nodes["Field/Intensity"].GetComponent<Slider>().value=.42f;
+                Fire("Field/ReducedMotion");Fire("Field/Background");
+                if(fieldStrength!=.42f||!FieldFlag("ReducedMotion")||FieldFlag("Background"))throw new InvalidDataException("Field settings");
+                var texture=(RenderTexture)nodes["FieldPreview"].GetComponentInChildren<RawImage>().texture;
+                texture.Release();
+                var field=fields.Single();
+                field.GetType().GetMethod("Tick",InstanceMethod).Invoke(field,new object[]{0f});
+                if(!texture.IsCreated())throw new InvalidDataException("Static field lost after graphics reset");
+                paint("SettingsShowcase-Detail-FieldEffects");
+                Fire("Field/Background");Fire("Field/ReducedMotion");
+                nodes["Field/Intensity"].GetComponent<Slider>().value=.8f;
+                if(!nodes["Field/Restore"].GetComponent<Button>().interactable)throw new InvalidDataException("Explicit intensity default");
+                Fire("Field/Restore");if(fieldStrength!=.8f||strengthOverride)throw new InvalidDataException("Field restore");
+                Fire("Field/Enabled");Back();
+                if(FieldFlag("Enabled")||fields.Count!=0||category!="media")throw new InvalidDataException("Field settings lost state");
+                Fire(sample["Actions/media/scenery"].Children[1].Key);
+                if(!FieldFlag("Enabled"))throw new InvalidDataException("Field toggle on tools card");
+            }
+            void CaptureFieldGallery(Action<string> paint)
+            {
+                var badges=content.GetComponentsInChildren<BattlefieldBadge>();
+                if(badges.Length!=3||badges.Count(b=>b.Single)!=1||fields.Count!=3)throw new InvalidDataException("Field gallery");
+                foreach(var badge in badges)badge.OnPointerEnter(null);
+                paint("ComponentShowcase-Fields");
+                foreach(var badge in badges)badge.OnPointerExit(null);
+                content.Find("Canopy/9 层").GetComponent<Button>().onClick.Invoke();
+                content.Find("Moon/月感电").GetComponent<Button>().onClick.Invoke();
+                if(galleryLevels[0]!=2||!content.Find("Moon/Badge").GetComponentInChildren<BattlefieldBadge>().transform.Find("Notice").gameObject.activeSelf)
+                    throw new InvalidDataException("Field controls");
+                var count=content.Find("Canopy/Badge").GetComponentInChildren<BattlefieldBadge>().transform.Find("Counter/Value");
+                var text=content.Find("Moon/Badge").GetComponentInChildren<BattlefieldBadge>().transform.Find("Notice/Caption");
+                if(!count||count.GetComponent<Text>().text!="9 / 9"||!text||text.GetComponent<Text>().text!=MoonTitles[0])
+                    throw new InvalidDataException("Field level text or static reaction not repainted");
+                paint("ComponentShowcase-FieldNotice");
+            }
             public void Capture(Canvas canvas,Camera camera,bool isGallery)
             {
                 void Require(bool valid,string why)
@@ -112,6 +167,7 @@ namespace Aura.Gui.Editor
                     foreach(var step in Enumerable.Range(1,Chapters.Length-1))
                     {
                         Choose(step);Paint("ComponentShowcase-"+step);
+                        if(step==13)CaptureFieldGallery(Paint);
                         if(step==1)
                         {
                             var poses=content.Find("CardStates");
@@ -271,7 +327,11 @@ namespace Aura.Gui.Editor
                 }
                 Require(category=="all"&&Visible()==entries.Length&&!nodes["Details/gameplay/refresh"].gameObject.activeSelf,"first entry must be collapsed");
                 Click("Category/gameplay");
-                Require(Visible()==6,"gameplay membership");
+                var gameplayKeys=directory.categories.Single(c=>c.id=="gameplay").groups
+                    .Select(group=>"Module/gameplay/"+group.id).OrderBy(key=>key,StringComparer.Ordinal).ToArray();
+                bool GameplayVisible()=>entries.Where(entry=>nodes[entry.Key].gameObject.activeInHierarchy)
+                    .Select(entry=>entry.Key).OrderBy(key=>key,StringComparer.Ordinal).SequenceEqual(gameplayKeys);
+                Require(GameplayVisible(),"gameplay membership");
                 Click("Fold/gameplay/refresh");
                 Paint("SettingsShowcase-Expanded");
                 var caption=nodes["ModuleTitle/gameplay/refresh/Title"].GetComponentInChildren<Text>();
@@ -322,9 +382,9 @@ namespace Aura.Gui.Editor
                 Require(!nodes["Fold/media/emoji"].gameObject.activeSelf&&!nodes["Details/media/emoji"].gameObject.activeSelf,"temporary disclosure leaked");
                 field.text="角色皮肤";Require(Visible()>0&&Visible()<entries.Length,"search filter");
                 field.text="没有此项";Require(Visible()==0,"empty results");
-                field.text="";Require(Visible()==6,"search return");
+                field.text="";Require(GameplayVisible(),"search return");
                 field.text="角色皮肤";Click("Category/gameplay");
-                Require(Visible()==6&&!nodes["DirectorySearch"].Find("Clear").gameObject.activeSelf,"search clear on category");
+                Require(GameplayVisible()&&!nodes["DirectorySearch"].Find("Clear").gameObject.activeSelf,"search clear on category");
                 foreach(var c in directory.categories)
                 {
                     Click("Category/"+c.id);
@@ -365,7 +425,7 @@ namespace Aura.Gui.Editor
                 Require(sample["B/Number/a"].Text=="11","inspector lost selected node");
                 Click("Card");Click("Rarity/2");Click("WorkBurnout");
                 Require(sample["Proof"].Card.Rarity==2&&sample["Proof"].Card.Burnout,"proof does not reflect attributes");
-                Click("Art");Click("GameArt");Click("ArtPick/morning_light_bulwark");
+                Click("Art");Click("GameArt");Click("ArtPick/Terrias_terrias_morning_light_bulwark");
                 Paint("SettingsShowcase-StudioGallery");
                 Click("Recreate");Click("Card");
                 var note=nodes["WorkNote"].GetComponentInChildren<InputField>();
@@ -393,11 +453,30 @@ namespace Aura.Gui.Editor
                 Click("Stop");Click("CancelDialog");Click("ReturnLibrary");Click("Close");
                 Back();
                 Click("Category/media");
+                foreach(var route in new[]{"Sound","CardSound","Voice","Scene","CardScene"})
+                {
+                    Click("Open/tool:AuraTools/Media."+route);
+                    Require(nodes.ContainsKey("Candidates")&&nodes.ContainsKey("PlaybackTools")&&nodes.ContainsKey("Transport"),
+                        "missing playback view from settings "+route);
+                    if(route is "Sound" or "Voice")
+                    {
+                        Click("ShowOptions");Require(nodes.ContainsKey("PlaybackSettings"),"missing playback settings");
+                        Back();Require(nodes.ContainsKey("PlaybackTools")&&!nodes.ContainsKey("PlaybackSettings"),"playback settings escape");
+                    }
+                    if(route=="CardSound")
+                    {
+                        Click("Objects");Require(nodes.ContainsKey("Picker/Objects/List"),"missing target picker");
+                        Back();Require(nodes.ContainsKey("Transport")&&!nodes.ContainsKey("Picker/Objects/List"),"target picker escape");
+                    }
+                    Back();
+                    Require(category=="media"&&Visible()==11,"playback route return "+route);
+                }
+                CaptureFieldSettings(Paint);
                 Click("Open/tool:AuraTools/Media.Skin");
                 Paint("SettingsShowcase-Detail-Roles");
                 Click("Registered/HeroBeta");
                 Require(!nodes["Save"].GetComponent<Button>()||!nodes["Save"].GetComponent<Button>().interactable,"unselected skin was applicable");
-                Click("Pick/AuraTools/Alt");
+                Click("Pick/PaletteLab/Alt");
                 Paint("SettingsShowcase-Detail-Portrait");
                 Click("SkinTab/动作");
                 Require(nodes.ContainsKey("Motion")&&!nodes.ContainsKey("United"),"No personal pose");
@@ -408,7 +487,8 @@ namespace Aura.Gui.Editor
                 Require(currentOriginal,"removing the example selection did not restore the original");
                 Click("Subject");Back();
                 Back();
-                Require(category=="media"&&Visible()==8,"detail return");
+                Require(category=="media"&&Visible()==11&&nodes["Module/media/tactics"].gameObject.activeInHierarchy&&
+                    nodes["Module/media/scenes"].gameObject.activeInHierarchy,"detail return");
                 Click("Open/tool:AuraTools/Media.Frame");
                 Require(nodes.ContainsKey("TrialFace"),"visual comparison not available from settings");
                 Paint("SettingsShowcase-Detail-CardVisual");
@@ -419,7 +499,7 @@ namespace Aura.Gui.Editor
                 Paint("SettingsShowcase-Detail-Emoji");
                 Click("SaveFavorite");Require(nodes.ContainsKey("VersionProof"),"favorite compare");
                 Click("ReplaceFavorite");Require(nodes.ContainsKey("NativeList"),"favorite list");Back();
-                Require(category=="media"&&Visible()==8,"visual detail return");
+                Require(category=="media"&&Visible()==11,"visual detail return");
                 Click("Category/records");
                 OpenEntry("Open/tool:AuraTools/DamageHistory");
                 Require(sceneInSettings&&content.Find("SceneExample/Scene"),"settings history preview");

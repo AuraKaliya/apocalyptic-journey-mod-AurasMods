@@ -23,7 +23,38 @@ internal sealed partial class RecordsPanel
         }
         private List<Entry>? entries;
         private bool incomplete;
-        private RecordInfo[] ShownRuns()=>favorites?library.Where(r=>r.Favorite||r.HasFavorites).ToArray():library;
+        private string roleFilter="",monthFilter="",resultFilter="";
+        private bool HasFilters=>roleFilter!=""||monthFilter!=""||resultFilter!="";
+        private static string Month(RecordInfo info)=>Stamp(info.UpdatedUtc,"yyyy 年 MM 月");
+        private string Outcome(RecordInfo info)
+        {
+            var read=owner.RunSummary(info.Id);
+            return read.IsSuccess?SafeText(read.Value.Status,"未记录"):"暂不可读";
+        }
+        private RecordInfo[] ShownRuns()=>library.Where(r=>(!favorites||r.Favorite||r.HasFavorites)&&
+            (roleFilter==""||RoleLabel(r)==roleFilter)&&(monthFilter==""||Month(r)==monthFilter)&&
+            (resultFilter==""||Outcome(r)==resultFilter)).ToArray();
+        private void FilterRuns()=>EditRunFilter(Reselect);
+        private void EditRunFilter(Action refresh)
+        {
+            void Options(string title,Func<RecordInfo,string> name,Action<string> change)
+            {
+                Choose(title,library.Select(name).Distinct().Prepend("").Select(value=>
+                    Option(value==""?"全部":value,()=>{change(value);refresh();})));
+            }
+            Choose("筛选冒险",new[]{
+                Option("角色    "+(roleFilter==""?"全部":roleFilter),()=>Options("角色",RoleLabel,v=>roleFilter=v)),
+                Option("更新月份    "+(monthFilter==""?"全部":monthFilter),()=>Options("更新月份",Month,v=>monthFilter=v)),
+                Option("冒险结果    "+(resultFilter==""?"全部":resultFilter),()=>Options("冒险结果",Outcome,v=>resultFilter=v)),
+                Option("清空筛选",()=>{roleFilter=monthFilter=resultFilter="";favorites=false;refresh();})});
+        }
+        private void Reselect()
+        {
+            var matches=ShownRuns();runPage=0;
+            if(matches.Length==0)return;
+            if(item==null||!matches.Contains(item))Select(matches[0]);
+            else runPage=Array.IndexOf(matches,item)/4;
+        }
         private void Favorite()
         {
             var changed=owner.records.SetRecordFavorite(id,!item!.Favorite);
@@ -97,8 +128,12 @@ internal sealed partial class RecordsPanel
         {
             ReadHistory();
             var runs=ShownRuns();
+            runPage=Math.Clamp(runPage,0,Math.Max(0,runs.Length-1)/4);
             ui.Text(Log+"Favorites/Label",favorites?"查看全部":"☆ 只看收藏");
-            Bind(Log+"Favorites","Favorites","收藏筛选",()=>{favorites=!favorites;runPage=0;});
+            ui.Rect(Log+"Heading",width:152);
+            ui.Rect(Log+"Heading/Label",width:140);ui.Visible(Log+"Heading/Rule",false);
+            Extra(Log,"FilterRuns",155,4,105,HasFilters?"筛选中":"筛选",FilterRuns);
+            Bind(Log+"Favorites","Favorites","收藏筛选",()=>{favorites=!favorites;Reselect();});
             for(int i=0;i<4;i++)
             {
                 string path=Log+"Run"+i;int index=4*runPage+i;
@@ -125,6 +160,16 @@ internal sealed partial class RecordsPanel
                 Extra(Log,"NextRun",268,654,105,"下一页 ›",runPage+1<pages?()=>runPage++:null);
             }
             ui.Visible(Log+"NoFavorite",runs.Length==0);
+            ui.Text(Log+"NoFavorite",HasFilters?"没有符合筛选条件的冒险":"还没有收藏的冒险");
+            bool hasCurrent=runs.Length>0&&runs.Contains(item!);
+            ui.Visible(Log+"Team",hasCurrent);
+            if(!hasCurrent)
+            {
+                ui.Visible(Log+"Growth",false);ui.Visible(Log+"Events",false);ui.Visible(Log+"EventsTrack",false);
+                ui.Visible(Log+"NoEntries",true);ui.Text(Log+"NoEntries","更改筛选条件后查看冒险历程");
+                ui.Visible(Header+"Adventure",false);
+                return;
+            }
             const string team=Log+"Team/";
             ui.Visible(team+"Scenery",false);
             ui.Text(team+"Start",Stamp(Started(item!,summary))+(string.IsNullOrEmpty(summary?.StartedUtc)?" 更新":" 启程"));
@@ -152,6 +197,7 @@ internal sealed partial class RecordsPanel
                 Bind(Log+"Filter"+i,"Filter"+i,new[]{"全部","战斗","选牌","遗物","成长"}[i],()=>{filter=choice;logPage=0;});
             }
             var rows=entries!.Where(e=>filter==0||filter==e.Kind).ToArray();
+            if(filter!=4)logPage=Math.Min(logPage,Math.Max(0,rows.Length-1)/11);
             ui.Visible(Log+"Growth",filter==4);ui.Visible(Log+"Events",filter!=4&&rows.Length>0);
             ui.Visible(Log+"NoEntries",filter!=4&&rows.Length==0);
             ui.Text(Log+"NoEntries",incomplete?"历程未能完整读取":"本次冒险还没有这类记录");
@@ -197,6 +243,7 @@ internal sealed partial class RecordsPanel
         {
             var changes=entries!.Where(e=>e.Kind is 2 or 3).ToLookup(e=>e.Kind);
             int pages=(Math.Max(changes[2].Count(),changes[3].Count())+2)/3;
+            logPage=Math.Min(logPage,Math.Max(0,pages-1));
             if(pages>1)HistoryPages(pages);
             for(int i=0;i<2;i++)
             {

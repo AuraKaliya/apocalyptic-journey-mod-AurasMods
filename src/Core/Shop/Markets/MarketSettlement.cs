@@ -36,9 +36,9 @@ internal sealed partial class PersonalMarketService
     private IDisposable settlementView=null!;
     private INetworkActionApi tradeActions=null!;
     private PaymentView? receivedPayment;
-    private NetworkTicket? tradeTicket;
+    private MarketReceipt? tradeTicket;
     private string pendingKey="",attempt="";
-    private DateTime pollOrders;
+    private TimeSpan pollOrders;
     private readonly MarketArrival arrival=new MarketArrival();
     private readonly Dictionary<string,TradeMessage> displayed=new Dictionary<string,TradeMessage>(StringComparer.Ordinal);
     private void AttachTrades(OperationCoordinator operations)
@@ -52,7 +52,7 @@ internal sealed partial class PersonalMarketService
                 return result.IsSuccess?NetworkCommandWire.TextReceipt(c.Payload.Intent):Result<string>.Failure(result.Error);
             });
         if(!action.IsSuccess)throw new InvalidOperationException(action.Error.Message);
-        settlementView=network.RegisterMemberProjection("Shop.PersonalMarketPayment.v1",ProjectPayment,ReceivePayment);
+        settlementView=RegisterMarketProjection(network,false,ProjectPayment,ReceivePayment);
         network.Ticked+=TickOrders;scopes.Released+=ClearPayment;
     }
     private void CloseTrades(){network.Ticked-=TickOrders;scopes.Released-=ClearPayment;settlementView.Dispose();}
@@ -60,11 +60,12 @@ internal sealed partial class PersonalMarketService
     {
         if(scope.Kind!=ScopeKind.Adventure)return;
         arrival.Reset();
-        receivedPayment=null;tradeTicket=null;confirmedOrders.Clear();displayed.Clear();pendingKey=attempt="";pollOrders=DateTime.MinValue;
+        receivedPayment=null;tradeTicket=null;confirmedOrders.Clear();displayed.Clear();pendingKey=attempt="";pollOrders=TimeSpan.MinValue;
     }
     private readonly Dictionary<string,string> confirmedOrders=new Dictionary<string,string>(StringComparer.Ordinal);
     private MarketOrder? ActiveOrder(SaveInfo save,string player)
     {
+        NativeWriteReceipt.Check(save);
         string pointer=MarketOrder.Active(player),cache=WalletNative.SaveId(save)+"/"+pointer;
         save.GameVars.TryGetValue(pointer,out var id);
         string raw=id!=null && save.GameVars.TryGetValue("Aura.Market.Order/1/"+id,out var value)?value:"";
@@ -117,25 +118,17 @@ internal sealed partial class PersonalMarketService
         var room=network.CurrentMembership;
         if(p!=null && (p.Order==null || p.Order.Id!=p.Order.Terms() || p.Order.Player!=host.LocalPlayer.Id ||
             p.Room!=room.RoomId || p.Generation!=room.Generation))return;
-        receivedPayment=p;pollOrders=DateTime.MinValue;Changed();
+        receivedPayment=p;pollOrders=TimeSpan.MinValue;Changed();
     }
-    private static void PersistOrder(SaveInfo save,MarketOrder order,Action? apply=null,Action? rollback=null)
+    private static void PersistOrder(SaveInfo save,MarketOrder order,Action? apply=null,Action? rollback=null,bool includeShelf=false)
     {
         string active=MarketOrder.Active(order.Player),key="Aura.Market.Order/1/"+order.Id;
-        bool had=save.GameVars.TryGetValue(active,out var oldActive),hadOrder=save.GameVars.TryGetValue(key,out var oldOrder);
         string serialized=JsonConvert.SerializeObject(order);
-        try
-        {
-            apply?.Invoke();save.GameVars[active]=order.Id;save.GameVars[key]=serialized;
-            NativeAdventureSave.Write(save);
-        }
-        catch
-        {
-            if(had)save.GameVars[active]=oldActive;else save.GameVars.Remove(active);
-            if(hadOrder)save.GameVars[key]=oldOrder;else save.GameVars.Remove(key);
-            rollback?.Invoke();throw;
-        }
-        if((string?)WalletNative.ReadAdventure(save).Data["GameVars"]?[key]!=serialized)
+        var fields=includeShelf?new[]{(active,order.Id),(key,serialized),(order.Result.Storage,JsonConvert.SerializeObject(order.Result))}:
+            new[]{(active,order.Id),(key,serialized)};
+        NativeWriteReceipt.Commit(save,()=>apply?.Invoke(),()=>rollback?.Invoke(),fields);
+        var vars=WalletNative.ReadAdventure(save).Data["GameVars"];
+        if((string?)vars?[key]!=serialized||(string?)vars?[active]!=order.Id)
             throw new InvalidDataException("原冒险尚未证实该交易状态。");
     }
     private static MarketOrder? FindIntent(SaveInfo save,string player,string intent)
@@ -263,6 +256,7 @@ internal sealed partial class PersonalMarketService
         if(!save.roleTable.TryGetValue(incoming.Id,out var saved) || ReferenceEquals(incoming,saved))return true;
         try
         {
+            NativeWriteReceipt.Check(save);
             foreach(var entry in save.GameVars.Where(p=>p.Key.StartsWith(prefix,StringComparison.Ordinal)))
             {
                 var order=JsonConvert.DeserializeObject<MarketOrder>(entry.Value);
@@ -315,8 +309,7 @@ internal sealed partial class PersonalMarketService
                 network.ProjectionsChanged();throw;
             }
         }
-        string key=order.Result.Storage;
-        string oldShelf=save.GameVars[key];var oldRole=save.roleTable[role.Id];
+        var oldRole=save.roleTable[role.Id];
         if(role.SpecialVarMap.TryGetValue(order.Field,out var stamp) && stamp!=order.Id)
             throw new InvalidDataException("另一项原角色收据使用了该商品身份。");
         order.ReservedForOwner=order.Kind=="relic"&&!ReferenceEquals(role,RoleTable.Instance)&&!order.Acquired(role);
@@ -324,11 +317,14 @@ internal sealed partial class PersonalMarketService
         PersistOrder(save,order,()=>{
             role.SpecialVarMap[order.Field]=order.Id;
             GameSaveManager.UpdateRoles(role);
-            save.GameVars[key]=JsonConvert.SerializeObject(order.Result);
+            if(!save.roleTable.TryGetValue(role.Id,out var saved)||!ReferenceEquals(saved,role)||
+                !saved.SpecialVarMap.TryGetValue(order.Field,out var proof)||proof!=order.Id)
+                throw new InvalidDataException("原生角色尚未确认收货。");
         },()=>{
-            if(stamp==null)role.SpecialVarMap.Remove(order.Field);else role.SpecialVarMap[order.Field]=stamp;
-            save.roleTable[role.Id]=oldRole;save.GameVars[key]=oldShelf;
-        });
+            if(role.SpecialVarMap.TryGetValue(order.Field,out var held)&&held==order.Id)
+            {if(stamp==null)role.SpecialVarMap.Remove(order.Field);else role.SpecialVarMap[order.Field]=stamp;}
+            if(save.roleTable.TryGetValue(role.Id,out var saved)&&ReferenceEquals(saved,role))save.roleTable[role.Id]=oldRole;
+        },includeShelf:true);
         VerifyDelivered(save,order,retried?"relicList":order.HasAsset?order.Reserve:null);
         network.ProjectionsChanged();Changed();
     }
@@ -344,8 +340,8 @@ internal sealed partial class PersonalMarketService
     }
     private void TickOrders()
     {
-        if(DateTime.UtcNow<pollOrders || Adventure.Kind!=ScopeKind.Adventure || !host.HasLocalPlayer)return;
-        pollOrders=DateTime.UtcNow.AddSeconds(.65);
+        if(RuntimeClock.Elapsed<pollOrders || Adventure.Kind!=ScopeKind.Adventure || !host.HasLocalPlayer)return;
+        pollOrders=RuntimeClock.AfterSeconds(.65);
         try
         {
             if(WalletNative.CurrentSave() is SaveInfo save && save.roleTable!=null)
@@ -360,6 +356,7 @@ internal sealed partial class PersonalMarketService
                     }
                 }
             }
+            if(!NetworkServer.active&&tradeTicket is {} submitted)RecoverMarketProjection(submitted);
             string actor=host.LocalPlayer.Id;
             var view=CurrentPayment(actor);
             var role=RoleTable.Instance;var profile=GameRuntimeData.Instance;
@@ -440,19 +437,115 @@ internal sealed partial class PersonalMarketService
             if(!applied.IsSuccess)IssueTrade(host.LocalPlayer.Id,applied.Error.Message);
             return applied;
         }
-        string key=AtomicFileStore.Key(JsonConvert.SerializeObject(input));
-        if(key!=pendingKey){pendingKey=key;tradeTicket=null;attempt="";}
-        if(tradeTicket!=null)
+        return SubmitMarket("Core/PersonalMarketTrade","market/",input,input.Profile,input.Intent,input.Action,0,
+            AtomicFileStore.Key(JsonConvert.SerializeObject(input)),ref tradeTicket,ref pendingKey,ref attempt);
+    }
+
+    // A committed command and its member projection travel separately. An empty
+    // replacement must also clear the previous order for this member.
+    internal const string PaymentChannel="Shop.PersonalMarketPayment.v1",SaleChannel="Shop.OriginalSale.v1";
+    internal static IDisposable RegisterMarketProjection(NetworkActionService service,bool sale,
+        Func<ScopeRef,string,IReadOnlyDictionary<string,string>> project,Action<ScopeRef,IReadOnlyDictionary<string,string?>> receive)
+    {
+        string field=sale?"sale":"active";
+        return service.RegisterMemberProjection(sale?SaleChannel:PaymentChannel,project,receive,
+            replace:(scope,rows)=>receive(scope,rows.ContainsKey(field)?rows:new Dictionary<string,string?>{{field,null}}));
+    }
+
+    internal sealed class MarketReceipt
+    {
+        private readonly ScopeRef adventure;
+        private readonly string save,profile,intent;
+        private readonly NetworkReceiptPoll poll;
+        private readonly string step;
+        private readonly long priceVersion;
+        private TimeSpan nextProjection;
+        private int delay=1;
+        internal bool Sale {get;}
+        internal bool Observed {get;private set;}
+        internal string Intent=>intent;
+
+        internal MarketReceipt(NetworkTicket ticket,NetworkMembership room,ScopeRef adventure,string save,string profile,string intent,TimeSpan now,
+            bool sale,string step,long priceVersion)
         {
-            var state=tradeActions.GetNetworkResult(tradeTicket);
-            if(state.IsSuccess && (state.Value.Status==OperationStatus.Accepted || state.Value.Status==OperationStatus.Committed))
-                return Result<Unit>.Success(Unit.Value);
-            if(state.IsSuccess)IssueTrade(host.LocalPlayer.Id,state.Value.Error?.Message??state.Value.Status.ToString());
-            tradeTicket=null;attempt=Guid.NewGuid().ToString("N");
+            this.adventure=adventure;this.save=save;this.profile=profile;this.intent=intent;
+            poll=new NetworkReceiptPoll(ticket,room,now);
+            Sale=sale;this.step=step;this.priceVersion=priceVersion;nextProjection=now+TimeSpan.FromSeconds(delay);
         }
-        var sent=tradeActions.SubmitNetworkAction(new NetworkActionRequest<TradeMessage>("Core/PersonalMarketTrade",1,Adventure,"market/"+key+attempt,input));
+        internal bool Matches(NetworkMembership room,ScopeRef scope,string currentSave,string? owner,string currentIntent)=>
+            scope.Kind==ScopeKind.Adventure&&adventure.Equals(scope)&&save.Length!=0&&currentSave==save&&
+            profile==owner&&intent==currentIntent&&poll.SameParties(room);
+        internal Result<NetworkActionReceipt> Read(INetworkActionApi api,NetworkMembership room)=>
+            poll.Read(api,room,allowRosterChange:true);
+        internal void Observe(string owner,string orderIntent,string state,long version)
+        {
+            if(profile!=owner||intent!=orderIntent)return;
+            Observed|=step switch
+            {
+                "quote" or "offer"=>true,
+                "paid"=>state!="AwaitingTruth",
+                "received"=>state=="Observed",
+                "moved"=>state!="Authorized",
+                "baseline"=>version>priceVersion,
+                "start"=>state is "Crediting" or "Completed"||version>priceVersion,
+                "credited"=>state=="Completed",
+                _=>state=="Cancelled"
+            };
+        }
+        internal void Recover(NetworkActionService service,INetworkActionApi api,TimeSpan now)
+        {
+            if(Observed||now<nextProjection||!poll.SameParties(service.CurrentMembership))return;
+            var result=Read(api,service.CurrentMembership);
+            if(!result.IsSuccess||result.Value.Status!=OperationStatus.Committed||Observed||!poll.SameParties(service.CurrentMembership))return;
+            delay=Math.Min(8,delay*2);
+            nextProjection=now+TimeSpan.FromSeconds(delay);
+            service.RequestProjection(Sale?SaleChannel:PaymentChannel,adventure);
+        }
+    }
+    private void RecoverMarketProjection(MarketReceipt ticket)
+    {
+        if(ticket.Observed||!CurrentReceipt(ticket,ticket.Intent))return;
+        if(ticket.Sale)
+        {
+            if(receivedSale is {} v&&CurrentSale(v)&&v.Sale.Player==host.LocalPlayer.Id)
+                ticket.Observe(v.Sale.Profile,v.Sale.Intent,v.Sale.State,v.Sale.PriceVersion);
+        }
+        else if(CurrentPayment(host.LocalPlayer.Id) is {} view)
+            ticket.Observe(view.Order.Profile,view.Order.Intent,view.Order.State,0);
+        ticket.Recover(network,tradeActions,RuntimeClock.Elapsed);
+    }
+    private bool CurrentReceipt(MarketReceipt receipt,string intent)=>host.HasLocalPlayer&&
+        host.LocalPlayer.Id==network.CurrentMembership.LocalMember&&RoleTable.Instance?.Id==host.LocalPlayer.Id&&
+        receipt.Matches(network.CurrentMembership,Adventure,saveIdentity(),GameRuntimeData.Instance?.PlayerId,intent);
+
+    private Result<Unit> SubmitMarket<T>(string command,string prefix,T input,string profile,string intent,string step,long priceVersion,string key,
+        ref MarketReceipt? ticket,ref string lastKey,ref string suffix)
+    {
+        var room=network.CurrentMembership;var scope=Adventure;string save=saveIdentity();
+        if(!room.Connected||!host.HasLocalPlayer||room.LocalMember!=host.LocalPlayer.Id||RoleTable.Instance?.Id!=room.LocalMember||
+            scope.Kind!=ScopeKind.Adventure||string.IsNullOrEmpty(save)||string.IsNullOrEmpty(profile)||GameRuntimeData.Instance?.PlayerId!=profile)
+            return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"等待本人和原冒险恢复后核对交易。");
+        if(key!=lastKey){lastKey=key;ticket=null;suffix="";}
+        if(ticket is {} original)
+        {
+            if(!original.Matches(room,scope,save,profile,intent))
+                return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"交易回执属于另一房间或原冒险。");
+            var state=original.Read(tradeActions,room);
+            if(state.IsSuccess&&state.Value.Status==OperationStatus.Committed)RecoverMarketProjection(original);
+            // An unanswered query is never permission to retry a purchase or sale.
+            if(!state.IsSuccess||state.Value.Status is OperationStatus.Accepted or OperationStatus.Committed)
+                return Result<Unit>.Success(Unit.Value);
+            if(state.Value.Status!=OperationStatus.Rejected)
+                return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"交易结果待核对，已保留原单。");
+            IssueTrade(room.LocalMember,state.Value.Error?.Message??"房主未接受原交易。");
+            if(!ReferenceEquals(ticket,original)||!CurrentReceipt(original,intent)||room.Generation!=network.CurrentMembership.Generation)
+                return Result<Unit>.Failure(CoreErrorCode.ScopeClosed,"等待原冒险的最新交易状态。");
+            ticket=null;suffix=Guid.NewGuid().ToString("N");
+        }
+        var sent=tradeActions.SubmitNetworkAction(new NetworkActionRequest<T>(command,1,scope,prefix+key+suffix,input));
         if(!sent.IsSuccess)return Result<Unit>.Failure(sent.Error);
-        tradeTicket=sent.Value;return Result<Unit>.Success(Unit.Value);
+        ticket=new MarketReceipt(sent.Value,room,scope,save,profile,intent,RuntimeClock.Elapsed,input is SaleMessage,step,priceVersion);
+        return Result<Unit>.Success(Unit.Value);
     }
     private int stockPage;
     private void ShowTrades(Visit visit,Offer offer,PaymentView? pay,MarketPage page)

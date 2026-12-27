@@ -157,7 +157,7 @@ internal sealed partial class MediaService
         if(preferred!=null&&LocalCostume(preferred)&&UsesTracks(request))
         {
             var frames=RoleFrames(scope,preferred,"Idle");
-            preferred=frames.IsSuccess?frames.Value.Frames[frames.Value.Tracks.First(t=>t.State=="Idle").Frames[0]]:null;
+            preferred=frames.IsSuccess?frames.Value.FirstIdle:null;
         }
         var portrait=outfit.Portrait(0,out var animated);
         if(portrait!=null || preferred!=null)
@@ -166,7 +166,12 @@ internal sealed partial class MediaService
 
         var source=RoleArtwork.Field(request.Use);
         var row=content.Bind(reader).ResolveNative(familiar?ContentKind.Partner:ContentKind.Career,subject,scope);
-        if(!row.IsSuccess || !row.Value.IsAvailable || !row.Value.Effective.TryGetValue(source,out var path))
+        if(!row.IsSuccess || !row.Value.IsAvailable)
+            return Fail<ResolvedAppearance>(CoreErrorCode.SourceUnavailable,"未找到此用途的角色形象。");
+        row.Value.Effective.TryGetValue(source,out var path);
+        if(request.Use==ResourceUse.FamiliarPortrait && string.IsNullOrWhiteSpace(path))
+            row.Value.Effective.TryGetValue("Model",out path);
+        if(string.IsNullOrWhiteSpace(path))
             return Fail<ResolvedAppearance>(CoreErrorCode.SourceUnavailable,"未找到此用途的角色形象。");
         if(path.StartsWith("Mods/",StringComparison.OrdinalIgnoreCase))
         {

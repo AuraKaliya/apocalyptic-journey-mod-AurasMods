@@ -74,7 +74,7 @@ internal static partial class SpiritProgression
         {
             string path=body+"Changes";panel.Rect(path,y:top);
             int n=0;
-            foreach(var (label,a,b) in EquipmentBook.Compare(before,after).Take(5).Where(x=>x.Before!=x.After))
+            foreach(var (label,a,b) in SpiritArchive.Compare(before,after).Take(5).Where(x=>x.Before!=x.After))
             {
                 string cell=path+"/Stat"+n++;
                 panel.Text(cell+"/Name",label);panel.Text(cell+"/Values",Diff(a,b),DeltaColor(a,b));

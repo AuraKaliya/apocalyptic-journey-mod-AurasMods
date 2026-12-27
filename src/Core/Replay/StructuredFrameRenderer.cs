@@ -13,6 +13,7 @@ namespace Aura.Core.Replay;
 internal sealed class StructuredFrameRenderer : IDisposable
 {
     private readonly StructuredTrack source;
+    private readonly Action<string>? log;
     private readonly int width,height;
     private readonly bool hud;
     private StructuredTrack.Take? take;
@@ -27,10 +28,10 @@ internal sealed class StructuredFrameRenderer : IDisposable
     private long lastTicks=-1,lastSequence=-1;
     private ReplayVisibleState? visible;
     private readonly Dictionary<string,long> durations=new(StringComparer.Ordinal);
-    internal StructuredFrameRenderer(StructuredTrack source,int width,int height,bool hud=true)
+    internal StructuredFrameRenderer(StructuredTrack source,int width,int height,Action<string>? log,bool hud=true)
     {
         if(width<1||height<1)throw new ArgumentOutOfRangeException(nameof(width));
-        this.hud=hud;this.source=source;this.width=width;this.height=height;
+        this.log=log;this.hud=hud;this.source=source;this.width=width;this.height=height;
     }
     private void Prepare(StructuredTrack.Take selected)
     {
@@ -46,7 +47,7 @@ internal sealed class StructuredFrameRenderer : IDisposable
         try
         {
             StructuredArt.Active=art;
-            world=new ReplayBattleSceneRuntime(selected.Catalog,hud,target);
+            world=new ReplayBattleSceneRuntime(selected.Catalog,hud,target,log);
         }
         finally{StructuredArt.Active=previous;}
         take=selected;

@@ -174,11 +174,26 @@ namespace Aura.Core.Presentation
         internal static bool Light(Transform t)=>Key(t) is "GraphTools" or "PaletteBar" or "InspectorBar" or "StudioFooter";
         public static bool UsesOwnFace(Transform t)=>t.TryGetComponent<DiagramPaletteDrag>(out _)||
             t.parent&&Light(t.parent)&&(t.Find("Busy")||t.TryGetComponent<Button>(out _));
-        internal static Image Decor(Transform parent,string name,Sprite sprite)
+        // Retained views insert and move their own children by index. Keep the painted background
+        // outside that range, even if the first content widget is replaced during the refresh.
+        sealed class BackdropLayout : LayoutElement { }
+
+        public static int FirstContentIndex(Transform parent)
         {
-            var go=new GameObject(name,typeof(RectTransform),typeof(Image),typeof(LayoutElement));
+            if(parent.childCount==0)return 0;
+            var first=parent.GetChild(0);
+            if(first.name is "WindowFrame" or "Branch" or "FieldLine")return 1;
+            int offset=0;
+            while(offset<parent.childCount&&parent.GetChild(offset).TryGetComponent<BackdropLayout>(out _))offset++;
+            return offset;
+        }
+
+        internal static Image Decor(Transform parent,string name,Sprite sprite,bool background=false)
+        {
+            var go=new GameObject(name,typeof(RectTransform),typeof(Image),background?typeof(BackdropLayout):typeof(LayoutElement));
             go.layer=parent.gameObject.layer;
             go.transform.SetParent(parent,false);
+            if(background)go.transform.SetAsFirstSibling();
             go.GetComponent<LayoutElement>().ignoreLayout=true;
             var img=go.GetComponent<Image>();
             img.sprite=sprite;img.color=Color.white;img.raycastTarget=false;

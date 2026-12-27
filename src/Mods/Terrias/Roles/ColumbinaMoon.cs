@@ -13,8 +13,10 @@ namespace Terrias.Roles;
 
 internal static partial class ColumbinaMoon
 {
-    private const string Row="Terrias_terrias_",Career="Terrias_columbina_columbina",Tide=Career+"_eternal_tide",Home=Career+"_homesickness";
-    private const string Ripple=Row+"gravity_ripple",Gravity=Row+"gravity_value",Domain=Row+"moon_domain",Marrow=Row+"frostmoon_marrow";
+    private const string Row="Terrias_terrias_";
+    internal const string Career="Terrias_columbina_columbina",Ripple=Row+"gravity_ripple";
+    private const string Tide=Career+"_eternal_tide",Home=Career+"_homesickness";
+    private const string Gravity=Row+"gravity_value",Domain=Row+"moon_domain",Marrow=Row+"frostmoon_marrow";
     private static readonly string[] Deck={"frostmoon_new_god","flower_sea_moon_night","moon_offering","kuutar_morning_mist","moon_homecoming_night","moon_chronicle_i","moon_chronicle_ii","moon_chronicle_iii","luonnotar","new_moon_blessing"};
     private static readonly string[] Statuses={"gravity_ripple","gravity_value","moon_domain","frostmoon_marrow","element_pyro","element_electro","element_cryo","element_hydro","element_dendro","dendro_core","frozen","moonlight"};
     private static readonly string[] Chronicles={Row+"moon_chronicle_i",Row+"moon_chronicle_ii",Row+"moon_chronicle_iii"};

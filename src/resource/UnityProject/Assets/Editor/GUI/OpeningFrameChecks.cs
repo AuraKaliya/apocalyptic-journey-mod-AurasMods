@@ -22,7 +22,7 @@ namespace Aura.Gui.Editor
             {
                 if(Directory.Exists(ReferenceAssets))throw new InvalidDataException("Missing native frame "+metal);
                 // Offline project checkouts can still exercise tight import with the same canvas.
-                file=Path.Combine(Application.dataPath,"../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png");
+                file=Path.Combine(Application.dataPath,"../../Terrias/Resources/Media/Cards/Frames/solar/frame.png");
             }
             var texture=new Texture2D(2,2,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave,
                 wrapMode=TextureWrapMode.Clamp,filterMode=FilterMode.Point};

@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="../../Core/CombatCards/*.cs;../../Core/CombatEffects/*.cs;../../Core/Simulation/*.cs" Link="Contracts/%(Filename)%(Extension)" />
     <ProjectReference Include="../../../Core/Aura.Core.csproj" />
+    <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
   </ItemGroup>
 </Project>

@@ -23,7 +23,7 @@ namespace Aura.Core.Companions
         internal ICompanionEquipmentApi BindEquipment(SessionAccess actor)=>new DevelopmentApi(this,actor);
         private Result<EquipmentPolicyRegistration> DefineEconomy(SessionAccess actor,EquipmentEconomy value,EquipmentPolicyRegistration? previous)
         {
-            var health=actor.CheckControl();if(!health.IsSuccess)return Result<EquipmentPolicyRegistration>.Failure(health.Error);
+            var health=actor.CheckContentControl();if(!health.IsSuccess)return Result<EquipmentPolicyRegistration>.Failure(health.Error);
             if(value==null||!Named(value.EquipmentRule)||!developmentRules.TryGetValue(value.EquipmentRule,out var equipment)||
                 equipment.Registration.Rule.Kind!=CompanionRuleKind.Equipment||!equipment.Holders.Contains(actor))
                 return Fail<EquipmentPolicyRegistration>(CoreErrorCode.NotAuthorized,"只有登记该装备规则的提供者可以设置强化和分解规则。");

@@ -174,7 +174,7 @@ internal class Turn : ICareerTradeTurn, ICardEffectFeedback
     public void AdjustBuffs(CareerTargets targets,CareerBuffPolarity polarity,int add,bool doubleCurrent)=>throw new NotSupportedException();
     public void DoubleShields(CareerTargets targets)=>throw new NotSupportedException();
     public bool GiveBlessing(string id)=>throw new NotSupportedException();
-    public void SetDamageDisplay(int amount)=>throw new NotSupportedException();
+    public virtual void SetDamageDisplay(int amount)=>throw new NotSupportedException();
     public void GrantRandomPositiveBuff(int count)=>throw new NotSupportedException();
     public bool SettledOnEnemy=>throw new NotSupportedException();
     public int SettledBuffDelta=>throw new NotSupportedException();

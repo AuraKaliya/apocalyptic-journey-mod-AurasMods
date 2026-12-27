@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "id": "Card.DrawShield",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "抽牌后获得护盾",
+  "category": "Sequence",
+  "order": 6,
+  "combination": true,
+  "previewCard": "Terrias_terrias_draw_flame",
+  "caption": "抽 2 张牌，再按手牌数获得护盾。",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "effect.Draw",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 2,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 0,
+            "filled": false
+          }
+        }
+      },
+      {
+        "id": "n3",
+        "type": "value.Read.HandCount",
+        "version": 2,
+        "x": 364,
+        "y": 268
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n3",
+        "to": "n2",
+        "output": "result",
+        "input": "value"
+      }
+    ]
+  }
+}

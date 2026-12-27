@@ -12,7 +12,7 @@ namespace Aura.Core.Adventure.Modes;
 
 internal sealed partial class NativeModes
 {
-    private sealed class CardMark
+    internal sealed class CardMark
     {
         public string Id="",Definition="",Kind="";
         public bool Tagged,Tracked,Temporary;
@@ -21,6 +21,15 @@ internal sealed partial class NativeModes
         public string Play="",Move="";
         public long Life;
         public bool Absent;
+        internal static CardMark Observed(DataConfig card)=>new(){Id=card.InstanceID,Definition=card.data["Id"],Kind="Observed"};
+        internal bool RecordMove(CardMark? prior,bool removed)
+        {
+            if(prior!=null&&(prior.Id!=Id||prior.Definition!=Definition))
+                throw new InvalidOperationException("原卡身份正在指向另一种定义。");
+            if(prior!=null&&prior.Absent==removed)return false;
+            Absent=removed;Life=checked((prior?.Life??0)+1);Move=Guid.NewGuid().ToString("N");
+            return true;
+        }
     }
     private sealed class CardReceipt
     {
@@ -29,7 +38,8 @@ internal sealed partial class NativeModes
     }
     private readonly Dictionary<string,CardReceipt> confirmedCards=new(StringComparer.Ordinal);
     private CardReceipt? receivedCardReceipt;
-    private CardMark[] CurrentMarks(RoleTable role,ExpeditionCardRules rule)
+    private readonly CardReceiptRetry cardRetry=new();
+    private CardMark[] CurrentMarks(RoleTable role,ExpeditionCardRules? rule)
     {
         var result=new Dictionary<string,CardMark>(StringComparer.Ordinal);
         var identity=OwnerIdentity(role);
@@ -50,12 +60,13 @@ internal sealed partial class NativeModes
         return result.Values.OrderBy(x=>x.Id,StringComparer.Ordinal).ToArray();
     }
     private static string CardToken(string owner,string save,string mode,CardMark[] cards)=>OpeningOrder.Hash(new object[]{owner,save,mode,cards});
-    private bool OnDisk(JObject file,RoleTable role,ExpeditionCardRules rule,CardMark[] marks)
+    private bool OnDisk(JObject file,RoleTable role,ExpeditionCardRules? rule,CardMark[] marks)=>
+        CardMarksOnDisk(file,role,rule,marks,OwnerIdentity(role));
+    internal static bool CardMarksOnDisk(JObject file,RoleTable role,ExpeditionCardRules? rule,CardMark[] marks,string identity)
     {
         if(file["roleTable"]?[role.Id] is not JObject native||(string?)native["Id"]!=role.Id||
             native["cardList"] is not JArray deck||native["UnCardList"] is not JArray reserve)return false;
         var physical=deck.Concat(reserve).Select(c=>c["Vars"]).OfType<JObject>().ToLookup(v=>(string?)v["InstanceID"],StringComparer.Ordinal);
-        string identity=OwnerIdentity(role);
         foreach(var mark in marks)
         {
             if(mark.Life>0)
@@ -66,21 +77,26 @@ internal sealed partial class NativeModes
             var matches=physical[mark.Id].ToArray();
             if(mark.Absent){if(matches.Length!=0)return false;continue;}
             if(matches.Length!=1)return false;
-            var vars=matches[0];var key=mark.Kind=="Purified"?"Aura.Expedition.Purified."+rule.AcquiredTag:mark.Kind=="Starter"?StarterCard:mark.Kind=="Tracked"?CounterOwner:OwnedCard;
-            if((string?)vars["Id"]!=mark.Definition||mark.Kind!="Observed"&&(string?)vars[key]!=(mark.Kind=="Purified"?mark.Id:identity+"/"+mark.Id)||
+            var vars=matches[0];
+            if((string?)vars["Id"]!=mark.Definition)return false;
+            if(rule==null)continue;
+            var key=mark.Kind=="Purified"?"Aura.Expedition.Purified."+rule.AcquiredTag:mark.Kind=="Starter"?StarterCard:mark.Kind=="Tracked"?CounterOwner:OwnedCard;
+            if(mark.Kind!="Observed"&&(string?)vars[key]!=(mark.Kind=="Purified"?mark.Id:identity+"/"+mark.Id)||
                 Words((string?)vars["Tag"]).Contains(rule.AcquiredTag)!=mark.Tagged||
                 Words((string?)vars["Tag"]).Contains(rule.TrackedTag)!=mark.Tracked||Words((string?)vars["Tag"]).Contains(rule.TemporaryTag)!=mark.Temporary)return false;
             if(mark.Revision>0&&((string?)vars[CounterOwner]!=identity+"/"+mark.Id||(string?)vars[CounterValue]!=mark.Count.ToString()||
                 (string?)vars[CounterRevision]!=mark.Revision.ToString()||(string?)vars[CounterPlay]!=mark.Play))return false;
         }
+        if(rule==null)return true;
         var modeled=marks.Select(m=>m.Id).ToHashSet(StringComparer.Ordinal);
         return !physical.Any(group=>group.Key!=null&&!modeled.Contains(group.Key)&&group.Any(v=>(string?)v[StarterCard]==identity+"/"+group.Key||
             (string?)v[OwnedCard]==identity+"/"+group.Key||(string?)v[CounterOwner]==identity+"/"+group.Key||(string?)v["Aura.Expedition.Purified."+rule.AcquiredTag]==group.Key));
     }
-    private void ConfirmCardFiles(ExpeditionFloor floor,ExpeditionCardRules rule)
+    private void ConfirmCardFiles(ExpeditionFloor floor,ExpeditionCardRules? rule)
     {
         var save=GameSaveManager.GetNowSave();
         if(save?.roleTable==null||floor.Save!=World.CurrentSave)return;
+        NativeWriteReceipt.Check(save);
         JObject? disk=null;bool changed=false;
         foreach(var pair in save.roleTable.ToArray())
         {
@@ -89,7 +105,8 @@ internal sealed partial class NativeModes
             string key=BookPrefix+OwnerIdentity(role);
             var archive=AuthoritativeCardBook(role,floor,disk);
             if(archive!=null)PreserveCardBook(role,archive);
-            NormalizeCardInventory(role,rule,floor);
+            if(rule!=null)NormalizeCardInventory(role,rule,floor);
+            else if(archive==null&&!role.SpecialVarMap.Keys.Any(k=>k.StartsWith(LifePrefix,StringComparison.Ordinal)))continue;
             var marks=CurrentMarks(role,rule);string token=CardToken(role.Id,floor.Save,floor.Mode,marks);
             if(confirmedCards.TryGetValue(role.Id,out var prior)&&prior.Token==token&&prior.Room==World.ExpeditionMembership&&
                 archive?.Token==token&&cacheEvidence.TryGetValue(key,out var seen)&&save.GameVars.TryGetValue(key,out var live)&&seen==live)continue;
@@ -98,9 +115,7 @@ internal sealed partial class NativeModes
             var raw=JsonConvert.SerializeObject(next);
             if((string?)disk["GameVars"]?[key]!=raw||!OnDisk(disk,role,rule,marks))
             {
-                bool present=save.GameVars.TryGetValue(key,out var previous);
-                try{save.GameVars[key]=raw;NativeAdventureSave.Write(save);}
-                catch{if(present)save.GameVars[key]=previous;else save.GameVars.Remove(key);throw;}
+                NativeWriteReceipt.StoreField(save,key,raw);
                 disk=WalletNative.ReadAdventure(save).Data;
                 if((string?)disk["GameVars"]?[key]!=raw||!OnDisk(disk,role,rule,marks))throw new InvalidOperationException("原档尚未确认该玩家的永久卡标签　"+role.Id);
             }
@@ -112,13 +127,13 @@ internal sealed partial class NativeModes
     internal void ProjectCardReceipt(string member,IDictionary<string,string> result)
     {
         if(!World.IsRemote&&confirmedCards.TryGetValue(member,out var proof)&&proof.Save==World.CurrentSave&&proof.Room==World.ExpeditionMembership)
-            result["ownCardTags"]=JsonConvert.SerializeObject(proof);
+            ExpeditionProjection.Write(ExpeditionProjection.Cards,proof,result);
     }
     internal void ReceiveCardReceipt(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
     {
-        if(!World.IsRemote||!scope.Equals(World.ActiveScope)||!delta.TryGetValue("ownCardTags",out string? raw))return;
-        receivedCardReceipt=null;if(raw==null)return;
-        var p=JsonConvert.DeserializeObject<CardReceipt>(raw);
+        if(!World.IsRemote||!scope.Equals(World.ActiveScope)||!delta.TryGetValue(ExpeditionProjection.Cards,out string? raw))return;
+        if(raw==null){receivedCardReceipt=null;return;}
+        var p=ExpeditionProjection.Read<CardReceipt>(ExpeditionProjection.Cards,raw,delta);
         if(p!=null&&p.Save==World.CurrentSave&&p.Owner==World.LocalMember&&p.Room==World.ExpeditionMembership&&p.Cards!=null&&
             p.Cards.All(x=>x!=null&&!string.IsNullOrEmpty(x.Id)&&!string.IsNullOrEmpty(x.Definition)&&(x.Kind=="Starter"||x.Kind=="Acquired"||x.Kind=="Purified"||x.Kind=="Tracked"||x.Kind=="Observed")&&
                 x.Life>=0&&(!x.Absent||x.Life>0)&&(x.Life==0||Guid.TryParseExact(x.Move,"N",out _))&&
@@ -126,9 +141,10 @@ internal sealed partial class NativeModes
             p.Cards.Select(x=>x.Id).Distinct(StringComparer.Ordinal).Count()==p.Cards.Length&&p.Token==CardToken(p.Owner,p.Save,p.Mode,p.Cards))
             receivedCardReceipt=p;
     }
-    private void ApplyCardProjection(RoleTable role,ExpeditionCardRules rule)
+    private void ApplyCardProjection(RoleTable role,ExpeditionCardRules? rule)
     {
         var p=receivedCardReceipt;
+        string? local=null;
         if(p!=null&&p.Room==World.ExpeditionMembership&&p.Save==World.CurrentSave&&p.Mode==installedPlan!.ModeId&&p.Owner==role.Id)
         {
             var own=ExpeditionGrant.PhysicalCards(role).ToDictionary(c=>c.InstanceID,StringComparer.Ordinal);var identity=OwnerIdentity(role);
@@ -139,7 +155,7 @@ internal sealed partial class NativeModes
                     throw new InvalidOperationException("原角色的存取修订存在其他操作　"+mark.Id);
                 if(mark.Life>(life?.Life??0)&&mark.Absent==!own.ContainsKey(mark.Id))
                     role.SpecialVarMap[LifeKey(identity,mark.Id)]=JsonConvert.SerializeObject(mark);
-                if(mark.Absent||mark.Kind=="Observed")continue;
+                if(mark.Absent||mark.Kind=="Observed"||rule==null)continue;
                 if(!own.TryGetValue(mark.Id,out var c)||c.data["Id"]!=mark.Definition)continue;
                 string stamp=Stamp(identity,c);
                 if(mark.Revision>0&&mark.Revision==CounterVersion(c,stamp)&&(!Matches(c,CounterPlay,mark.Play)||!Matches(c,CounterValue,mark.Count.ToString())))
@@ -156,8 +172,32 @@ internal sealed partial class NativeModes
                 if(Purified(rule,c)&&mark.Kind!="Purified")continue;
                 c.Vars[key]=mark.Kind=="Purified"?mark.Id:Stamp(identity,c);AddTag(c,rule.AcquiredTag,mark.Tagged);
             }
-            if(CardToken(role.Id,p.Save,p.Mode,CurrentMarks(role,rule))==p.Token){affixDirty=false;return;}
+            local=CardToken(role.Id,p.Save,p.Mode,CurrentMarks(role,rule));
+            if(local==p.Token){affixDirty=false;cardRetry.Reset();return;}
         }
-        if(affixDirty&&PlayerManager.Instance!=null)PlayerManager.Instance.CmdSyncRoleTable(role);
+        if(!affixDirty||PlayerManager.Instance==null)return;
+        local??=CardToken(role.Id,World.CurrentSave,installedPlan!.ModeId,CurrentMarks(role,rule));
+        if(!cardRetry.Due(World.ExpeditionMembership,local,RuntimeClock.Elapsed,out bool refresh))return;
+        PlayerManager.Instance.CmdSyncRoleTable(role);
+        if(refresh)World.RefreshCardReceipt();
+    }
+}
+
+// A new local change is sent immediately. Repeating the same role table cannot restore
+// a lost delta when the host already has it, so also request the current member snapshot.
+internal sealed class CardReceiptRetry
+{
+    private string? previousRoom,previousToken;
+    private TimeSpan next;
+    private int delay;
+    internal void Reset(){previousRoom=previousToken=null;next=default;delay=0;}
+    internal bool Due(string room,string token,TimeSpan now,out bool refresh)
+    {
+        refresh=room==previousRoom&&token==previousToken;
+        if(refresh&&now<next)return false;
+        delay=refresh?Math.Min(8,delay*2):1;
+        previousRoom=room;previousToken=token;
+        next=now.Add(TimeSpan.FromSeconds(delay));
+        return true;
     }
 }

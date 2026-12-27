@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>战斗场地 · 动态对照</title>
+<style>
+:root{color-scheme:dark;--accent:#ffba87;--rule:#323441}*{box-sizing:border-box}
+body{margin:0 auto;max-width:1860px;padding:0 clamp(16px,3vw,54px) 34px;font:15px/1.6 "Microsoft YaHei UI",sans-serif;color:#eeeaf5;background:#0b0c12}
+header,nav,footer,.controls,.mode,.line{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between;margin-bottom:22px;border-bottom:1px solid var(--rule);padding:19px 0}
+h1,h2,p{margin:0}h1{font:600 19px/1.5 "Microsoft YaHei UI";letter-spacing:.12em}
+h2{font:600 29px/1.45 "Microsoft YaHei UI";margin-top:2px;color:var(--accent)}
+button,a{font:inherit;cursor:pointer;color:inherit;border-radius:4px;transition:color .14s,background .14s}
+button{background:#191a24;border:1px solid #30323e;padding:6px 14px}
+a{text-decoration-thickness:1px;text-underline-offset:5px}
+a:hover,button:hover{color:var(--accent)}button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 11%,#11121a)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,22vw,358px);gap:clamp(18px,2vw,38px)}
+figure{margin:0;position:relative;background:#050609;display:flex;align-items:center;justify-content:center}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#overlay[hidden]{display:none}figure:fullscreen{width:100vw;height:100vh}figure:fullscreen :is(img,video){height:100%;max-height:100%;width:100%;object-fit:contain}
+[hidden]{display:none!important}img,video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:74vh}
+.mode{margin-bottom:12px;gap:8px}.mode button{padding:4px 11px;font-size:14px}
+.controls{font-size:14px;margin-top:12px;gap:7px}.controls button{padding:5px 10px}
+#now{color:var(--accent);font-variant-numeric:tabular-nums;margin-left:auto}
+#play{min-width:83px}#seek{margin:12px 0 0;width:100%;accent-color:var(--accent);cursor:pointer}
+small,footer,.tag,#tip{color:#9f9faf;font-size:13px}
+.tag{letter-spacing:.15em}aside p{color:#d1cfda;margin:10px 0 20px}
+#marks{margin:15px 0 22px;border-top:1px solid var(--rule)}
+.line{border-bottom:1px solid var(--rule)}.line button{flex:1;text-align:left;border:0;background:transparent;padding:12px 0}.line a{padding:6px 0;font-size:13px;color:#babbc9}
+time{font-size:13px;display:inline-block;width:58px;color:var(--accent);font-variant-numeric:tabular-nums}
+#tip{margin-top:10px}#sample{margin-top:18px}
+footer{border-top:1px solid var(--rule);padding-top:14px;margin-top:26px;justify-content:space-between}
+@media(max-width:1020px){main{display:block}aside{margin-top:20px}header{margin-bottom:14px}nav button{padding:5px 10px}}
+</style>
+<header><h1>终末旅途　／　战斗场地</h1><nav aria-label="切换场地"></nav></header>
+<main><section>
+<div class="mode"><span id="modes" style="display:contents"></span><button id="actors" hidden aria-pressed="false">叠看实机站位</button></div>
+<figure id="stage"><video id="film" playsinline muted loop preload="auto" aria-label="场地动态"></video><img id="photo" hidden alt="">
+<svg id="overlay" viewBox="0 0 1600 900" aria-hidden="true" hidden></svg></figure>
+<div id="transport">
+<input id="seek" type="range" min="0" step="1" max="239" value="0" aria-label="定位到帧">
+<div class="controls">
+<button id="play">播放</button><button id="prev" title="上一帧">−1 帧</button><button id="next" title="下一帧">+1 帧</button>
+<button id="speed">1×</button><button id="full">全屏</button><a id="file">原片</a><span id="now"></span>
+</div></div>
+<p id="tip"></p></section>
+<aside><span class="tag" id="tag"></span><h2></h2><p id="desc"></p>
+<small>点击场景节点回放，右侧可打开原始帧</small><div id="marks"></div>
+<small>镜头平移后的画幅对照</small><div id="sample" class="mode"></div>
+</aside></main>
+<footer><span>Unity 6000.0.46f1　·　Windows D3D11　·　1600 × 900　·　30 帧 / 秒</span><span>空格播放或暂停　　← → 逐帧　　1 / 2 / 3 切换场地</span></footer>
+<script>
+const fields=[
+ {id:'Canopy',name:'灼热天幕',tag:'赤日与熔金　/　九层',color:'#ffb37c',text:'从桥心开始数九道裂隙。第四层看日轮，第七层看远城与低云，第九层看发白的日心。热浪单独在灼烧结算后越过桥面。',
+ points:[[0,'一层 · 余烬','1'],[60,'四层 · 日轮提亮','4'],[120,'七层 · 火光蔓延','7'],[160,'九层 · 日心发白','9'],[179,'结算 · 热浪外推','Heat']],hud:'Canopy-Notice'},
+ {id:'Garden',name:'轮回花庭',tag:'双瀑与水莲　/　五层',color:'#95e4cb',text:'四朵水莲在两侧交替开放，最后一朵落在月洞门的倒影里。加层时只有花心提亮。治疗激起水波，重生让花瓣逆流。',
+ points:[[0,'一层 · 左岸初开','1'],[36,'二层 · 右岸','2'],[72,'三层 · 左侧近岸','3'],[108,'四层 · 治疗扩散','4'],[144,'五层 · 水面金纹','5'],[192,'治疗与重生 · 花瓣回流','Rebirth']],hud:'Garden5-Focus'},
+ {id:'Moon',name:'月之领域',tag:'悬石与镜湖　/　单层',color:'#c5bdff',text:'两侧浮石缓慢升降，星屑上浮，镜湖水纹向月影收拢。月反应仅在场地徽章旁短暂显示名称，环境保持原有节奏。',
+ points:[[0,'镜湖 · 环境动态','Still']],hud:'Charged-Notice'}];
+const $=id=>document.getElementById(id),v=$('film'),img=$('photo'),bar=$('seek');
+let current=0,mode='film',speed=1;
+const at=()=>Math.min(Number(bar.max),Math.floor(v.currentTime*30+.001));
+function press(el,b){el.setAttribute('aria-pressed',b?'true':'false')}
+function button(x,caption,run){const b=document.createElement('button');b.textContent=caption;b.onclick=run;x.append(b);return b}
+function refresh(){
+ const n=at();bar.value=n;$('play').textContent=v.paused?'播放':'暂停';
+ $('now').textContent=(n/30).toFixed(2)+' / '+((+bar.max+1)/30).toFixed(2)+' 秒　'+(n+1)+' 帧';
+ const points=fields[current].points;
+ document.querySelectorAll('#marks button').forEach((b,i)=>press(b,mode==='film'&&n>=points[i][0]&&(!points[i+1]||n<points[i+1][0])));
+}
+function frame(n){v.pause();v.currentTime=(Math.max(0,Math.min(+bar.max,n))+.1)/30;refresh()}
+function go(){v.play().catch(err=>{if(err.name!=='AbortError')$('tip').textContent='请使用原片链接播放。'});}
+const plate=$('overlay'),toggle=$('actors');
+let ready=false,composite=false;
+const source=[['witch',488.5,358.5,211,211],['crystal',899,136,421,421],['gold',1105,136,421,421],['BattleHud',0,0,1600,900]];
+function displayPlate(){
+ toggle.hidden=!ready||mode!=='film';
+ plate.toggleAttribute('hidden',toggle.hidden||!composite);
+ press(toggle,composite);
+ if(mode==='film')$('tip').textContent=composite?'站位对照。实机界面切片与三个静止角色叠在演出上方，仅看遮挡。当前没有逐帧角色动作、倒影和场地徽章。':
+ current===2?'正式 Core 景层与材质，按原速播放月之领域的环境动态。':'使用正式 Core 景层和材质，以固定时钟和示例回执演示。层数变化经过加速，结算动作按原速播放。';
+}
+toggle.onclick=()=>{composite=!composite;displayPlate()};
+Promise.all(source.map(async ([file])=>{const sample=new Image();sample.src='../'+file+'.png';await sample.decode()})).then(()=>{
+ for(const [name,x,y,width,height] of source){
+   const part=document.createElementNS(plate.namespaceURI,'image');
+   for(const [k,a] of Object.entries({href:'../'+name+'.png',x,y,width,height}))part.setAttribute(k,a);
+   plate.appendChild(part)
+ }
+ ready=true;displayPlate()
+}).catch(()=>{ready=false;displayPlate()});
+function change(m){
+ mode=m;v.pause();const f=fields[current],a=m==='film';
+ img.hidden=a;v.hidden=!a;$('transport').hidden=!a;
+ if(!a){img.src=m==='hud'?'../../GameShowcase-Field'+f.hud+'.png':f.id+'-'+m+'.png';img.alt=f.name+' · '+m;}
+ displayPlate();if(!a)$('tip').textContent=
+ m==='hud'?'F9 布局样张。模拟队伍、游戏界面切片与替代字体，用于核对遮挡和徽章位置。':
+ m==='Reflection'?'乌娜待机帧与真实景层，单独检查桥面、脚底和镜像的衔接。':'镜头向右平移，核对月轮、门洞、桥面与边缘。';
+ document.querySelectorAll('[data-mode]').forEach(b=>press(b,b.dataset.mode===m));refresh()
+}
+function select(i){
+ current=i;const f=fields[i];v.pause();v.poster=f.id+'-'+f.points[0][2]+'.png';v.src=f.id+'.mp4';v.defaultPlaybackRate=speed;v.playbackRate=speed;
+ v.currentTime=0;bar.max=i===2?251:239;$('file').href=f.id+'.mp4';
+ document.documentElement.style.setProperty('--accent',f.color);
+ document.querySelectorAll('nav button').forEach((b,j)=>press(b,i===j));
+ document.querySelector('h2').textContent=f.name;$('tag').textContent=f.tag;$('desc').textContent=f.text;
+ const marks=$('marks');marks.replaceChildren();$('modes').replaceChildren();$('sample').replaceChildren();
+ function tab(row,name,m){const b=button($(row),name,()=>change(m));b.dataset.mode=m}
+ tab('modes','动态演出','film');if(i)tab('modes','角色倒影','Reflection');tab('modes','F9 战斗布局','hud');
+ for(const [m,n] of [['Tall','4∶3'],['Standard','16∶10'],['Wide','21∶9']])tab('sample',n,m);
+ for(const [n,title,still] of f.points){
+   const wrap=document.createElement('div');wrap.className='line';marks.append(wrap);
+   const b=button(wrap,title,()=>{change('film');frame(n);go()});
+   const t=document.createElement('time');t.textContent=(n/30).toFixed(2)+' s';b.prepend(t);
+   const link=document.createElement('a');link.textContent='原帧';link.href=f.id+'-'+still+'.png';link.target='_blank';link.rel='noopener';wrap.append(link);
+ }change('film')
+}
+fields.forEach((f,i)=>button(document.querySelector('nav'),f.name,()=>select(i)));
+bar.oninput=()=>frame(+bar.value);
+$('play').onclick=()=>{if(v.paused)go();else{v.pause();refresh()}};$('prev').onclick=()=>frame(at()-1);$('next').onclick=()=>frame(at()+1);
+$('speed').onclick=()=>{speed=speed===1?.5:speed===.5?.25:1;v.playbackRate=speed;$('speed').textContent=speed+'×'};
+$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else $('stage').requestFullscreen()};
+v.onclick=$('play').onclick;img.onclick=$('full').onclick;
+v.addEventListener('pause',refresh);v.addEventListener('seeked',refresh);
+function step(){if(!v.paused){refresh();requestAnimationFrame(step)}}v.addEventListener('play',step);
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['1','2','3'].includes(e.key)){select(+e.key-1);return}
+ if(mode!=='film'||!['Space','ArrowLeft','ArrowRight'].includes(e.code))return;
+ e.preventDefault();if(e.code==='Space')$('play').click();else frame(at()+(e.code==='ArrowLeft'?-1:1))
+});
+select(0);
+</script></html>

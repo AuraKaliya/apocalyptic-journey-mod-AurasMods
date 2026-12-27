@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Api.Combat.Careers;
+using Aura.Core.Api.GUI;
 using Aura.Core.Api.Presentation;
 
 namespace Terrias.Roles;
@@ -13,6 +14,8 @@ internal sealed partial class LoneerMorning
     // prayer calls all share this name, so each reads the snapshot written by the previous one only after it ends.
     private const string GuidanceEffect = "Loneer.MorningGuidance";
     private const string GuidanceDecidedKey = "GuidanceDecided";
+    private const string GuidanceInstanceKey = "指引原件";
+    internal const string GuidanceLabelKey = "指引牌名";
     private static readonly string[] GuidanceRequiredTags = { "Burnout", "Nihility" };
 
     // All real cards currently in this player's draw pile and discard pile are legal. Overtures, the witch star
@@ -26,7 +29,7 @@ internal sealed partial class LoneerMorning
     private static void QueueOpeningGuidance(ICareerBoardTurn turn) =>
         Enqueue(turn, "opening", (next, done) =>
         {
-            try { ChooseGuidance(next, "选择本场指引牌", false, (last, state, _) => done(state)); }
+            try { ChooseGuidance(next, false, (last, state, _) => done(state)); }
             catch (Exception)
             {
                 // The ordered slot must always return so later natural morning calls are not blocked.
@@ -165,7 +168,7 @@ internal sealed partial class LoneerMorning
             case CareerCardGrantState.Entered:
             case CareerCardGrantState.ReturnedToPile:
                 // A successful acquisition waits for its direct settlement; only then the next guidance is chosen.
-                try { ChooseGuidance(next, "选择下一张指引牌", true, (last, state, _) => complete(last, state, true)); }
+                try { ChooseGuidance(next, true, (last, state, _) => complete(last, state, true)); }
                 catch (Exception) { complete(next, CareerEffectState.Failed, true); }
                 break;
             case CareerCardGrantState.Failed:
@@ -179,13 +182,23 @@ internal sealed partial class LoneerMorning
         }
     }
 
-    private static void ChooseGuidance(ICareerBoardTurn turn, string title, bool acquired,
+    private static void ChooseGuidance(ICareerBoardTurn turn, bool acquired,
         Action<ICareerBoardTurn, CareerEffectState, bool> finish)
     {
         var choices = (ICardSelectionTurn)turn;
         // Empty pools complete immediately. Normal close takes the first shown card; when that original card is no
         // longer valid the router presents the current candidates again instead of completing this request.
-        var request = new CardSelectionRequest(title, 1, 1, "关闭并选择首张", channel: "", refreshPool: true)
+        var title = acquired
+            ? new GuiText("选择下一张指引牌", "選擇下一張指引牌", "Choose the next Guidance Card", "次の導き札を選ぶ")
+            : new GuiText("选择本场指引牌", "選擇本場指引牌", "Choose a Guidance Card", "この戦闘の導き札を選ぶ");
+        var close = new GuiText("关闭并选择首张", "關閉並選擇首張", "Close & pick first", "先頭の札を選んで閉じる");
+        var hint = new GuiText("悬停查看，点击即选。自然晨星生成的副本费用固定为 1，附带【焚毁】和【虚无】。",
+            "懸停查看，點擊即選。自然晨星產生的副本費用固定為 1，附帶【焚毀】和【虛無】。",
+            "Hover to inspect, click to choose. The Natural Morning Star copy costs 1 and gains Burnout and Nihility.",
+            "カーソルで詳細を表示し、クリックで決定。【自然晨星】の複製はコスト1固定で、【廃棄】と【虚無】が付きます。");
+        var request = new CardSelectionRequest(title.Chinese, 1, 1, close.Chinese, refreshPool: true)
+            .WithPresentation(title, hint, close)
+            .WithPoolWait()
             .WithFirstShownOnCancel();
         try
         {
@@ -209,12 +222,7 @@ internal sealed partial class LoneerMorning
                             finish(next, CareerEffectState.Failed, acquired);
                             return;
                         }
-                        guidance.StoreGuidance(snapshot);
-                        next.SetBattleValue(GuidanceDecidedKey, 1);
-                        string label = GuidanceLabel(next, snapshot.Definition);
-                        next.WriteText("指引牌", snapshot.Definition);
-                        next.WriteText("指引原件", snapshot.SourceInstance);
-                        next.WriteText("指引牌名", label);
+                        string label = StoreSelection(guidance, snapshot);
                         result.ReportOutcome(snapshot.Definition, snapshot.SourceInstance, label);
                         finish(next, CareerEffectState.Completed, true);
                         return;
@@ -226,11 +234,7 @@ internal sealed partial class LoneerMorning
                         return;
                     }
                     // The engine completes with no selected card only when the live pool has no candidate.
-                    guidance.StoreGuidance(null);
-                    next.SetBattleValue(GuidanceDecidedKey, 1);
-                    next.WriteText("指引牌", "");
-                    next.WriteText("指引原件", "");
-                    next.WriteText("指引牌名", "");
+                    StoreSelection(guidance, null);
                     next.Notice("响应星空的指引");
                     finish(next, CareerEffectState.Completed, true);
                 }
@@ -246,9 +250,21 @@ internal sealed partial class LoneerMorning
         }
     }
 
-    private static string GuidanceLabel(ICareerBoardTurn turn, string definition)
+    private static string StoreSelection(ICareerGuidanceTurn turn, CareerCardSnapshot? snapshot)
     {
-        string? name = turn.CardInfo(definition)?.Name;
-        return string.IsNullOrWhiteSpace(name) ? definition : name!;
+        // Resolve the label before replacing the previous choice. Only the
+        // captured physical card supplies identity, including for copied cards.
+        string label = "";
+        if (snapshot != null)
+        {
+            string? name = turn.CardInfo(snapshot.Definition)?.Name;
+            label = string.IsNullOrWhiteSpace(name) || name == snapshot.Definition ? "已选择" : name!;
+        }
+        turn.StoreGuidance(snapshot);
+        turn.SetBattleValue(GuidanceDecidedKey, 1);
+        turn.WriteText(Guide, snapshot?.Definition ?? "");
+        turn.WriteText(GuidanceInstanceKey, snapshot?.SourceInstance ?? "");
+        turn.WriteText(GuidanceLabelKey, label);
+        return label;
     }
 }

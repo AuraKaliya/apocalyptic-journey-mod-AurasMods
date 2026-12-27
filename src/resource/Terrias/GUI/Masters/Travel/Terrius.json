@@ -1,0 +1,318 @@
+{
+  "tool": "image_gen",
+  "root": "src/resource/Terrias",
+  "assets": [
+    {
+      "output": "GUI/World/WunaNear.png",
+      "use": "乌娜行走十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "36c78130dcf324f5d5e6c1f8835c94196a0124972a8f5426ff1c9a577a04a21e",
+      "source": [
+        "GUI/World/WunaTravel.png",
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. All viewed from diagonal FRONT, walking DOWN towards the viewer and slightly to the RIGHT, 35 degrees from head-on, both eyes visible, one shoulder nearer, NOT profile. All successive poses of the SAME brisk WALK cycle. Keep her gaze and torso oriented in the same direction throughout. Keep both arms relaxed, swinging naturally in opposition to legs. Row 1: 1 anatomical RIGHT heel forward, left toe back, left arm forward. 2 weight lowers onto right foot, left knee coming through. 3 left foot swings past planted right. 4 left knee leads. Row 2: 5 left lower leg unfolds. 6 left heel about to land. 7 left heel forward, right toe behind, right arm forward. 8 weight down onto left. Row 3: 9 right knee swings past supporting left leg. 10 right knee leads. 11 right lower leg unfolds. 12 right heel about to land. Subtle bouncing rhythm and overlapping motion of the hair and moving hem."
+    },
+    {
+      "output": "GUI/World/WunaAway.png",
+      "use": "乌娜行走十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "c9394471017078a113a509a1c3837e388abd672d7bda034dd0a99c0234ecf90e",
+      "source": [
+        "GUI/World/WunaBack.png",
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. All viewed from BEHIND, rear three-quarter view facing AWAY and walking diagonally toward UPPER RIGHT. Her BACK and her right shoulder shown. Head in right rear 3/4 with NO visible face. All successive poses of the SAME brisk WALK cycle. Keep her gaze and torso oriented in the same direction throughout. Keep both arms relaxed, swinging naturally in opposition to legs. Row 1: 1 anatomical RIGHT heel forward, left toe back, left arm forward. 2 weight lowers onto right foot, left knee coming through. 3 left foot swings past planted right. 4 left knee leads. Row 2: 5 left lower leg unfolds. 6 left heel about to land. 7 left heel forward, right toe behind, right arm forward. 8 weight down onto left. Row 3: 9 right knee swings past supporting left leg. 10 right knee leads. 11 right lower leg unfolds. 12 right heel about to land. Subtle bouncing rhythm and overlapping motion of the hair and moving hem."
+    },
+    {
+      "output": "GUI/World/WunaRunSide.png",
+      "use": "乌娜奔跑十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "b7c05c9b219b340c7a74384e3ac38ff8ca9554c0cfd84f8d05fc38592baa00b3",
+      "source": [
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. Every sprite is strictly RIGHT facing pure 90 DEGREE SIDE PROFILE: nose points to right, one eye visible, long hair streams to image-left. See her SIDE. This is a FAST RUN. Draw 12 KEYFRAMES of a complete athletic running cycle, two distinct strides, leg action very clear, one bent elbow forward, other arm behind, torso tilted forward, wind in hair and robes. SAME camera angle for entire sheet. Row 1: 1 right foot forward at impact, left leg behind, left arm leads. 2 knees compress. 3 right foot planted under body, left leg folded behind. 4 left knee swings forward. Row 2: 5 push off with right foot, left knee high. 6 both feet off ground in running stride. 7 left foot forward at impact, right leg behind, right arm leads. 8 knees compress. Row 3: 9 left foot planted under body with right leg folded behind. 10 right knee swings forward. 11 push off with left foot. 12 airborne, legs split, right knee leading. Keep accurate, appealing, fully dressed silhouettes."
+    },
+    {
+      "output": "GUI/World/WunaRunFront.png",
+      "use": "乌娜奔跑十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "44a2ae0c8ed8eb80ca61a9f5f7fb45ad6015dae6a0810834ff13df9b286ed461",
+      "source": [
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. Every sprite is directly walking toward the camera; exact head on front view. Both eyes visible symmetrically.This is a FAST RUN. Draw 12 KEYFRAMES of a complete athletic running cycle, two distinct strides, leg action very clear, one bent elbow forward, other arm behind, torso tilted forward, wind in hair and robes. SAME camera angle for entire sheet. Row 1: 1 right foot forward at impact, left leg behind, left arm leads. 2 knees compress. 3 right foot planted under body, left leg folded behind. 4 left knee swings forward. Row 2: 5 push off with right foot, left knee high. 6 both feet off ground in running stride. 7 left foot forward at impact, right leg behind, right arm leads. 8 knees compress. Row 3: 9 left foot planted under body with right leg folded behind. 10 right knee swings forward. 11 push off with left foot. 12 airborne, legs split, right knee leading. Keep accurate, appealing, fully dressed silhouettes."
+    },
+    {
+      "output": "GUI/World/WunaRunBack.png",
+      "use": "乌娜奔跑十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "1a2368a5839d3830b1f74921336212f8030c698cd2c7ae7c618c2f5c9ea2026c",
+      "source": [
+        "GUI/World/WunaBack.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. Every sprite is moving directly AWAY from camera. Strict back view, NO faces visible.This is a FAST RUN. Draw 12 KEYFRAMES of a complete athletic running cycle, two distinct strides, leg action very clear, one bent elbow forward, other arm behind, torso tilted forward, wind in hair and robes. SAME camera angle for entire sheet. Row 1: 1 right foot forward at impact, left leg behind, left arm leads. 2 knees compress. 3 right foot planted under body, left leg folded behind. 4 left knee swings forward. Row 2: 5 push off with right foot, left knee high. 6 both feet off ground in running stride. 7 left foot forward at impact, right leg behind, right arm leads. 8 knees compress. Row 3: 9 left foot planted under body with right leg folded behind. 10 right knee swings forward. 11 push off with left foot. 12 airborne, legs split, right knee leading. Keep accurate, appealing, fully dressed silhouettes."
+    },
+    {
+      "output": "GUI/World/WunaRunNear.png",
+      "use": "乌娜奔跑十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "2902b2477fef6b3cf39edfe5ad0bb2f3bd7d28a7cd63d7d5cd93b72c426a864e",
+      "source": [
+        "GUI/World/WunaFront.png",
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. FRONT three quarter diagonal camera, moving diagonally toward viewer to lower right. Both eyes visible. This is a FAST RUN. Draw 12 KEYFRAMES of a complete athletic running cycle, two distinct strides, leg action very clear, one bent elbow forward, other arm behind, torso tilted forward, wind in hair and robes. SAME camera angle for entire sheet. Row 1: 1 right foot forward at impact, left leg behind, left arm leads. 2 knees compress. 3 right foot planted under body, left leg folded behind. 4 left knee swings forward. Row 2: 5 push off with right foot, left knee high. 6 both feet off ground in running stride. 7 left foot forward at impact, right leg behind, right arm leads. 8 knees compress. Row 3: 9 left foot planted under body with right leg folded behind. 10 right knee swings forward. 11 push off with left foot. 12 airborne, legs split, right knee leading. Keep accurate, appealing, fully dressed silhouettes."
+    },
+    {
+      "output": "GUI/World/WunaRunAway.png",
+      "use": "乌娜奔跑十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "4424e1ed67f2404295e9cb65a750d89af1c7e88036df1dc495ae38043691a34d",
+      "source": [
+        "GUI/World/WunaBack.png",
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. REAR three quarter diagonal view from behind. Facing AWAY, moving to UPPER RIGHT, see back of her head and her right shoulder. NO face. This is a FAST RUN. Draw 12 KEYFRAMES of a complete athletic running cycle, two distinct strides, leg action very clear, one bent elbow forward, other arm behind, torso tilted forward, wind in hair and robes. SAME camera angle for entire sheet. Row 1: 1 right foot forward at impact, left leg behind, left arm leads. 2 knees compress. 3 right foot planted under body, left leg folded behind. 4 left knee swings forward. Row 2: 5 push off with right foot, left knee high. 6 both feet off ground in running stride. 7 left foot forward at impact, right leg behind, right arm leads. 8 knees compress. Row 3: 9 left foot planted under body with right leg folded behind. 10 right knee swings forward. 11 push off with left foot. 12 airborne, legs split, right knee leading. Keep accurate, appealing, fully dressed silhouettes."
+    },
+    {
+      "output": "GUI/World/WunaWalkFront.png",
+      "use": "乌娜行走十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "c1738cd7696b8a1935603de819b6e0cf51a43f04ce9ec1a7fd090ac2b10ce9f0",
+      "source": [
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. Every figure directly toward camera. EXACT FRONTAL VIEW. Both eyes and shoulders equally visible. Alternate left and right boots clearly. All successive poses of the SAME brisk WALK cycle. Keep her gaze and torso oriented in the same direction throughout. Keep both arms relaxed, swinging naturally in opposition to legs. Row 1: 1 anatomical RIGHT heel forward, left toe back, left arm forward. 2 weight lowers onto right foot, left knee coming through. 3 left foot swings past planted right. 4 left knee leads. Row 2: 5 left lower leg unfolds. 6 left heel about to land. 7 left heel forward, right toe behind, right arm forward. 8 weight down onto left. Row 3: 9 right knee swings past supporting left leg. 10 right knee leads. 11 right lower leg unfolds. 12 right heel about to land. Subtle bouncing rhythm and overlapping motion of the hair and moving hem."
+    },
+    {
+      "output": "GUI/World/WunaWalkSide.png",
+      "use": "乌娜行走十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "a874760db2ad583fb4bef56bf48355d262fd73055e3ac09ba203b7b719e0b766",
+      "source": [
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. CLEAN CUTOUT task: Keep EXACTLY the poses in this provided full sprite sheet (12 different right profile brisk walking poses of same character, 4 columns 3 rows). Remove ALL background haze, brown and white matte shading to completely empty transparent background around and between the figures, also inside the nimbus. Alpha=0 required. No bloom, no backdrop, NO shadows. Fully opaque characters, crisp edges. Preserve all sprites, cell grid and placement exactly."
+    },
+    {
+      "output": "GUI/World/WunaWalkBack.png",
+      "use": "乌娜行走十二帧，脚底锚点见 TerriusWalker",
+      "sha256": "fe42e52fbfda80bb58d2bcd1f2d9144753b5d7ed0ef17464f9dd3e7ae19dd0d6",
+      "source": [
+        "GUI/World/WunaBack.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Square canvas, EXACTLY 12 full body sprites in FOUR evenly spaced columns and THREE evenly spaced rows. Each character fills 88% of cell height, no more than 88% of cell width. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. Every figure directly AWAY from camera. FULL BACK, both shoulders same size. NO visible faces. Alternate left and right boots clearly. All successive poses of the SAME brisk WALK cycle. Keep her gaze and torso oriented in the same direction throughout. Keep both arms relaxed, swinging naturally in opposition to legs. Row 1: 1 anatomical RIGHT heel forward, left toe back, left arm forward. 2 weight lowers onto right foot, left knee coming through. 3 left foot swings past planted right. 4 left knee leads. Row 2: 5 left lower leg unfolds. 6 left heel about to land. 7 left heel forward, right toe behind, right arm forward. 8 weight down onto left. Row 3: 9 right knee swings past supporting left leg. 10 right knee leads. 11 right lower leg unfolds. 12 right heel about to land. Subtle bouncing rhythm and overlapping motion of the hair and moving hem."
+    },
+    {
+      "output": "GUI/World/WunaTouch.png",
+      "use": "药铺举手、校准和镜中正面回应",
+      "sha256": "f0ecbf3283c9c5368e9c879eee0d47dadc5f03fed37c3f38d250acaa0ddac17f",
+      "source": [
+        "GUI/World/WunaBack.png",
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Landscape 3:2, 1536x1024. EXACTLY 8 full-body sprites in FOUR evenly spaced columns and TWO evenly spaced rows. Cell size 384x512. Each character 435px tall, <=340px wide. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. CLEAN CUTOUT task: Keep EXACTLY the poses in this provided full sprite sheet (top row the 4 different back view mirror touch poses and bottom row the corresponding 4 front view poses). Remove ALL background haze, brown and white matte shading to completely empty transparent background around and between the figures, also inside the nimbus. Alpha=0 required. No bloom, no backdrop, NO shadows. Fully opaque characters, crisp edges. Preserve all sprites, cell grid and placement exactly."
+    },
+    {
+      "output": "GUI/World/WunaLeisure.png",
+      "use": "日常和夜间待机",
+      "sha256": "6d4129df1e4b5eda1ec27d3842832e33c3dd6e9c9590a3038a059cdf229232ea",
+      "source": [
+        "GUI/World/WunaFront.png",
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Landscape 3:2, 1536x1024. EXACTLY 8 full-body sprites in FOUR evenly spaced columns and TWO evenly spaced rows. Cell size 384x512. Each character 435px tall, <=340px wide. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. 8 different living idle expressions, each with two feet on ground. Front view to very slight 3/4 right: 1 she looks aside and tucks hair behind ear. 2 eyes closed stretches arms up. 3 looks down reading a small open dark blue and gold book in both hands. 4 one finger raised at shoulder height, looking at fingertip. 5 looking up at the stars, head tilted, head in three quarter. 6 attends to her cuff looking down. 7 turns head left, curious. 8 eyes closed covering mouth with right hand, yawns. NO effects, no words."
+    },
+    {
+      "output": "GUI/World/WunaTurn.png",
+      "use": "朝向、起停、转身与魔女步伐",
+      "sha256": "04bf361e5d7cf602566a140c0994d16f3e678c308407b14338d9545758ebb0d1",
+      "source": [
+        "GUI/World/WunaTravel.png",
+        "GUI/World/WunaBack.png",
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Landscape 3:2, 1536x1024. EXACTLY 8 full-body sprites in FOUR evenly spaced columns and TWO evenly spaced rows. Cell size 384x512. Each character 435px tall, <=340px wide. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. A TURNAROUND MODEL SHEET of different directions and turning poses with standing grounded boots. Top row show 4 relaxed idle views feet together. 1 standing 3/4 FRONT looking diagonally RIGHT. 2 standing in pure RIGHT SIDE PROFILE. 3 standing 3/4 BACK looking diagonally AWAY to RIGHT. 4 standing BACK view looking over right shoulder toward right. BOTTOM ROW 4 special transition poses: 5 full profile facing right, leaning into the FIRST small step with right foot, knees bent, hair left. 6 facing right, BRAKING to a stop with leading leg straight and torso leaning back, hair swings forward, bent knees. 7 PIVOTING through front view looking toward right, hips front, planted foot pivot, hair flares left, dress swings in a large arc. 8 levitating gracefully running right, 3/4 view, both boots toes pointing down and one knee softly bent, arms trailing behind, hair and cloak sailing to left. NO ground or effects."
+    },
+    {
+      "output": "GUI/World/WunaSpells.png",
+      "use": "术式起手、霜花、日轮盾、复唱与瓶中春",
+      "sha256": "11be49d12a1255409768cc4d40b128435c13caed73cd16ebe43ee07b42664dfc",
+      "source": [
+        "GUI/World/WunaCast.png",
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Landscape 3:2, 1536x1024. EXACTLY 8 full-body sprites in FOUR evenly spaced columns and TWO evenly spaced rows. Cell size 384x512. Each character 435px tall, <=340px wide. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. EXACTLY RESTORE TRANSPARENCY: Cut out all eight full body figures in the attached poses. Empty space must contain NO pixels, no beige or white haze, no rim light, no shadows, no coloured background. Keep poses, small snowflake, bottles, alignment as is. 1 ready, 2 snowflake on palm, 3 clenched fist above head, 4 hands crossed to chest, 5 both palms spread apart, 6 finger to lips hush, 7 cradling a bottle, 8 lifting up a green bottle."
+    },
+    {
+      "output": "GUI/World/WunaSolstice.png",
+      "use": "落日、受击、虚弱与倒地",
+      "sha256": "d91f0d6ac59b693281f44c062bac1c2183cb53b70bc8af6f6096098eefb0c701",
+      "source": [
+        "GUI/World/WunaCast.png",
+        "GUI/World/WunaFront.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original playable character Wuna in the references, draw a production transparent 2D RPG character animation atlas. Match the precise face, head to body ratio, youthful adult proportions, champagne-blonde long wavy hair, ivory and midnight-black gold edged asymmetrical long robe, open white cuffs, ornate gold necklace, golden spiked nimbus centered behind her head, little ivory ankle boots. Match the original's crisp anime ink, refined painted warm ivory colours, readable small silhouette. The grid is essential. Landscape 3:2, 1536x1024. EXACTLY 8 full-body sprites in FOUR evenly spaced columns and TWO evenly spaced rows. Cell size 384x512. Each character 435px tall, <=340px wide. Center each full figure with uniform size from nimbus to boots, SAME head size, SAME baseline per row, equal height cells. Strict transparent negative space around each. No cropping, all shoes nimbuses hair and hands shown. NO letters, labels, decoration, magic effects, glow, ground or shadows or gridlines. All in three-quarter view facing right. Four moments of an ultimate spell then four combat reactions. TOP ROW 1 standing braced, eyes closed, both arms at sides palms out, wind rises. 2 eyes closed, both hands raised up to her brow and elbows flared out, hair levitates. 3 powerful invocation both hands HIGH above her head towards sky, hair and sleeves thrown back, open eyes. 4 lunge right and SLAM her open left palm forcefully down to waist level, leaning forward, hair flies out left. BOTTOM ROW 5 flinch, taking a slight hit in chest, shoulders turn. 6 reeling from impact, upper body arching back, eyes shut, raising an arm to guard face, weight on rear foot. 7 defeated kneel on one knee on ground with one palm on ground, head down hair draped. 8 exhausted catching breath, leaning forward hand on knee. Ensure kneeling pose is shorter, its head size must match other poses. Feet and knees same ground baseline. NO FX."
+    },
+    {
+      "output": "GUI/World/WunaCast.png",
+      "use": "乌娜校准镜面、施术、收势的连续八格，握姿与掌心锚点见 TerriusWalker",
+      "sha256": "97aa228acd18206cd02e7be3b0086027cc482efde7c44919713238e328308409",
+      "source": [
+        "GUI/World/WunaTravel.png",
+        "ModResource/AnimationLib/WuNa/Attack/Attack_00.png"
+      ],
+      "transparent": true,
+      "prompt": "For the creator's original character Wuna in the FIRST uploaded image, DRAW a finished production TRANSPARENT sprite atlas for her spellcasting motion, built from scratch in the first image's exact detailed hand-drawn Japanese fantasy RPG style and proportions. The second upload is inspiration for the gesture only. Preserve precisely the FIRST character's face, ivory little boots, golden blonde cascading hair, gold spiked nimbus above head, black and ivory robe with gold trim, white cuffs, her compact body proportions. Do not change her design. No particles or magic effects, no light, no marks, no props, no text, no boxes, no line between tiles, absolutely NO background, NO GROUND SHADOW. Clean edge transparency.\nHard format: landscape 3:2 transparent canvas 1536x1024. EXACTLY 8 separate full-body sprites in 4 EQUAL COLUMNS and 2 EQUAL ROWS like first reference, inside invisible cells 384 wide x 512 high, each full person occupies about 440 px height and <=340 px width. All heads same size, shoes on same horizontal baseline in each row, clean breathing space on all sides. No clipping. All EIGHT facing right three-quarter screen-right. A SINGLE spellcasting sequence. The character's LEFT arm (far arm, with the hand on the viewer's RIGHT) is the casting arm throughout. The near right hand trails behind to image-left, counterbalancing. Keep her feet grounded and shoulder width apart, chest turns, knees bend with force, robe and hair follow momentum. \nTOP ROW: 1 natural ready, both feet planted, looking right. 2 anticipation, soft bend at both knees, looks down at her palm low by her waist. 3 cupping an unseen orb at sternum, chin lowered, leans back, front knee bends. 4 eyes open raises casting palm to cheek height and leans into it, wind begins lifting hair behind her.\nBOTTOM ROW: 5 energetic step forward toward RIGHT, the casting elbow starts to open, left palm shoulder level. 6 release! broad grounded stance lunging right fully extends casting arm and open hand toward right at shoulder height, her near arm sweeps left behind her body, hair surfing wind toward left. 7 follow-through, palm still reaching toward screen right now slightly higher, wind-tossed curls and fabric stream LEFT. 8 recovering breath, open palm drops to waist height slightly out front, standing centered. Keep hand anatomy clean. The entire figure and hand visible inside EACH cell. Match original character's design perfectly and preserve sharp silhouette. Eight clean isolated transparent sprites."
+    },
+    {
+      "output": "GUI/World/WunaTravel.png",
+      "use": "乌娜的城镇站姿、眨眼与行走循环",
+      "sha256": "378bb97eaae80904da0896ceb8a97cd8d216e631ce624b867fdbe53dbe7e8481",
+      "source": [
+        "ModResource/AnimationLib/WuNa/Idle/frame_0001.png",
+        "Resources/Characters/Wuna/ArchivePortrait.png"
+      ],
+      "transparent": true,
+      "prompt": "Use the two attached local original Wuna designs (first: small in-game reference, second: the author's portrait) as the sole character reference. Produce ONE PRODUCTION GAME SPRITE ATLAS, fully TRANSPARENT background, LANDSCAPE 3:2 aspect ratio 1536x1024. It is for an interactive character moving around a town. Hand-painted detailed cel shaded clean JRPG miniature sprites, nearly 4 heads tall with expressive beautiful golden eyes, detailed tiny fingers and two white ankle boots. Preserve her very long honey blonde hair flowing behind her, slim black spiked sun ring halo centered behind her head, cream ivory and ink black split skirt with warm gold piping, fitted waist, flowing short black long-tail cloak, white boots. No weapon, no floating book, both hands free. Slightly shorter costume hem so both legs are clearly articulated, dignified confident stride. Stationary camera, EXACTLY EIGHT separate full body drawings in EXACTLY FOUR EQUAL COLUMNS and TWO EQUAL ROWS. No printed grid. All eight facing RIGHT in the SAME three-quarter side view, ALL at identical scale, head directly above pelvis in each cell center, soles on a common row baseline. Keep all hair and halo entirely inside each cell with clear transparent gaps on all four sides. Each sprite ≈ 415 px tall and at most 324 px wide. Top row centers at x 12.5%, 37.5%, 62.5%, 87.5% and y 25%, bottom row same x at y 75%. NO overlapping. Top first is a calm STANDING READY IDLE facing three quarters right, arms lowered, feet still, looking ahead. Second is same idle blinking eyes closed, small change in hair. The next SIX are a genuine side-on WALK CYCLE to the RIGHT one gait cycle: 3. LEFT LEG reaches far forward to the right, right foot trailing back left, opposite arm swings, 4. lowered weight on forward foot, back knee bends; bottom row 5. passing pose legs almost together with right knee raised and bent; 6. RIGHT LEG reaches far forward to the right, left foot trailing, hands reversed; 7. weight on right, left heel lifted, 8. passing pose with LEFT knee raised. Show clearly distinct leg positions, alternating stride, low natural opposing arm swing, hair and hem lag a little. The body moves to the RIGHT in ALL walking poses. Hold the exact same face and outfit. Clean precise opaque painted shapes, dark sepia keylines, no soft aura outside the silhouette. No text, no dividers, no drop shadow, no floor, no gradient background, no border or watermark."
+    },
+    {
+      "output": "GUI/World/Terrace.png",
+      "use": "圣都透明长廊、药铺与地砖",
+      "sha256": "ec346501e24a44581ecd4421107201d24990ef0a761f6a31ad832a02fff7974a",
+      "source": [
+        "GUI/World/Capital.png"
+      ],
+      "transparent": true,
+      "prompt": "Edit the supplied original game environment for compositing in a multi-layer side scrolling 2.5D scene. Produce the FOREGROUND ONLY as a clean cutout sprite on TRUE alpha transparency. Use exactly the original wide 16:9 aspect ratio, preserve the framing. Keep the entire foreground terrace floor, the very close stone balustrade with small purple flowers across the frame, the apothecary shop at the left with its glowing bottles, potions sign and open door, the stone archway at right. Only remove everything in the distance, that means remove ALL the sky, ALL clouds, ALL distant bridges, ALL towers, the entire background golden cathedral and the sun behind them. Make the open air inside the arch, between the balusters and between the shop and arch completely transparent, like a theatre cutout. Preserve the terrace and the lighting of the original painting. The floor is continuous to the entire bottom edge. The floor itself fills the bottom 32 percent of the image, the top of the railing at around 56 percent from the top. The architecture goes out of the left and right edges just like the original. Artwork should bleed to the bottom and side edges. No new objects or figures, no text, no clouds, no white fill, no black background. Exterior negative space has alpha zero."
+    },
+    {
+      "output": "GUI/World/Skyline.png",
+      "use": "圣都教堂和云海远景",
+      "sha256": "5e0807383f2e57043e8ee0400a4297f982af5dadd5a2444d65e0ce8ef1c3c6c4",
+      "source": [
+        "GUI/World/Capital.png"
+      ],
+      "transparent": false,
+      "prompt": "Edit the supplied original game environment for compositing in a multi-layer 2.5D game. Produce ONLY its distant matte painting. Preserve the current beautiful gold and violet palette, golden solar orrery centered at 56% of image width and 16% of image height with ample room above it, shining gothic white-gold cathedral and distant floating cliffs, waterfalls, aqueducts, delicate arch bridges, blue and peach clouds. Wide 16:9 artwork with the same scale, screen position and viewing angle of the main white cathedral and the subtle rays of sunlight through the clouds. Completely remove the entire close foreground: no shops, no hanging flowers, no large columns or archway on the side, no paved terrace and no railings. Extend the sky and the panoramic cloud sea left to right, to every edge to fill the areas behind where the shop and arches and terrace used to be. The lower 40 percent of the picture is now clouds with distant towers above the clouds. Edge to edge landscape. No text, people, UI, borders or watermarks."
+    },
+    {
+      "output": "GUI/World/WildMirror.png",
+      "use": "协作试炼的失控环日镜",
+      "sha256": "2223c0f54793873d5be1d25321b53e466bf97322e6be9ab3a5bb3985ce9d44ad",
+      "source": [],
+      "transparent": true,
+      "prompt": "A single full-body original fantasy JRPG monster battle sprite, a possessed astronomical hand mirror suspended in the air, isolated on a fully transparent background. Square canvas, centered, large and readable even at 260px. No ground, no background, no card border, no black tile. The creature is the Wild Solar Mirror, a regal ancient brass orrery with an almost circular slightly tilted oval disk of brilliant midnight violet glass, a razor-sharp radiant golden solar eclipse and a white star in the glass, fine gold radial cracks with vivid orange embers leaking out from the glass, engraved amber and ivory gold frame. Behind the disk an exquisite asymmetrical celestial instrument with curling gold rings, small crescent halo crown and four floating obsidian and gold claw-like shards fanning out on either side like wings. Pointed ornamental golden blade handle at bottom with a blue jewel. A visually strong aggressive silhouette leaning slightly left as it faces a party of heroes. Hand-drawn painterly anime RPG environment style: fine dark aubergine contours, bright faceted gold highlights, luminous lilac and warm orange rim lights against rich indigo shadows, high legibility, high contrast, dimensional perspective. Not a photographic render. Keep the full outline of the creature with a small transparent margin. No human, no people, no text, no sigil outside the object, no drop shadow, no UI, no logo."
+    },
+    {
+      "output": "GUI/World/WunaFront.png",
+      "use": "探索时面向镜头的站姿、眨眼与行走",
+      "sha256": "631a9404a4ff7307e1f86c424fca9a33f185d69734a951b46b939186d3c8b8b1",
+      "source": [
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "Edit the provided original Wuna town walking animation sprite sheet to create its missing FRONT view. Reproduce the exact 4 columns, 2 rows template in a 1536 x 1024 landscape PNG, transparent, zero background. It should line up for animating this one little witch in her own game. All eight sprites FACING STRAIGHT TOWARDS THE VIEWER walking DOWN the game screen, full frontal view. Show her face front-on, both amber eyes, shoulders square, symmetric halo behind her, white and gold bodice. The first idle has eyes open, second is the same idle pose blinking with eyes shut. Use the EXACT same hand-drawn polished anime style, body proportions, scale and colours. Match black gold-edged fabric, long blonde hair, white bell sleeves, ivory ankle boots, small spiky antique gold wheel around the head. Keep hem split enough that knees and BOTH FEET remain clearly seen, arms down, no weapon. ONE common fixed camera with NO perspective change between frames. Center each head, hips, standing footprint exactly at center x of its 384 x 512 cell, x=192,576,960,1344. Halo top margin about 22px. Boot baseline y=480 first row and y=992 second row. Leave generous transparent gap between cells including between rows. Stationary symmetrical IDLE in first two cells of upper row. Other SIX sprites are SIX UNIQUE successive poses of a WALK CYCLE. Frame 3 (top row, column 3) leg on screen LEFT taking a long step forward and opposite arm forward. 4 trailing heel off floor, arms at moderate swing. 5 (bottom row, first column) opposite leg passing, knee bent up, arms at sides. 6 the leg on screen RIGHT steps far forward, with an opposite arm swing. 7 trailing heel off floor. 8 feet passing with opposite knee bent and arms at sides. Show alternate leading legs, soles and raised heels, paired natural arm swing and lateral swaying of hair, keep head height steady. Walking boots must alternate. Exactly 8 self-contained bodies. No visible grid, no shadows, no text or labels or vignettes, no floor, no opaque fill, transparent space all around including between rows."
+    },
+    {
+      "output": "GUI/Masters/Travel/WunaBackSource.png",
+      "use": "背向行走原画，仅保留作制作母版",
+      "sha256": "3d3117bf15c2836c555ca69a3f0ddde83e0066c2377481d79315671bd570797e",
+      "source": [
+        "GUI/World/WunaTravel.png"
+      ],
+      "transparent": true,
+      "prompt": "Edit the provided original Wuna town walking animation sprite sheet to create its missing REAR view. Reproduce the exact 4 columns, 2 rows template in a 1536 x 1024 landscape PNG, transparent, zero background. It should line up for animating this one little witch in her own game. All eight sprites FACING DIRECTLY AWAY from the viewer walking UP the game screen. STRICT BACK VIEW ONLY. Show only the back of the head, flowing blonde lengths parted gently into two strands behind her at waist, black and gold coat-tails and back of her white ankle boots, spiked halo centered on the back of the head. No face, no profile, no eyes, absolutely no turning to the side. The second idle is breathing with a tiny sway in the tips of the hair. Use the EXACT same hand-drawn polished anime style, body proportions, scale and colours. Match black gold-edged fabric, long blonde hair, white bell sleeves, ivory ankle boots, small spiky antique gold wheel around the head. Keep hem split enough that knees and BOTH FEET remain clearly seen, arms down, no weapon. ONE common fixed camera with NO perspective change between frames. Center each head, hips, standing footprint exactly at center x of its 384 x 512 cell, x=192,576,960,1344. Halo top margin about 22px. Boot baseline y=480 first row and y=992 second row. Leave generous transparent gap between cells including between rows. Stationary symmetrical IDLE in first two cells of upper row. Other SIX sprites are SIX UNIQUE successive poses of a WALK CYCLE. Frame 3 (top row, column 3) leg on screen LEFT taking a long step forward and opposite arm forward. 4 trailing heel off floor, arms at moderate swing. 5 (bottom row, first column) opposite leg passing, knee bent up, arms at sides. 6 the leg on screen RIGHT steps far forward, with an opposite arm swing. 7 trailing heel off floor. 8 feet passing with opposite knee bent and arms at sides. Show alternate leading legs, soles and raised heels, paired natural arm swing and lateral swaying of hair, keep head height steady. Walking boots must alternate. Exactly 8 self-contained bodies. No visible grid, no shadows, no text or labels or vignettes, no floor, no opaque fill, transparent space all around including between rows."
+    },
+    {
+      "output": "GUI/World/WunaBack.png",
+      "use": "探索时背向镜头的站姿和行走，已清除白色底雾",
+      "sha256": "256e702ecec90c9fb904d9da9831c479c0177a742bc0c81a60400730668efef0",
+      "source": [
+        "GUI/Masters/Travel/WunaBackSource.png"
+      ],
+      "transparent": true,
+      "prompt": "Remove the cloudy off-white and gray matte background from the supplied original Wuna sprite atlas. Keep ONLY the eight separate game sprites, in precisely the same 1536x1024 3:2 atlas with identical positions and proportions (4 columns x 2 rows). Isolate all characters completely against clear, transparent alpha, including between every curl, boot, heel, and gold sun ray. No white haze at all in the negative space, no glow, no drop shadow or solid background or mist. Clear-cut, flat opaque painted silhouette for each character with crisp clean dark sepia outlines. This is a rear-view walking cycle for a video game, retain the styles, faces looking AWAY from the viewer, the exact costumes, expressions of movement, alternating leg and arm movement, and halo shapes intact. Ensure clean cutout transparent PNG alpha. Do not draw any white glow."
+    },
+    {
+      "output": "GUI/World/SunLantern.png",
+      "use": "圣都路灯，按灯座、灯杆和灯冠分层显示",
+      "sha256": "d93b1b8b09b49097fa4352b3e6c88cd45f2da3f8e559a60e773ddd4c356ed2fb",
+      "source": [
+        "GUI/World/Terrace.png"
+      ],
+      "transparent": true,
+      "prompt": "Based on the provided local original fantasy terrace environment, create ONE standalone object for placement as a depth-sorted prop on its paving stones. ONLY a slender, upright, ornate SUN LAMP covered with a few cascading strands of wisteria, isolated, transparent background portrait PNG 1024 x 1536. Front view from just slightly above ground as in the game art. Whole object from the top finial to the foot. Wish for an iconic strong warm silhouette at small scale. An elegant, tall tapered dark antique bronze street lamp with gold trim rising from a small sturdy weighted metal plinth, a tall slim central pole, at its top is an exquisite 6-pane softly glowing golden white lantern nested in a thin gold filigree circular sun ring with a few tiny rays and delicate finial. A tiny dark indigo pennant with a simple gold diamond on one side. Twining purple wisteria sprigs spilling from the lower left and a few cream flowers at the foot, a few loose leaves. Footprint narrow. Lamp about four times taller than its width including the flowers. Golden dusk stained glass, beveled metal with sharp glints, lavender shadow, russet gold edge, painterly rich anime JRPG illustration, fine keylines. Center the object. Fit inside the frame with very small transparent top and bottom margins. No ground, NO paving, no cast shadow, no glow bloom behind, no background, NO characters, no building, no scenery, no UI, no text. True transparent pixels between details."
+    },
+    {
+      "output": "GUI/World/Arcana.png",
+      "use": "六张术式卡面",
+      "sha256": "c296bf34aae3aff7aa2c31d8f0c1fb0835e1b0b55764a05a43513f5507b73439",
+      "source": [],
+      "transparent": false,
+      "prompt": "Entirely original polished fantasy JRPG skill illustration atlas, landscape 3:2 orientation, exact 1536x1024 pixels, SIX artworks organized as a regular seamless 3 columns x 2 rows contact sheet, each panel square, no margin or spacing between them. Absolutely no card frame or borders, no print, no text, no icons, no numbers or hands, no UI. Full bleed magical event illustrations for a celestial witch, dark indigo atmospheric painted backgrounds, jewel intense lights, luminous flowing brushwork, arresting bold shapes legible in miniature, six equally sized PERFECTLY square independent scenes with even spacing. Top row from left to right: (1) a brilliant solitary orange-red phoenix bird of fire formed from swirling embers bursting upward through dusky clouds, (2) a large luminous cyan six-winged snowflake erupting in a burst of ice shards on a dark blue lake, (3) a luminous golden hemispherical shield dome rising from golden runes against incoming sparks, radiant sun at center. Bottom row: (4) TWO identical long-haired witch silhouettes glowing within receding violet mirror portals, (5) mint green enchanted glass medical elixir in a heart-shaped flacon and white lilies, (6) a roaring meteor of scarlet and gold plasma pouring from a black solar eclipse with a ring of fire over a fallen fantasy city. Keep central focal subject inside center 70 percent of each cell. Very high contrast, deep velvety indigo, wonderfully rich colors, sophisticated painterly anime game illustration style. No borders, NO white lines. Original illustration."
+    },
+    {
+      "output": "GUI/World/Grimoire.png",
+      "use": "魔女书卷",
+      "sha256": "5f968137cfd18c29fa78941af091f5e90637311ea0d3b65a3844cb136d670f71",
+      "source": [],
+      "transparent": true,
+      "prompt": "Make ONE open magical illuminated manuscript, original hand-painted collectible user interface background object for a high production fantasy JRPG. Landscape orientation 1536x1024, transparent PNG background. Straight overhead orthographic view, PERFECTLY horizontal, fills 96% width and 92% height of canvas. Two matching pages of bright ivory warm blank parchment, wide and flat, rectangular near-straight outer edges, center spine vertically at midpoint. Inner margins and writing surface MUST be absolutely blank and clear, NO lettering, no symbols on writing area. Rich deep ink-blue leather book cover under layered cream page edges, gilded offset gilded brass corner caps, extremely thin dark gold line frames around outside edges of each page only, delicate gold compass and crescent motifs at corners, small indigo silk bookmark with an ornate hanging gold sun diamond at the lower binding. No objects on pages. Rich artisanal exquisite golden engraving, dark brown shading limited to the fold and the very edges. Prioritize broad clean light writing areas for overlaying game text. No extraneous objects or scenery. Fully transparent around silhouette, no furniture, no tabletop, no ground, no shadows outside silhouette."
+    },
+    {
+      "output": "GUI/World/HeliosSeal.png",
+      "use": "折叠与回响法阵",
+      "sha256": "658e6fe1e57dca818cfb4082b67bf72ad899eefc0b3895846765add265900e55",
+      "source": [],
+      "transparent": true,
+      "prompt": "Transparent PNG 1024 x 1024 square. Design ONE original exquisitely detailed luminous solar astrolabe magic casting circle texture, dead center, exactly circular, seen orthogonally straight on from above. Clear negative space at center, transparent throughout. A large thin ornate ivory-gold sun ring and two counter-rotated narrow geometric bands, little sharp eight pointed stars, small crescents, angular diamond ticks, alchemical filigree, softly illuminating golden thin rays, layered, celestial clockwork aesthetic for a hand painted fantasy RPG. Bright warm luminous metallic details and sharp sculpted gold highlights. Inner 60% area utterly empty and transparent, no writing, no letters, no opaque disc, no character, no sky, no background color, no shadows, no full-frame glow. Entire longest tip fits with 6% padding each side. Thin precise line work to read clearly in-game over a dark battlefield."
+    },
+    {
+      "output": "GUI/World/BorderDawn.png",
+      "use": "首胜后永久恢复的晨光驿站",
+      "sha256": "3f4c5f2fa0560e2065b9f022501091daf308fdedd9b8edb379ed1514b91bc2eb",
+      "source": [
+        "GUI/World/Border.png"
+      ],
+      "transparent": false,
+      "prompt": "Edit this original game background to show the restoration of the bridge after the eclipse, a celestial dawn. EXACT same perspective, crop and positions of every railing and arch, lantern and monument and exact same bottom 35% paved walkable path, same dimensions and wide aspect ratio, retain locations and painterly anime details. Change the dark purple sky and storm to a glorious golden dawn with pink and peach streamers, turquoise upper sky, luminous clouds emerging below the aqueduct, hundreds of tiny stars dissolving, radiant golden clockwork sun far off above the horizon in the central gap, sunbeams reflected in marble, blooming ivory flowers and wisteria along the stone balustrade, no extra structures on the paving. No text or logos, characters, monsters, interface or foreground clutter. High end scenic hand painted fantasy JRPG background."
+    },
+    {
+      "output": "GUI/World/NightGate.png",
+      "use": "门内星夜与选角入口",
+      "sha256": "188cf615c1d819f3d305b02f2877951466521a14f66f90fe871442c99a02daa6",
+      "source": [],
+      "transparent": false,
+      "prompt": "Cinematic key art, original panoramic 16:9 background for an enchanting high-end Japanese RPG title screen. Midnight on the immense broken ceremonial stone causeway of an ancient celestial capital high above an endless rolling cloud sea. Seen from low eye level. On the LEFT THIRD of the frame centered at x=0.31 y=0.43 is one colossal circular freestanding gilded astrolabe portal, vertical round opening, radiant white-gold energy on carved jeweled metal, Byzantine filigree, dark slender stone buttresses and delicate suspended engraved rings. Beyond the portal a bright otherworldly sunlit ivory city with an impossibly tall gothic clocktower cathedral, brilliant apricot dawn, glorious. Long thin streaks of reflected gold light in puddles on the dark damp flagstones below it, tiny white iris flowers around the base, a few floating slivers of light, fluttering dark violet pennants, contrast between gold, Prussian blue and midnight violet. Exceptional detail in the carving and painted weathered stone, atmospheric aerial perspective. Frame left with a column overgrown with wisteria. RIGHT HALF of composition intentionally kept very dark and quiet: navy shadows of a ruined cloister and deep night sky with faint stars and dark wisps of cloud. Let the eye rest here, natural painterly dark negative space for game menu. Beautifully authored light, breaks through atmospheric haze in clean rays. Extremely finely crafted textured gouache and watercolor background for an animated film. Real sense of scale, no characters or people in the picture, no other circles, no interface, no words or text, no borders, no logos, no lettering."
+    },
+    {
+      "output": "GUI/World/RainCourt.png",
+      "use": "圣都晨雨庭院，独立中景与湿地石板",
+      "sha256": "4637dfc23cfe9555677dabffab850f68a89e3fca6426c2154587f4ac93d90031",
+      "source": [
+        "GUI/World/Terrace.png"
+      ],
+      "transparent": true,
+      "prompt": "Create a NEW gameplay background LAYER, a transparent PNG for a rich painterly 2.5D overhead adventure game, wide 16:9 landscape proportions. Inspired by this original Wuna city image, entirely redraw the environment as viewed by an elevated looking-down-camera. Big change of composition: MUCH MORE GROUND! the parapet foot line HALF WAY down the image, not below the center. Create an atmospheric damp wisteria cloister courtyard at first light after rain. The entire LOWER 52 PERCENT of the picture is the wide walkable foreground stone courtyard of irregular flat ancient slate slabs, blue muted reflected shadows, with a circular delicate brass solar mosaic inlaid into the center of the paving, broken wet patches and shallow reflective puddles, tiny purple fallen petals, weeds in seams. Warm DAPPLED beams of early golden sunlight filtered by unseen trees from upper right cross the dark shaded wet ground diagonally, shareshadow. Very dark near bottom. Upper left 22 percent a very small extremely detailed cozy stone apothecary, OPEN arched amber door and hanging potion sign surrounded in deep shadow by luscious indigo wisteria, jars and potted herbs, lamplight spilling down the small shop steps onto wet stone. Door centered x=16%, foot of door at y=48% image. Far right 20 percent: luminous old broad arched stone passage at x 85% leading to distant aqueduct, floor level with door on left, blue pennant, lush dark ivy. Connect with a VERY LOW, solid flowing floral balustrade spanning between them, bottom of balustrade at y=48% image. Let the leaves break the silhouette. Everything ABOVE balustrade between those buildings is a large EMPTY AREA with REAL ALPHA TRANSPARENCY for a separate distant sky. Do NOT paint sky or buildings in that cutout. Large depth of detail, beautiful Japanese game matte painting, mix deep peacock shadows and warm amber lit spots of sunlight and atmospheric perspective, romanticism, seriously crafted lived-in sense, painterly brushwork and dense detail. No text, UI, people, characters, no items blocking player space in bottom half, no lighting posts, no furniture on the pavement. Edge-to-edge including left/right sides and all bottom, top center transparent."
+    },
+    {
+      "output": "GUI/World/MirrorCourt.png",
+      "use": "镜塔校准场，冬季冰面与星镜",
+      "sha256": "72d1e5709161e08b21d009225c45d4b84384adce27a52c8afccea8af30a7ff7e",
+      "source": [
+        "GUI/World/Mirror.png"
+      ],
+      "transparent": false,
+      "prompt": "Redesign this original observatory game location for a far more atmospheric deep walkable 2.5D RPG world, wide 16:9 anime environment art. We are ON the upper terrace looking DOWN from a slightly elevated camera, a panoramic view. The subject is the great solar mirror and a detailed engraved stone floor. Keep the distant city, beautiful peaks, sunlight and massive mirror on RIGHT but the player can now walk directly up to it. Move all the structures and mountain skyline UP INTO THE TOP 50 percent of the image! Bring mirror down from a tower to be attached directly to the ground: foot of the mirror at x 74% y 49%, facing the viewer. Its inner face is midnight sapphire opalescent facetted dark glass, reflecting navy sky, massive intricate dormant gold filigree rings and scattered stars around it, no overpowering sun glare. Gold light streams diagonally from above left onto the wet ice. MOST IMPORTANT: BOTTOM HALF is ENTIRELY empty open space, spacious wide panoramic blue-black icy flagstone floor in perspective fills 50 percent of picture. Soft reflections and long sapphire and gold cast shadows. A very subtle thin circular brass sundial diagram inlay flush with blue black marble paving around the foreground, frost and windblown snow patches. The low broken guardrail and blue pennants are at y=45%. Cold blue snowstorm air, a far white palace on the left peeking out of clouds, misty crepuscular rays and an extreme sense of scale, immersive. Deep atmospheric chiaroscuro with hazy glistening gold edges at the top. No characters, no HUD, no writing, no foreground obstacles. Hand-painted high-end JRPG anime background, very detailed."
+    }
+  ]
+}

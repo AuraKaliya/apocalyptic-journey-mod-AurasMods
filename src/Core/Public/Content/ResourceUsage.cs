@@ -13,7 +13,7 @@ public enum ResourceUse
     ModeCover, ModeHighlight, BattlefieldBackdrop, MapNodeArtwork, BlessingIcon, BuffIcon, EnemyDictionaryIcon,
     CardMaterial, GuiEntryIcon, Avatar, ChoiceIcon, CharacterPortrait, CareerPortrait, ArchivePortrait, BattlePortrait,
     DialoguePortrait, DynamicPortrait, SpiritAvatar, SpiritPortrait, FamiliarAvatar, FamiliarPortrait, LowHealthScene,
-    CardRecreation, CardSharing, RoleAnimationFrame
+    CardRecreation, CardSharing, RoleAnimationFrame, RoleFrameTransition
 }
 
 /// <summary>Internal dependencies are accessed only by their owning flow. Creator is an opt-in for browsing.</summary>
@@ -68,7 +68,7 @@ public sealed class ResourceTarget : IEquatable<ResourceTarget>
         ResourceUse.BattleMusic or ResourceUse.CardSound or ResourceUse.Voice=>kind==ResourceKind.Audio,
         ResourceUse.SkillScene or ResourceUse.CardScene or ResourceUse.MealScene or ResourceUse.RouteStory or ResourceUse.LowHealthScene=>
             kind is ResourceKind.Image or ResourceKind.Video,
-        ResourceUse.DynamicPortrait=>kind==ResourceKind.Other,
+        ResourceUse.DynamicPortrait or ResourceUse.RoleFrameTransition=>kind==ResourceKind.Other,
         ResourceUse.RoleSkin or ResourceUse.CharacterPortrait or ResourceUse.CareerPortrait or ResourceUse.ArchivePortrait or
             ResourceUse.BattlePortrait or ResourceUse.DialoguePortrait or ResourceUse.SpiritPortrait or ResourceUse.FamiliarPortrait=>
             kind is ResourceKind.Skin or ResourceKind.Image,

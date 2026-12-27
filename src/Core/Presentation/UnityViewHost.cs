@@ -39,18 +39,21 @@ namespace Aura.Core.Presentation
         private GameObject? inputShield;
         private GameObject? overlayFocus;
         private GameObject? navigationRoot;
+        private ChoicePopup? choiceMenu;
         private Vector2 navigationExtent;
         private GameObject? previousWindowFocus;
         private readonly List<InputAction> muted=new List<InputAction>();
         private bool modalArmed;
         private bool verticalChoice;
         private bool overlayOwnsInput;
+        private bool mapChoicePending;
         private ScopeRef? modalScope;
         private long lastView=-1, lastChoices=-1, lastResources=-1;
         private long lastCardVisual=-1;
         private float nextSurfaceCheck;
         private bool nativeChanged=true;
         private Library.LibraryArchiveHost library=null!;
+        private JourneyWindow journey=null!;
         private PrefabPool prefabs=null!;
         private CommonControls common=null!;
         private NativeSlots nativeSlots=null!;
@@ -58,10 +61,14 @@ namespace Aura.Core.Presentation
         private sealed class Mounted
         {
             internal ViewHost.Instance Instance;
-            internal Transform? Map,Bar;
+            internal Transform? Map,Bar,ToolSource;
+            internal GuiCatalog.Route? Tool;
             internal string? Member;
+            internal ConversationSurface? Conversation;
             internal SceneSurface? Scene;
             internal PanelRenderer? Panel;
+            // Preserve only geometry during a same-view detour to a different root (e.g. record management).
+            internal (string Bundle,string Prefab,PanelSurface.ViewportState Positions)? PanelScroll;
             internal readonly ViewDefinition Definition;
             internal Dictionary<string,Widget> Widgets=new(StringComparer.Ordinal);
             internal readonly GameObject Root;
@@ -78,7 +85,7 @@ namespace Aura.Core.Presentation
         internal static UnityViewHost Attach(ScopeCatalog scopes,ViewHost views,ChoiceRouter choices,
             Func<SessionAccess,string,ScopeRef,Result<string>> resource,Func<long> resourceRevision,Action<string> log,
             Func<string,byte[]> libraryBundle,Func<byte[]> readCommon,Func<string,string,byte[]> archiveAsset,
-            Func<ScopeRef,string,string?> guiEntryArtwork,Func<long> guiIconRevision,Media.MediaService appearances)
+            Func<ScopeRef,string,string?> guiEntryArtwork,Func<long> guiIconRevision,Media.MediaService appearances,Adventure.Worlds.WorldCatalog worlds)
         {
             var owner=new GameObject("Aura.Core.Views");
             DontDestroyOnLoad(owner);
@@ -91,6 +98,8 @@ namespace Aura.Core.Presentation
             host.common=new CommonControls(readCommon,log);
             views.Language=Globals.Language??"zh-CN";
             views.MapInteractive=host.MapInteractive;
+            views.FloatingInteractive=host.FloatingInteractive;
+            views.Gui.ToolbarInteractive=host.ToolbarInteractive;
             host.nativeSlots=new NativeSlots(views.Gui,views.Navigation!,host.Result,log);
             host.library=new Library.LibraryArchiveHost(views.Archives,choices,host.prefabs,views.Gui,host.Result,libraryBundle,archiveAsset,log,(owner,key)=>
             {
@@ -98,6 +107,7 @@ namespace Aura.Core.Presentation
                 return file.IsSuccess?file.Value:null;
             },appearances);
             host.library.Attach(UnityEngine.Object.FindAnyObjectByType<HouseManager>());
+            host.journey=new JourneyWindow(worlds,host.library,appearances,host.Overlay,log);
             foreach(string key in new[]{"MainMenuUI.Awake","MainMenuUI.DataUpdate","MainMenuUI.OnDisable","SettingUI.OnEnable","SettingUI.Start","SettingUI.DataUpdate","SettingUI.Load","SettingUI.OnDestroy","SettingUI.Close",
                 "GameEntryUI.Init","GameEntryUI.Close","GameEntryUI.OnDisable","GameEntryUI.OpenWindow","GameEntryUI.CloseWindow","GameEntryUI.OpenSelectHard",
                 "HouseManager.Start","HouseManager.Openwindow","HouseManager.DataUpdate","HouseManager.OpenLibrary",
@@ -121,11 +131,12 @@ namespace Aura.Core.Presentation
         internal void Detach()
         {
             if(ReferenceEquals(current,this))current=null;
-            views.MapInteractive=null;
+            views.MapInteractive=views.FloatingInteractive=null;
+            views.Gui.ToolbarInteractive=null;
             windows.Clear();
             scopes.Changed-=ScopeChanged;
             InputSystem.onBeforeUpdate-=BeforeFloatingInput;
-            ClearFloating();nativeSlots.Dispose();library.Dispose();
+            ClearFloating();nativeSlots.Dispose();journey.Dispose();library.Dispose();
             foreach(var item in mounted.Values.ToArray())Remove(item);
             mounted.Clear(); CloseModal();prefabs.Dispose();common.Dispose();ReleaseSettingsIcons();
             RestoreGameplayInput();
@@ -136,6 +147,8 @@ namespace Aura.Core.Presentation
         private void Update()
         {
             if(!ReferenceEquals(this,current))return;
+            appearances.TickScenes(rest,overlayFocus!=null||modal!=null||choices.Pending||views.Gui.InputBusy?.Invoke()==true,
+                appearances.InBattle&&Witch.UI.UIManager.Instance is {} manager&&BattleBlocked(manager));
             views.Language=Globals.Language??"zh-CN";
             var screen=new Vector2Int(Screen.width,Screen.height);
             if(screen!=screenSize&&screen.x>0&&screen.y>0)
@@ -147,6 +160,9 @@ namespace Aura.Core.Presentation
                 views.DetailCapacity(DetailGridLayout.PageSize(extent,true),DetailGridLayout.PageSize(extent,false),InventoryCell.Compact(screen.x,screen.y));
             }
             choices.Tick();
+            // A pending choice temporarily covers map windows. Do not cache a hidden
+            // provider model for this condition; reconcile both edges of the transition.
+            if(mapChoicePending!=choices.Pending){mapChoicePending=choices.Pending;nativeChanged=true;}
             bool choiceResourcesChanged=choiceArt!=null&&lastResources!=resourceRevision();
             if(lastChoices!=choices.Revision||choices.Active?.Cards!=null||choiceResourcesChanged)
             {
@@ -155,14 +171,29 @@ namespace Aura.Core.Presentation
             }
             if(!modalArmed && !UIHeld())modalArmed=true;
             SyncForcedVisibility();
-            library.TickHouse(modal==null&&!overlayOwnsInput);
+            SyncConversations();
+            library.TickHouse(modal==null&&!overlayOwnsInput&&!journey.Open,journey.Enabled);
+            journey.Tick(modal==null&&!overlayOwnsInput&&!choices.Pending);
+            if(journey.NavigationChanged){navigationRoot=null;journey.NavigationChanged=false;}
             // A playback notification can invalidate the previous controls earlier in this frame.
             // Dispatch keys once, after reconciling, if the same session still owns the overlay.
             var rebinding=overlayFocus==null?null:mounted.Values.FirstOrDefault(m=>m.Root==overlayFocus&&
                 m.Instance.Root.PanelPlayback!=null&&!views.IsCurrent(m.Instance))?.Instance.Root.PanelPlayback;
-            if(rebinding==null){HandleBack();PanelKeys();}
+            // A late search edit can invalidate the menu just before Escape. Keep the key
+            // for this view and field only, never for a replacement page underneath it.
+            var pendingMenu=modal==null&&choiceMenu!=null&&choiceMenu.isActiveAndEnabled&&BackPressed?
+                mounted.Values.FirstOrDefault(m=>choiceMenu.transform.IsChildOf(m.Root.transform)&&
+                    m.Instance.OpenField!=null&&!views.IsCurrent(m.Instance))?.Instance:null;
+            if(rebinding==null&&pendingMenu==null){HandleBack();PanelKeys();}
             SettingsSearchShortcut();
-            KeepFocus(modal!=null?modal:overlayFocus);
+            var front=modal!=null?modal:overlayFocus!=null?overlayFocus:journey.FocusRoot;
+            if(front==null&&nativeSlots.SettingsPage!=null)
+            {
+                var native=settingsDetail??settingsDirectory;
+                if(native!=null&&native.Instance.OpenField!=null)front=native.Root;
+            }
+            KeepFocus(front);
+            if(modal!=null&&modalArmed&&picker!=null)ReadPickerInput(picker);
             UpdateGameplayInput(HasWindow);
             bool visuals=appearances.CardVisualRevision!=lastCardVisual||lastIconStyle!=guiIconRevision();
             bool dirty=nativeChanged||lastView!=views.Revision||lastResources!=resourceRevision()||visuals;
@@ -194,7 +225,15 @@ namespace Aura.Core.Presentation
             try
             {
                 Reconcile(resourcesChanged);
-                if(rebinding!=null&&mounted.Values.Any(m=>m.Root==overlayFocus&&m.Instance.Root.PanelPlayback==rebinding))
+                if(pendingMenu!=null)
+                {
+                    if(modal==null&&choiceMenu!=null&&choiceMenu.isActiveAndEnabled&&
+                        mounted.TryGetValue((pendingMenu.View.Id,pendingMenu.Context.Scope),out var menu)&&
+                        menu.Instance.Owner==pendingMenu.Owner&&menu.Instance.Root.Key==pendingMenu.Root.Key&&
+                        menu.Instance.OpenField?.Children[0].Key==pendingMenu.OpenField!.Children[0].Key&&
+                        choiceMenu.transform.IsChildOf(menu.Root.transform)&&views.IsCurrent(menu.Instance))HandleBack();
+                }
+                else if(rebinding!=null&&mounted.Values.Any(m=>m.Root==overlayFocus&&m.Instance.Root.PanelPlayback==rebinding))
                 {HandleBack();PanelKeys();}
             }
             catch(Exception ex){Diag.For(log, "view.native-failed")?.Write(("reason", ex.GetBaseException()));}
@@ -209,14 +248,16 @@ namespace Aura.Core.Presentation
                 foreach(ViewSurface surface in Enum.GetValues(typeof(ViewSurface)))containers[surface]=null;
                 lobbyToolboxVisible=false;return lost;
             }
-            bool changed=false;
+            bool changed=views.Gui.RefreshToolboxMode();
+            if(toolbox!=null&&toolbox.Current&&toolbox.isActiveAndEnabled)toolbox.RefreshClearance();
             bool Needs(ViewSurface surface)=>views.Uses(surface);
             Set(ViewSurface.Menu,Needs(ViewSurface.Menu)||views.Gui.Has(GuiArea.MainMenu)?ui.GetUI<MainMenuUI>("MainMenuUI"):null);
             Set(ViewSurface.Settings,ui.GetUI<SettingUI>("SettingUI"));
             var lobby=Needs(ViewSurface.Lobby)||views.Gui.HasFloatingHost(ViewSurface.Lobby)?ui.GetUI<GameEntryUI>("GameEntryUI"):null;
             Set(ViewSurface.Lobby,lobby);
             bool mainPage=lobby!=null&&lobby.isActiveAndEnabled&&containers[ViewSurface.Settings]==null&&ui.WindowObj==null&&
-                lobby.transform.Find("ForeBack/Button")?.gameObject.activeInHierarchy==true&&lobby.transform.Find("ExitGame")?.gameObject.activeInHierarchy==true;
+                ui.InputObj==null&&modal==null&&views.Gui.InputBusy?.Invoke()!=true&&LobbyMain(lobby.transform);
+            if(mainPage&&views.Gui.Toolbox==null)views.Gui.SyncToolbox();
             if(mainPage!=lobbyToolboxVisible){lobbyToolboxVisible=mainPage;changed=true;}
             Set(ViewSurface.BattleHud,Needs(ViewSurface.BattleHud)||views.Gui.HasFloatingHost(ViewSurface.BattleHud)?ui.GetUI<FightUI>("FightUI"):null);
             Set(ViewSurface.Codex,Needs(ViewSurface.Codex)?ui.GetUI<DictionaryUI>("DictionaryUI"):null);
@@ -228,7 +269,7 @@ namespace Aura.Core.Presentation
             Set(ViewSurface.Vault,Needs(ViewSurface.Vault)?ui.GetUI<SafeBoxUI>("SafeBoxUI"):null);
             Set(ViewSurface.Rest,rest);
             Set(ViewSurface.Map,Needs(ViewSurface.Map)||views.Gui.HasFloatingHost(ViewSurface.Map)?ui.GetUI<MapSelectUI>("MapSelectUI"):null);
-            Set(ViewSurface.MapTopBar,Needs(ViewSurface.MapTopBar)||views.Gui.Has(GuiArea.MapTopBar)||views.Gui.Has(GuiArea.MapAction)||views.Gui.HasFloatingHost(ViewSurface.Map)?NativeMapTopBar.Visible(ui):null);
+            Set(ViewSurface.MapTopBar,containers[ViewSurface.Map]!=null||Needs(ViewSurface.MapTopBar)||views.Gui.Has(GuiArea.MapTopBar)||views.Gui.Has(GuiArea.MapAction)||views.Gui.HasFloatingHost(ViewSurface.Map)?NativeMapTopBar.Visible(ui):null);
             return changed;
             void Set(ViewSurface surface,MonoBehaviour? panel)
             {
@@ -269,11 +310,11 @@ namespace Aura.Core.Presentation
                 if(panel==null)continue;
                 bool CanMount(ViewHost.View view)
                 {
-                    if(view.Definition.WindowKind==GuiWindowKind.MapWindow&&containers[ViewSurface.MapTopBar]==null)return false;
+                    if(view.Definition.WindowKind==GuiWindowKind.MapWindow&&(mapChoicePending||containers[ViewSurface.MapTopBar]==null))return false;
                     if(!views.Navigation!.CanMount(view))return false;
                     var parent=string.IsNullOrEmpty(view.Definition.Mount.Container)?panel:panel.Find(view.Definition.Mount.Container);
                     if(parent==null || !parent.gameObject.activeInHierarchy)return false;
-                    var targets=scopes.OfKind(view.Definition.Lifetime);
+                    var targets=views.Targets(view);
                     if(!view.Definition.Replaces.HasValue)return targets.Any();
                     return targets.Any(scope=>
                     {
@@ -286,21 +327,28 @@ namespace Aura.Core.Presentation
                 {
                     var parent=string.IsNullOrEmpty(view.Definition.Mount.Container)?panel:panel.Find(view.Definition.Mount.Container);
                     if(parent==null)continue;
-                    foreach(var scope in scopes.OfKind(view.Definition.Lifetime))
+                    foreach(var scope in views.Targets(view))
                     {
                         if(!views.Navigation!.CanMount(view,scope))continue;
                         var key=(view.Id,scope);
                         mounted.TryGetValue(key,out var old);
-                        bool onMap=view.Definition.WindowKind==GuiWindowKind.MapWindow||
-                            surface==ViewSurface.FloatingDetail&&views.Gui.Expanded?.Entry is GuiFloatingButtonSpec {Host:ViewSurface.Map};
+                        bool onMap=view.Definition.WindowKind==GuiWindowKind.MapWindow||surface==ViewSurface.Map&&old?.Instance.Root.Panel!=null||
+                            surface==ViewSurface.FloatingDetail&&views.Gui.Expanded?.Host==ViewSurface.Map;
                         bool mapChanged=old!=null&&onMap&&(old.Map!=containers[ViewSurface.Map]||old.Bar!=containers[ViewSurface.MapTopBar]||old.Member!=RoleTable.Instance?.Id);
-                        if(old!=null && (mapChanged||old.Container!=parent || old.Root==null ||
+                        var tool=surface==ViewSurface.FloatingDetail?views.Gui.Detail:null;
+                        var toolSource=tool!=null?parent.GetComponentInParent<FloatingToolbar>()?.Source:null;
+                        if(old!=null && (mapChanged||old.Tool!=tool||old.ToolSource!=toolSource||old.Container!=parent || old.Root==null ||
                             (resourcesChanged && (old.Illustrated||old.ResourceFiles.Any(file=>CurrentFile(old.Instance,file.Key)!=file.Value)))))
                         {Remove(old,mapChanged);mounted.Remove(key);old=null;}
                         if(old!=null&&resourcesChanged&&surface==ViewSurface.Overlay)views.RefreshMarket(old.Instance);
                         var model=views.Mount(view,scope);
                         if(!model.IsSuccess||model.Value.Root.Kind==ComponentKind.Hidden)
                         {if(surface==ViewSurface.SettingsDetail)closedInline=true;continue;}
+                        if(surface==ViewSurface.Map&&model.Value.Root.Panel!=null)
+                        {
+                            if(containers[ViewSurface.MapTopBar]==null)continue;
+                            onMap=true;
+                        }
                         retain.Add(key);
                         if(old!=null&&resourcesChanged)
                         {
@@ -326,14 +374,21 @@ namespace Aura.Core.Presentation
                         var focused=old==null ? null : SelectedObject?.GetComponent<DiagramCanvasView>();
                         string? focusedDiagram=focused!=null&&old?.Root!=null&&ReferenceEquals(old.Instance.Owner,model.Value.Owner)&&
                             focused.transform.IsChildOf(old.Root.transform)?focused.ComponentKey:null;
+                        var panelScroll=old!=null&&old.Instance.Owner==model.Value.Owner&&old.Definition==view.Definition
+                            ?old.PanelScroll:null;
                         if(old!=null)Remove(old);
                         // Preserve the live source for withdrawal checks. Only the visual parent moves to the overlay.
                         bool detail=UsesDetailWindow(model.Value);
                         var item=Node("Aura."+view.Id.Provider+"."+view.Id.LocalId,detail?Overlay():parent);
                         Rect(item,detail?GuiControls.DetailBounds:view.Definition.Mount.Rect);
                         if(surface==ViewSurface.MapTopBar)NativeMapTopBar.Reserve(item,parent);
-                        mounted[key]=new Mounted(model.Value,item,parent);
+                        mounted[key]=new Mounted(model.Value,item,parent){PanelScroll=panelScroll,Tool=tool,ToolSource=toolSource};
                         if(onMap){mounted[key].Map=containers[ViewSurface.Map];mounted[key].Bar=containers[ViewSurface.MapTopBar];mounted[key].Member=RoleTable.Instance?.Id;}
+                        if(model.Value.Root.Conversation!=null)
+                        {
+                            MountConversation(mounted[key]);
+                            continue;
+                        }
                         if(model.Value.Root.Panel!=null)
                         {
                             DrawPanel(mounted[key]);
@@ -346,7 +401,7 @@ namespace Aura.Core.Presentation
                             frame.Scene=SceneSurface.Create(item.transform,font,keyName=>
                             {
                                 if(frame.Root!=null&&frame.Root.activeInHierarchy&&modal==null&&(!overlayOwnsInput||MarketReader(frame.Container))&&
-                                    views.IsCurrent(frame.Instance)&&views.Gui.CanSubmitDetail())
+                                    views.IsCurrent(frame.Instance))
                                     Result(views.Input(frame.Instance,keyName));
                             });
                             frame.Scene.Bind(sheet);
@@ -372,12 +427,19 @@ namespace Aura.Core.Presentation
             foreach(var key in mounted.Keys.Where(k=>!retain.Contains(k)).ToArray()){Remove(mounted[key],true);mounted.Remove(key);}
             if(closedInline)views.Gui.LeaveTool(false);
             ReconcileWindows();
+            if(toolbox!=null&&toolbox.isActiveAndEnabled&&MarketTools(toolbox.transform))toolbox.transform.SetAsLastSibling();
             SetSettingsFocus();
             SetFloatingFocus();
             if(modal!=null)modal.transform.SetAsLastSibling();
             if(restoreDiagram!=null&&overlayFocus!=null&&restoreDiagram.transform.IsChildOf(overlayFocus.transform)&&SelectedObject?.GetComponentInParent<TMP_InputField>()==null)
                 restoreDiagram.RestoreFocus();
-            KeepFocus(modal!=null?modal:overlayFocus);
+            var front=modal!=null?modal:overlayFocus!=null?overlayFocus:journey.FocusRoot;
+            if(front==null&&nativeSlots.SettingsPage!=null)
+            {
+                var native=settingsDetail??settingsDirectory;
+                if(native!=null&&native.Instance.OpenField!=null)front=native.Root;
+            }
+            KeepFocus(front);
             UpdateGameplayInput(HasWindow);
         }
 
@@ -389,14 +451,36 @@ namespace Aura.Core.Presentation
 
         private void KeepFocus(GameObject? top)
         {
-            if(top==null || EventSystem.current==null){navigationRoot=null;return;}
+            if(top==null || EventSystem.current==null){navigationRoot=null;choiceMenu=null;return;}
+            if(top==modal&&picker!=null)
+            {
+                // The picker moves by physical index. Its visible rows can recycle
+                // without a canvas resize, so cached spatial neighbours go stale.
+                var selection=SelectedObject;
+                if(selection==null||!selection.activeInHierarchy||!selection.transform.IsChildOf(top.transform)||
+                    selection.GetComponent<Button>() is not {interactable:true})
+                    pickerFocus?.Invoke()?.Select();
+                return;
+            }
             var extent=((RectTransform)top.transform).rect.size;
-            if(navigationRoot!=top||navigationExtent!=extent)
+            bool changed=navigationRoot!=top||navigationExtent!=extent;
+            if(changed)choiceMenu=top.GetComponentInChildren<ChoicePopup>();
+            if(choiceMenu!=null&&choiceMenu.isActiveAndEnabled)
+            {
+                navigationExtent=extent;navigationRoot=top;
+                if(changed)Canvas.ForceUpdateCanvases();
+                choiceMenu.Navigate(changed);
+                return;
+            }
+            if(changed)
             {
                 navigationExtent=extent;
                 navigationRoot=top;
                 Canvas.ForceUpdateCanvases();
-                var options=top.GetComponentsInChildren<Selectable>().Where(s=>s.isActiveAndEnabled&&s.IsInteractable()&&
+                IEnumerable<Selectable> candidates=top.GetComponentsInChildren<Selectable>();
+                if(top==overlayFocus&&toolbox!=null&&MarketTools(toolbox.transform))
+                    candidates=candidates.Concat(toolbox.GetComponentsInChildren<Selectable>());
+                var options=candidates.Where(s=>s.isActiveAndEnabled&&s.IsInteractable()&&
                     s is not MarketButton {InViewport:false}).ToArray();
                 // A long picker is a single ordered list. Its links need no pairwise transform search.
                 if(verticalChoice&&top==modal)
@@ -407,10 +491,12 @@ namespace Aura.Core.Presentation
                 }
                 else
                 {
+                    var sheet=top.GetComponentInChildren<PanelSurface>();
                     Vector2 Center(Selectable s)
                     {
                         var rect=(RectTransform)s.transform;
-                        return top.transform.InverseTransformPoint(rect.TransformPoint(rect.rect.center));
+                        var point=sheet!=null?sheet.NavigationCenter(rect):rect.TransformPoint(rect.rect.center);
+                        return top.transform.InverseTransformPoint(point);
                     }
                     var centers=options.ToDictionary(control=>control,Center);
                     bool shopping=ActiveMarket!=null&&top==overlayFocus;
@@ -438,7 +524,7 @@ namespace Aura.Core.Presentation
                 }
             }
             var current=SelectedObject;
-            if(current==null || !current.activeInHierarchy || !current.transform.IsChildOf(top.transform) ||
+            if(current==null || !current.activeInHierarchy || !current.transform.IsChildOf(top.transform)&&!(top==overlayFocus&&MarketTools(current.transform)) ||
                 current.TryGetComponent<Selectable>(out var selected)&&!selected.IsInteractable())
             {
                 var first=top.GetComponentsInChildren<Selectable>().FirstOrDefault(s=>s.isActiveAndEnabled && s.IsInteractable());
@@ -449,12 +535,15 @@ namespace Aura.Core.Presentation
         private void BeforeFloatingInput()
         {
             // Input Actions run before MonoBehaviour.Update. Cover the first submit on a focused, still collapsed HUD launcher.
-            if(battleToolbarMounted&&ReferenceEquals(current,this))UpdateGameplayInput(HasWindow);
+            if((battleToolbarMounted||appearances.SceneCaptures||ConversationFocus||muted.Count>0)&&ReferenceEquals(current,this))UpdateGameplayInput(HasWindow);
         }
         private void UpdateGameplayInput(bool captures)
         {
-            bool expanded=views.Gui.Expanded!=null&&!battleSuspended&&!PinnedSummary;
-            bool battleFocus=battleToolbarMounted&&SelectedObject?.GetComponentInParent<FloatingToolbar>() is {} toolbar&&toolbar.Host==ViewSurface.BattleHud;
+            captures|=appearances.SceneCaptures||ConversationFocus;
+            bool expanded=FloatingActive&&!PinnedSummary;
+            bool battleFocus=battleToolbarMounted&&SelectedObject?.GetComponentInParent<FloatingToolbar>() is {} toolbar&&
+                toolbar.Host==ViewSurface.BattleHud&&toolbar.Current&&toolbar.isActiveAndEnabled;
+            battleFocus|=SelectedObject is {} selected&&selected.activeInHierarchy&&selected.GetComponentInParent<ConversationSurface>()!=null;
             if(!captures&&!expanded&&!battleFocus&&!Media.CareerWardrobe.IsOpen&&muted.Count==0)return;
             var player=KeyManager.playerAction;
             if(player==null)return;
@@ -508,6 +597,7 @@ namespace Aura.Core.Presentation
             widget.Retired=true;
             ReleaseIllustration(widget,null);
             widget.SelectionArt?.Dispose();widget.SelectionArt=null;
+            widget.Landscape?.Dispose();widget.Landscape=null;
             if(widget.Media!=null)widget.Media.Retire();
             settingsIcons.Remove(widget);
             if(marketViews.TryGetValue(widget,out var market))market.Dispose();
@@ -540,7 +630,7 @@ namespace Aura.Core.Presentation
                 if(!offer.Live()){choices.RetireCards(entry);CloseModal();return;}
                 if(UIManager.Instance==null||UIManager.Instance.GetUI<DeckUI>("DeckUI") is {} deck&&deck!=null&&deck.gameObject.activeInHierarchy)
                 {CloseModal();return;}
-                if(modal!=null&&modalScope.Equals(entry.State.Request)&&cardRevision==offer.Revision)return;
+                if(modal!=null&&modalScope.Equals(entry.State.Request)&&cardRevision==offer.Revision&&pickerLanguage==views.Language)return;
                 if(!choices.PrepareCards(entry,ShowNotice)){CloseModal();return;}
             }
             else if(entry!=null && modal!=null && modalScope.Equals(entry.State.Request))return;
@@ -630,6 +720,7 @@ namespace Aura.Core.Presentation
         }
         private void CloseModal()
         {
+            picker=null;pickerFocus=null;
             pickerSpare?.Dispose();pickerSpare=null;
             choiceArt?.Dispose();choiceArt=null;
             if(modal==null)return;
@@ -718,7 +809,12 @@ namespace Aura.Core.Presentation
                     panes.Portrait=node.Children[1].Resource=="detail.inspector";
                     panes.Gap=panes.Portrait?24:obj.GetComponentInParent<DetailLayout>(true)?.Log==true?28:16;
                 }
-                foreach(var child in node.Children)Draw(child,obj.transform,theme,binding,pressed);
+                for(int i=0;i<node.Children.Count;i++)
+                {
+                    var child=node.Children[i];
+                    var drawn=Draw(child,obj.transform,theme,binding,pressed);
+                    if(node.GridColumns>0)ApplyCell(node,drawn,child,i);
+                }
                 return obj;
             }
             if(node.Kind==ComponentKind.SplitColumns)
@@ -801,13 +897,23 @@ namespace Aura.Core.Presentation
                 }
                 if(StudioLayout.IsRegion(node.Resource))StudioLayout.Apply(node.Resource,layout,background);
                 else if(scroll&&obj.GetComponentInParent<StudioPanes>(true)!=null)StudioLayout.PaneList(layout,background);
-                if(binding?.Root.DetailLayout!=null)DetailSurface.Panel(node.Resource,layout,background,common.Theme);
+                if(binding!=null&&(binding.Root.DetailLayout!=null||node.Resource is "detail.select" or "detail.dropdown" or "detail.catalog-row"))
+                {
+                    DetailSurface.Panel(node.Resource,layout,background,common.Theme);
+                    if(node.Resource=="detail.dropdown")
+                    {
+                        body=ChoicePopup.Attach(body,common.Theme,mounted[(binding.View.Id,binding.Context.Scope)].Widgets[binding.Root.Key].Object.transform);
+                        if(widget!=null)widget.Content=body;
+                    }
+                }
                 int cell=0;
                 foreach(var child in node.Children)
                 {
                     var drawn=Draw(child,body,theme,binding,pressed);
                     ApplyCell(node,drawn,child,cell++);
                 }
+                if(node.Resource=="detail.select"&&node.Placement is {} bounds)
+                    obj.AddComponent<InventoryPosition>().Data=bounds;
                 if(layout is DetailLayout frame)
                     DetailSurface.ReturnHint(frame,node.DetailBackText??new GuiText("返回","返回","Back","戻る").Resolve(views.Language));
                 if(node.Resource==GuiControls.WorkspaceLayout&&node.DetailLayout==null&&node==binding?.Root&&common.Theme is {} studioArt)
@@ -815,7 +921,26 @@ namespace Aura.Core.Presentation
                 return obj;
             }
             var size=parts?.Size??obj.AddComponent<LayoutElement>();size.minHeight=Math.Max(style?.ControlHeight??24,theme.FontSize+6);size.flexibleWidth=1;
-            if(node.Pose is {} pose&&binding!=null)
+            if(node.Pose is {Slot:PresentationSlot.BattlefieldBackdrop} fieldPose&&binding!=null)
+            {
+                size.minHeight=size.preferredHeight=592;
+                DetailSurface.Picture(obj,common.Theme);
+                var frame=Node("Field",obj.transform);Stretch(frame);
+                try
+                {
+                    widget!.Landscape=Media.FieldPreview.Bind(frame,appearances,fieldPose,ex=>
+                    {
+                        Diag.For(log,"gui.field-preview")?.Write(("reason",ex.GetBaseException().Message));
+                        if(!widget.Retired&&frame!=null)MissingDetailImage(frame,theme);
+                    });
+                }
+                catch(Exception ex)
+                {
+                    Diag.For(log,"gui.pose")?.Write(("reason",ex.GetBaseException().Message));
+                    MissingDetailImage(frame,theme);
+                }
+            }
+            else if(node.Pose is {} pose&&binding!=null)
             {
                 size.minHeight=82;size.preferredHeight=250;
                 var display=Node("Pose",obj.transform);Stretch(display);
@@ -925,7 +1050,7 @@ namespace Aura.Core.Presentation
                 Stretch(label);Text(label,node.Text,theme,false);
                 input.textViewport=(RectTransform)viewport.transform;input.textComponent=label.GetComponent<TextMeshProUGUI>();
                 input.richText=false;input.lineType=TMP_InputField.LineType.SingleLine;
-                input.SetTextWithoutNotify(node.Text);input.interactable=node.Enabled;
+                input.interactable=node.Enabled;
                 bool search=node.Kind==ComponentKind.Search;
                 if(settings||panel||roster||search)
                 {
@@ -934,6 +1059,8 @@ namespace Aura.Core.Presentation
                         obj.transform.parent.TryGetComponent<DetailStepper>(out _)?ControlFace.Number:ControlFace.Input);
                     ControlFeedback.Mount(input,parts?.Focus,log:log,kind:FeedbackKind.Input,frame:parts?.Frame).Refresh();
                 }
+                if(node.Resource=="detail.multiline")DetailSurface.Multiline(input,size);
+                input.SetTextWithoutNotify(node.Text);
                 if(search)BindSearch(widget!,input,viewport,theme,parts);
                 else if(parts?.Hint!=null)parts.Hint.text="";
                 if(node.Kind==ComponentKind.ConfirmedInput)BindConfirmedInput(widget!,input,viewport,theme);
@@ -943,6 +1070,14 @@ namespace Aura.Core.Presentation
                     input.onEndEdit.AddListener(value=>
                     {
                         if(input.wasCanceled||!Live(widget)||!widget.Data.Enabled||!draft.Changed(value))return;
+                        // A pointer may have just deselected this field to press the adjacent Apply button.
+                        // Preserve that one gesture while recording the new value immediately.
+                        if((settings||widget.Binding.Root.Resource==GuiControls.WorkspaceLayout)&&
+                           Mouse.current?.leftButton is {} pointer&&(pointer.isPressed||pointer.wasPressedThisFrame))
+                        {
+                            var hold=obj.GetComponent<EditPress>()??obj.AddComponent<EditPress>();
+                            hold.StartPress(views.BeginGesture(widget.Binding));
+                        }
                         var result=views.Input(widget.Binding,widget.Data.Key,value);
                         if(result.IsSuccess)draft.Accept(value);
                         Result(result);
@@ -1036,7 +1171,8 @@ namespace Aura.Core.Presentation
         {
             var label=obj.GetComponentInChildren<TMP_Text>(true);
             label.alignment=TextAlignmentOptions.MidlineLeft;
-            label.margin=new Vector4(obj.transform.Find("Icon")?.gameObject.activeSelf==true?41:12,4,6,4);
+            bool framed=obj.GetComponentInParent<DetailLayout>(true)&&obj.TryGetComponent<CommonSkin>(out _);
+            if(!framed)label.margin=new Vector4(obj.transform.Find("Icon")?.gameObject.activeSelf==true?41:12,4,6,4);
             label.color=node.Selected?new Color(1,.91f,.65f):new Color(.865f,.82f,.85f);
         }
 

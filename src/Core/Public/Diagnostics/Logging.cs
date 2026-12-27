@@ -6,6 +6,14 @@ using Aura.Core.Api.Operations;
 
 namespace Aura.Core.Api.Diagnostics;
 
+/// <summary>Trace scopes are bounded. Command inclusion and exclusion use a separate policy.</summary>
+public static class TraceFilters
+{
+    public const int Capacity=64;
+    public static string[] Parse(string text)=>text.Split(new[]{',','，','|'},StringSplitOptions.RemoveEmptyEntries)
+        .Select(value=>value.Trim()).Where(value=>value.Length>0).ToArray();
+}
+
 public enum LogLevel { Trace, Debug, Info, Warning, Error, Critical }
 public enum LogCategory { Bootstrap, Lifecycle, Registration, Business, Data, Network, Resource, GUI, Performance }
 public enum LogFieldType { Count, Number, Flag, Identifier, Code }
@@ -31,6 +39,10 @@ public sealed class LogEventSpec
     public LogVisibility Visibility { get; }
     public IReadOnlyList<LogField> Fields { get; }
     public bool Aggregate { get; }
+    /// <summary>Optional provider-supplied search label. It does not change the event or system ID.</summary>
+    public string SystemAlias { get; private set; } = "";
+    public LogEventSpec WithSystemAlias(string alias) =>
+        new LogEventSpec(Id,System,Category,Level,Fields,Visibility,Aggregate){SystemAlias=alias?.Trim()??""};
     public LogEventSpec(string id, string system, LogCategory category, LogLevel level,
         IEnumerable<LogField> fields, LogVisibility visibility = LogVisibility.Public, bool aggregate = false)
     {

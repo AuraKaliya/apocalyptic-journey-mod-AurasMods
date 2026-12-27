@@ -11,17 +11,21 @@ public sealed class TerriasModule : ICoreModule
     {
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
+        var world=Adventure.TerriusJourney.Register(session);
+        if(!world.IsSuccess)return world;
         var collections=session.GetService<Aura.Core.Api.Companions.ICompanionCollectionApi>();
         if(!collections.IsSuccess)return Result<Unit>.Failure(collections.Error);
         var spirits=collections.Value.RegisterCollection(new Aura.Core.Api.Companions.CompanionCollectionDefinition("Spirits",int.MaxValue,6));
         if(!spirits.IsSuccess)return Result<Unit>.Failure(spirits.Error);
-        var intents=ProjectionIntents.Register(session,runtime.Value);
+        var intents=ProjectionIntents.Register(session,runtime.Value,spirits.Value);
         if(!intents.IsSuccess)return intents;
         var progression=SpiritProgression.Register(session);
         if(!progression.IsSuccess)return progression;
         var dimensions=DimensionCards.Register(session,runtime.Value);
         if(!dimensions.IsSuccess)return dimensions;
         var career=Roles.WunaSolar.Register(session,runtime.Value);
+        if(career.IsSuccess)career=Roles.TacticalNotes.Register(session);
+        if(career.IsSuccess)career=Roles.BattleForecasts.Register(session);
         if(!career.IsSuccess)return career;
         var loneer=Roles.LoneerMorning.Register(session,runtime.Value);
         if(!loneer.IsSuccess)return loneer;

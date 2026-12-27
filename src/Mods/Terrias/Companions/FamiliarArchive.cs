@@ -45,10 +45,18 @@ internal static class FamiliarArchive
         var art=Illustrations.ToDictionary(i=>i.Partner,i=>(
             Avatar:Publish(i.Partner,ResourceUse.FamiliarAvatar,"Archive."+i.Key+"Avatar",i.File+"_choice",i.Face),
             Portrait:Publish(i.Partner,ResourceUse.FamiliarPortrait,"Archive."+i.Key+"Portrait",i.File,i.Portrait)),StringComparer.Ordinal);
-        var book=new ArchiveBook("spiritarchive.bundle",
-            "Assets/Terrias/GUI/LibraryBook/Prefabs/Familiars/FamiliarArchive.prefab",
+        CharacterAppearance Portrait(string partner)
+        {
+            art.TryGetValue(partner,out var images);
+            return new CharacterAppearance(partner,ResourceUse.FamiliarPortrait,published:images.Portrait);
+        }
+        var house=new FamiliarHouse(scope,training,catalog.Value,resources,Portrait);
+        house.RegisterIcons(session);
+        var installed=house.Register(session);
+        if(!installed.IsSuccess)return installed;
+        var book=new ArchiveBook(FamiliarHouse.Bundle,FamiliarHouse.Prefab,
             new[]{"Roster","Growth","Blessings","Rebirth"},order:2)
-            .WithPages(nav=>new FamiliarPages(nav,training,scope,new ArchiveText(catalog.Value,scope)),BookActions.OperationPrefab)
+            .WithHousePanel(house.Open,()=>house.Visible,house.Dismiss)
             .AtHouse(CompanionEntrances.House);
         var archive=archives.Value.Register(new LibraryArchive("Familiars",CompanionEntrances.Cottage,"搜索使魔",
             new[]{"全部使魔","待选祝福","已重生","可重生"},new[]{"默认顺序","等级降序","资质降序","按名称"},()=>
@@ -60,12 +68,9 @@ internal static class FamiliarArchive
                 {
                     var native=catalog.Value.ResolveNative(ContentKind.Partner,c.Partner,scope);
                     var record=native.IsSuccess?native.Value:null;
-                    // The native kitty borrows the black cat's combat model. Its choice icon is species-specific.
-                    string subject=c.Partner.TrimStart('*');
-                    art.TryGetValue(subject,out var images);
-                    var face=new CharacterAppearance(subject,ResourceUse.FamiliarAvatar,published:images.Avatar);
-                    var portrait=subject=="10004"?face:
-                        new CharacterAppearance(subject,ResourceUse.FamiliarPortrait,published:images.Portrait);
+                    art.TryGetValue(c.Partner,out var images);
+                    var face=new CharacterAppearance(c.Partner,ResourceUse.FamiliarAvatar,published:images.Avatar);
+                    var portrait=Portrait(c.Partner);
                     string note="已获 "+c.Blessings.Count+" 项祝福"+(c.Pending==null?"":"    ·    有待选祝福");
                     string identity=c.Name+"\n等级 "+c.Level+"\n"+(c.Pending==null?"祝福 "+c.Blessings.Count+" 项":"待选祝福");
                     var line=new ArchiveLine(c.Partner,c.Name,identity,note,null,null,
@@ -75,7 +80,7 @@ internal static class FamiliarArchive
                 return Result<ArchiveQuery>.Success((query,filter,sort)=>
                 {
                     string key=query.Trim();
-                    var found=rows.Where(r=>(filter==0 || (filter==1?r.Member.Pending!=null:filter==2?r.Member.Rebirths>0:FamiliarPages.Eligible(r.Member))) &&
+                    var found=rows.Where(r=>(filter==0 || (filter==1?FamiliarHouse.Pending(r.Member):filter==2?r.Member.Rebirths>0:FamiliarHouse.Eligible(r.Member))) &&
                         (r.Line.Name.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0 ||
                          r.Species.IndexOf(key,StringComparison.OrdinalIgnoreCase)>=0));
                     if(sort==1)found=found.OrderByDescending(r=>r.Member.Level);
@@ -92,11 +97,11 @@ internal static class FamiliarArchive
         string trait=text.Skill(record?.Localize("Passive1")??"","被动");
         if(trait.Length>0)description=description.Length>0?description+"\n\n"+trait:trait;
         string List(IEnumerable<FamiliarBlessingOption> blessings)=>
-            string.Join("\n\n",blessings.Select(b=>b.Name+"　"+text.Plain(b.Description)));
+            string.Join("\n\n",blessings.Select(b=>FamiliarHouse.BlessingName(b)+"　"+text.Plain(b.Description)));
         string progress=c.Pending!=null?"可选择 "+c.Pending.AtLevel+" 级"+(c.Pending.IsFinal?"最终":"成长")+"祝福。":
             c.Blessings.Count<3?"使魔在 2、4、6 级各可选择一项成长祝福。":
             c.Blessings.Count==3?"达到 8 级后，可选择一项最终祝福。":"已完成本轮祝福选择。";
-        bool eligible=c.Level==10 && c.Pending==null && c.Blessings.Count==4;
+        bool eligible=FamiliarHouse.Eligible(c);
         var values=new Dictionary<string,string>
         {
             ["ChoiceId"]=c.PendingUnavailable==null?c.Pending?.Id??"":"",["Eligible"]=eligible?"1":"0",

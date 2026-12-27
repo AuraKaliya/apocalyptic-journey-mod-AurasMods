@@ -3,6 +3,9 @@
   <ItemGroup>
     <Compile Include="../../Core/AdventureEvents/*.cs;../../Core/AdventureMap/*.cs;../../Core/AdventureModes/*.cs;../../Core/SharedInventory/*.cs" Link="Contracts/%(Filename)%(Extension)" />
     <ProjectReference Include="../../../Core/Aura.Core.csproj" />
+    <Reference Include="Witch" HintPath="$(GameManagedDir)/Witch.dll" Private="false" />
+    <Reference Include="Witch.Core" HintPath="$(GameManagedDir)/Witch.Core.dll" Private="false" />
+    <Reference Include="MemoryPack.Core" HintPath="$(GameManagedDir)/MemoryPack.Core.dll" Private="false" />
     <Reference Include="Newtonsoft.Json" HintPath="$(GameManagedDir)/Newtonsoft.Json.dll" Private="false" />
   </ItemGroup>
 </Project>

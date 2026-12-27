@@ -16,7 +16,7 @@ internal static class StudioArtworkGalleryChecks
             if(!success)throw new InvalidDataException("卡图再创作 / "+outcome);
         }
         var before=Get("Paint").Pixels!.Rgba.ToArray();
-        const string pick="ArtPick/morning_light_bulwark";
+        const string pick="ArtPick/Terrias_terrias_morning_light_bulwark";
         view.Send("GameArt");view.Send("ArtSourceGame");
         Check(!view.Current.Components.ContainsKey(pick)&&!Get("Recreate").Enabled,"游戏来源误入 MOD 素材");
         foreach(var alias in new[]{"亏空","生机窃取"})

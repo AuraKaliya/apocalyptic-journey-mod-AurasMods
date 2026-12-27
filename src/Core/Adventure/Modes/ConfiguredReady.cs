@@ -32,7 +32,7 @@ internal sealed partial class NativeModes
     private GameEntryUI? waitingReady;
     private ScopeRef waitingRoom;
     private string waitingPlayer="";
-    private DateTime readyDeadline,nextReady;
+    private long readyDeadline,nextReady;
     private void EndReadyWait(){waitingReady=null;waitingPlayer="";}
     internal void CancelReady(){EndReadyWait();World.Loadout.Discard();}
     internal void RecheckOwnReady(string reason)
@@ -63,20 +63,20 @@ internal sealed partial class NativeModes
         var result=ReadyInLobby(role.Id)?Result<bool>.Success(false):World.ConfigureReadyNow(room,role);
         if(!result.IsSuccess){CancelReady();return ExplainStart(result.Error.Message);}
         if(result.Value){EndReadyWait();return true;}
-        if(waitingReady!=ui){readyDeadline=DateTime.UtcNow.AddSeconds(20);nextReady=DateTime.UtcNow;waitingRoom=room;waitingPlayer=role.Id;}
+        if(waitingReady!=ui){readyDeadline=System.Diagnostics.Stopwatch.GetTimestamp()+20*System.Diagnostics.Stopwatch.Frequency;nextReady=System.Diagnostics.Stopwatch.GetTimestamp();waitingRoom=room;waitingPlayer=role.Id;}
         waitingReady=ui;return false;
     }
     internal void ContinueConfiguredReady()
     {
         var ui=waitingReady;
-        if(ui==null||DateTime.UtcNow<nextReady)return;
-        nextReady=DateTime.UtcNow.AddMilliseconds(200);
+        if(ui==null||System.Diagnostics.Stopwatch.GetTimestamp()<nextReady)return;
+        nextReady=System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency/5;
         var role=RoleTable.Instance;
         if(!ui.isActiveAndEnabled||ui!=OrdinaryWindow()||role==null||role.Id!=waitingPlayer||role.IsStarted||
             !World.ConfigurationLobby.Equals(waitingRoom)){CancelReady();return;}
         var plan=World.Plan(World.HostAccess,waitingRoom);
         if(plan.IsSuccess&&!World.OrdinaryMode(plan.Value)){CancelReady();ui.ChangeReady(true);return;}
-        if(DateTime.UtcNow>=readyDeadline){CancelReady();ExplainStart("房主尚未确认开局配置，请稍后重新准备。");return;}
+        if(System.Diagnostics.Stopwatch.GetTimestamp()>=readyDeadline){CancelReady();ExplainStart("房主尚未确认开局配置，请稍后重新准备。");return;}
         if(ConfigureReady(role))ui.ChangeReady(true);
     }
 }

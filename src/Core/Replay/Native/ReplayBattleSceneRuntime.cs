@@ -22,7 +22,7 @@ internal sealed class ReplayBattleSceneRuntime : IDisposable
     private bool disposed;
     private long logicalTicks;
 
-    internal ReplayBattleSceneRuntime(ReplayPresentationCapsule presentation, bool includeHud,RenderTexture target)
+    internal ReplayBattleSceneRuntime(ReplayPresentationCapsule presentation, bool includeHud,RenderTexture target,Action<string>? log)
     {
         if (presentation == null) throw new ArgumentNullException(nameof(presentation));
         var extensionIntents = new ReplayExtensionIntentVisuals(path => ReplayResourceResolver.Sprite(path)!=null);
@@ -33,7 +33,7 @@ internal sealed class ReplayBattleSceneRuntime : IDisposable
         ReplayVisibleBattleView? createdView = null;
         try
         {
-            createdAssets = new ReplayAssetCache(Array.Empty<ReplayAsset>());
+            createdAssets = new ReplayAssetCache(Array.Empty<ReplayAsset>(),log);
             assets = createdAssets;
             using var originalArt=new ReplayOriginalArt(assets);
 

@@ -20,7 +20,7 @@ internal sealed partial class FamiliarSelectionService
     private long hitRevision;
     private Result<Revision> BindHitRule(SessionAccess owner,FamiliarHitRule spec,Revision? expected)
     {
-        var permitted=owner.CheckControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
+        var permitted=owner.CheckContentControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||
             !Key(spec.Version)||!Enum.IsDefined(typeof(FamiliarHitBenefit),spec.Benefit)||
             (spec.Benefit==FamiliarHitBenefit.FirstHitAddsStatus?spec.DamageType!="":!Key(spec.DamageType)))

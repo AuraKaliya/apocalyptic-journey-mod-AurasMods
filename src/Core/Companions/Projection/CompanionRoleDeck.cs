@@ -49,6 +49,7 @@ namespace Aura.Core.Companions
             internal readonly Dictionary<string,int> SkillTime=new(StringComparer.Ordinal);
             internal object? LastClockBatch;
             internal bool Playing;
+            internal System.Random? DeferredDecisionRandom;
             internal long Revision;
             internal RoleDeckCard? LastPlayed;
             internal FightObject? Body;
@@ -137,12 +138,12 @@ namespace Aura.Core.Companions
                 var ench=gm.AllowedRow(DataType.EnchTag,attach);
                 if(ench==null||!gm.DataConfigCache.TryGetValue(attach,out var proto)||proto.isCompiling||
                     RowHash(ench)!=RowHash(proto.data))return null;
-                simple=Read(ench)&&simple;safe=ActorRow(ench)&&safe;
+                simple=Read(ench)&&simple;safe=SeatEnchantment(ench)&&safe;
                 if(!simple&&!safe)return null;
                 card.AttachmentSource=RowHash(ench);
                 foreach(var s in (ench.GetValueOrDefault("Tag")??"").Split(','))tags.Add(s.Trim());
             }
-            card.Retain=tags.Contains("Retain")||tags.Contains("Retained")||tags.Contains("Froze");card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||tags.Contains("Annihilation");
+            card.Retain=tags.Contains("Retain");card.Burn=tags.Contains("Burnout")||tags.Contains("Fragmented")||tags.Contains("Annihilation");
             card.Ouroboros=tags.Contains("Ouroboros");card.Recycle=tags.Contains("Recycle");
             card.NativeProgram=safe;
             card.Passive=!safe&&card.Use.Count==0||string.IsNullOrWhiteSpace(row.GetValueOrDefault("UseScript"))&&
@@ -207,19 +208,11 @@ namespace Aura.Core.Companions
                 SourceCard=spec.CardDefinition,Play=play,Step=step,Health=member.Id==membership.HostMember?deck.State.Health:body.CurHp,
                 RoleMaximum=member.Id==membership.HostMember?deck.State.MaxHealth:body.MaxHp,
                 Defense=member.Id==membership.HostMember?deck.State.Defense:body.Defend,RoleState=body.state};
-            roleDecks[(scope,op.Value)]=deck;
+            roleDecks.Add((scope,op.Value),deck);
             try
             {
                 row.Token=op.Value;row.Native="projection-"+Hash(op.Value,member.Id).Substring(0,24);row.Sequence=1;
-                deck.Body=InstallSeat(scope,row,deck.State);
-                var unit=actors[(scope,row.Native)];
-                if(unit.Seat?.Status is StatusManager status)
-                {
-                    Aura.Core.Combat.Careers.CareerScriptBridge.Current?.CaptureSeatRanks(scope,member.Id,status);
-                    SeatStatus(status,Aura.Core.Api.Combat.Careers.CareerMoment.SeatRestored,deck.Career);
-                }
-                created[(scope,op)]=known[(scope,row.Native,unit.Unit.Generation)]=Projection(unit);
-                dirty=true;network?.ProjectionsChanged();
+                InstallSeat(scope,row,deck,op);
             }
             catch{roleDecks.Remove((scope,op.Value));throw;}
         }

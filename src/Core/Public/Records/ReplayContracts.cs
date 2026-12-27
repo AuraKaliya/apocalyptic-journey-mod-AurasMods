@@ -64,6 +64,34 @@ namespace Aura.Core.Api.Records
         internal ReplayRecordedPlay(RecordFact payment,string? card,IEnumerable<RecordFact> settlements,RecordCheckpoint? closing,string? gap)
         { Payment=payment; PhysicalCard=card; Settlements=new List<RecordFact>(settlements).AsReadOnly(); ClosingCheckpoint=closing; Gap=gap; }
     }
+    /// <summary>One observed payment versus an isolated alternative from the same authorized checkpoint.</summary>
+    public sealed class ReplayDecision
+    {
+        internal ReplayDecision(){}
+        public long Sequence {get;internal set;}
+        public long Milliseconds {get;internal set;}
+        public string Played {get;internal set;}="";
+        public string Observed {get;internal set;}="";
+        public string Alternative {get;internal set;}="";
+        public string Comparison {get;internal set;}="";
+    }
+
+    public sealed class ReplayReview
+    {
+        internal ReplayReview(){}
+        public IReadOnlyList<ReplayDecision> Decisions {get;internal set;}=Array.Empty<ReplayDecision>();
+        public int Examined {get;internal set;}
+        public int Missing {get;internal set;}
+        public int Partial {get;internal set;}
+        public long? Next {get;internal set;}
+    }
+
+    /// <summary>Optional local review. Does not seek playback or share the original random outcomes.</summary>
+    public interface IReplayReviewApi
+    {
+        Result<ReplayReview> Review(PlaybackSession session,long start);
+    }
+
     public sealed class ReplayAnalysisPoint
     {
         public RecordCheckpoint Checkpoint { get; }

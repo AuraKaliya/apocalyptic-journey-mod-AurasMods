@@ -18,7 +18,7 @@
 |主题卡牌|定义与卡名、卡面、卡包、效果、意象集合、动作参考|原出牌实际生效时才出现。不同结算结果使用相同构图和动作。|
 |食用与濒危|角色、食物或濒危状态、原有立绘与环境|食用按真实完成批次，濒危按原生状态变化。两个用途独立，分别控制和选择资源。|
 
-每项都先确定原图中必须保留的物件、视觉重心、节拍、结束姿态与禁用信息。重点演出记录参考链接、研究问题与自己的构图决定。保留本项目原件和新授权素材，外部参考不随包提供。重点对象的创作声明在[神选](../../../src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Direction/Board.json)、[炽冕崩落](../../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Impact/Artwork.json)和[晨星祈愿](../../../src/resource/Terrias/GUI/Masters/SkillCinematics/Prayer/Direction/Board.json)。
+每项都先确定原图中必须保留的物件、视觉重心、节拍、结束姿态与禁用信息。重点演出记录参考链接、研究问题与自己的构图决定。保留本项目原件和新授权素材，外部参考不随包提供。重点对象的创作声明在[神选](../../../src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Direction/Board.json)、[炽冕崩落](../../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Impact/Artwork.json)和[晨星祈愿](../../../src/resource/Terrias/GUI/Masters/SkillCinematics/Prayer/Direction/Board.json)。
 
 ## 制作流程
 

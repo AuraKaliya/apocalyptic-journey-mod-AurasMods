@@ -1,0 +1,12 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Loneer.moc3",
+    "Textures": ["Textures/Texture00.png"],
+    "DisplayInfo": "Loneer.cdi3.json",
+    "Motions": {
+      "Idle": [{"File": "Motions/StarlakeIdle.motion3.json"}]
+    }
+  },
+  "Groups": []
+}

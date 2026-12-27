@@ -27,10 +27,11 @@ public class GuiEntry
     public int Order { get; }
     public string Group { get; }
     public string Icon { get; protected set; }="";
-    public string Toolbar { get; protected set; }="Core/Toolbox";
+    public const string DefaultToolbar="Core/Toolbox";
+    public string Toolbar { get; protected set; }=DefaultToolbar;
     public string? DetailView { get; protected set; }
     internal Action? LeaveFloating { get; private set; }
-    public GuiEntry(string id,string title,int order,string icon,string detailView,Action close,string toolbar="Core/Toolbox",ScopeKind lifetime=ScopeKind.Lobby)
+    public GuiEntry(string id,string title,int order,string icon,string detailView,Action close,string toolbar=DefaultToolbar,ScopeKind lifetime=ScopeKind.Lobby)
         :this(id,title,GuiArea.Toolbox,lifetime,order)
     {Icon=icon;DetailView=detailView;Toolbar=toolbar;LeaveFloating=close??throw new ArgumentNullException(nameof(close));}
     /// <summary>Shown on hover and selection. Re-evaluated at activation. A disabled entry cannot submit.</summary>

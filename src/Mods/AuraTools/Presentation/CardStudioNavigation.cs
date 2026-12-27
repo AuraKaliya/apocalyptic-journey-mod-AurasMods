@@ -10,7 +10,8 @@ namespace AuraTools.Presentation;
 
 internal sealed partial class WorkshopPanel
 {
-    private string findNode="", focusKind="",repairNode="";
+    private string findNode="", focusKind="";
+    private WorkDiagnostic? pendingRepair;
     private int issueFilter;
     private BlueprintInspection? inspection;
     private readonly HashSet<string> related=new(StringComparer.Ordinal);
@@ -24,7 +25,7 @@ internal sealed partial class WorkshopPanel
     }
     private void ResetNavigation()
     {
-        related.Clear();viewsBack.Clear();findNode=focusKind=repairNode="";inspection=null;issueFilter=0;
+        related.Clear();viewsBack.Clear();findNode=focusKind="";pendingRepair=null;inspection=null;issueFilter=0;
         statusChosen=null;statusConfirm=false;originFilter=0;
     }
     private static HashSet<string> Connected(WorkBlueprint graph,string id,bool down)
@@ -144,17 +145,20 @@ internal sealed partial class WorkshopPanel
         rows.Add(GraphAction("ValidateGraph","重新检查"));
         rows.Add(Command("I/Browse/0","返回查找"));
     }
-    private IEnumerable<(WorkDiagnostic Issue,string Level)> Findings()
+    private enum FindingLevel { Error=1, Warning, Hint }
+    private IEnumerable<(WorkDiagnostic Issue,FindingLevel Level)> Findings()
     {
-        foreach(var error in graphIssues)yield return (error,"错误");
+        foreach(var error in graphIssues)yield return (error,FindingLevel.Error);
         if(inspection==null)yield break;
-        foreach(var warn in inspection.Warnings)yield return (warn,"提醒");
-        foreach(var hint in inspection.Hints)yield return (hint,"提示");
+        foreach(var warn in inspection.Warnings)yield return (warn,FindingLevel.Warning);
+        foreach(var hint in inspection.Hints)yield return (hint,FindingLevel.Hint);
     }
     private static WorkBlueprintNode? IssueNode(WorkBlueprint graph,WorkDiagnostic issue)
     {
         if(!issue.Path.StartsWith("blueprint.",StringComparison.Ordinal))return null;
         var key=issue.Path.Substring(10);
+        if(issue.Kind==WorkDiagnosticKind.StatusSourceChanged)return graph.Nodes.FirstOrDefault(n=>n.StatusId==key);
+        if(issue.Kind==WorkDiagnosticKind.UnusedNode)return graph.Nodes.FirstOrDefault(n=>n.Id==key);
         return graph.Nodes.FirstOrDefault(n=>n.Id==key||key.StartsWith(n.Id+".",StringComparison.Ordinal))
             ??graph.Nodes.FirstOrDefault(n=>n.StatusId.Length>0&&n.StatusId==key);
     }
@@ -162,27 +166,27 @@ internal sealed partial class WorkshopPanel
     {
         rows.Add(GuiControls.Section("CheckTitle","作品检查"));
         var all=Findings().ToArray();string[] names={"全部","错误","提醒","提示"};
-        rows.Add(Band("FindingsFilter","Actions",new[]{-1,-1,-1,-1},names.Select((s,i)=>GraphAction("I/Filter/"+i,s+(i==0?"":all.Count(p=>p.Level==s).ToString()),true,i==issueFilter)).ToArray()));
+        rows.Add(Band("FindingsFilter","Actions",new[]{-1,-1,-1,-1},names.Select((s,i)=>GraphAction("I/Filter/"+i,s+(i==0?"":all.Count(p=>(int)p.Level==i).ToString()),true,i==issueFilter)).ToArray()));
         if(graphIssues.Count==0)rows.Add(Label("Valid","当前作品检查通过。"));
         else rows.Add(Stack("SavingGuide","Notice",new[]{-1},Label("Warn/CanSave","可以保存草稿。修复错误后才能制作或发布。")));
         for(int i=0;i<all.Length;i++)
         {
-            var (issue,kind)=all[i];if(issueFilter>0&&kind!=names[issueFilter])continue;
+            var (issue,kind)=all[i];if(issueFilter>0&&(int)kind!=issueFilter)continue;
             var node=IssueNode(graph,issue);
             string title=node==null?"整个作品":NodeName(node,types);
-            var prefix=kind=="错误"?"Error/":kind=="提醒"?"Warn/":"Hint/";
+            var prefix=kind==FindingLevel.Error?"Error/":kind==FindingLevel.Warning?"Warn/":"Hint/";
             string detail=IssueCaption(issue);
-            rows.Add(Stack("Finding/"+i,"Finding",new[]{28,-1},Label(prefix+"Level/"+i,kind+" · "+title),Label("Issue."+i,detail)));
+            rows.Add(Stack("Finding/"+i,"Finding",new[]{28,-1},Label(prefix+"Level/"+i,names[(int)kind]+" · "+title),Label("Issue."+i,detail)));
             var actions=new List<ViewComponent>();
             if(node!=null)actions.Add(GraphAction("B/Locate/"+i,"定位节点"));
             if(issue.TargetConflictAt==WorkTrigger.Use)actions.Add(Command("I/Target/"+i,"恢复目标"));
+            else if(node!=null&&issue.Kind==WorkDiagnosticKind.UnusedNode)actions.Add(Command("I/Remove/"+i,"移除节点"));
             else if(node!=null&&types.TryGetValue(node.TypeId,out var def)&&def.RequiresStatus)actions.Add(Command("I/Replace/"+i,"重选状态"));
-            else if(node!=null&&kind=="提醒"&&issue.Message.StartsWith("未参与执行",StringComparison.Ordinal))actions.Add(Command("I/Remove/"+i,"移除节点"));
             else if(node==null)actions.Add(Command("I/Browse/"+i,"定位入口"));
             if(actions.Count>0)rows.Add(Band("Remedy/"+i,"Actions",Enumerable.Repeat(-1,actions.Count).ToArray(),actions.ToArray()));
-            if(node!=null&&repairNode==node.Id)
+            if(node!=null&&ReferenceEquals(pendingRepair,issue))
             {
-                bool remove=kind=="提醒";
+                bool remove=issue.Kind==WorkDiagnosticKind.UnusedNode;
                 rows.Add(Label("Warn/Confirm/"+i,remove?"将移除此节点和相关连线。可撤销。":"将恢复选中目标属性，保留现有连线。可撤销。"));
                 rows.Add(Band("ApplyRepair/"+i,"Actions",new[]{-1,-1},Command("I/Cancel/"+i,"取消"),GuiControls.Primary("I/Confirm/"+i,"确认修复")));
             }
@@ -193,17 +197,21 @@ internal sealed partial class WorkshopPanel
     {
         var bits=key.Split('/');if(bits.Length!=3||!int.TryParse(bits[2],out int i)||i<0)return Message("请重新检查作品。");
         if(bits[1]=="Browse"){Inspect(GraphPane.Nodes);return Refresh();}
-        if(bits[1]=="Filter"&&i<=3){issueFilter=i;repairNode="";return Refresh();}
+        if(bits[1]=="Filter"&&i<=3){issueFilter=i;pendingRepair=null;return Refresh();}
         var all=Findings().ToArray();
         if(i>=all.Length||IssueNode(graph,all[i].Issue) is not {} node)return Message("请重新检查作品。");
         if(bits[1]=="Replace"){SelectInDiagram(node.Id);return OpenStates();}
-        if(bits[1]=="Confirm"&&repairNode==node.Id)
+        if(bits[1]=="Confirm"&&ReferenceEquals(pendingRepair,all[i].Issue))
         {
-            repairNode="";
+            pendingRepair=null;
             if(all[i].Issue.TargetConflictAt==WorkTrigger.Use){graph.Targeted=true;Inspect(GraphPane.Parameters);return Edited();}
-            if(all[i].Level=="提醒"&&all[i].Issue.Message.StartsWith("未参与执行",StringComparison.Ordinal))
+            if(all[i].Issue.Kind==WorkDiagnosticKind.UnusedNode)
                 return EditSelection("Delete",new[]{node.Id});
         }
-        repairNode=bits[1]=="Cancel"?"":node.Id;return Refresh();
+        pendingRepair=bits[1] switch{
+            "Remove" when all[i].Issue.Kind==WorkDiagnosticKind.UnusedNode=>all[i].Issue,
+            "Target" when all[i].Issue.TargetConflictAt==WorkTrigger.Use=>all[i].Issue,
+            _=>null};
+        return Refresh();
     }
 }

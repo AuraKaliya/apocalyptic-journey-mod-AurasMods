@@ -73,13 +73,14 @@ internal static class StudioCanvasChecks
                 Add("read","value.Read.Shield",345,284);
                 Link("use","shield");Link("shield","damage");Link("read","damage","result","value");
                 break;
-            case "CardStudioStatuses":case "CardStudioReplacement":
+            case "CardStudioStatuses":case "CardStudioReplacement":case "CardStudioRebind":
                 card.Name="焰痕";graph.Targeted=true;
                 Add("use","entry.Use",0,0);Add("branch","effect.AddBuff",365,0,2);Link("use","branch");
-                graph.Nodes.Last().StatusId="sampleBuff0";
-                card.OriginalReferences.Add(new OriginalWorkReference{Kind="PublishedStatus",Id="sampleBuff0",Name="火痕",OwnerName="旅途旧章",ObservedVersion=new string('a',64)});
+                graph.Nodes.Last().StatusId=sample=="CardStudioRebind"?"sampleBuffPage100":"sampleBuff0";
+                card.OriginalReferences.Add(new OriginalWorkReference{Kind="PublishedStatus",Id=graph.Nodes.Last().StatusId,Name="火痕",OwnerName="旅途旧章",ObservedVersion=new string('a',64)});
                 break;
             case "CardStudioSnapshot":
+            case "CardStudioPracticeStatuses":case "CardStudioStatusPaging":
             case "CardStudioScene":case "CardStudioTrace":case "CardStudioStep":case "CardStudioCompact":
             case "CardStudioReferences":case "CardStudioCapacity":
             case "CardStudioBranches":
@@ -162,8 +163,18 @@ internal static class StudioCanvasChecks
                 }
                 break;
         }
+        if(sample=="CardStudioStatusPaging")
+        {
+            Add("orphan","effect.Shield",1200,780,1);
+            var inspection=((IWorkshopTrialApi)api).InspectBlueprint(draft).Value;
+            if(!inspection.Warnings.Any(w=>w.Kind==WorkDiagnosticKind.UnusedNode&&w.Path=="blueprint.orphan"))
+                throw new InvalidDataException("Disconnected node lacks a typed removal action.");
+            graph.Nodes.RemoveAt(graph.Nodes.Count-1);
+        }
         var issues=api.ValidateDraft(draft).Value;
-        if((issues.Count==0)==(sample is "CardStudioIssues" or "CardStudioStatuses" or "CardStudioReplacement"))
+        if(sample=="CardStudioReplacement"&&!issues.Any(i=>i.Kind==WorkDiagnosticKind.StatusSourceChanged))
+            throw new InvalidDataException("A changed source needs an explicit replacement diagnosis.");
+        if((issues.Count==0)==(sample is "CardStudioIssues" or "CardStudioStatuses" or "CardStudioReplacement" or "CardStudioRebind"))
             throw new InvalidDataException(sample+" / "+string.Join(", ",issues.Select(i=>i.Message)));
         _=((IWorkshopEditHistoryApi)api).OpenEditor(draft).Value;
     }
@@ -193,7 +204,7 @@ internal static class StudioCanvasChecks
             case "CardStudioPainting":session.Send("Art");session.Send("Swatches","10");return;
             case "CardStudioResize":session.Send("Art");session.Send("Size64");return;
             case "CardStudioGallery":
-                session.Send("Art");session.Send("GameArt");session.Send("ArtPick/morning_light_bulwark");return;
+                session.Send("Art");session.Send("GameArt");session.Send("ArtPick/Terrias_terrias_morning_light_bulwark");return;
             case "CardStudioAliases":
                 session.Send("Art");session.Send("GameArt");session.Send("ArtPick/void_study");return;
             case "CardStudioCrop":

@@ -8,6 +8,7 @@ using Aura.Core.Api.Combat.Cards;
 using Aura.Core.Combat.Cards;
 using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Combat.Careers;
+using Aura.Core.Combat.Tactics;
 using Aura.Core.Api.Hosting;
 using HarmonyLib;
 using Witch.UI.Window;
@@ -24,6 +25,9 @@ internal sealed partial class NativeCompanions
         Hook(typeof(StatusManager),"IsLocalPlayerControlledStatus",post:nameof(SeatWriter));
         Hook(typeof(FightManager),nameof(FightManager.EndPlayerturn),pre:nameof(WaitForSeats));
         Hook(typeof(BuffBarUI),"get_isDisplay",post:nameof(SeatBar));
+        Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.RunScript),nameof(SeatBuffScript),args:new[]{typeof(string)});
+        Hook(typeof(EventCenter),"EventTriggerInternal",nameof(BeginSeatListener),final:nameof(EndSeatListener),args:new[]{typeof(string),typeof(object)});
+        Hook(typeof(ScriptExecutor.PlayerInfo),nameof(ScriptExecutor.PlayerInfo.UpdateAch),nameof(AllowAchievement),args:new[]{typeof(string),typeof(int)});
         Hook(typeof(FightManager),nameof(FightManager.CmdAnnounceDone),pre:nameof(ConfirmRoleInputs));
         Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.DrawCount),pre:nameof(VirtualDraw));
         Hook(typeof(ScriptExecutor),nameof(ScriptExecutor.ChangePower),pre:nameof(VirtualPower));
@@ -84,26 +88,46 @@ internal sealed partial class CompanionProjectionService
         bool Live()=>scheduled()&&LiveNativeRole(p)&&ReferenceEquals(actors[(battle,p.InstanceId)],actor)&&p.Status.state!=IStatusManager.State.NoAction&&!FightUI.IsReset;
         RunRole(p,actor,deck,battle,Live,BatchOf(FightManager.Instance));
     }
+    internal static int SeatCardCount(float value,int available)=>
+        float.IsFinite(value)&&value>0&&available>0?(int)Math.Min(value,available):0;
+    internal static bool SeatEndChoice(IEnumerable<string> tags,bool retaining)=>!tags.Contains(retaining?"Retain":"Froze");
     private void RunRole(FightObject p,Actor actor,RoleDeck deck,ScopeRef battle,Func<bool> Live,int batch,
         int? requestedDraw=null,Action<Func<RoleProgramFrame>>? statusCallback=null)
     {
         if(actor.Data.RoleWriter!=authority!.LocalPlayer.Id||!NativeCompanions.IsRoleWriter(p.Status))
         {Diag.For(log, "companion.role-turn-unverified")?.Write(("unit", p.InstanceId), ("reason", "holder-runs-on-another-endpoint"));return;}
         bool opening=statusCallback==null&&requestedDraw==null&&deck.Batch!=batch;
+        bool deciding=statusCallback==null&&requestedDraw==null&&p is OtherPlayer;
+        bool PersonalSeat()=>actor.Data.Controller==actor.Data.Owner&&p is OtherPlayer&&Strategies.Tactics is {} tactics&&
+            cardRules.TryGetValue(actor.Data.SourceCard,out var source)&&source.Spec.Kind==Aura.Core.Api.Companions.CompanionCardEffectKind.ProjectRole&&
+            source.Holders.Any(h=>OwnsEffect(h,source.Spec)&&tactics.Knowledge.SuppliesProjection(h))&&tactics.Active(actor.Data.Owner);
+        if(deciding&&!opening&&deck.StopBatch!=batch&&p.Status.state!=IStatusManager.State.NoAction&&
+            PersonalSeat()&&Strategies.Tactics?.Waiting(battle,p.InstanceId,deck.Round)==true)return;
         if(opening)
         {
+            deck.DeferredDecisionRandom=null;
             deck.Round++;deck.Batch=batch;deck.Budget=128;deck.Decisions.Reset();
             if(p is OtherPlayer player)player.isEnd=false;
         }
         deck.Playing=true;
-        var random=new System.Random(unchecked((int)Convert.ToUInt32(Hash(deck.Token,Invariant(deck.Round),Invariant(++deck.Attempts)).Substring(0,8),16)));
+        var random=(deciding?deck.DeferredDecisionRandom:null)??new System.Random(unchecked((int)Convert.ToUInt32(Hash(deck.Token,Invariant(deck.Round),Invariant(++deck.Attempts)).Substring(0,8),16)));
+        if(deciding)deck.DeferredDecisionRandom=null;
         int budget=deck.Budget;
         int effects=4096;
         var memory=deck.Decisions;
         var strategy=Strategies.Freeze();
+        TacticalPlanner? planner=null;
+        TacticalMove? planned=null;
+        TacticalSubject selection=TacticalSubject.Any;
         AutoCandidate? Decide(IEnumerable<AutoCandidate> options)
         {
             var request=new AutoDecision(p.InstanceId,deck.Energy,p.Status.CurHp,deck.Round,options,memory.Previous);
+            if(planner!=null)
+            {
+                var filtered=planner.Follow(request.Candidates,planned,selection);
+                // A mandatory round-end loss still occurs if all remaining options were protected.
+                if(filtered!=null||selection==TacticalSubject.Any)return filtered;
+            }
             var result=strategy.Choose(request);
             if(result==null&&request.Candidates.Count>0&&strategy.Owner!=null)
             {
@@ -140,6 +164,14 @@ internal sealed partial class CompanionProjectionService
         }
         void Hold(RoleDeckCard card,RoleOwnerPending reason,string phase)
         {
+            // An already moved card cannot be held in two piles or re-issued.
+            if(phase=="drop"&&!deck.Hand.Contains(card))
+            {
+                card.Unavailable=true;
+                Diag.For(log,"companion.role-card-unverified")?.Write(("unit",p.InstanceId),("card",card.Id),
+                    ("original",card.VirtualId),("phase",phase),("entered",reason.Entered),("reason",reason.Message));
+                return;
+            }
             card.HeldPhase=phase;card.OwnerWaits++;card.Held=true;
             if(reason.Entered)
             {
@@ -181,13 +213,48 @@ internal sealed partial class CompanionProjectionService
         }
         void ForceDiscard()
         {
-            foreach(var card in deck.Hand.ToArray())
+            foreach(var card in deck.Hand.ToArray())DiscardHand(card,true);
+        }
+        bool LeaveHand(RoleDeckCard card)
+        {
+            if(!Live()||!deck.Hand.Remove(card))return false;
+            deck.Revision++;
+            if(deck.Hand.Count==0)EventCenter.Instance.EventTrigger("NoCard"+p.InstanceId);
+            return true;
+        }
+        bool DiscardHand(RoleDeckCard card,bool forced=false)
+        {
+            if(!Live()||!deck.Hand.Contains(card))return false;
+            bool available=!card.Held&&!card.Unavailable&&SameSource(card);
+            if(available&&!forced)
             {
-                if(!Live()||!deck.Hand.Remove(card))continue;
-                deck.Revision++;
-                deck.Discard.Add(card);
-                if(!card.Held&&!card.Unavailable&&SameSource(card))Lifecycle(card,card.Drop,"drop");
+                var check=Frame();check.Card=card;check.Selected=new[]{p.Status};
+                try{RequireRoleOwners(card,check,"DropScript");}
+                catch(RoleOwnerPending reason){Hold(card,reason,"drop");return false;}
             }
+            if(!LeaveHand(card))return false;
+            if(card.Config?.Vars.GetValueOrDefault("HasBurn","False")=="True")return true;
+            deck.Discard.Add(card);
+            if(!Live()||!available)return true;
+            if(!Lifecycle(card,card.Drop,"drop"))return false;
+            if(Live()&&card.Config!=null)EventCenter.Instance.EventTrigger("DropCard"+p.InstanceId,new BurnData(card.Config,p.InstanceId));
+            return true;
+        }
+        void BurnHand(RoleDeckCard card)
+        {
+            if(!Live()||!deck.Hand.Contains(card))return;
+            if(card.Config!=null)EventCenter.Instance.EventTrigger("BurnCard"+p.InstanceId,new BurnData(card.Config,p.InstanceId));
+            LeaveHand(card);
+        }
+        HashSet<string> SelectHand(string variable,bool retaining)
+        {
+            if(p.Status.dynamicVariables.GetValueOrDefault(variable,0f)<=0)return new HashSet<string>(StringComparer.Ordinal);
+            var choices=ProjectedCards(deck,p.Status).Where(c=>c.Zone==CardZone.Hand&&SeatEndChoice(c.Tags,retaining)).ToArray();
+            int count=SeatCardCount(p.Status.dynamicVariables.GetValueOrDefault(variable,0f),choices.Length);
+            if(count==0)return new HashSet<string>(StringComparer.Ordinal);
+            selection=retaining?TacticalSubject.CardChoice:TacticalSubject.BurnChoice;
+            try{return PickCards(Frame(),choices,count,count).ToHashSet(StringComparer.Ordinal);}
+            finally{selection=TacticalSubject.Any;}
         }
         bool MoveHand(string id,bool burn)
         {
@@ -202,16 +269,9 @@ internal sealed partial class CompanionProjectionService
                 }
             }
             if(other==null||other.Held||other.Unavailable||!Live()||!SameSource(other))return false;
-            if(!burn)
-            {
-                var prior=Frame();prior.Card=other;prior.Selected=new[]{p.Status};
-                RequireRoleOwners(other,prior,"DropScript");
-            }
-            deck.Hand.Remove(other);deck.Revision++;
-            if(burn)return true;
-            deck.Discard.Add(other);
-            if(!Lifecycle(other,other.Drop,"drop"))throw new InvalidOperationException("原虚拟手牌已弃置，其弃牌效果待核。");
-            return true;
+            if(!burn)return DiscardHand(other);
+            if(other.Tags.Contains("Froze"))return false;
+            BurnHand(other);return !deck.Hand.Contains(other);
         }
         bool Lifecycle(RoleDeckCard card,List<RoleEffect> phase,string name)
         {
@@ -305,34 +365,37 @@ internal sealed partial class CompanionProjectionService
             }
             if(opening&&deck.Round>1)
             {
-            deck.Revision++;
-            foreach(string key in deck.SkillTime.Keys.ToArray())
-                if(deck.SkillTime[key]>0&&CareerScriptBridge.Current?.OwnsSeatSkill(deck.Career,key)!=true)deck.SkillTime[key]--;
-            foreach(var prior in deck.Hand.Where(c=>c.Held&&!c.Unavailable&&c.ReconsiderAfter<=deck.Round).ToArray())
-            {
-                string phase=prior.HeldPhase;prior.Held=false;
-                if(!SameSource(prior)){prior.Unavailable=true;continue;}
-                var f=Frame();
-                if(!Prepare(prior,f,true,phase))continue;
-                if(phase=="draw")Lifecycle(prior,prior.Draw,"draw");
-                if(phase=="drop"&&Lifecycle(prior,prior.Drop,"drop"))
+                deck.Revision++;
+                foreach(string key in deck.SkillTime.Keys.ToArray())
+                    if(deck.SkillTime[key]>0&&CareerScriptBridge.Current?.OwnsSeatSkill(deck.Career,key)!=true)deck.SkillTime[key]--;
+                foreach(var prior in deck.Hand.Where(c=>c.Held&&!c.Unavailable&&c.ReconsiderAfter<=deck.Round).ToArray())
                 {
-                    deck.Hand.Remove(prior);deck.Revision++;
-                    if(!prior.Burn||prior.Config?.Vars.GetValueOrDefault("NeedRemove","False")!="True")deck.Discard.Add(prior);
+                    string phase=prior.HeldPhase;prior.Held=false;
+                    if(!SameSource(prior)){prior.Unavailable=true;continue;}
+                    var f=Frame();
+                    if(!Prepare(prior,f,true,phase))continue;
+                    if(phase=="draw")Lifecycle(prior,prior.Draw,"draw");
+                    if(phase=="drop")DiscardHand(prior);
                 }
-            }
-            var start=Frame();start.Action=Hash(deck.Token,"start",Invariant(deck.Round));
-            EventCenter.Instance.EventTrigger("StartRound"+p.InstanceId);
-            if(!Live())return;
-            SeatMoment(start,CareerMoment.RoundStarted,deck.Career);
-            Draw(5);
-            var drawn=Frame();drawn.Action=Hash(deck.Token,"drawn",Invariant(deck.Round));
-            SeatMoment(drawn,CareerMoment.RoundDrawn,deck.Career);
+                var start=Frame();start.Action=Hash(deck.Token,"start",Invariant(deck.Round));
+                EventCenter.Instance.EventTrigger("StartRound"+p.InstanceId);
+                if(!Live())return;
+                SeatMoment(start,CareerMoment.RoundStarted,deck.Career);
+                if(!Live())return;
+                Draw(SeatCardCount(p.Status.dynamicVariables.GetValueOrDefault("RoundCard",4f),deck.State.HandLimit-deck.Hand.Count));
+                if(!Live())return;
+                EventCenter.Instance.EventTrigger("StartRoundEnd"+p.InstanceId);
+                if(!Live())return;
+                var drawn=Frame();drawn.Action=Hash(deck.Token,"drawn",Invariant(deck.Round));
+                SeatMoment(drawn,CareerMoment.RoundDrawn,deck.Career);
             }
             bool Active()=>Live()&&deck.StopBatch!=batch&&p.Status.state!=IStatusManager.State.NoAction;
             bool interrupted=false;
             while(budget>0&&Active())
             {
+                var tactics=Strategies.Tactics;
+                bool personal=PersonalSeat();
+                planner=null;planned=null;
                 RefreshSeatForm(actor,deck,Frame);
                 strategy=Strategies.Freeze();
                 var current=Frame();
@@ -344,7 +407,9 @@ internal sealed partial class CompanionProjectionService
                     break;
                 }
                 var available=new List<AutoCandidate>();
+                var skillTargets=new Dictionary<string,string[]>(StringComparer.Ordinal);
                 var frames=new Dictionary<string,RoleProgramFrame>(StringComparer.Ordinal);
+                var chargeable=personal?new Dictionary<string,RoleProgramFrame>(StringComparer.Ordinal):null;
                 foreach(var candidate in deck.Hand.ToArray())
                 {
                     var frame=Frame();frame.Card=candidate;
@@ -353,6 +418,7 @@ internal sealed partial class CompanionProjectionService
                         !CanOfferCard(deck,candidate))continue;
                     if(NeedsRoleTarget(candidate)&&RoleTargets(candidate,frame,true).Length==0)continue;
                     frame.Price=Quote(candidate);
+                    if(chargeable!=null)chargeable[candidate.VirtualId]=frame;
                     if(!frame.Price.CanPay)continue;
                     frames[candidate.VirtualId]=frame;
                     available.Add(new AutoCandidate(candidate.VirtualId,AutoActionKind.PlayCard,candidate.Id,
@@ -363,13 +429,23 @@ internal sealed partial class CompanionProjectionService
                 foreach(var skill in careers.ReadySeatSkills(deck.Career,deck.SkillTime,p.Status))
                 {
                     string key="skill/"+skill.Id;
-                    if(memory.Allows(key)&&(!skill.EnemyTarget||current.Opponents.Any(x=>memory.Allows(key,x.InstanceId))))
+                    if(personal&&skill.EnemyTarget)
+                        skillTargets[key]=current.Opponents.Where(x=>x.fatherObject is Enemy&&memory.Allows(key,x.InstanceId)).Select(x=>x.InstanceId).ToArray();
+                    if(memory.Allows(key)&&(!skill.EnemyTarget||current.Opponents.Any(x=>x.fatherObject is Enemy&&memory.Allows(key,x.InstanceId))))
                         available.Add(new AutoCandidate(key,AutoActionKind.UseSkill,skill.Id,0,memory.Skipped(skill.Id,conditions)));
                 }
                 if(available.Count==0||!Active())break;
                 available.Add(new AutoCandidate("end",AutoActionKind.EndTurn,""));
+                if(personal)
+                {
+                    var perspective=SeatPerspective(battle,deck,current,chargeable!,c=>Quote(c).Debit);
+                    foreach(var pair in skillTargets)perspective.SkillTargets.Add(pair.Key,pair.Value);
+                    if(!tactics!.Decide(perspective,available,out planner,out planned))
+                    {deck.DeferredDecisionRandom=random;return;}
+                }
                 budget--;
-                var next=Decide(available);
+                var next=planner!=null?planned?.Action:Decide(available);
+                if(planner!=null&&next==null)break;
                 if(!Active()||next?.Kind==AutoActionKind.EndTurn)break;
                 if(next==null)continue; // invalid provider, fallback at the next independent decision
                 if(next.Kind==AutoActionKind.UseSkill)
@@ -380,7 +456,7 @@ internal sealed partial class CompanionProjectionService
                     string target="";
                     if(ready.EnemyTarget)
                     {
-                        var chosen=Decide(skillFrame.Opponents.Where(u=>memory.Allows(next.Id,u.InstanceId))
+                        var chosen=Decide(skillFrame.Opponents.Where(u=>u.fatherObject is Enemy&&memory.Allows(next.Id,u.InstanceId))
                             .Select(u=>new AutoCandidate(u.InstanceId,AutoTargetUse.Offence,false,u.CurHp,u.MaxHp)));
                         var unit=skillFrame.Opponents.FirstOrDefault(u=>u.InstanceId==chosen?.Id);
                         if(unit==null){memory.Reject(next,"","MissingTarget");continue;}
@@ -460,30 +536,48 @@ internal sealed partial class CompanionProjectionService
                     ("outcome",memory.Previous?.Outcome),("power",deck.Energy));
                 if(p is OtherPlayer&&budget>0&&Active())return;
             }
+            Strategies.Tactics?.Stop(battle,p.InstanceId);
+            planned=null;
             if(budget==0)Diag.For(log,"companion.seat-budget")?.Write(("unit",p.InstanceId),("round",deck.Round));
             if(interrupted&&Live())RoleIssue(actor.Data.Play,"投影的行动未能完成，已停止本轮自动出牌。");
-            deck.CompletedBatch=batch;
-            if(p is OtherPlayer finished)finished.isEnd=true;
             if(!Live())return;
+            // FightUI's end button always targets the local human. Replay only
+            // the holder's events and moves, never its UI or CmdAnnounceDone.
             foreach(var lost in deck.Hand.Where(c=>c.Tags.Contains("Nihility")).ToArray())
-            {deck.Hand.Remove(lost);deck.Revision++;}
+                BurnHand(lost);
+            if(!Live())return;
             var end=Frame();end.Action=Hash(deck.Token,"end",Invariant(deck.Round));
+            EventCenter.Instance.EventTrigger("EndRound"+p.InstanceId);
+            if(!Live())return;
             SeatMoment(end,CareerMoment.RoundEnded,deck.Career);
-            p.Status.CheckAllBuff("ReducePerTurn");
             if(!Live())return;
             RefreshSeatForm(actor,deck,Frame);
-            foreach(var card in deck.Hand.Where(x=>!x.Retain&&!x.Held).ToArray())
+            if(deciding&&PersonalSeat())
+                planner=Strategies.Tactics!.Finish(SeatPerspective(battle,deck,Frame(),
+                    new Dictionary<string,RoleProgramFrame>(),c=>Quote(c).Debit));
+            var burns=SelectHand("BurnCount",false);
+            foreach(var burn in deck.Hand.Where(c=>burns.Contains(c.VirtualId)).ToArray())BurnHand(burn);
+            if(!Live())return;
+            var keeps=SelectHand("RetainCard",true);
+            foreach(var card in deck.Hand.AsEnumerable().Reverse().ToArray())
             {
-                bool available=SameSource(card)&&!card.Unavailable;
-                if(available&&!Lifecycle(card,card.Drop,"drop")&&!card.Held)
-                {deck.Hand.Remove(card);deck.Unresolved.Add(card);continue;}
-                if(card.Held)continue;
-                deck.Hand.Remove(card);deck.Revision++;
-                if(!card.Burn||card.Config?.Vars.GetValueOrDefault("NeedRemove","False")!="True")deck.Discard.Add(card);
+                if(!Live())return;
+                if(card.Retain||card.Held||keeps.Contains(card.VirtualId)||!deck.Hand.Contains(card))continue;
+                DiscardHand(card);
             }
+            if(!Live())return;
+            EventCenter.Instance.EventTrigger("EndRoundEnd"+p.InstanceId);
+            if(!Live())return;
+            p.Status.ChangeState(IStatusManager.State.Default);
+            foreach(var held in deck.Hand)if(held.Config!=null)held.Config.Vars["OnceExCost"]="0";
+            p.Status.CheckAllBuff("ReducePerTurn");
+            if(!Live())return;
+            deck.CompletedBatch=batch;
+            if(p is OtherPlayer finished)finished.isEnd=true;
         }
         catch(Exception ex)
         {
+            if(actor.Admitting)throw;
             Diag.For(log,"companion.role-interrupted")?.Write(("unit",p.InstanceId),("round",deck.Round),("reason",ex.GetBaseException()));
             if(!requestedDraw.HasValue&&Live())
             {

@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "Card.Choose",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "选牌后继续",
+  "category": "Sequence",
+  "order": 9,
+  "combination": true,
+  "previewCard": "Terrias_terrias_gilded_butterfly",
+  "caption": "",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "effect.SelectFromDeck",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 1,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 3,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "next",
+        "input": "in"
+      }
+    ]
+  }
+}

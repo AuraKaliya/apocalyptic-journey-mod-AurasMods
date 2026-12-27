@@ -63,9 +63,10 @@ namespace Aura.Core.Replay
         private bool ownsTemporary;
         private readonly Func<string>? encoder;
         private readonly bool allowFallback;
-        internal VideoExportJob(string root,VideoRequest request,string name,Func<string>? encoder,bool allowFallback=true)
+        private readonly Action<string>? log;
+        internal VideoExportJob(string root,VideoRequest request,string name,Func<string>? encoder,bool allowFallback,Action<string>? log)
         {
-            this.encoder=encoder;this.allowFallback=allowFallback;
+            this.encoder=encoder;this.allowFallback=allowFallback;this.log=log;
             if(string.IsNullOrWhiteSpace(name)||name.Length>80||name!=name.Trim()||name.EndsWith(".",StringComparison.Ordinal)||
                 name.IndexOfAny(Path.GetInvalidFileNameChars())>=0||name.IndexOfAny(new[]{'/','\\',':'})>=0||name.Any(char.IsControl))
                 throw new ArgumentException("请给视频指定一个有效的文件名。");
@@ -85,21 +86,24 @@ namespace Aura.Core.Replay
             {
                 if(movie==null)
                 {
-                    renderer=new ReplayImage(request.Profile,request.Visual);
+                    using var setup=Diag.Time(log,"replay.export.setup");
+                    renderer=new ReplayImage(request.Profile,request.Visual,log);
                     string path=AtomicFileStore.Resolve(root,temporary);
                     if(File.Exists(path))throw new IOException("临时输出名发生冲突。");
-                    movie=new Mp4Movie(encoder?.Invoke()??throw new FileNotFoundException("尚未安装视频编码组件。"),path,request.Profile,request.Frames,request.Sound.HasAudio);
+                    movie=new Mp4Movie(encoder?.Invoke()??throw new FileNotFoundException("尚未安装视频编码组件。"),path,request.Profile,request.Frames,request.Sound.HasAudio,log);
                     ownsTemporary=true;
                     Status.State=ExportState.Encoding;
                 }
                 if(!movie.Ready(request.Sound,request.Start))return;
+                // A queued pipe write may still fail or be canceled. Only publish acknowledged writes.
+                Status.FramesWritten=movie.DeliveredFrames;
                 if(Status.FramesWritten<request.Frames)
                 {
+                    using var render=Diag.Time(log,"replay.export.render");
                     var (seq,time)=request.Position(Status.FramesWritten);
                     var frame=request.Timeline.Frame(seq,time);
                     if(!frame.IsSuccess)throw new InvalidDataException(frame.Error.Message);
                     movie.Write(renderer!.Encode(frame.Value,request.Segment,allowFallback));
-                    Status.FramesWritten++;
                     return;
                 }
                 if(movie.Finished())
@@ -109,19 +113,56 @@ namespace Aura.Core.Replay
                     string output=AtomicFileStore.Resolve(root,relative);
                     File.Move(AtomicFileStore.Resolve(root,temporary),output);ownsTemporary=false;
                     Status.OutputPath=output;Status.State=ExportState.Completed;
+                    ReportEnd(Status.Reason==null?"complete":"fallback");
                 }
             }
-            catch(Exception ex){Status.Reason=ex.GetBaseException().Message;Status.State=ExportState.Failed;Dispose();}
+            catch(Exception ex)
+            {
+                Status.Reason=ex.GetBaseException().Message;Status.State=ExportState.Failed;
+                Cleanup();
+                ReportEnd(ex.GetBaseException().GetType().Name);
+            }
         }
-        private void ReleaseMedia(){movie?.Dispose();movie=null;renderer?.Dispose();renderer=null;}
+        private void ReleaseMedia()
+        {
+            var active=movie;movie=null;
+            var image=renderer;renderer=null;
+            try{active?.Dispose();}
+            finally{image?.Dispose();}
+        }
+        internal void Cancel(CancelReason cause)
+        {
+            if(Status.State!=ExportState.Queued&&Status.State!=ExportState.Encoding)return;
+            using var timing=Diag.Time(log,"replay.export.cancel");
+            Status.State=ExportState.Canceled;
+            Cleanup();
+            ReportEnd(cause.ToString());
+        }
         public void Dispose()
         {
-            if(Status.State==ExportState.Queued||Status.State==ExportState.Encoding)Status.State=ExportState.Canceled;
+            if(Status.State==ExportState.Queued||Status.State==ExportState.Encoding)Cancel(CancelReason.ScopeEnded);
+            else if(ownsTemporary)Cleanup();
+        }
+        private void Cleanup()
+        {
             try{ReleaseMedia();}
             catch(Exception ex){Status.Reason=ex.GetBaseException().Message;}
             if(!ownsTemporary)return;
             try{File.Delete(AtomicFileStore.Resolve(root,temporary));ownsTemporary=false;}
-            catch(Exception ex){Status.Reason="未能清理未完成的视频 "+Path.GetFileName(temporary)+"　"+ex.GetBaseException().Message;}
+            catch(Exception ex){Status.Reason="未能清理未完成的视频。"+ex.GetBaseException().Message;}
+        }
+        private void ReportEnd(string cause)
+        {
+            var result=Status.State switch
+            {
+                ExportState.Completed=>OperationStatus.Committed,
+                ExportState.Canceled=>OperationStatus.Cancelled,
+                _=>OperationStatus.Rejected
+            };
+            Diag.For(log,"replay.export-end")?.Write(
+                ("record",request.Timeline.Session.RecordId),("job",Status.Id),("operation",Status.Id),
+                ("status",result),("exportState",Status.State),("cause",cause),("frames",Status.FramesWritten),
+                ("totalFrames",Status.TotalFrames),("temporaryRetained",ownsTemporary));
         }
     }
 }

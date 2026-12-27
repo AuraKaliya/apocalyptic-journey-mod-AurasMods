@@ -6,6 +6,7 @@ using Aura.Core.Adventure.Wallets;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Settings;
 using Aura.Core.Companions.Collection;
 using Aura.Core.Hosting.Modules;
 using Aura.Foundation.Storage;
@@ -21,10 +22,10 @@ internal sealed partial class CompanionProjectionService
         internal SessionAccess Owner=>Holders.Keys.OrderBy(a=>a.Module.Value,StringComparer.Ordinal).First();
         internal CompanionRosterBootstrap Declaration=>Holders[Owner];
         internal string? CompleteFor,Diagnostic;
+        internal bool Preparing;
         internal RosterSource(SessionAccess owner,CompanionRosterBootstrap declaration){Holders.Add(owner,declaration);}
     }
-    // The native ModId includes the author. The verified package directory identifies the provider in both registries.
-    internal Func<string, string?>? RosterPackageRoot;
+    internal Func<SessionAccess,ISettingsApi>? RosterSettings;
     private readonly Dictionary<string,RosterSource> initialRosters=new(StringComparer.Ordinal);
     internal ICompanionRosterBootstrapApi BindRosterBootstrap(SessionAccess actor)=>new DevelopmentApi(this,actor);
 
@@ -38,7 +39,7 @@ internal sealed partial class CompanionProjectionService
         }
         public Result<Unit> Register(CompanionRosterBootstrap r)
         {
-            var control=actor.CheckControl();if(!control.IsSuccess)return control;
+            var control=actor.CheckContentControl();if(!control.IsSuccess)return control;
             bool Segment(string value)=>Named(value,100)&&value.All(c=>char.IsLetterOrDigit(c)||c=='-'||c=='_');
             if(r==null||!Named(r.Collection)||!r.Collection.StartsWith(actor.Provider.Value+"/",StringComparison.Ordinal)||
                 !Named(r.Deployment)||r.Version<1||r.ProfileCount is <1 or >512||!Segment(r.ConfigurationKey)||
@@ -65,9 +66,12 @@ internal sealed partial class CompanionProjectionService
     {
         if(!initialRosters.TryGetValue(collection,out var entry)||!scopes.ProfileReady)return Ok();
         string person=scopes.LocalPlayer.Id;if(entry.CompleteFor==person)return Ok();
+        if(entry.Preparing)return Fail<Unit>(CoreErrorCode.Conflict,"初始名单正在核对。");
+        entry.Preparing=true;
         Result<Unit> result;
         try{result=OpenInitialRoster(entry,person);}
         catch(Exception ex){result=Fail<Unit>(CoreErrorCode.NeedsReconciliation,ex.GetBaseException().Message);}
+        finally{entry.Preparing=false;}
         if(result.IsSuccess)entry.Diagnostic=null;
         else if(entry.Diagnostic!=person+result.Error.Message)
         {entry.Diagnostic=person+result.Error.Message;Diag.For(log, "companion.initial-roster-pending")?.Write(("collection", collection), ("player", person), ("reason", result.Error.Message));}
@@ -80,15 +84,13 @@ internal sealed partial class CompanionProjectionService
             (d.Revision,(int?)d.Body["initialRoster"]?["version"]??0)));
         if(!marker.IsSuccess)return Result<Unit>.Failure(marker.Error);
         if(marker.Value.Version>=r.Version){entry.CompleteFor=person;return Ok();}
-        var manager=GameConfigManager.Instance;
-        var modRoot = RosterPackageRoot?.Invoke(holder.Provider.Value);
-        if(modRoot==null||manager==null||!manager.TryGetModOwnConfiguration(modRoot,out var config)||config?.ExtensionData==null||
-            !config.ExtensionData.TryGetValue(r.ConfigurationKey,out var raw))
-            return Fail<Unit>(CoreErrorCode.SourceUnavailable,"等待提供者的原生 Configuration.json 与个人配置 "+r.ConfigurationKey);
-        var value=raw as JValue;
-        bool enabled=raw is bool flag?flag:value?.Type==JTokenType.Boolean?(bool)value:bool.TryParse(Convert.ToString(raw),out var read)?read:
-            throw new InvalidDataException("初始名单配置无法作为布尔值读取。");
-        if(!enabled)return Ok();
+        if(RosterSettings==null)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"初始发放设置尚未就绪。");
+        var setting=RosterSettings(holder).GetEffectiveSetting(holder.Provider.Value+"/"+r.ConfigurationKey,holder.Runtime);
+        if(!setting.IsSuccess)return Result<Unit>.Failure(setting.Error);
+        if(!setting.Value.DeclarationAvailable||setting.Value.Kind!=SettingValueKind.Boolean||
+            setting.Value.Writer!=SettingWriter.Personal||setting.Value.EffectiveJson is not ("true" or "false"))
+            return Fail<Unit>(CoreErrorCode.SourceUnavailable,"初始发放需要提供者已登记的个人开关。");
+        if(setting.Value.EffectiveJson=="false")return Ok();
         var rule=Rule(r.Collection,r.Deployment,CompanionRuleKind.Deployment);
         if(!rule.IsSuccess)return Result<Unit>.Failure(rule.Error);
         var growth=rule.Value.Rule.Growth??throw new InvalidDataException("出战来源缺少成长档案。");
@@ -96,10 +98,15 @@ internal sealed partial class CompanionProjectionService
         if(growth.Species.Count!=r.ProfileCount)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"初始成长档案数尚未齐全。");
         foreach(var spec in growth.Species.OrderBy(s=>s.Id,StringComparer.Ordinal))
         {
-            var row=manager.GetOne(DataType.Enemy,spec.Definition);
+            var row=GameConfigManager.Instance?.GetOne(DataType.Enemy,spec.Definition);
             if(row==null)return Fail<Unit>(CoreErrorCode.SourceUnavailable,"等待原敌数据 "+spec.Definition);
             string variant=spec.Variant=="*"?(row.TryGetValue("VariantId",out var v)&&!string.IsNullOrWhiteSpace(v)?v:spec.Definition):spec.Variant;
-            var check=r.CheckProfile(spec.Definition,variant);if(!check.IsSuccess)return Result<Unit>.Failure(check.Error);
+            Result<CompanionBirthProfile> check;
+            using(ExecutionGuard.Restrict(holder))check=r.CheckProfile(spec.Definition,variant);
+            if(!check.IsSuccess)return Result<Unit>.Failure(check.Error);
+            if(!holder.IsActive||!entry.Holders.ContainsKey(holder)||entry.Owner!=holder||
+                !scopes.ProfileReady||scopes.LocalPlayer.Id!=person)
+                return Fail<Unit>(CoreErrorCode.StaleRevision,"名单来源或当前玩家已变化。");
             var birth=check.Value;
             if(birth.NativeEnemyId!=spec.Definition||birth.Variant!=variant||!Named(birth.SpeciesId)||birth.InitialIntents.Count==0||
                 !Named(birth.InitialPassive)||!Named(birth.Element)||!Digest(birth.IntentSource.Sha256)||!Digest(birth.TrainingSource.Sha256)||!Digest(birth.ElementSource.Sha256))
@@ -111,6 +118,10 @@ internal sealed partial class CompanionProjectionService
                 ["actions"]=new JArray(birth.InitialIntents),["passive"]=birth.InitialPassive,["element"]=birth.Element,
                 ["intentSource"]=birth.IntentSource.ToString(),["trainingSource"]=birth.TrainingSource.ToString(),["elementSource"]=birth.ElementSource.ToString()}));
         }
+        var latest=RosterSettings(holder).GetEffectiveSetting(setting.Value.Key,holder.Runtime);
+        if(!latest.IsSuccess||!latest.Value.DeclarationAvailable||latest.Value.EffectiveJson!="true"||
+            !latest.Value.Revision.Equals(setting.Value.Revision))
+            return Fail<Unit>(CoreErrorCode.StaleRevision,"初始发放设置已变化。");
         string intent="profile-bootstrap/"+Invariant(r.Version)+"/grant";
         var result=own.Value.ChangeDevelopment(r.Collection,holder.Provider.Value,"Companions.RosterBootstrap",intent,"initial-roster",new JArray(r.Version),d=>
         {

@@ -89,11 +89,14 @@ internal sealed partial class NativeModes
             else if(!AdventureModeService.MatchesOpeningBody(next,p.Pages[p.Position],p.Position==p.Pages.Length-1))h.AbandonOpeningBody(p);
         }
     }
-    internal static void FinishOpeningStory(ScriptExecutor? script)
+    internal static bool OwnsDialogue(IScriptExecutor? script,DataConfig? displayed,string expected)=>
+        script!=null&&displayed!=null&&displayed.Type==DataType.Dialogue&&IdOf(displayed)==expected&&
+        ReferenceEquals(displayed,script.dataConfig)&&ReferenceEquals(displayed.scriptExecutor,script);
+    internal static void FinishOpeningStory(IScriptExecutor? script)
     {
         var h=current;var p=h?.openingStoryPage;
-        if(h==null || p==null || script==null || !h.SameOpening(p) || p.Position!=p.Pages.Length-1 || script.Id!=p.Story.Last ||
-           !ReferenceEquals(OnScreen(p.Window),p.Body) || !ReferenceEquals(p.Body,script.dataConfig))return;
+        if(h==null || p==null || !h.SameOpening(p) || p.Position!=p.Pages.Length-1 ||
+           !ReferenceEquals(OnScreen(p.Window),p.Body) || !OwnsDialogue(script,p.Body,p.Story.Last))return;
         try
         {
             if(!h.World.OpeningStoryStillOriginal(p.Story,p.Challenge))

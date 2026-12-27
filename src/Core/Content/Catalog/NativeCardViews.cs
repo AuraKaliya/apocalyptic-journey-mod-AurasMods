@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
+using Aura.Core.Presentation;
 using Aura.Core.Presentation.Media;
 using Aura.Core.Combat.Cards;
 using TMPro;
@@ -288,7 +289,7 @@ namespace Aura.Core.Content.Catalog
         // Native ICard.SetCardMsg runs InitScript. Read only the values already owned by this instance.
         private sealed class CardMessage
         {
-            internal readonly string Name, Description, Cost, Rarity, RarityName, RarityColor, Text;
+            internal readonly string Name, Description, Cost, Rarity, RarityName, RarityColor, Text, OtherFace;
             internal readonly List<string> Keywords=new List<string>();
             internal readonly Sprite Icon;
             internal CardMessage(MonoBehaviour target,DataConfig data,Sprite? icon,int? quoted=null,string suffix="")
@@ -314,7 +315,8 @@ namespace Aura.Core.Content.Catalog
                 Text="<color="+RarityColor+">"+"rarity".Localize("Glossary")+": "+RarityName+"</color>\n";
                 if (data.data.ContainsKey("Expend")) Text+="<color=white>"+"power".Localize("Glossary")+": "+Cost+"</color>\n";
                 Text+="<color=white>"+"effect".Localize("Glossary")+": "+Description+"</color>\n";
-                Text+=ICard.BuildOtherFaceTip(data,Keywords);
+                OtherFace=ICard.BuildOtherFaceTip(data,Keywords)??"";
+                Text+=OtherFace;
                 Icon=icon!=null?icon:NativeMediaSource.Sprite("Icon/Card/卡面占位")!;
             }
             internal void Apply(KeywordDisplay display)
@@ -336,7 +338,6 @@ namespace Aura.Core.Content.Catalog
         private static readonly Action<Transform,string> SetCost=
             (Action<Transform,string>)typeof(ICard).GetMethod("SetCardCostVisual",BindingFlags.NonPublic|BindingFlags.Static)!
                 .CreateDelegate(typeof(Action<Transform,string>));
-        private static readonly FieldInfo? TooltipOwner=typeof(Tooltip).GetField("obj",BindingFlags.NonPublic|BindingFlags.Instance);
         private static void Redraw(MonoBehaviour target,DataConfig data,Transform face,Binding binding,string[] fields)
         {
             if (fields.Contains(data.FaceKey("Icon")) || fields.Contains("Rarity")) PaintStyle(face,data);
@@ -358,18 +359,11 @@ namespace Aura.Core.Content.Catalog
             }
             message.Apply(display);
             binding.ApplySource(display);
-            RefreshOpenTooltip(display);
+            NativeTooltip.RefreshOpen(display);
         }
         private static CardMessage CurrentMessage(MonoBehaviour target,DataConfig data,Sprite? icon)=>
             target is CardItem hand&&NativeCombatCards.TryBattlePresentation(hand,out var tags,out var suffix)
                 ?new CardMessage(target,DisplayTags(data,tags),icon,suffix:suffix):new CardMessage(target,data,icon);
-        private static void RefreshOpenTooltip(KeywordDisplay display)
-        {
-            if (!display.isHover || UIManager.Instance==null) return;
-            var tooltip=UIManager.Instance.GetTooltip();
-            if (tooltip!=null && tooltip.gameObject.activeInHierarchy && TooltipOwner?.GetValue(tooltip) is Transform owner && owner==display.transform)
-                tooltip.Show(owner,display.title,display.text,display.keyWords,display.msg,display.icon,display.type);
-        }
         // LocalizeEx.Description reads Vars rather than CardItem.Tags. Project onto a detached
         // view, keeping the real instance, definition, original vars and saved deck unchanged.
         private static DataConfig DisplayTags(DataConfig data,IEnumerable<string> tags)=>
@@ -383,12 +377,12 @@ namespace Aura.Core.Content.Catalog
             var icon=tip?.icon??NativeMediaSignals.OriginalCardIcon(face)??parent?.icon;
             var message=new CardMessage(hand,DisplayTags(hand.dataConfig,tags),icon,suffix:suffix);
             Write(face,"Front/字体/msgTxt",message.Description);
-            if(tip!=null){message.Apply(tip);RefreshOpenTooltip(tip);}
-            if(parent!=null){message.Apply(parent);RefreshOpenTooltip(parent);}
+            if(tip!=null){message.Apply(tip);NativeTooltip.RefreshOpen(tip);}
+            if(parent!=null){message.Apply(parent);NativeTooltip.RefreshOpen(parent);}
         }
 
         // DisplayCard.Init runs arbitrary InitScript. Render the native prefab from already computed values.
-        internal static void Preview(Transform face,KeywordDisplay tip,DataConfig data,int? cost,IReadOnlyList<string> tags,bool ownArt=false,bool isolated=false)
+        internal static (string Name,string Rarity,string Effect) Preview(Transform face,KeywordDisplay tip,DataConfig data,int? cost,IReadOnlyList<string> tags,bool ownArt=false,bool isolated=false)
         {
             data=DisplayTags(data,tags);
             face.Find("Front/Icons/Ench")?.gameObject.SetActive(false);
@@ -398,6 +392,7 @@ namespace Aura.Core.Content.Catalog
             Write(face,"Front/字体/msgTxt",message.Description);
             Aura.Core.Combat.Cards.NativeCombatCards.PaintCost(face,message.Cost);
             message.Apply(tip);
+            return (message.Name,message.RarityName,message.OtherFace.Length==0?message.Description:message.Description+"\n\n"+message.OtherFace);
         }
         private static void Write(Transform root,string path,string value)
         { var text=root.Find(path)?.GetComponent<TMP_Text>(); if (text!=null) text.text=value; }

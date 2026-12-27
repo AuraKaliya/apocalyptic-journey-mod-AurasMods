@@ -32,7 +32,7 @@
 <image id="ImgTitleFillet" width="324" height="20" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Decorations/TitleFillet.png"/>
 <image id="ImgCloseFrame" width="64" height="64" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Buttons/CloseFrame.png"/>
 <image id="ImgClose" width="36" height="36" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Icons/Close.png"/>
-<image id="ArtWuna" width="1024" height="786" xlink:href="../../../../AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png"/>
+<image id="ArtWuna" width="1024" height="786" xlink:href="../../../../Terrias/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png"/>
 <image id="ArtCareer" width="1024" height="924" xlink:href="../../../../Terrias/Resources/Characters/Wuna/CareerPortrait.png"/>
 <clipPath id="Area1"><rect x="0" y="0" width="1040" height="826" fill="#fff"/></clipPath>
 <clipPath id="Area2"><path d="M12 0H1028L1040 12V814L1028 826H12L0 814V12Z" fill="#fff"/></clipPath>

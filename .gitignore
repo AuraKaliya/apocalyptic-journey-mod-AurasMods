@@ -14,6 +14,10 @@
 /相关资源工程/
 /apocalyptic-journey-mod-tutorial/
 
+# Local Workshop uploader projects. Package/.workshop-id belongs in Git.
+/*.modproj
+/src/Mods/**/*.modproj
+
 # .NET and editor-generated state.
 [Bb]in/
 [Oo]bj/
@@ -32,17 +36,23 @@
 .dotnet/
 .nuget/
 
-# Unity workspaces and imported caches.
-[Ll]ibrary/
-!/src/Core/Presentation/Library/
-[Tt]emp/
-[Ll]ogs/
-[Uu]ser[Ss]ettings/
+# Unity generates these at the project root. Keep same-named source folders.
+/src/resource/UnityProject/[Ll]ibrary/
+/src/resource/UnityProject/[Tt]emp/
+/src/resource/UnityProject/[Ll]ogs/
+/src/resource/UnityProject/[Uu]ser[Ss]ettings/
+/src/resource/UnityProject/[Bb]uild/
 /src/resource/UnityProject/[Bb]uilds/
 /src/resource/UnityProject/MemoryCaptures/
 /src/resource/UnityProject/Recordings/
 /src/resource/UnityProject/*.csproj
 /src/resource/UnityProject/*.sln
+/src/resource/UnityProject/*.slnx
+
+# Tactical agent dependencies and local npm settings. Keep package-lock.json.
+node_modules/
+.npm/
+.npmrc
 
 # Local scripting environments, machine files and credentials.
 __pycache__/
@@ -50,7 +60,6 @@ __pycache__/
 .pytest_cache/
 *.pyo
 .venv/
-node_modules/
 .env
 .env.*
 !.env.example

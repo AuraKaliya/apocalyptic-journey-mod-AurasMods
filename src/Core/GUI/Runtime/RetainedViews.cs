@@ -25,6 +25,7 @@ internal sealed partial class UnityViewHost
         internal Action<bool>? Toggle;
         internal Action<string>? SearchState;
         internal ViewMedia? Media;
+        internal Media.FieldPreview? Landscape;
         internal DiagramCanvasView? Diagram;
         internal PixelCanvasView? Pixels;
         internal GUI.GuiResourceSet<string,Sprite>? SelectionArt;
@@ -34,6 +35,19 @@ internal sealed partial class UnityViewHost
         internal long ArtRevision;
         internal Widget(ViewComponent data,ViewHost.Instance binding,GameObject root)
         {Data=data;Binding=binding;Object=root;Content=root.transform;}
+    }
+    private sealed class EditPress : MonoBehaviour
+    {
+        private IDisposable? pending;
+        internal void StartPress(IDisposable gesture)
+        {
+            pending?.Dispose();pending=gesture;enabled=true;
+        }
+        private void LateUpdate()
+        {
+            if(UnityEngine.InputSystem.Mouse.current?.leftButton.isPressed!=true||!Application.isFocused)enabled=false;
+        }
+        private void OnDisable(){pending?.Dispose();pending=null;}
     }
     private sealed class BoundButton : Button
     {
@@ -66,13 +80,14 @@ internal sealed partial class UnityViewHost
             ComponentKind.Button=>old.ReorderGroup==next.ReorderGroup&&old.ControlSlot==next.ControlSlot&&old.Artwork?.Kind==next.Artwork?.Kind&&old.Artwork?.Definition==next.Artwork?.Definition&&old.Artwork?.UseTableIcon==next.Artwork?.UseTableIcon&&
                 Equals(old.Artwork?.CreatorResource,next.Artwork?.CreatorResource)&&old.StyledAction==next.StyledAction&&old.ActionRole==next.ActionRole&&old.ControlSize==next.ControlSize&&old.Resource==next.Resource&&old.PickupDeadline==next.PickupDeadline&&(!old.PickupDeadline.HasValue||old.Text==next.Text),
             ComponentKind.Prefab=>old.Template?.Registration==next.Template?.Registration&&old.Values.SequenceEqual(next.Values)&&old.Text==next.Text,
+            ComponentKind.Image when next.Pose is {Slot:PresentationSlot.BattlefieldBackdrop} field=>existing.Landscape?.CanKeep(field)==true,
             ComponentKind.Image=>old.Pose==next.Pose&&old.Resource==next.Resource&&old.Text==next.Text,
             ComponentKind.NativePortrait=>old.Text==next.Text && old.Appearance is {} a && next.Appearance is {} b &&
                 a.Subject==b.Subject && a.Use==b.Use && a.Form==b.Form && a.Animation==b.Animation && a.Framing==b.Framing,
             ComponentKind.Audio=>old.Resource==next.Resource&&old.Text==next.Text&&old.PreviewSession==next.PreviewSession&&
                 (old.PreviewEnded==null)==(next.PreviewEnded==null),
             // Retire an edited field before it can submit yesterday's value against a newer snapshot.
-            ComponentKind.Input or ComponentKind.ConfirmedInput=>old.Enabled==next.Enabled &&
+            ComponentKind.Input or ComponentKind.ConfirmedInput=>old.Resource==next.Resource&&old.Enabled==next.Enabled &&
                 (!(existing.Draft?.Changed(next.Text)??(old.Text!=next.Text))||!existing.Object.GetComponent<TMP_InputField>().isFocused),
             ComponentKind.SplitColumns=>old.Resource==next.Resource&&old.Fraction==next.Fraction,
             ComponentKind.CardPreview=>Equals(old.Card,next.Card),
@@ -85,6 +100,12 @@ internal sealed partial class UnityViewHost
 
     private bool TryPatch(Mounted tree,ViewHost.Instance next)
     {
+        if(tree.Conversation!=null&&next.Root.Conversation!=null&&tree.Instance.Owner==next.Owner&&tree.Definition==next.View.Definition)
+        {
+            tree.Instance=next;
+            BindConversation(tree);
+            return true;
+        }
         if(tree.Instance.Root.Panel!=null||next.Root.Panel!=null)
         {
             if(tree.Panel==null||next.Root.Panel==null||tree.Instance.Owner!=next.Owner||
@@ -107,6 +128,7 @@ internal sealed partial class UnityViewHost
         long start=System.Diagnostics.Stopwatch.GetTimestamp();
         int changed=0,created=0,retired=0,reused=0,rented=0,parked=0;
         bool navigationChanged=false;
+        var oldField=tree.Instance.OpenField;
         var previous=tree.Widgets;
         tree.Images?.History.Prepare(next.Components.Values
             .Where(n=>n.Placement?.Style=="Card"&&n.Artwork!=null).Select(n=>n.Artwork!.Definition));
@@ -131,6 +153,7 @@ internal sealed partial class UnityViewHost
             previous.Remove(node.Key);tree.Widgets.Add(node.Key,w);reused++;
             var old=w.Data;w.Binding=next;w.Data=node;
             if(w.Media!=null)w.Media.TryBegin();
+            w.Landscape?.RefreshStrength();
             if(node.Kind==ComponentKind.Diagram)
             {
                 w.Diagram!.Rebind(node.Diagram!,node.Enabled);
@@ -181,6 +204,8 @@ internal sealed partial class UnityViewHost
                 }
                 changed++;navigationChanged=true;
             }
+            if(node.Resource.StartsWith("detail.selection/",StringComparison.Ordinal)&&go.TryGetComponent<SelectionCard>(out var cover))
+                cover.Refresh(node.Text,node.Selected,node.Enabled);
             if(node.Kind==ComponentKind.Search)
             {
                 var searchField=go.GetComponent<TMP_InputField>();
@@ -221,7 +246,7 @@ internal sealed partial class UnityViewHost
             }
             if(node.Kind==ComponentKind.Scroll&&old.Resource!=node.Resource)
                 go.GetComponent<SettingsListPosition>()?.Locate(node.Resource);
-            int first=w.Content.childCount>0&&w.Content.GetChild(0).name is "WindowFrame" or "Branch" or "FieldLine"?1:0;
+            int first=node.Children.Count==0?0:StudioLayout.FirstContentIndex(w.Content);
             for(int i=0;i<node.Children.Count;i++)
             {
                 var child=node.Children[i];Visit(child,w.Content,i+first);
@@ -249,6 +274,19 @@ internal sealed partial class UnityViewHost
                 priorCell.Art==rebound.Art&&priorCell.Identity==rebound.Identity&&
                 same.Object.TryGetComponent<Selectable>(out var nextControl)&&nextControl.IsInteractable())
                 restore=same.Object;
+            if(oldField!=null&&next.OpenField==null&&CanRestore()&&selected!=null&&
+                oldField.Children[1].Children.Any(option=>previous.TryGetValue(option.Key,out var w)&&w.Object==selected))
+            {
+                string key=oldField.Children[0].Key;
+                foreach(var field in next.Components.Values)
+                {
+                    if(field.Resource!="detail.select"||field.Children.Count==0)continue;
+                    string trigger=field.Children[0].Key;
+                    if((trigger==key||SettingsLayout.SameFieldAction(key,trigger))&&tree.Widgets.TryGetValue(trigger,out var result)&&
+                        result.Object.TryGetComponent<Selectable>(out var control)&&control.IsInteractable())
+                    {restore=result.Object;break;}
+                }
+            }
             foreach(var lost in previous.Values)
             {
                 if(lost.Object==null||lost.Data.Kind!=ComponentKind.Button||lost.Object.transform.parent is not {} row||
@@ -317,10 +355,17 @@ internal sealed partial class UnityViewHost
             ("binding",next.Context.Generation),("changed",changed),("reused",reused),("created",created),("removed",retired));
         return true;
     }
-    private bool HasWindow=>modal!=null||overlayOwnsInput||library.IsOpen||NativeBack().HasValue||NativeFieldFocused();
+    private bool HasWindow=>modal!=null||overlayOwnsInput||library.IsOpen||journey.CapturesInput||NativeBack().HasValue||NativeFieldFocused();
     private int backFrame=-1;
+    private bool BackPressed=>modalArmed&&backFrame!=Time.frameCount&&
+        (UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame==true||
+         UnityEngine.InputSystem.Gamepad.current?.buttonEast.wasPressedThisFrame==true);
     private void HandleBack()
     {
+        if(modal==null&&choiceMenu!=null&&choiceMenu.isActiveAndEnabled&&BackPressed)
+        {
+            backFrame=Time.frameCount;choiceMenu.Dismiss();return;
+        }
         if(!HasWindow&&views.Gui.Expanded==null&&!Media.CareerWardrobe.IsOpen||backFrame==Time.frameCount||!modalArmed||SelectedObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
         if(modal==null&&ActiveMarket is {} market&&market.Ready)
         {
@@ -344,6 +389,7 @@ internal sealed partial class UnityViewHost
                 choices.Input(choice,null);
             return;
         }
+        if(!overlayOwnsInput&&journey.CapturesInput){journey.Back();return;}
         if(!overlayOwnsInput&&Media.CareerWardrobe.TryCancel())return;
         if(!overlayOwnsInput&&library.IsOpen){library.Back();return;}
         if(!overlayOwnsInput&&NativeBack() is {} nativeBack)
@@ -364,10 +410,10 @@ internal sealed partial class UnityViewHost
         }
         if(ActiveMarket is {} store)
         {
-            if(store.CanBrowse&&views.Gui.Expanded!=null){FloatingBack();return;}
+            if(store.CanBrowse&&FloatingActive){FloatingBack();return;}
             if(store.Back())return;
         }
-        if(!overlayOwnsInput&&views.Gui.Expanded!=null&&!battleSuspended&&!PinnedSummary){FloatingBack();return;}
+        if(!overlayOwnsInput&&FloatingActive&&!PinnedSummary){FloatingBack();return;}
         var top=mounted.Values.FirstOrDefault(m=>m.Root==overlayFocus);
         if(top==null||!views.IsCurrent(top.Instance))return;
         foreach(var widget in top.Widgets.Values)

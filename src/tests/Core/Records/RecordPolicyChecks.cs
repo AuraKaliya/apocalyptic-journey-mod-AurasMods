@@ -28,6 +28,7 @@ internal static class RecordPolicyChecks
         CheckSettings(Path.Combine(root,"settings"));
         CheckReadOnly(Path.Combine(root,"readonly"));
         CheckSceneTotals(Path.Combine(root,"live"));
+        CheckTemporaryRelay(Path.Combine(root,"relay"));
         CheckCaptureSwitch(Path.Combine(root,"toggle"));
         CheckFixtures(Path.Combine(root,"fixtures"));
     }
@@ -100,6 +101,72 @@ internal static class RecordPolicyChecks
             Ok(reader.EndTemporaryDpt(fight,owner));
             Require(!reader.ReadCurrentRecord(adventure,owner).IsSuccess,"map exposed relay memory as a personal record");
             world.Scopes.Close(fight);world.Scopes.Close(adventure);
+        }
+        finally{world.Close();}
+    }
+
+    private static void CheckTemporaryRelay(string folder)
+    {
+        var world=new RoundServices("temporary-relay",1,folder,_=>{});
+        try
+        {
+            var reader=Ok(world.Bind("AuraTools","TemporaryReader").GetService<IRecordApi>());
+            var service=world.Records;
+            var owner=world.Scopes.LocalPlayer;
+            var run=world.Scopes.Open(ScopeKind.Adventure,world.Scopes.Root,OwnerRef.System,"relay");
+            var fight=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,Battle);
+            var book=new RecordBook(Header("relay"));book.BeginRelay();
+            Set(service,"active",book);Set(service,"adventure",run);Set(service,"battle",fight);Set(service,"battleId",Battle);
+            Set(service,"captureEnabled",false);Set(service,"relayActive",true);
+            void Send(RecordFact fact)
+            {
+                book.Put(new ArchivedFact{Fact=fact,Audience=new[]{owner.Id,"Guest"}});
+                Invoke(service,"Notify",book,fact);
+            }
+            void Start(int n,string id)=>Send(Fact(n,"relay",Battle,RecordEventKind.RoundOpened,"round",id,id));
+            Send(Fact(1,"relay","previous",RecordEventKind.BattleOpened,"previous","open"));
+            Send(Fact(2,"relay","previous",RecordEventKind.RoundOpened,"previous","round","1"));
+            Send(Fact(3,"relay","previous",RecordEventKind.BattleClosed,"previous","close"));
+            Send(Fact(4,"relay",Battle,RecordEventKind.BattleOpened,"battle","open"));
+            Start(5,"1");
+            book.PutCheckpoint(new ArchivedCheckpoint{Adventure="relay",Perspective=owner.Id,Battle=Battle,Sequence=5});
+            Policy(book,"relay",Battle,"Detailed",5);
+            var temp=Ok(reader.BeginTemporaryDpt(fight,owner));
+            Require(temp.Temporary&&temp.LastSequence==0&&temp.CurrentRound==""&&temp.CurrentBattle==Battle&&
+                Ok(reader.BeginTemporaryDpt(fight,owner)).Id==temp.Id,"reopening keeps the active temporary ID without earlier rounds");
+            var live=new List<long>();using var watch=Ok(reader.SubscribeEvents(temp.Id,0,f=>live.Add(f.Sequence)));
+            Send(Fact(6,"relay",Battle,RecordEventKind.MediaCue,"partial","cue","1"));
+            Require(live.Count==0&&Ok(reader.QueryRecords(temp.Id,0)).Count==0,"partial round excluded before the new opening");
+            Start(7,"2");Send(PlayerHit(8,"relay",Battle,"2"));
+            var replay=new List<long>();using var next=Ok(reader.SubscribeEvents(temp.Id,0,f=>replay.Add(f.Sequence)));
+            Require(live.SequenceEqual(new long[]{7,8})&&replay.SequenceEqual(live)&&
+                Ok(reader.QueryRecords(temp.Id,0)).Select(f=>f.Sequence).SequenceEqual(live)&&
+                Ok(reader.QueryRecords(temp.Id,7,1)).Single().Sequence==8,"temporary catch-up, live and cursor queries agree");
+            Require(Ok(reader.QueryContributions(temp.Id,new ContributionRange())).Team.OutputDpt==6&&
+                Ok(reader.QueryContributions(temp.Id,new ContributionRange(throughSequence:6))).Team.StartedRounds==0&&
+                !reader.QueryContributions(temp.Id,new ContributionRange("previous")).IsSuccess,
+                "temporary totals respect both the battle and the caller's sequence range");
+            Require(!reader.GetCheckpoint(temp.Id,long.MaxValue).IsSuccess&&!reader.CaptureSnapshot(fight,owner).IsSuccess&&
+                Ok(reader.GetCoverage(temp.Id)).Gaps.All(g=>g.FromSequence>=7)&&
+                Ok(reader.GetLocalObservations(temp.Id,0,long.MaxValue)).Count==0&&
+                !((IAdventureOverviewApi)reader).ReadGrowth(temp.Id).IsSuccess&&!((IAdventureJournalApi)reader).ReadJournal(temp.Id).IsSuccess&&
+                !((IAdventureEvidenceApi)reader).ReadDamageEvidence(temp.Id).IsSuccess&&!reader.GetResources(temp.Id,5).IsSuccess,
+                "alternate reads exclude relay-only evidence");
+            Send(Fact(9,"relay","previous",RecordEventKind.BattleResult,"previous","late"));
+            Require(Ok(reader.ReadCurrentRecord(fight,owner)).LastSequence==8&&live.Count==2&&
+                Ok(reader.QueryRecords(temp.Id,8)).Count==0,"foreign battle leaves the current window intact");
+            Ok(reader.EndTemporaryDpt(fight,owner));
+            Start(10,"3");
+            var again=Ok(reader.BeginTemporaryDpt(fight,owner));
+            Require(again.Id!=temp.Id&&!reader.QueryRecords(temp.Id,0).IsSuccess&&!reader.SubscribeEvents(temp.Id,0,_=>{}).IsSuccess&&
+                Ok(reader.QueryRecords(again.Id,0)).Count==0,"same-battle restart rejects the old handle");
+            var current=new List<long>();using var last=Ok(reader.SubscribeEvents(again.Id,0,f=>current.Add(f.Sequence)));
+            Start(11,"4");
+            Invoke(service,"CloseBattle",fight);Start(12,"5");
+            Require(live.Count==2&&replay.Count==2&&current.SequenceEqual(new long[]{11})&&!reader.QueryRecords(again.Id,0).IsSuccess&&
+                book.Head==12&&book.Facts.Values.All(f=>f.Audience.Contains("Guest"))&&book.PersonalRead().Facts.Count==0&&
+                book.Checkpoints.ContainsKey(5)&&Ok(reader.ListRecords()).Count==0,"stop and close preserve the relay without leaking facts or writing history");
+            world.Scopes.Close(fight);world.Scopes.Close(run);
         }
         finally{world.Close();}
     }

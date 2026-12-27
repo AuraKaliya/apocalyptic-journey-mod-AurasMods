@@ -17,35 +17,58 @@ public sealed partial class SolarMemoryModule:ICoreModule
         (2,0,"grief_struggle"),(2,3,"above_sacred_wheel")};
     private const string Mirror="boss_orbit_mirror_array",Trait="boss_trait_mirror_array",
         Calibrate="enemycard_mirror_calibration",Refract="enemycard_orbit_refraction";
+    private const string SealMap="solar_memory_seal",SealEvent="Sub_"+SealMap;
+    private const string MirrorMap="solar_memory_boss_orbit_mirror_array";
+    private static ModeRoute CreateRoute()
+    {
+        var nodes=new List<FixedRouteNode>();
+        foreach(var memory in Stories)
+        {
+            string map="solar_memory_"+memory.Name;
+            var introduction=memory.Name=="black_sun_after"
+                ?new OpeningStory(Dialogue("solar_memory_opening",4),continueIfUnavailable:true):null;
+            nodes.Add(new FixedRouteNode(memory.Chapter,memory.Slot,RouteNodeKind.Story,Prefix+map,Prefix+"Sub_"+map,
+                "Mods/Terrias/ModResource/Images/MapNode/SolarMemory.png",introduction,null,null));
+        }
+        nodes.Add(new FixedRouteNode(1,5,RouteNodeKind.Encounter,Prefix+MirrorMap,Prefix+"level_orbit_mirror_array"));
+        nodes.Add(new FixedRouteNode(2,4,RouteNodeKind.Encounter,Prefix+"solar_memory_boss_second_sun_last_day",Prefix+"level_second_sun_last_day"));
+        nodes.Add(new FixedRouteNode(2,5,RouteNodeKind.Encounter,Prefix+"solar_memory_boss_saint_wuna",Prefix+"level_saint_wuna",null,null,null,
+            new RouteSeal(Prefix+SealMap,Prefix+SealEvent,"Mods/Terrias/ModResource/Images/Relic/Terrias/solar_phase_dial.png")));
+        return new ModeRoute(nodes,new[]{MirrorArray(),SecondSun(),Saint()},Ending(),new[]{
+            new GuiText("特瑞厄斯","特瑞厄斯","Terrius","テリアス"),
+            new GuiText("白曜圣庭","白曜聖庭","Court of White Radiance","白曜聖庭"),
+            new GuiText("圣轮","聖輪","Sacred Wheel","聖輪")});
+    }
     public Result<Unit> Activate(ICoreSession session)
     {
         var mode=session.GetService<IAdventureModeApi>();if(!mode.IsSuccess)return Result<Unit>.Failure(mode.Error);
+        var saves=session.GetService<IAdventureSaveApi>();if(!saves.IsSuccess)return Result<Unit>.Failure(saves.Error);
+        var saveType=saves.Value.RegisterSaveType("SolarMemory",AdventureSaveKind.Adventure,1);
+        if(!saveType.IsSuccess)return saveType;
         var catalog=session.GetService<IContentApi>();if(!catalog.IsSuccess)return Result<Unit>.Failure(catalog.Error);
         var runtime=session.GetScope(ScopeKind.Runtime,null,OwnerRef.System);if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var shows=session.GetService<Aura.Core.Api.Presentation.IPresentationApi>();
         if(!shows.IsSuccess)return Result<Unit>.Failure(shows.Error);
         var stories=(Aura.Core.Api.Presentation.IRouteStoryPresentation)shows.Value;
-        var rows=new List<(ContentKind Kind,string Row)>();var nodes=new List<FixedRouteNode>();
+        var route=CreateRoute();
+        var rows=new List<(ContentKind Kind,string Row)>();
+        foreach(var slot in route.Nodes)rows.Add((ContentKind.Map,slot.Map.Substring(Prefix.Length)));
         foreach(var memory in Stories)
         {
             string map="solar_memory_"+memory.Name,story="Sub_"+map;
             var page=stories.RegisterRouteStory("SolarMemory",Prefix+story);if(!page.IsSuccess)return page;
-            rows.Add((ContentKind.Map,map));rows.Add((ContentKind.Event,story));
-            nodes.Add(new FixedRouteNode(memory.Chapter,memory.Slot,RouteNodeKind.Story,Prefix+map,Prefix+story,
-                "Mods/Terrias/ModResource/Images/MapNode/SolarMemory.png"));
+            rows.Add((ContentKind.Event,story));
         }
-        const string mirrorMap="solar_memory_boss_orbit_mirror_array";
-        rows.Add((ContentKind.Map,mirrorMap));rows.Add((ContentKind.Enemy,Mirror));rows.Add((ContentKind.Buff,Trait));
+        rows.Add((ContentKind.Map,SealMap));rows.Add((ContentKind.Event,SealEvent));
+        rows.Add((ContentKind.Enemy,Mirror));rows.Add((ContentKind.Buff,Trait));
         rows.Add((ContentKind.EnemyIntent,Calibrate));rows.Add((ContentKind.EnemyIntent,Refract));
-        nodes.Add(new FixedRouteNode(1,5,RouteNodeKind.Encounter,Prefix+mirrorMap,Prefix+"level_orbit_mirror_array"));
-        var finale=RegisterFinale(session,runtime.Value,rows,nodes);
+        var finale=RegisterFinale(session,runtime.Value,rows);
         if(!finale.IsSuccess)return finale;
         foreach(var r in rows)
         {
             var result=catalog.Value.RegisterContent(new ContentDefinition("SolarMemory."+r.Kind+"."+r.Row,r.Kind,packageRow:new NativeTableRow("terrias",r.Row)));
             if(!result.IsSuccess)return Result<Unit>.Failure(result.Error);
         }
-        var route=new ModeRoute(nodes,new[]{MirrorArray(),SecondSun(),Saint()},Ending());
         var installed=mode.Value.RegisterMode(runtime.Value,new ModeSpec("SolarMemory","日耀回忆","Normal",
             Array.Empty<ModeSectionSpec>(),null,route).WithMenuOrder(10).WithMapControls(new[]{Terrias.Presentation.MapIcons.FamiliarFeature})
             .WithMenuText(new GuiText("日耀回忆","日耀回憶","Solar Memory","日耀の記憶"),
@@ -54,7 +77,10 @@ public sealed partial class SolarMemoryModule:ICoreModule
             .WithPreparation(SolarPreparation.Rules)
             .WithBattleRules(new ModeBattleRules(300,new ModeRelicReward(1,new[]{4},
                 new[]{Prefix+"ember_cloak_lining"}))));
-        return installed.IsSuccess?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(installed.Error);
+        if(!installed.IsSuccess)return Result<Unit>.Failure(installed.Error);
+        var preparation=session.GetService<IOpeningPreparationApi>();
+        if(!preparation.IsSuccess)return Result<Unit>.Failure(preparation.Error);
+        return preparation.Value.RegisterPanel("SolarMemory",new SolarPanel());
     }
     private static ModeEncounter MirrorArray()
     {

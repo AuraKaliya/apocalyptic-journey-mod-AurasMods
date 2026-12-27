@@ -29,7 +29,7 @@ namespace Aura.Core.Records
         }
         internal static RecordCoverage Coverage(RecordBook book,long head)
         {
-            var gaps=new List<RecordGap>();long previous=0;
+            var gaps=new List<RecordGap>();long previous=book.FirstSequence-1;
             var battles=new Dictionary<string,(long First,long Last)>(StringComparer.Ordinal);
             var assigned=new HashSet<long>(book.Facts.Values.Select(x=>x.Fact).Where(f=>f.Sequence<=head&&f.Kind==RecordEventKind.AttributionResolved&&f.AttributionSourceSequence.HasValue)
                 .Select(f=>f.AttributionSourceSequence!.Value));
@@ -86,10 +86,10 @@ namespace Aura.Core.Records
                         basic.Contains(id)?BasicReason:
                         detailed.Contains(id)?DetailedReason:NoSceneReason));
                 }
-                gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Audio,complete.Count==0
+                gaps.Add(RecordBook.Gap(book.FirstSequence,head,RecordGapKind.Audio,complete.Count==0
                     ?"本记录未采集声音；完整记录才包含音轨。"
                     :"原生 AudioManager 的实际播放线索可查，完整输出混音及其他播放源未采集。"));
-                gaps.Add(RecordBook.Gap(1,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));
+                gaps.Add(RecordBook.Gap(book.FirstSequence,head,RecordGapKind.Random,"有回执的 Core 随机流可查，未暴露的宿主随机输入不可重建。"));
                 foreach(var cue in book.Observations.Values.Where(o=>o.AfterSequence<=head&&o.Media!=null&&!o.Media.Resolvable))
                     gaps.Add(RecordBook.Gap(Math.Max(1,cue.AfterSequence),Math.Max(1,cue.AfterSequence),RecordGapKind.Audio,cue.Media!.Reason));
             }
@@ -103,7 +103,7 @@ namespace Aura.Core.Records
                 range.Team is not (CombatTeam.Players or CombatTeam.Enemies))
                 throw new ArgumentException("Invalid contribution range or grouping.");
             var counter=book.Contributions.Get(book,head,range,group);
-            var coverage=compact&&book.Head==head&&book.Facts.Count==head&&book.Corrupt.Count==0
+            var coverage=compact&&book.Head==head&&book.Facts.Count==head-(book.FirstSequence-1)&&book.Corrupt.Count==0
                 ?book.Contributions.StatisticsCoverage:Coverage(book,head);
             return counter.Snapshot(coverage,head);
         }
@@ -161,6 +161,8 @@ namespace Aura.Core.Records
             private bool InWindow(long seq)=>range.FromSequence<=seq&&seq<=range.ThroughSequence;
             internal void ObserveRound(RecordFact f)
             {
+                if(group==ContributionGroup.Battle&&range.RoundId==null&&f.BattleId.Length>0&&InWindow(f.Sequence)&&!totals.ContainsKey(f.BattleId))
+                    totals.Add(f.BattleId,new Total());
                 if(f.Kind==RecordEventKind.RoundOpened&&f.RoundId!=null)allRounds[(f.BattleId,f.RoundId)]=f;
                 if(f.Kind==RecordEventKind.BattleOpened)starts.Add(f);
                 if(f.Kind==RecordEventKind.BattleClosed)closed=f;
@@ -221,16 +223,16 @@ namespace Aura.Core.Records
                 int count=selectedRounds.Length;
                 if(group==ContributionGroup.Round||group==ContributionGroup.Battle)
                     foreach(var r in selectedRounds){string id=Group(r,group);if(!totals.ContainsKey(id))totals.Add(id,new Total());}
-                if(group==ContributionGroup.Battle&&range.RoundId==null)
-                    foreach(var r in starts.Where(f=>InWindow(f.Sequence)))
-                        if(!totals.ContainsKey(r.BattleId))totals.Add(r.BattleId,new Total());
                 if(group==ContributionGroup.Player)
                     foreach(string player in selectedRounds.SelectMany(r=>r.Party).Distinct(StringComparer.Ordinal))
                         if(!totals.ContainsKey(player))totals.Add(player,new Total());
                 int Denominator(string id)=>group==ContributionGroup.Round?selectedRounds.Count(f=>Group(f,group)==id):
                     group==ContributionGroup.Battle?selectedRounds.Count(f=>f.BattleId==id):count;
-                var rows=totals.Select(pair=>pair.Value.Snapshot(pair.Key,Denominator(pair.Key),denominatorKnown))
-                    .OrderByDescending(row=>row.HealthLost+row.ShieldAbsorbed).ThenBy(row=>row.Id,StringComparer.Ordinal).ToArray();
+                var rows=group==ContributionGroup.Round
+                    ?allRounds.Values.OrderBy(r=>r.Sequence).Select(r=>Group(r,group)).Where(totals.ContainsKey).Distinct(StringComparer.Ordinal)
+                        .Select(id=>totals[id].Snapshot(id,Denominator(id),denominatorKnown)).ToArray()
+                    :totals.Select(pair=>pair.Value.Snapshot(pair.Key,Denominator(pair.Key),denominatorKnown))
+                        .OrderByDescending(row=>row.HealthLost+row.ShieldAbsorbed).ThenBy(row=>row.Id,StringComparer.Ordinal).ToArray();
                 return new ContributionSummary(team.Snapshot("Team",count,denominatorKnown),opening.Snapshot("Opening",0,false),
                     noOwner.Snapshot("Unattributed",count,denominatorKnown),unknown.Snapshot("Unverified",0,false),Array.AsReadOnly(rows),Array.AsReadOnly(gaps.ToArray()));
             }

@@ -34,21 +34,34 @@ private suspend fun sample(project:Path,clipName:String,count:Int,consume:(Int,B
     }
 }
 
-// Preserve the game's canvas and P02 exporter sampling origin. Never fit individual poses to their alpha bounds.
-private fun sprite(frame:BufferedImage,pose:Boolean=false):BufferedImage {
-    require(frame.width==1024 && frame.height==1024 && frame.colorModel.hasAlpha())
-    val raw=frame.getRGB(0,0,1024,1024,null,0,1024)
+// Keep the P02 idle origin. Center the larger pose masters at one scale and
+// register the bottom of the supporting boot to the idle ground line (row 312).
+private fun sprite(frame:BufferedImage,soleY:Int?=null):BufferedImage {
+    val size=if(soleY==null)1024 else 1254
+    require(frame.width==size && frame.height==size && frame.colorModel.hasAlpha())
+    val step=if(soleY==null)4 else 5
+    val area=step*step
+    val minAlpha=if(soleY==null)1 else 3 // suppress stray near-transparent pixels in the pose masters
+    val left=(384*step-size)/2
+    val top=if(soleY==null)64*step else 313*step-(soleY+1)
+    require(top>=0 && top+size<=384*step)
+    val raw=frame.getRGB(0,0,size,size,null,0,size)
     val out=BufferedImage(384,384,BufferedImage.TYPE_INT_ARGB)
-    for(y in 0 until 256)for(x in 0 until 256){
+    val rows=top/step..(top+size-1)/step
+    val columns=left/step..(left+size-1)/step
+    for(y in rows)for(x in columns){
+        val sx=x*step-left
+        val sy=y*step-top
         var a=0;var r=0;var g=0;var b=0
-        for(dy in 0..3)for(dx in 0..3){
-            val p=raw[(4*y+dy)*1024+4*x+dx]
+        for(j in max(0,sy) until min(size,sy+step))for(i in max(0,sx) until min(size,sx+step)){
+            val p=raw[j*size+i]
             val t=p ushr 24
             a+=t;r+=t*(p ushr 16 and 255);g+=t*(p ushr 8 and 255);b+=t*(p and 255)
         }
-        if(a<8 || (pose && a<24))continue
+        val alpha=(a+area/2)/area
+        if(alpha<minAlpha)continue
         fun channel(v:Int)=(v+a/2)/a
-        out.setRGB(x+64,y+64,((a+8)/16 shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b))
+        out.setRGB(x,y,(alpha shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b))
     }
     return out
 }
@@ -95,9 +108,9 @@ suspend fun main(args:Array<String>) {
     sample(art.resolve("Wuna-Adventure/model/Wuna-Adventure-P02.psd2live"),"AdventureIdle",72){i,frame->
         save("Idle/"+(i+1).toString().padStart(3,'0'),sprite(frame))
     }
-    for(state in listOf("Attack","Skill","Defend","Hit")){
-        val file=if(state=="Attack")"AttackK03.png" else state+".png"
-        save(state,sprite(ImageIO.read(masters.resolve(file).toFile()),pose=true))
+    // Last boot edge row (zero-based, including antialiasing), independent of flame and cloth edges.
+    for((state,soleY) in mapOf("Attack" to 1202,"Skill" to 1236,"Defend" to 1208,"Hit" to 1202)){
+        save(state,sprite(ImageIO.read(masters.resolve("$state.png").toFile()),soleY))
     }
     println("P07 independent portrait and icons, P02 idle 72 frames, four poses")
 }

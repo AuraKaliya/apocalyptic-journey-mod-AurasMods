@@ -17,11 +17,12 @@ namespace Aura.Core.Records
         {
             internal readonly SessionAccess Access;
             internal readonly string Adventure,Owner;
+            internal readonly string? TemporaryId;
             internal readonly Action<RecordFact> Listener;
             internal long Through,Last;
             private AdventureRecordService? service;
-            internal Observer(AdventureRecordService service,SessionAccess access,string adventure,string owner,long after,long through,Action<RecordFact> listener)
-            {this.service=service;Access=access;Adventure=adventure;Owner=owner;Last=after;Through=through;Listener=listener;}
+            internal Observer(AdventureRecordService service,SessionAccess access,string adventure,string owner,long after,long through,Action<RecordFact> listener,string? temporaryId)
+            {this.service=service;Access=access;Adventure=adventure;Owner=owner;Last=after;Through=through;Listener=listener;TemporaryId=temporaryId;}
             public void Dispose()
             {
                 if(service==null)return;
@@ -30,7 +31,8 @@ namespace Aura.Core.Records
             internal void Deliver(RecordFact fact)
             {
                 if(service==null||fact.Sequence<=Last||fact.Sequence>Through)return;
-                if(!Access.HasLocalPlayer||Access.LocalPlayer.Id!=Owner||!Access.IsActive){Dispose();return;}
+                if(!Access.HasLocalPlayer||Access.LocalPlayer.Id!=Owner||!Access.IsActive||
+                    TemporaryId!=null&&TemporaryId!=service.temporaryId){Dispose();return;}
                 Last=fact.Sequence;
                 try{using(ExecutionGuard.Restrict(Access))Listener(fact);}
                 catch(Exception ex){Diag.For(service?.log, "records.listener-failed")?.Write(("provider", Access.Provider.Value), ("reason", ex.GetBaseException()));}
@@ -38,8 +40,25 @@ namespace Aura.Core.Records
         }
         private void Notify(RecordBook book,RecordFact fact)
         {
+            if(temporaryWindow?.Source==book&&!temporaryWindow.Append(fact))temporaryWindow=null;
+            if(observers.Count==0)return;
             foreach(var o in observers.ToArray())
-                if(o.Adventure==book.Header.Adventure&&o.Owner==book.Header.Perspective)o.Deliver(fact);
+            {
+                if(o.Owner!=book.Header.Perspective)continue;
+                if(o.TemporaryId!=null)
+                {
+                    if(o.TemporaryId==temporaryId&&book==temporaryBook&&fact.BattleId==battleId&&
+                        TemporaryRead().Facts.ContainsKey(fact.Sequence))o.Deliver(fact);
+                }
+                else if(o.Adventure==book.Header.Adventure&&book!=temporaryBook&&captureEnabled)o.Deliver(fact);
+            }
+        }
+        private void ReplayTemporaryEvents()
+        {
+            // A guest can subscribe before the host identifies the battle or sends the first page.
+            if(!temporaryGuest||temporaryBook==null||battleId.Length==0)return;
+            foreach(var o in observers.Where(o=>o.TemporaryId==temporaryId).ToArray())
+                foreach(var row in TemporaryRead().Facts.Values.ToArray())o.Deliver(row.Fact);
         }
         private sealed partial class Api : IRecordApi,IBattleInteractionHistory
         {
@@ -72,11 +91,11 @@ namespace Aura.Core.Records
                 return Query(owner=>
                 {
                     var info=service.ReadCurrentRecordCore(scope,owner);
-                    if(scope.Kind==ScopeKind.Battle&&scope.Equals(service.battle)&&service.battleId.Length>0)
+                    if(!info.Temporary&&scope.Kind==ScopeKind.Battle&&scope.Equals(service.battle)&&service.battleId.Length>0)
                     {
                         info.CurrentBattle=service.battleId;
-                        var last=(info.Temporary?service.temporaryBook:service.active)?.LatestRound;
-                        if(last?.BattleId==info.CurrentBattle&&(!info.Temporary||last.Sequence>service.temporaryAfter))info.CurrentRound=last.RoundId??"";
+                        var last=service.active?.LatestRound;
+                        if(last?.BattleId==info.CurrentBattle)info.CurrentRound=last.RoundId??"";
                     }
                     return info;
                 });
@@ -115,7 +134,8 @@ namespace Aura.Core.Records
                 return Query(owner=>
                 {
                     var book=service.active;
-                    if(book==null||book.Header.Perspective!=owner||service.battleId.Length==0)throw new FileNotFoundException("No authorized battle record has arrived.");
+                    if(!service.captureEnabled||service.temporaryCapture||book==null||book.Header.Perspective!=owner||service.battleId.Length==0)
+                        throw new FileNotFoundException("当前没有可用的个人战斗快照。");
                     var cp=service.Capture(book,battle,decision:true,force:true);
                     if(cp==null)throw new FileNotFoundException("The public state has not reached the local battle yet.");
                     return service.Materialize(book,book.Header.Adventure,cp);
@@ -163,9 +183,7 @@ namespace Aura.Core.Records
                 {
                     if(!string.IsNullOrEmpty(range.BattleId)&&range.BattleId!=service.battleId)
                         throw new ArgumentException("临时统计只覆盖当前战斗。");
-                    var first=view.Book.FirstRecordedRound(service.battleId,service.temporaryAfter);
-                    range=new ContributionRange(service.battleId,range.RoundId,Math.Max(first,range.FromSequence),
-                        Math.Max(first,range.ThroughSequence),range.Team);
+                    range=new ContributionRange(service.battleId,range.RoundId,range.FromSequence,range.ThroughSequence,range.Team);
                 }
                 return ContributionStatistics.Query(view.Book,view.Info.LastSequence,range,group,compact);
             }
@@ -173,7 +191,8 @@ namespace Aura.Core.Records
             {
                 if(afterSequence<0||listener==null)throw new ArgumentException("A nonnegative cursor and callback are required.");
                 var view=ResolveRead(owner,recordId);
-                var observer=new Observer(service,access,view.Book.Header.Adventure,owner,afterSequence,view.Info.Sealed?view.Info.LastSequence:long.MaxValue,listener);
+                var observer=new Observer(service,access,view.Book.Header.Adventure,owner,afterSequence,view.Info.Sealed?view.Info.LastSequence:long.MaxValue,
+                    listener,view.Info.Temporary?recordId:null);
                 if(!view.Info.Sealed){service.observers.Add(observer);access.OnClose(observer.Dispose);}
                 foreach(var value in view.Book.Facts.Values.ToArray())observer.Deliver(value.Fact);
                 if(view.Info.Sealed)observer.Dispose();
@@ -181,6 +200,12 @@ namespace Aura.Core.Records
             });
             private (RecordBook Book,RecordInfo Info) ResolveRead(string owner,string recordId)
             {
+                if(service.temporaryCapture&&recordId==service.temporaryId)
+                {
+                    var book=service.TemporaryRead();
+                    if(book.Header.Perspective!=owner)throw new FileNotFoundException("临时记录属于其他玩家。");
+                    return(book,service.TemporaryInfo());
+                }
                 return service.ResolveForRead(owner,recordId);
             }
         }

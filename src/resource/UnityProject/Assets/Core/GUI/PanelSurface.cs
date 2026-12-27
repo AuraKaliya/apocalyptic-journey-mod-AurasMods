@@ -44,7 +44,9 @@ namespace Aura.Core.Presentation
         }
         readonly Dictionary<string,RectTransform> slots=new(StringComparer.Ordinal);
         readonly Dictionary<string,float> positions=new(StringComparer.Ordinal);
-        readonly List<RectTransform> repeats=new();
+        readonly HashSet<RectTransform> repeats=new();
+        readonly HashSet<RectTransform> activeRepeats=new();
+        readonly List<Part> tags=new();
         readonly List<Image> borders=new();
         readonly HashSet<Button> bound=new();
         RectTransform root=null!;
@@ -54,8 +56,12 @@ namespace Aura.Core.Presentation
         string page="";
         int generation;
         string continuous="";
-        readonly Dictionary<string,float> offsets=new(StringComparer.Ordinal);
-        readonly List<(ScrollRect Scroll,string Key)> viewports=new();
+        public sealed class ViewportState
+        {
+            internal readonly Dictionary<string,float> Offsets=new(StringComparer.Ordinal);
+        }
+        public ViewportState ViewportOffsets {get;set;}=new();
+        readonly List<(ScrollRect Scroll,string Key,int InitialTop)> viewports=new();
         readonly List<PanelSeek> ranges=new();
         readonly List<TMP_InputField> fields=new();
         Action? pendingEdit;
@@ -136,20 +142,50 @@ namespace Aura.Core.Presentation
             button.onClick.AddListener(()=>{if(version==generation&&guard.Accept&&button.isActiveAndEnabled)run();});
         }
         static Color Tint(string value)=>ColorUtility.TryParseHtmlString("#"+value,out var c)?c:Color.white;
+        public void RememberViewports()
+        {
+            var offsets=ViewportOffsets.Offsets;
+            if(offsets.Count>128)offsets.Clear();
+            foreach(var (area,key,_) in viewports)
+            {
+                if(!area)continue;
+                offsets[key]=area.content.rect.height<=area.viewport.rect.height+1?1:Mathf.Clamp01(area.verticalNormalizedPosition);
+                area.StopMovement();
+            }
+            viewports.Clear();
+        }
+        void PlaceTag(Part p)
+        {
+            var r=At(p.Path);var text=At(p.Value);
+            var title=text.GetComponent<TMP_Text>();
+            // An inactive parent can defer TextMeshProUGUI.Awake. Measure in canvas units even then.
+            title.isOrthographic=true;
+            float room=Mathf.Max(1,p.Width-(p.Enabled?r.rect.width+8:0));
+            float measured=title.font==null?title.fontSizeMax*title.text.Length:title.preferredWidth;
+#if UNITY_EDITOR
+            // The preview substitutes a local uGUI label for the game's font.
+            if(!title.enabled&&text.GetComponentInChildren<Text>(true) is {} sample)
+            {
+                sample.text=title.text;
+                measured=sample.preferredWidth;
+            }
+#endif
+            float width=Mathf.Min(room,Mathf.Ceil(measured));
+            float left=p.Jump?p.X+Mathf.Round((room-width)*.5f):p.X;
+            text.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,p.Jump?width:room);
+            text.anchoredPosition=new Vector2(left,text.anchoredPosition.y);
+            r.anchoredPosition=new Vector2(left+width+8,Mathf.Round(text.anchoredPosition.y-
+                (text.rect.height-r.rect.height)*.5f-title.fontSize*.14f));
+        }
         public void Bind(IReadOnlyList<Part> parts,Func<string,Sprite?> palette,Func<string,Sprite?> resource,
             Func<string,PanelPose> portraits,Action<Button,string> input,Action<string,int>? seek=null,string stream="",
-            Action<string,string>? change=null,Func<string,string?>? movieFile=null,Func<string,bool>? finished=null)
+            Action<string,string>? change=null,Func<string,string?>? movieFile=null,Func<string,bool>? finished=null,Action<string>? previewed=null)
         {
             ++generation;
             pendingEdit=null;
             continuous=stream;
-            if(offsets.Count>128)offsets.Clear();
-            foreach(var (area,key) in viewports)
-            {
-                offsets[key]=Mathf.Clamp01(area.verticalNormalizedPosition);
-                area.StopMovement();
-            }
-            viewports.Clear();
+            RememberViewports();
+            tags.Clear();
             foreach(var bar in ranges)bar.Commit=null;
             ranges.Clear();
             if(scroll!=null)
@@ -165,24 +201,31 @@ namespace Aura.Core.Presentation
             fields.Clear();
             foreach(var drop in drops)drop.Cancel();
             drops.Clear();
-            foreach(var b in previous)b.onClick.RemoveAllListeners();
+            foreach(var b in previous)
+            {
+                b.onClick.RemoveAllListeners();
+                if(b.TryGetComponent<PanelPress>(out var guard))guard.Alternate=guard.Preview=null;
+            }
             bound.Clear();
-            foreach(var r in repeats)r.gameObject.SetActive(false);
+            activeRepeats.Clear();
             ClearPortraits();
             borders.Clear();density=0;
             // Material rows can repeat a slot that also receives a pose in this binding.
             // Clone before any template image or input handler is populated.
             foreach(var p in parts)
             {
-                if(p.Type!=Kind.Repeat||slots.ContainsKey(p.Path))continue;
+                if(p.Type!=Kind.Repeat)continue;
+                if(slots.TryGetValue(p.Path,out var existing)){activeRepeats.Add(existing);continue;}
                 var source=At(p.Value);
                 int separator=p.Path.LastIndexOf('/');
                 var parent=separator<0?root:At(p.Path.Substring(0,separator));
                 var copy=Instantiate(source,parent,false);
                 copy.name=p.Path.Substring(separator+1);
-                slots.Add(p.Path,copy);repeats.Add(copy);
+                slots.Add(p.Path,copy);repeats.Add(copy);activeRepeats.Add(copy);
             }
+            foreach(var r in repeats)if(!activeRepeats.Contains(r)&&r.gameObject.activeSelf)r.gameObject.SetActive(false);
             Part? view=null;
+            RectTransform? focus=null;
             foreach(var p in parts)
             {
                 if(p.Type==Kind.Shortcut)continue;
@@ -190,6 +233,26 @@ namespace Aura.Core.Presentation
                 var r=At(p.Path);
                 switch(p.Type)
                 {
+                    case Kind.Focus:focus=r;break;
+                    case Kind.Preview:
+                        var preview=r.GetComponent<Button>();
+                        if(!bound.Contains(preview))throw new InvalidOperationException("Preview requires an enabled button.");
+                        int stamp=generation;
+                        preview.GetComponent<PanelPress>().Preview=()=>{
+                            if(stamp==generation&&preview.isActiveAndEnabled&&preview.IsInteractable())
+                                previewed?.Invoke(p.Key);
+                        };
+                        break;
+                    case Kind.Alternate:
+                        var target=r.GetComponent<Button>();
+                        if(!bound.Contains(target))throw new InvalidOperationException("Alternate action requires an enabled button.");
+                        var alternate=target.GetComponent<PanelPress>();
+                        int revision=generation;
+                        alternate.Alternate=()=>{
+                            if(revision==generation&&target.isActiveAndEnabled&&target.IsInteractable()&&alternate.Accept)
+                                input(target,p.Key);
+                        };
+                        break;
                     case Kind.Group:
                         if(!r.TryGetComponent<CanvasGroup>(out var group))group=r.gameObject.AddComponent<CanvasGroup>();
                         group.interactable=group.blocksRaycasts=p.Enabled;
@@ -212,13 +275,17 @@ namespace Aura.Core.Presentation
                         break;
                     case Kind.Visible:
                         if(r.gameObject.activeSelf!=p.Enabled)r.gameObject.SetActive(p.Enabled);break;
+                    case Kind.Effect:
                     case Kind.Text:
                         var label=r.GetComponent<TMP_Text>();
-                        label.text=p.Value;
+                        label.richText=p.Type==Kind.Effect;
+                        label.text=!label.richText?p.Value:System.Text.RegularExpressions.Regex.Replace(
+                            p.Value.Replace('<','＜').Replace('>','＞'),@"「[^」\n]+」|\d+(?:/\d+)?%?",m=>
+                                m.Value[0]=='「'?"<nobr><color=#FFE29C>"+m.Value+"</color></nobr>":"<color=#97EDE9>"+m.Value+"</color>");
                         if(p.Color.Length>0)label.color=Tint(p.Color);
                         break;
                     case Kind.Viewport:
-                        viewports.Add((r.GetComponent<ScrollRect>(),p.Path+"/"+p.Key));
+                        viewports.Add((r.GetComponent<ScrollRect>(),p.Path+"/"+p.Key,p.Y));
                         break;
                     case Kind.Slider:
                         var slider=r.GetComponent<Slider>();
@@ -227,17 +294,8 @@ namespace Aura.Core.Presentation
                         range.Bind(slider,p,stream,seek);
                         break;
                     case Kind.Tag:
-                        var text=At(p.Value);
-                        var title=text.GetComponent<TMP_Text>();
                         r.gameObject.SetActive(p.Enabled);
-                        float room=Mathf.Max(1,p.Width-(p.Enabled?r.rect.width+8:0));
-                        float measured=title.font==null?title.fontSizeMax*title.text.Length:title.preferredWidth;
-                        float width=Mathf.Min(room,Mathf.Ceil(measured));
-                        float left=p.Jump?p.X+Mathf.Round((room-width)*.5f):p.X;
-                        text.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal,p.Jump?width:room);
-                        text.anchoredPosition=new Vector2(left,text.anchoredPosition.y);
-                        r.anchoredPosition=new Vector2(left+width+8,Mathf.Round(text.anchoredPosition.y-
-                            (text.rect.height-r.rect.height)*.5f-title.fontSize*.14f));
+                        tags.Add(p);
                         break;
                     case Kind.Tint:
                         r.GetComponent<Image>().color=Tint(p.Color);break;
@@ -292,12 +350,18 @@ namespace Aura.Core.Presentation
                 }
             }
             gameObject.SetActive(true);
+            foreach(var tag in tags)PlaceTag(tag);
             Resize();
             if(viewports.Count>0)Canvas.ForceUpdateCanvases();
-            foreach(var (area,key) in viewports)
-                PositionViewport(area,offsets.TryGetValue(key,out var offset)?offset:1);
+            foreach(var (area,key,top) in viewports)
+            {
+                float room=Mathf.Max(1,area.content.rect.height-area.viewport.rect.height);
+                PositionViewport(area,ViewportOffsets.Offsets.TryGetValue(key,out var offset)?offset:1-Math.Max(0,top)/room);
+            }
             if(view.HasValue)BindScroll(view.Value);
             foreach(var b in previous)if(!bound.Contains(b))b.interactable=false;
+            if(focus!=null&&focus.gameObject.activeInHierarchy&&EventSystem.current is {alreadySelecting:false} events)
+                events.SetSelectedGameObject(focus.gameObject);
             foreach(var field in priorFields)if(!fields.Contains(field))field.interactable=false;
             BindEffects(parts,movieFile,finished);
         }
@@ -350,6 +414,23 @@ namespace Aura.Core.Presentation
             scroll.verticalNormalizedPosition=Mathf.Clamp01(value);
             syncScroll?.Invoke(scroll.verticalNormalizedPosition);
         }
+        // Map the entire single column into its viewport for navigation only. A fixed footer
+        // must come after the last row, even when that row is currently clipped.
+        public Vector3 NavigationCenter(RectTransform rect)
+        {
+            var center=rect.TransformPoint(rect.rect.center);
+            foreach(var (area,_,_) in viewports)
+            {
+                var content=area.content;var viewport=area.viewport;
+                if(rect.parent!=content||!area.vertical||rect.rect.width<content.rect.width*.5f||
+                    content.rect.height<=viewport.rect.height+1)continue;
+                var local=viewport.InverseTransformPoint(center);
+                float t=Mathf.InverseLerp(content.rect.yMin,content.rect.yMax,content.InverseTransformPoint(center).y);
+                local.y=Mathf.Lerp(viewport.rect.yMin,viewport.rect.yMax,t);
+                return viewport.TransformPoint(local);
+            }
+            return center;
+        }
         public void ScrollPage(int delta)
         {
             var active=viewports.Count>0?viewports[viewports.Count-1].Scroll:scroll;
@@ -390,9 +471,21 @@ namespace Aura.Core.Presentation
     }
 
     // A pointer released after the visible item was rebound must not activate the replacement.
-    internal sealed class PanelPress : MonoBehaviour, IPointerDownHandler,IPointerUpHandler,ISubmitHandler
+    internal sealed class PanelPress : MonoBehaviour, IPointerDownHandler,IPointerUpHandler,ISubmitHandler,IPointerClickHandler,IPointerEnterHandler,ISelectHandler,IDeselectHandler
     {
         internal int Generation;
+        internal Action? Alternate,Preview;
+        public void OnPointerEnter(PointerEventData data)=>Preview?.Invoke();
+        public void OnSelect(BaseEventData data)
+        {
+            transform.Find("Focus")?.gameObject.SetActive(true);
+            if(data is not PointerEventData)Preview?.Invoke();
+        }
+        public void OnDeselect(BaseEventData data)=>transform.Find("Focus")?.gameObject.SetActive(false);
+        public void OnPointerClick(PointerEventData data)
+        {
+            if(data.button==PointerEventData.InputButton.Right)Alternate?.Invoke();
+        }
         int down,up=-1;
         internal string Continuous="";
         string pressed="";

@@ -177,6 +177,44 @@ internal sealed class FamiliarTrainingStore
             throw new InvalidDataException("本人出发时的原身份、修订或内容不符。");
         return original;
     }
+    // Keep old edits, history and signed departure copies on the key that owns the record.
+    // When both exist the host partner owns adventure progress. Never sum or delete bodies.
+    internal static string StoredPartner(JObject doc,string partner,TrainingCatalog rules)
+    {
+        var key=rules.PartnerKey(partner);
+        var bodies=doc["bodies"]!;
+        if(bodies[key]!=null||!rules.SpeciesById.TryGetValue(key,out var species)||!species.NativeRow)return key;
+        if(bodies[species.FullSpeciesId]!=null)return species.FullSpeciesId;
+        if(bodies[species.SpeciesId]!=null)return species.SpeciesId;
+        var locked="*"+species.SpeciesId;
+        return bodies[locked]!=null?locked:key;
+    }
+    internal static IReadOnlyList<FamiliarLife> History(JObject doc,string partner,TrainingCatalog rules)
+    {
+        var key=StoredPartner(doc,partner,rules);
+        var current=Lives(doc,key);
+        if(current.Count!=0||doc["history"] is not JObject history)return current;
+        // A single journal from before the first native departure may be the only surviving history.
+        var old=history.Properties().Where(p=>p.Name!=key&&rules.PartnerKey(p.Name)==rules.PartnerKey(key)&&p.Value.HasValues).Take(2).ToArray();
+        return old.Length==1?Lives(doc,old[0].Name):current;
+    }
+    internal static FamiliarBody Profile(JObject doc,string partner,TrainingCatalog rules)
+    {
+        var body=Body(doc,StoredPartner(doc,partner,rules),rules);
+        // Before identity resolution the host could save the id as a name while the UI saved
+        // the player's nickname on the other row. Only borrow an unambiguous custom name.
+        if(body.Name==body.Partner&&rules.SpeciesById.TryGetValue(body.Partner,out var species)&&species.NativeRow)
+        {
+            var names=new[]{species.SpeciesId,"*"+species.SpeciesId}
+                .Where(id=>(string?)doc["bodies"]![id]?["Partner"]==id)
+                .Select(id=>(string?)doc["bodies"]![id]!["Name"])
+                .Where(n=>TrainingCatalog.Name(n)&&n!.Length<=24&&n!=species.DisplayName&&rules.PartnerKey(n)!=body.Partner)
+                .Distinct().ToArray();
+            if(names.Length==1)body.Name=names[0]!;
+        }
+        return body;
+    }
+    // Victory receipts already carry the exact body key frozen on departure.
     internal static FamiliarBody Body(JObject doc,string partner,TrainingCatalog rules)
     {
         var value=doc["bodies"]![partner];if(value==null)return FamiliarBody.Fresh(partner,rules);

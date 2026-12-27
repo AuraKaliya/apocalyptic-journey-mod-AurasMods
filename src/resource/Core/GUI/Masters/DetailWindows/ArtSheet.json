@@ -389,7 +389,7 @@
       "id": "Amelia",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Skins/career_1/summer_cool/Character.png",
+      "file": "Terrias/Resources/Media/Skins/career_1/summer_cool/Character.png",
       "sha256": "c93e04aeb484710a38c274d8a588b1c237af1fd8006cf811f513f5870ce1c5d3"
     },
     {
@@ -445,7 +445,7 @@
       "id": "Col",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
+      "file": "Terrias/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png",
       "sha256": "4116e2855aebac42a7130405630dd823b51c91b8f9188da6565c7d090f8022ef"
     },
     {
@@ -487,35 +487,35 @@
       "id": "meal1",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png",
+      "file": "Terrias/Resources/Media/Scenes/Feast/Roles/career_1/feast_cg.png",
       "sha256": "bc9e3b89a94da61ae4c9ac11f62ea7f32d83ba2c90143411506962ebf81e496c"
     },
     {
       "id": "meal2",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png",
+      "file": "Terrias/Resources/Media/Scenes/Feast/Roles/career_2/feast_cg.png",
       "sha256": "53e725a91932bb1e42c9f8bc17dcfd608778e93a272ade7e3926d4662cb52199"
     },
     {
       "id": "meal3",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png",
+      "file": "Terrias/Resources/Media/Scenes/Feast/Roles/career_3/feast_cg.png",
       "sha256": "7bc8935848a7bbb83d563d4913dcea425f02d3b04d3e07a22029f3323a24ef90"
     },
     {
       "id": "meal5",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png",
+      "file": "Terrias/Resources/Media/Scenes/Feast/Roles/career_5/feast_cg.png",
       "sha256": "61333a5947aabd2402ae8883a53c647ebc05c916387c251d76c27c61bc94dc05"
     },
     {
       "id": "meal6",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png",
+      "file": "Terrias/Resources/Media/Scenes/Feast/Roles/career_6/feast_cg.png",
       "sha256": "03499e8f7a7327c4f961083c1d00caa667c48281aee8e57d7f6acdf8391884ef"
     },
     {
@@ -683,7 +683,7 @@
       "id": "Wuna",
       "owner": "AuraTools",
       "use": "排样插图",
-      "file": "AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
+      "file": "Terrias/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/Character.png",
       "sha256": "022fa8d2f848f4390c65f689bffefe9582e4bc99ef32fc887248f674d8f9bfa0"
     },
     {

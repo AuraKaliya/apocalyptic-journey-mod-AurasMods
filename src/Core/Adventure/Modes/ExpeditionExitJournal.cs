@@ -30,6 +30,13 @@ namespace Aura.Core.Adventure.Modes
                         ["lastStep"]=progress?.Step,["fingerprint"]=progress?.Digest,["source"]=row.Source,
                         ["plan"]=approval==null?null:JObject.FromObject(approval.Plan),["observations"]=approval==null?null:new JArray(approval.Observed)});
                 }
+            foreach(var card in ChoiceBook(floor).Deferred?.OrderBy(c=>c.Step,StringComparer.Ordinal)??Enumerable.Empty<ExpeditionDeferredCard>())
+            {
+                var row=ChoiceBook(floor).Rows[card.Decision];
+                missing.Add(new JObject{["member"]=card.Member,["operation"]=row.Operation(card.Member),["decision"]=card.Decision,
+                    ["floor"]=row.Floor,["state"]=exit.Expected(card.Member)?"DeferredAtExit":"OfflineDeferred",
+                    ["last"]=1,["lastStep"]=card.Step,["card"]=JObject.FromObject(card)});
+            }
             if(missing.Count==0)return;
             var body=new JObject{["version"]=1,["host"]=World.LocalMember,["save"]=exit.Run,["run"]=floor.Run,["mode"]=exit.Mode,
                 ["exit"]=exit.Operation,["members"]=new JArray(exit.Members),["claims"]=missing};
@@ -41,7 +48,7 @@ namespace Aura.Core.Adventure.Modes
             }
             catch(FileNotFoundException){AtomicFileStore.Write(path,bytes);}
             catch(DirectoryNotFoundException){AtomicFileStore.Write(path,bytes);}
-            if(AtomicFileStore.Fingerprint(path)!=AtomicFileStore.Digest(bytes))throw new IOException("离线受益人的结算存档未能回读。");
+            if(AtomicFileStore.Fingerprint(path)!=AtomicFileStore.Digest(bytes))throw new IOException("本次撤离记录未能回读。");
         }
     }
 
@@ -50,14 +57,39 @@ namespace Aura.Core.Adventure.Modes
         internal sealed class ExpeditionExitEntry
         {
             internal readonly bool Readable;
-            internal readonly string Floor,Member,Status,Steps;
-            internal ExpeditionExitEntry(bool readable,string floor="",string member="",string status="",string steps="")
-            {Readable=readable;Floor=floor;Member=member;Status=status;Steps=steps;}
+            internal readonly string Floor,Member,Status,Progress;
+            internal ExpeditionExitEntry(bool readable,string floor="",string member="",string status="",string progress="")
+            {Readable=readable;Floor=floor;Member=member;Status=status;Progress=progress;}
         }
         internal string ExpeditionExitDirectory()
         {
             if(!HostAccess.IsProfileReady||!HostAccess.HasLocalPlayer)throw new InvalidOperationException("请先载入原房主的本机资料。");
             return AtomicFileStore.Resolve(FinaleRoot,"exp/history/"+AtomicFileStore.Key(LocalMember).Substring(0,24));
+        }
+        internal static IEnumerable<ExpeditionExitEntry> DescribeExitClaims(JArray claims,string host,Dictionary<string,string> members)
+        {
+            string Member(string? key)
+            {
+                if(string.IsNullOrWhiteSpace(key))return "成员";
+                if(key==host)return "本人";
+                if(!members.TryGetValue(key,out var name))members[key]=name="成员 "+(members.Count+1);
+                return name;
+            }
+            // Each archived card remains individually identifiable on disk. The
+            // player-facing table aggregates only within a single exit and floor.
+            foreach(var group in claims.GroupBy(c=>(Actor:(string?)c["member"],Floor:c["floor"]?.ToString()??"",State:(string?)c["state"])))
+            {
+                string member=Member(group.Key.Actor);
+                if(group.Key.State is "DeferredAtExit" or "OfflineDeferred")
+                {
+                    string status=group.Key.State=="DeferredAtExit"?"已确认撤离，赠牌未领取":"离线待领，已保留原单";
+                    yield return new ExpeditionExitEntry(true,group.Key.Floor,member,status,"待领 "+group.Count()+" 张");
+                }
+                else foreach(var claim in group)
+                    yield return new ExpeditionExitEntry(true,group.Key.Floor,member,
+                        group.Key.State=="CancelledBeforeGrant"?"撤离前未发出，已取消":"已发出，等待到账确认",
+                        "已核 "+(claim["last"]?.ToString()??"0")+" 步");
+            }
         }
         internal ExpeditionExitEntry[] RecentExpeditionExitEntries()
         {
@@ -65,12 +97,6 @@ namespace Aura.Core.Adventure.Modes
             var result=new List<ExpeditionExitEntry>();var dir=ExpeditionExitDirectory();
             string[] files;try{files=Directory.GetFiles(dir,"*.json");}catch(DirectoryNotFoundException){return Array.Empty<ExpeditionExitEntry>();}
             var members=new Dictionary<string,string>(StringComparer.Ordinal);
-            string Member(string? key)
-            {
-                if(string.IsNullOrWhiteSpace(key))return "离线成员";
-                if(!members.TryGetValue(key,out var name))members[key]=name="成员 "+(members.Count+1);
-                return name;
-            }
             foreach(string file in files.OrderByDescending(File.GetLastWriteTimeUtc))
             {
                 try
@@ -80,11 +106,7 @@ namespace Aura.Core.Adventure.Modes
                         (string?)envelope["sha256"]!=OpeningOrder.Hash(record)||record["claims"] is not JArray claims||
                         (string?)record["exit"] is not string exit||exit.Length!=64||Path.GetFileNameWithoutExtension(file)!=exit.Substring(0,32))
                         throw new InvalidDataException();
-                    foreach(var claim in claims)
-                    {
-                        string status=(string?)claim["state"]=="CancelledBeforeGrant"?"撤离前未发出，已取消":"已发出，等待到账确认";
-                        result.Add(new ExpeditionExitEntry(true,claim["floor"]?.ToString()??"",Member((string?)claim["member"]),status,claim["last"]?.ToString()??"0"));
-                    }
+                    result.AddRange(DescribeExitClaims(claims,LocalMember,members));
                 }
                 catch(Exception e) when(e is IOException||e is FormatException||e is JsonException||e is UnauthorizedAccessException)
                 {result.Add(new ExpeditionExitEntry(false));}
@@ -108,20 +130,20 @@ namespace Aura.Core.Adventure.Modes
                 var headerNodes=new List<ViewComponent>
                 {
                     GuiControls.Heading("Title","循环冒险撤离记录"),
-                    GuiControls.Label("Subtitle","查看离队成员的结算进度。")
+                    GuiControls.Label("Subtitle","查看本人和队伍成员撤离时的待领赠牌与结算进度。")
                 };
                 if(entries.Any(e=>e.Readable))
                     headerNodes.Add(GuiControls.TableRow("TableHeader",GuiControls.Section("ColFloor","楼层"),
-                        GuiControls.Section("ColMember","离线成员"),GuiControls.Section("ColStatus","结算状态"),GuiControls.Section("ColProgress","房主核对")));
+                        GuiControls.Section("ColMember","成员"),GuiControls.Section("ColStatus","结算状态"),GuiControls.Section("ColProgress","数量或进度")));
                 var bodyNodes=new List<ViewComponent>();
-                if(entries.Length==0)bodyNodes.Add(GuiControls.Label("Empty","这份本机房主资料没有离线成员的撤离记录。"));
+                if(entries.Length==0)bodyNodes.Add(GuiControls.Label("Empty","这份本机房主资料没有待领赠牌或未结清的撤离记录。"));
                 else for(int i=0;i<entries.Length;i++)
                 {
                     var item=entries[i];
                     bodyNodes.Add(item.Readable
                         ?GuiControls.TableRow("Row/"+i,GuiControls.Label("Floor/"+i,"第 "+item.Floor+" 层"),
                             GuiControls.Label("Member/"+i,item.Member),GuiControls.Label("Status/"+i,item.Status),
-                            GuiControls.Label("Steps/"+i,"已核 "+item.Steps+" 步"))
+                            GuiControls.Label("Steps/"+i,item.Progress))
                         :GuiControls.Label("Unreadable/"+i,"一份本机撤离记录暂时无法读取。"));
                 }
                 var header=new ViewComponent("Header",ComponentKind.Column,children:headerNodes);

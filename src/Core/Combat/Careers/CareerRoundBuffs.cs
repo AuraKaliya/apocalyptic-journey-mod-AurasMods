@@ -57,7 +57,7 @@ namespace Aura.Core.Combat.Careers
         }
         private Result<Revision> DefineRoundBuff(SessionAccess owner,string career,string id,string version,Revision? expected,Action<ICareerNextTurnBuff> callback,string[]? grants=null)
         {
-            var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+            var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(callback==null||!ValidId(id)||!ValidId(version)||!declarations.TryGetValue(career,out var d)||!d.Handlers.ContainsKey(owner)||!d.Spec.Buffs.Contains(id))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"The next-turn hook requires an owned registered buff.");
             grants??=Array.Empty<string>();

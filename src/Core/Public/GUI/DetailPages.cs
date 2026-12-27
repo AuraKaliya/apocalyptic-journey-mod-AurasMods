@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Aura.Core.Api.Presentation;
 
 namespace Aura.Core.Api.GUI;
+
+public enum GuiMediaSymbol { Record, Speaker, Microphone, Film }
 
 public enum GuiDetailLayout { Form, Objects, Resources, Records, Comparison, Editor }
 
@@ -41,8 +44,62 @@ public static partial class GuiControls
         new(key,ComponentKind.Text,text,resource:resource);
     public static ViewComponent DetailDisclosure(string key,string title,bool open)=>
         new ViewComponent(key,ComponentKind.Button,title,resource:"detail.disclosure").WithAction(GuiActionRole.Standard,open);
+    /// <summary>Only the trigger occupies form space. Pass the options when expanded.</summary>
+    public static ViewComponent SelectField(string key,string value,params ViewComponent[] options)
+    {
+        var trigger=DetailDisclosure("Select"+key,value,options.Length!=0);
+        if(value.Length>14)trigger=trigger.WithHoverTable(new HoverTable("完整名称",new[]{"当前值"},new[]{new[]{value}}));
+        return options.Length==0?DetailBlock("Field"+key,"detail.select",trigger):
+            DetailBlock("Field"+key,"detail.select",trigger,DetailBlock("Options"+key,"detail.dropdown",options));
+    }
     public static ViewComponent DetailLink(string key,string title)=>
         new ViewComponent(key,ComponentKind.Button,title,resource:"detail.link").WithAction(GuiActionRole.Standard);
+
+    /// <summary>An aligned setting, with an optional second line of help and a single trailing control.</summary>
+    public static ViewComponent Preference(string key,string title,string hint,ViewComponent control)
+    {
+        var caption=DetailNote(key+"/Title","settings.name",title);
+        var label=string.IsNullOrEmpty(hint)?DetailBlock(key+"/Label","detail.preference",caption):
+            DetailBlock(key+"/Label","detail.preference",caption,DetailNote(key+"/Hint","detail.aside",hint));
+        return DetailLine(key,"detail.setting-row",label,control);
+    }
+    /// <summary>Two persistent, independently scrolling viewport surfaces in a detail form.</summary>
+    public static ViewComponent PreferencePanes(string key,IEnumerable<ViewComponent> navigation,string page,IEnumerable<ViewComponent> details)=>
+        DetailSplit(key,List(key+"/Nav",new[]{DetailBlock(key+"/Menu","detail.preference-nav",navigation.ToArray())}),
+            List(key+"/Page/"+page,new[]{Preferences(key+"/Sheet/"+page,details)}),.225f);
+    /// <summary>Two-column selectable covers. Caption, description and provenance each occupy their own slot.</summary>
+    public static ViewComponent SelectionCard(string key,string title,string summary,string source,bool selected,bool available=true,string icon="Book")
+    {
+        static string Line(string text)=>text.Replace('\n',' ').Replace('\r',' ').Trim();
+        return new ViewComponent(key,ComponentKind.Button,Line(title)+"\n"+Line(summary)+"\n"+Line(source),
+            resource:"detail.selection/"+icon,enabled:available,accessibleName:Line(title)+" · "+Line(source))
+            .WithAction(GuiActionRole.Standard,selected)
+            .WithHoverTable(new HoverTable(Line(title),new[]{Line(source)},new[]{new[]{Line(summary)}}));
+    }
+    /// <summary>Single action for an entire library row. Identical credits can be left to the selected item.</summary>
+    public static ViewComponent MediaItem(string key,string title,string source,string status,bool focused,bool available,bool showSource)
+    {
+        var item=SelectionCard(key,title,showSource?source:"",status,focused,available,"Catalog");
+        return item.WithHoverTable(new HoverTable(title,new[]{source},new[]{new[]{status.Length>0?status:title}}));
+    }
+
+    /// <summary>Display a verified poster or a passive symbol. The surface owns no playback state.</summary>
+    public static ViewComponent MediaArt(string key,GuiMediaSymbol symbol,ViewComponent? poster=null)=>
+        poster==null?DetailBlock(key+"/"+symbol,"detail.media-art/"+symbol):DetailBlock(key+"/Poster","detail.media-art/Poster",poster);
+
+    public static ViewComponent SelectionRow(string key,ViewComponent first,ViewComponent? second=null)=>
+        DetailLine(key,"detail.selection-row",first,second??DetailNote(key+"/Empty","detail.empty",""));
+    /// <summary>Two-line, single-action result. Full labels stay available on hover.</summary>
+    public static ViewComponent CatalogItem(string key,string title,string summary,string category)=>
+        SelectionCard(key,title,summary,category,false,icon:"Catalog");
+    public static ViewComponent CatalogRow(string key,ViewComponent first,ViewComponent? second=null)=>
+        DetailLine(key,"detail.catalog-row",first,second??DetailNote(key+"/Empty","detail.empty",""));
+    public static ViewComponent MultilineInput(string key,string label,string value)=>
+        new(key,ComponentKind.Input,value,resource:"detail.multiline",accessibleName:label);
+    public static ViewComponent PreferencePair(string key,ViewComponent choice,ViewComponent input)=>
+        DetailLine(key,"detail.preference-pair",choice,input);
+    public static ViewComponent Preferences(string key,IEnumerable<ViewComponent> rows)=>
+        DetailBlock(key,"detail.preferences",rows.ToArray());
 
     /// <summary>Keep commands compact and give the search field or status the available width.</summary>
     public static ViewComponent DetailTools(string key, ViewComponent content, ViewComponent command, ViewComponent? filters=null)

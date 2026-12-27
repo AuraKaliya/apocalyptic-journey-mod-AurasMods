@@ -81,7 +81,7 @@ internal sealed partial class CompanionProjectionService
     {
         if(readParties.Contains((save,member)))return;
         string path=GrowthDirectory(member,save,"party");
-        bool complete=true;long now=DateTime.UtcNow.Ticks;
+        bool complete=true;long now=RuntimeClock.Elapsed.Ticks;
         if(Directory.Exists(path))foreach(var file in Directory.EnumerateFiles(path,"*.json"))
         {
             if(failedPartyReads.TryGetValue(file,out long after)&&now<after){complete=false;continue;}
@@ -92,7 +92,7 @@ internal sealed partial class CompanionProjectionService
                     throw new InvalidDataException("本人携带队文件与原冒险、原形态或原成员不符。");
                 var key=(p.Save,p.Member,p.Local,p.Rule);parties[key]=p;writtenParties.Add(key);failedPartyReads.Remove(file);
             }
-            catch(Exception error){complete=false;failedPartyReads[file]=DateTime.UtcNow.AddSeconds(30).Ticks;GrowthIssue(error);}
+            catch(Exception error){complete=false;failedPartyReads[file]=RuntimeClock.AfterSeconds(30).Ticks;GrowthIssue(error);}
         }
         if(complete)readParties.Add((save,member));
     }
@@ -126,7 +126,7 @@ internal sealed partial class CompanionProjectionService
     private void TickGrowth()
     {
         if(authority==null||!authority.HasLocalPlayer||network?.CurrentMembership.Connected!=true||collections==null)return;
-        long now=DateTime.UtcNow.Ticks;if(nextGrowth>now)return;nextGrowth=DateTime.UtcNow.AddMilliseconds(450).Ticks;
+        long now=RuntimeClock.Elapsed.Ticks;if(nextGrowth>now)return;nextGrowth=RuntimeClock.AfterMilliseconds(450).Ticks;
         var adventures=scopes.OfKind(ScopeKind.Adventure);if(adventures.Count!=1)return;
         var save=AdventureKey(adventures[0]);if(!save.IsSuccess)return;
         string member=authority.LocalPlayer.Id;

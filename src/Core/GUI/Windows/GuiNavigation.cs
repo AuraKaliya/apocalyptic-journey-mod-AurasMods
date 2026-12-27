@@ -9,13 +9,12 @@ using Aura.Core.Presentation;
 
 namespace Aura.Core.GUI;
 
-/// <summary>One settings tab and one toolbox per host. A page holds routes, never business state.</summary>
+/// <summary>One settings tab and one toolbox spanning preparation and the current adventure. A page holds routes, never business state.</summary>
 internal sealed class GuiNavigation
 {
     private readonly GuiCatalog catalog;
     private readonly ScopeCatalog scopes;
     private readonly SessionAccess host;
-    internal GuiRegistration LobbyToolbox {get;}
     private GuiCatalog.Item? sessionHome;
     private bool nativeSelected;
     private GuiCatalog.Route? DirectoryHome=>catalog.Routes(GuiArea.SettingsHome).FirstOrDefault(r=>r.Entry.LeaveSettings!=null);
@@ -32,15 +31,9 @@ internal sealed class GuiNavigation
     {
         catalog=viewHost.Gui;var views=viewHost.Bind(host);this.scopes=scopes;this.host=host;
         catalog.InputBusy=()=>choices.HasPendingInput;
-        var button=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec("Toolbox","工具箱","toolbox"),_=>Result<Unit>.Success(Unit.Value));
+        var button=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec(),_=>Result<Unit>.Success(Unit.Value));
         if(!button.IsSuccess)throw new InvalidOperationException(button.Error.Message);
-        LobbyToolbox=button.Value;
-        var map=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec("MapToolbox","工具箱","toolbox",
-            host:ViewSurface.Map,lifetime:ScopeKind.Adventure),_=>Result<Unit>.Success(Unit.Value));
-        if(!map.IsSuccess)throw new InvalidOperationException(map.Error.Message);
-        var fight=((IGuiSource)views).Gui.Register(new GuiFloatingButtonSpec("BattleToolbox","工具箱","toolbox",
-            host:ViewSurface.BattleHud,lifetime:ScopeKind.Battle),_=>Result<Unit>.Success(Unit.Value));
-        if(!fight.IsSuccess)throw new InvalidOperationException(fight.Error.Message);
+        catalog.SyncToolbox();
         catalog.Changed+=Changed;
         scopes.Changed+=ScopeChanged;
         host.OnClose(()=>{catalog.Changed-=Changed;scopes.Changed-=ScopeChanged;});
@@ -52,6 +45,7 @@ internal sealed class GuiNavigation
     private void ScopeChanged(ScopeChange change)
     {
         if(change.Scope.Kind is not (ScopeKind.Battle or ScopeKind.Adventure or ScopeKind.Lobby))return;
+        catalog.SyncToolbox(change);
         catalog.CheckOpenTool();
         catalog.ValidateFloating();Changed();
     }

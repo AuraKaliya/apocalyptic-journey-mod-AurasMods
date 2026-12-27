@@ -40,7 +40,7 @@ namespace Aura.Core.Adventure.Wallets
         private long revision,sequence;
         private string currentSave="",currentHost="";
         private ScopeRef? replicaScope;
-        private DateTime next;
+        private TimeSpan next;
         internal CardWalletService(ScopeCatalog scopes,CombatCardService cards,NetworkActionService network,OperationCoordinator ops,string dataRoot,Action<string> log)
         {
             this.scopes=scopes;this.cards=cards;this.network=network;operations=ops;this.log=log;
@@ -75,7 +75,7 @@ namespace Aura.Core.Adventure.Wallets
         private static bool Name(string? value)=>!string.IsNullOrWhiteSpace(value)&&value!.Length<=180&&!value.Any(char.IsControl);
         private Result<Revision> Define(SessionAccess owner,CardWalletRewardDefinition d,Revision? expected)
         {
-            var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+            var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(d==null||!Name(d.LocalId)||!Name(d.Version)||!Name(d.NativeCard)||d.Gold<0||d.Truth<0||d.Gold==0&&d.Truth==0)
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"An owned reward, native card, version and positive wallet reward are required.");
             var id=(owner.Provider.Value,d.LocalId);declarations.TryGetValue(id,out var prior);
@@ -115,7 +115,7 @@ namespace Aura.Core.Adventure.Wallets
                     order.Id=order.Identity();if(orders.ContainsKey(order.Id)||pendingAdmissions.ContainsKey(order.Id))continue;
                     order.Sequence=++sequence;pendingAdmissions[order.Id]=order;
                 }
-                PersistAdmissions();next=DateTime.MinValue;
+                PersistAdmissions();next=TimeSpan.MinValue;
             }
             catch(Exception error){Issue("payment/"+play.PlayId,error.GetBaseException().Message);}
         }
@@ -137,7 +137,7 @@ namespace Aura.Core.Adventure.Wallets
         }
         private void Tick()
         {
-            if(!host.HasLocalPlayer||DateTime.UtcNow<next)return;next=DateTime.UtcNow.AddMilliseconds(450);
+            if(!host.HasLocalPlayer||RuntimeClock.Elapsed<next)return;next=RuntimeClock.AfterMilliseconds(450);
             try
             {
                 var active=scopes.OfKind(ScopeKind.Adventure).LastOrDefault();if(active.Kind!=ScopeKind.Adventure)return;
@@ -176,7 +176,7 @@ namespace Aura.Core.Adventure.Wallets
         {
             foreach(var k in admissions.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())admissions.Remove(k);
             foreach(var k in pastRules.Keys.Where(k=>k.Battle.Equals(scope)).ToArray())pastRules.Remove(k);
-            if(scope.Kind==ScopeKind.Adventure){replica.Clear();replicaScope=null;reports.Clear();orders.Clear();completedGoldErrors.Clear();replicaErrors.Clear();nextAudit=DateTime.MinValue;currentSave="";currentHost="";}
+            if(scope.Kind==ScopeKind.Adventure){replica.Clear();replicaScope=null;reports.Clear();orders.Clear();completedGoldErrors.Clear();replicaErrors.Clear();nextAudit=TimeSpan.MinValue;currentSave="";currentHost="";}
         }
         internal void Close()
         {

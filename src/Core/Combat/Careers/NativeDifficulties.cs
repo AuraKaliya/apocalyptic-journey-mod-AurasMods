@@ -52,7 +52,7 @@ internal sealed partial class CareerRuleService
     }
     private Result<Revision> SetDifficulty(SessionAccess owner,DifficultyRule rule,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(rule==null||!ValidId(rule.LocalId)||!ValidId(rule.NativeDifficulty)||rule.Amount<1||rule.Amount>10000||
             !Enum.IsDefined(typeof(DifficultyMoment),rule.Moment)||
             (rule.Moment==DifficultyMoment.PriorBattlesHealthLoss?

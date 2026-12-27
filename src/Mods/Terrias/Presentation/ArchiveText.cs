@@ -14,20 +14,23 @@ internal sealed class ArchiveText
     private readonly Dictionary<string,string> names=new(StringComparer.Ordinal);
     internal ArchiveText(IContentApi catalog,ScopeRef scope){this.catalog=catalog;this.scope=scope;}
 
-    internal string Plain(string value)
+    internal string Plain(string value)=>Plain(value,false);
+    internal string Effect(string value)=>Plain(value,true);
+    private string Plain(string value,bool mark)
     {
         string text=Regex.Replace(value,@"<br\s*/?>","\n",RegexOptions.IgnoreCase);
         text=Regex.Replace(text,@"</?[\w-]+(?:=[^<>]*)?>","").Trim();
         return Regex.Replace(text,@"\{([*\w.-]+)\}",match=>
         {
             string key=match.Groups[1].Value;
-            if(names.TryGetValue(key,out string name))return name;
+            string Display(string label)=>!mark?label:label==match.Value?"相关效果":"「"+label+"」";
+            if(names.TryGetValue(key,out string name))return Display(name);
             foreach(var kind in new[]{ContentKind.Buff,ContentKind.Keyword,ContentKind.Card,ContentKind.Blessing})
             {
                 var row=catalog.ResolveNative(kind,key,scope);
-                if(row.IsSuccess && !string.IsNullOrWhiteSpace(row.Value.Name))return names[key]=row.Value.Name;
+                if(row.IsSuccess && !string.IsNullOrWhiteSpace(row.Value.Name))return Display(names[key]=row.Value.Name);
             }
-            return names[key]=match.Value;
+            return Display(names[key]=match.Value);
         });
     }
     internal string Skill(string raw,string kind)

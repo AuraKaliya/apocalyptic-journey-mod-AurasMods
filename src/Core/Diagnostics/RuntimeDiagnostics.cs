@@ -105,8 +105,10 @@ namespace Aura.Core.Hosting.Modules
                     var rows=log.events.Where(r=>r.Sequence>cursor && Matches(r,criteria) && Includes(scope,r) && (string.IsNullOrEmpty(filter)||r.Event.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0||
                         r.Provider.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0||r.Operation==filter||r.Trace==filter||
                         r.Ticket==filter||r.Intent==filter||r.Step==filter||r.ParentOperation==filter||Has(r.Module,filter)||
-                        Has(r.System,filter)||Has(r.Level.ToString(),filter)||Has(r.Category.ToString(),filter))).Take(limit).ToArray();
-                    return Result<DiagnosticPage>.Success(new DiagnosticPage(rows,new DiagnosticCursor(log.runtimeId,log.generation,rows.Length==limit?rows[rows.Length-1].Sequence:log.sequence),gap,string.Join(" · ",new[]{log.journal,log.preferenceIssue}.Where(s=>s.Length>0))));
+                        Has(r.System,filter)||Has(r.SystemAlias,filter)||Has(r.Level.ToString(),filter)||Has(r.Category.ToString(),filter))).Take(limit+1).ToArray();
+                    bool more=rows.Length>limit;
+                    if(more)Array.Resize(ref rows,limit);
+                    return Result<DiagnosticPage>.Success(new DiagnosticPage(rows,new DiagnosticCursor(log.runtimeId,log.generation,rows.Length==limit?rows[rows.Length-1].Sequence:log.sequence),gap,string.Join(" · ",new[]{log.journal,log.preferenceIssue}.Where(s=>s.Length>0)),more));
                 }
             }
             public Result<IReadOnlyList<ViewInspection>> InspectView(ScopeRef scope)

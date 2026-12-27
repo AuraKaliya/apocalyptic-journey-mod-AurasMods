@@ -49,25 +49,7 @@ namespace Aura.Gui.Editor
                 if(!panel.Find("Heading").GetComponent<TMP_Text>()||((RectTransform)panel.Find("Body")).rect.height<300)
                     throw new InvalidDataException("Missing operation column "+id);
             }
-            var spirit=pack.LoadAsset<GameObject>(Volume).transform.Find("Pages");
-            var familiar=pack.LoadAsset<GameObject>(FamiliarVolume).transform.Find("Pages");
-            void Need(Transform parent,string key)
-            {
-                if(!parent.Find(key))throw new InvalidDataException("Missing binding "+key);
-            }
-            foreach(var path in new[]{"Training/Right/Ascend","Training/Right/Manage","Formation/Right/Swap","Formation/Right/Leave",
-                "Inventory/Right/Enhance","Inventory/Right/Equip","Collection/Right/Showcase/Body","Training/Right/Showcase/Body"})
-                Need(spirit,path);
-            for(int i=0;i<3;i++)Need(spirit,"Inventory/Left/Command"+i);
-            for(int i=0;i<4;i++)Need(familiar,"Growth/Right/Stage"+i);
-            foreach(var id in new[]{"Rebirth","Blessings"})Need(familiar,id+"/Right/Confirm");
-            for(int i=0;i<5;i++)Need(spirit,"Collection/Right/Worn/Part"+i+"/Icon");
-            for(int i=0;i<6;i++)
-            {
-                Need(spirit,"Collection/Left/Roster/Slot"+i+"/Filled/Portrait");
-                Need(spirit,"Formation/Right/Roster/Position"+i+"/Slot/Filled/Portrait");
-            }
-            Debug.Log("[LibraryGUI] Verified editable operation spreads, confirmation and archive control paths.");
+            Debug.Log("[LibraryGUI] Verified archive operation panel and confirmation.");
         }
     }
 }

@@ -58,6 +58,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly FamiliarSelectionService Familiars;
         internal readonly Combat.Careers.CareerRuleService Careers;
         internal readonly CombatCardService Cards;
+        internal readonly Combat.Tactics.TacticalService Tactics;
         internal readonly CombatEffectsService Effects;
         internal readonly SimulationService Simulation;
         internal readonly Records.AdventureRecordService Records;
@@ -76,6 +77,7 @@ namespace Aura.Core.Hosting.Modules
         internal readonly Presentation.Media.MediaService MediaSignals;
         internal readonly ChoiceRouter Choices;
         internal readonly ViewHost Views;
+        internal readonly Adventure.Worlds.WorldCatalog Worlds;
         private readonly SessionAccess host;
         private readonly List<SessionAccess> modules = new List<SessionAccess>();
         private readonly IOperationApi hostOperations;
@@ -147,7 +149,31 @@ namespace Aura.Core.Hosting.Modules
             Careers.OriginalBenefitSource=Content.OpeningSource;
             Careers.RoundStatusPublication=id=>Content.OpeningSource(DataType.Buff,id);
             Careers.ConvertedOpponent=Projections.ConvertedToPlayerSide;
-            Projections.RosterPackageRoot = Content.PackageRoot;
+            Tactics=new Combat.Tactics.TacticalService(dataRoot,Scopes,Simulation,Content.TacticalAgent);
+            Tactics.Knowledge.Holds=Collections.Holds;
+            Collections.Withdrawn=Tactics.Knowledge.WithdrawProjection;
+            Tactics.CurrentRound=scope=>Cards.Source is Combat.Cards.NativeCombatCards native&&scope.Equals(Cards.Current)
+                ?Math.Max(native.NativeTurnNumber,Careers.VisibleRound(scope)):Careers.VisibleRound(scope);
+            Tactics.CardIdentity=Cards.GetBattleCardId;
+            Tactics.Solo=()=>!NetworkActions.CurrentMembership.Connected||
+                NetworkActions.CurrentMembership.IsHost&&NetworkActions.CurrentMembership.Members.Count==1;
+            Tactics.SubmitCard=Cards.SubmitAdvisedCard;
+            Tactics.EndTurn=Cards.AdvisedTurnEnd;
+            Tactics.SelectionFacts=Cards.SelectionFacts;
+            Cards.NativeChoice=Tactics.NativeHandPick;
+            Tactics.EnsurePickers=Cards.EnsurePickers;
+            Cards.OfferReceived=Tactics.ObserveDeck;
+            Cards.PlayProgress+=Tactics.ObservePlay;
+            Cards.NativeHandEntered+=Tactics.ObserveDraw;
+            Effects.RecordOutcome+=Tactics.ObserveOutcome;
+            Tactics.Locate=id=>Aura.Core.Presentation.CardPointer.Show(id,Cards.GetBattleCardId);
+            Tactics.ContentSource=Content.TacticalSource;
+            Tactics.Knowledge.Files=Content.TacticalFiles;
+            Tactics.Knowledge.ReadPackage=Content.ResourceStore.ReadPackageOriginal;
+            Tactics.SourceProvider=Content.TacticalProvider;
+            Projections.Strategies.Tactics=Tactics;
+            Projections.Forecasts=Simulation.Forecasts;
+            NetworkActions.Ticked+=Tactics.Tick;
             Projections.CarryPublishedSource=Content.OpeningSource;
             Projections.EquipmentResources=Content.BindResources;
             Records = new Records.AdventureRecordService(Scopes,host,Effects,Cards,Projections,Simulation,NetworkActions,Random,Content.ResourceStore.EffectiveManifest,dataRoot,()=>Content.ResourceRevision.Value,log);
@@ -179,8 +205,10 @@ namespace Aura.Core.Hosting.Modules
             Settings = new SettingsService(Scopes,Operations,Files,log,()=>Content.ResourceRevision.Value,Content.GetPublishedResource,Content.GetNativeResourceKind);
             using var configBatch=Settings.BatchConfiguration();
             Settings.AttachNetwork(NetworkActions);
+            Projections.RosterSettings=Settings.Bind;
             Diagnostics.ConfigurePreferences(host, Settings.Bind(host));
             MediaSignals=new Presentation.Media.MediaService(Scopes,Content,Settings,NetworkActions,Cards,Effects,Careers,Events,Operations,log);
+            MediaSignals.TacticalSignalObserved=Tactics.ObserveSignal;
             Captures.HasOriginalFrames=MediaSignals.HasOriginalFrames;
             Modes.RouteMedia=MediaSignals;
             Projections.NeedsVisualBodies=()=>MediaSignals.HasOrbitRules;
@@ -190,7 +218,7 @@ namespace Aura.Core.Hosting.Modules
             Records.ConfigurePersonalRecords(Settings.Bind(host));
             Workshop.AttachEmoji(NetworkActions, Settings.Bind(host));
             Content.ResourcesChanged += Settings.ResourcesChanged;
-            Choices = new ChoiceRouter(Scopes,log){Cards=Cards};
+            Choices = new ChoiceRouter(Scopes,log){Cards=Cards,HandSuggestion=Tactics.HandSuggestion};
             MediaSignals.DrawerChoices=Choices.Bind(host);
             Records.BindPresentation(MediaSignals,Choices);
             Records.BindInteractions(Careers,Choices);
@@ -200,6 +228,7 @@ namespace Aura.Core.Hosting.Modules
             Shops = new ShopService(Scopes, Operations, Registrations, Choices, dataRoot, log){ChoiceRestriction=Modes.RoleSettlementRestriction};
             Records.BindJourneySettlements(Shops,Rewards);
             Views = new ViewHost(Scopes,log);
+            Worlds = new Adventure.Worlds.WorldCatalog(dataRoot,NetworkActions,Content.ReadWorldAsset);
             Rewards.ChoiceChanged=()=>
             {
                 Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.RewardChoice);
@@ -207,6 +236,7 @@ namespace Aura.Core.Hosting.Modules
             };
             Shops.Journal.Changed=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.Shop);
             SharedInventory.StockChanged=()=>Views.RefreshSurface(Aura.Core.Api.Presentation.ViewSurface.Rest);
+            Views.Gui.ToolboxMode=Modes.InWorldSimulation;
             Views.Navigation = new Aura.Core.GUI.GuiNavigation(Views,Scopes,host,Choices.Bind(host));
             CheckedPrizes=new Aura.Core.Rewards.CheckedCardRewardService(Scopes,Cards,NetworkActions,Operations,dataRoot,()=>Modes.CurrentSave,Content.OpeningSource,log);
             Familiars.ConfigureVictoryPrizes(CheckedPrizes);
@@ -251,7 +281,11 @@ namespace Aura.Core.Hosting.Modules
             Diagnostics.ObservePreferences();
             Collections.RecoverProfile();
             Workshop.RecoverProfile();
+            RecoverMediaPreferences();
         }
+
+        internal void RecoverMediaPreferences() =>
+            MediaSignals.RecoverPreferences(ProviderRoles.Tools,ProviderRoles.ThemePackage);
 
         // A provider can annotate the Core descriptor. The host still owns the actual battle and its level.
         internal string[] BattleTags(ScopeRef adventure, string level)
@@ -292,12 +326,13 @@ namespace Aura.Core.Hosting.Modules
         {
             Diagnostics.AttachNativeLogs();
             Cards.AttachNative();
+            Workshop.AttachNativeEmoji();
             Workshop.AttachBlueprints(Scopes,Cards,Careers,NetworkActions,Choices,Projections);
             Careers.Attach();Familiars.Attach();
             CardWallets.AttachNative();
             CheckedPrizes.AttachNative();
             Effects.AttachNative();
-            Simulation.AttachNative(new NativeSimulationSource(Cards.Bind(host), Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
+            Simulation.AttachNative(new NativeSimulationSource(Cards, Cards.GetBattleCardId, scope => Registrations.HasHook(scope,
                 CombatEffectPoints.DamageInput, CombatEffectPoints.DamageApplication, CombatEffectPoints.DamageSettled,
                 CombatEffectPoints.HealSettled, CombatEffectPoints.BuffSettled, CombatEffectPoints.ActionSettled, CombatEffectPoints.UnitRetired,
                 CombatCardPoints.PlayInput, CombatCardPoints.Played, CombatCardPoints.EffectStarted, CombatCardPoints.EffectResolved),Careers.CanUseBaseWorkshopPrices));
@@ -326,6 +361,11 @@ namespace Aura.Core.Hosting.Modules
             SharedInventory.Close();
             CardWallets.Close();
             CheckedPrizes.Dispose();
+            NetworkActions.Ticked-=Tactics.Tick;
+            Cards.PlayProgress-=Tactics.ObservePlay;
+            Cards.NativeHandEntered-=Tactics.ObserveDraw;
+            Effects.RecordOutcome-=Tactics.ObserveOutcome;
+            Tactics.Dispose();
             Simulation.Close();
             Effects.Close();
             Cards.Close();

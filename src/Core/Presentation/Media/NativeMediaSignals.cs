@@ -80,6 +80,7 @@ namespace Aura.Core.Presentation.Media
         private MediaRefresh refresh=MediaRefresh.Scene;
         private bool paymentsChanged=true;
         private ScopeRef? battle;private string music="",musicKey="",profile="";
+        internal ScopeRef? CurrentBattle=>battle;
         private long serial;private float next;
         internal NativeMediaSignals(MediaService media,NativeMediaPlayer player,CombatCardService cards,CombatEffectsService effects,CareerRuleService careers,AdventureEventService events,ISettingsApi preferences,
             SessionAccess owner,ScopeCatalog scopes,Action<string> log,GUI.ModeCards modeCards)
@@ -88,6 +89,7 @@ namespace Aura.Core.Presentation.Media
             this.effects=effects;this.careers=careers;cardPayments=cards;profile=owner.HasLocalPlayer?owner.LocalPlayer.Id:"";
             cards.OriginalVisualCommitted+=HearOrbitPayment;cards.NativeActionCommitted+=HearOriginalPayment;cards.RecordPayment+=HearHostPayment;cards.PublicPaymentsReceived+=HearPublicPayments;
             current=this;player.MaterialPreview=PreviewCardMaterial;scopes.Changed+=Changed;effects.RecordOutcome+=ObserveEffect;careers.ConfirmedMediaSkill+=ConfirmedSkill;
+            careers.LevelWritten+=ObserveRoleLevel;
             InstallOriginalMedia();
             AttachNotation();
             InstallOpeningDirector();
@@ -95,6 +97,10 @@ namespace Aura.Core.Presentation.Media
             InstallIconFrames();
             Hook(typeof(Witch.UI.Window.DictEnchItem),"$Rougamo_Init",null,nameof(SealEntry));
             Hook(typeof(Witch.UI.Window.ShopItem),"$Rougamo_DataUpdate",null,nameof(SealShop));
+            // Buying a seal refreshes existing sale rows through CheckEnch without another Init.
+            Hook(typeof(Witch.UI.Window.SellItem),"$Rougamo_CheckEnch",null,nameof(SealRow));
+            Hook(typeof(Witch.UI.Window.ShowCard),"$Rougamo_Init",null,nameof(SealRow));
+            Hook(typeof(Witch.UI.Window.SafeBoxItem),"$Rougamo_Init",null,nameof(SealRow));
             InstallSkillEvidence();
             // The public wrapper's postfix restores the gameplay node after the native visual fallback.
             Hook(typeof(MapItem),nameof(MapItem.Init),nameof(LeaveMapArtwork),null,new[]{typeof(MapTree.Node)},nameof(EnterMapArtwork));
@@ -317,6 +323,7 @@ namespace Aura.Core.Presentation.Media
             {
                 skillDraws.RemoveAll(d=>d.Original.Battle.Equals(change.Scope));
                 ReleaseScenery(change.Scope);
+                if(battle.Equals(change.Scope))KeepChestSkins(change);
                 ReleaseBattleSkins(change.Scope);
                 ReleaseOrbits(change.Scope);
                 if(change.Scope.Kind==ScopeKind.Battle)CloseNotation(change.Scope);
@@ -327,7 +334,8 @@ namespace Aura.Core.Presentation.Media
             }
             if(change.Scope.Kind==ScopeKind.Battle)
             {
-                if(change.Kind==ScopeChangeKind.Opened){battle=change.Scope;initialPlays.Reset(null);seenCards.Clear();heardCardPayments.Clear();dyingSceneBattles.Remove(change.Scope);}
+                if(change.Kind==ScopeChangeKind.Opened)animateOpeningBuff=change.Source=="Fight_Start.Init";
+                if(change.Kind==ScopeChangeKind.Opened){battle=change.Scope;fieldCursor.Reset(change.Source=="Fight_Start.Init");initialPlays.Reset(null);seenCards.Clear();heardCardPayments.Clear();dyingSceneBattles.Remove(change.Scope);}
                 else if(battle.Equals(change.Scope)){dyingSceneBattles.Remove(change.Scope);battle=null;initialPlays.Reset(null);seenCards.Clear();heardCardPayments.Clear();if(music.Length!=0)media.EndSignal(music);music=musicKey="";}
             }
             paymentsChanged=true;
@@ -574,8 +582,10 @@ namespace Aura.Core.Presentation.Media
         internal void Tick()
         {
             using var timing=Diag.Time(log,"media.tick");
+            if(fieldFeedbackVersion!=careers.FieldFeedbackVersion||badgeSchedule.Due(Time.unscaledTime)){fieldFeedbackVersion=careers.FieldFeedbackVersion;fieldDirty=true;}
             DrawIcons();
             if(skillPose is {} posing&&(posing.Body==null||!SkillPoseActive(posing.Body.animatedState,posing.Body.state,poseUntil-Time.time)))EndSkillPose();
+            TickRoleBuff();
             // Coalesce the public ledger revisions in this frame without waiting for scene discovery.
             if(paymentsChanged&&battle.HasValue&&owner.HasLocalPlayer&&profile==owner.LocalPlayer.Id)CollectCards(true);
             if(Time.unscaledTime<next)
@@ -638,8 +648,9 @@ namespace Aura.Core.Presentation.Media
             cardPayments.OriginalVisualCommitted-=HearOrbitPayment;cardPayments.NativeActionCommitted-=HearOriginalPayment;cardPayments.RecordPayment-=HearHostPayment;cardPayments.PublicPaymentsReceived-=HearPublicPayments;
             if(ReferenceEquals(current,this)){Aura.Core.Hosting.FrameWork.Cancel(DiscoveryJob);current=null;patches.UnpatchAll(HookId);}
             player.MaterialPreview=null;
-            RestoreSeals();ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();
+            seals.Restore();ReleaseModeCovers();ReleaseScenery(null);ReleaseIcons(null);ReleaseBattleSkins(null);ReleaseOrbits(null);DetachNotation();
             scopes.Changed-=Changed;careers.ConfirmedMediaSkill-=ConfirmedSkill;effects.RecordOutcome-=ObserveEffect;changed?.Dispose();
+            careers.LevelWritten-=ObserveRoleLevel;
             foreach(var b in bound.Values.ToArray())Release(b,true);
             foreach(var use in previewMaterials.ToArray())ReleaseCardMaterial(use);
             effectBundles.Dispose();

@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <KnowledgeRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</KnowledgeRoot>
+    <KnowledgePython Condition="'$(KnowledgePython)'=='' and Exists('D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe')">D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe</KnowledgePython>
+    <KnowledgePython Condition="'$(KnowledgePython)'==''">python</KnowledgePython>
+    <KnowledgeFile>$(KnowledgeRoot)/build/Knowledge/$(KnowledgeSource).json</KnowledgeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(KnowledgeFile)" LogicalName="Aura.Knowledge.$(KnowledgeSource).json" WithCulture="false" />
+  </ItemGroup>
+  <Target Name="PrepareKnowledge" BeforeTargets="PrepareForBuild">
+    <Exec WorkingDirectory="$(KnowledgeRoot)" Command="&quot;$(KnowledgePython)&quot; -B -X utf8 tools/Knowledge/build.py $(KnowledgeSource)" />
+  </Target>
+</Project>

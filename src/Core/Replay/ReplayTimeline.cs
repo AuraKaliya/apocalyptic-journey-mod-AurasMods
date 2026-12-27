@@ -7,7 +7,7 @@ using Aura.Core.Api.Records;
 
 namespace Aura.Core.Replay
 {
-    internal sealed class ReplayTimeline
+    internal sealed partial class ReplayTimeline
     {
         internal readonly PlaybackSession Session;
         internal readonly RecordInfo Record;

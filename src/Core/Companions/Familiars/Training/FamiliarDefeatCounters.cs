@@ -63,7 +63,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private Result<Revision> RegisterCounter(SessionAccess held,FamiliarDefeatCounter spec,Revision? expected)
     {
-        var access=held.CheckControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
+        var access=held.CheckContentControl();if(!access.IsSuccess)return Result<Revision>.Failure(access.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(held.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||!Key(spec.Version)||
             !Key(spec.RoleField)||spec.RoleField.StartsWith("Aura.",StringComparison.OrdinalIgnoreCase)||!Key(spec.Status))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"原计数规则缺少本提供者的方案、角色字段或实名状态。");

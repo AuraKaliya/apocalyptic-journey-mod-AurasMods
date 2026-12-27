@@ -41,7 +41,7 @@ internal sealed partial class FamiliarSelectionService
     private SaveInfo? permissionSave;
     private string permissionIdentity = "", lastPermissionIssue = "";
     private long originRevision;
-    private DateTime nextPermission;
+    private TimeSpan nextPermission;
     internal AdventureModeService? OriginalRoleAwards;
 
     private sealed partial class TrainingApi : IFamiliarPaidOriginApi
@@ -59,7 +59,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private Result<Revision> BindPaidOrigin(SessionAccess issuer, string plan, string kind, string version, Revision? expected)
     {
-        var access = issuer.CheckControl(); if (!access.IsSuccess) return Result<Revision>.Failure(access.Error);
+        var access = issuer.CheckContentControl(); if (!access.IsSuccess) return Result<Revision>.Failure(access.Error);
         if (!PlanId(plan) || !plan.StartsWith(issuer.Provider.Value + "/", StringComparison.Ordinal) || !Key(kind) || !Key(version))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput, "请选择本提供者的方案、效果和有效版本。");
         originDeclarations.TryGetValue((plan, kind), out var old);
@@ -180,9 +180,9 @@ internal sealed partial class FamiliarSelectionService
     }
     private void PumpOriginPermissions()
     {
-        if (!host.IsAuthority || !Mirror.NetworkServer.active || DateTime.UtcNow < nextPermission || TrainingAdventure() == null ||
+        if (!host.IsAuthority || !Mirror.NetworkServer.active || RuntimeClock.Elapsed < nextPermission || TrainingAdventure() == null ||
             GameSaveManager.GetNowSave() is not SaveInfo save) return;
-        nextPermission = DateTime.UtcNow.AddMilliseconds(400);
+        nextPermission = RuntimeClock.AfterMilliseconds(400);
         try { ResolveOriginPermissions(save); } catch (Exception ex) { PermissionIssue(ex); }
     }
     private void ResolveOriginPermissions(SaveInfo save)

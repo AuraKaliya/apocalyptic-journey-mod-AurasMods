@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "Card.Triple",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "三段攻击",
+  "category": "Sequence",
+  "order": 5,
+  "combination": true,
+  "previewCard": "Terrias_terrias_radiant_flame_slash",
+  "caption": "连续攻击 3 次，每次造成 2 点伤害。",
+  "blueprint": {
+    "version": 2,
+    "targeted": true,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "node.Repeat",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 3,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 2,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "body",
+        "input": "in"
+      }
+    ]
+  }
+}

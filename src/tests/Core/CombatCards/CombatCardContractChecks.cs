@@ -11,6 +11,8 @@ using Aura.Core.Presentation;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Registration;
 using Aura.Core.Combat.Cards;
+using Aura.Core.Combat.Careers;
+using CareerMoment = Aura.Core.Api.Combat.Careers.CareerMoment;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Registration;
 using Aura.Core.Networking.Commands;
@@ -30,14 +32,15 @@ namespace Aura.Combat.Tests
             internal int Generated,Shuffled,DrawCalls;
             internal CardRecord Add(string id,CardZone zone,int price=1,string definition="sample",params string[] tags)
             {var c=new CardRecord{Id=id,NativeInstance=id,AdventureId=id,Definition=definition,Zone=zone,Baseline=price,Position=Board.Cards.Count,Tags=tags};Board.Cards.Add(c);return c;}
-            public CardBoard Read(OwnerRef player)=>Board;
+            internal bool Opening;
+            public CardBoard Read(OwnerRef player)=>Opening?throw new NativeCombatCards.HandNotReadyException():Board;
             public bool CanGenerate(string definition)=>definition=="sample";
             public string? TopDraw(bool shuffle)
             {DrawCalls++;if(shuffle && !Board.Cards.Any(c=>c.Zone==CardZone.DrawPile)){Shuffled++;foreach(var c in Board.Cards.Where(c=>c.Zone==CardZone.Discard))c.Zone=CardZone.DrawPile;}
              return Board.Cards.LastOrDefault(c=>c.Zone==CardZone.DrawPile)?.Id;}
             public string Generate(string definition)=>Add("generated-"+(++Generated),CardZone.Generated,1,definition).Id;
             public void SetCapacity(int value)=>Board.Capacity=Math.Min(20,Math.Max(5,value));
-            internal bool FailQueue,HoldDelay;
+            internal bool FailQueue,HoldDelay,NativeAdventure;
             internal int DelayedUses=1;
             internal CombatCardService.PlayAttempt? Pending;
             internal Action<int>? BeforeDraw;
@@ -56,6 +59,7 @@ namespace Aura.Combat.Tests
             {
                 var p=Service.BeginPlay(id,target)!;var c=Board.Find(id)!;
                 if(!p.Cost.CanPay||!p.Battle.Costs.Reserve(p.Cost,p.Play)){Service.Finish(p);return;}int before=Board.Energy;Board.Energy-=p.Cost.Debit;
+                p.NativeAdventure=NativeAdventure;
                 Service.Paid(p,before,Board.Energy);Service.ConfirmPayment(p);
                 if(HoldDelay && p.Delayed){p.PendingEffects=DelayedUses;Pending=p;}
                 if(!c.Tags.Contains("Recycle"))c.Zone=CardZone.Discard;
@@ -110,8 +114,29 @@ namespace Aura.Combat.Tests
             Take(api.ChooseCards(f.Battle,spec,c=>c.InBattleDeck,x=>result=x));
             var entry=router.Active!;Assert(router.PrepareCards(entry)&&entry.Cards!.Shown.Length==2,"Eligible physical cards");
             Assert(entry.Cards!.Shown.Single(c=>c.InstanceId==first.Id).CurrentCost==2,"Selection quote");
+            var offer=entry.Cards!;
+            var copies=new[]{new CombatCardView("a","same",f.Player,CardZone.DrawPile,null),
+                new CombatCardView("b","same",f.Player,CardZone.DrawPile,null)};
+            var preview=new ChoiceRouter.CardOffer{Shown=copies,Focus=1,Scroll=540};
+            preview.Rebind(copies.Reverse().ToArray());
+            Assert(preview.Focus==0&&preview.Shown[preview.Focus].InstanceId=="b"&&preview.Scroll==0,"Focus followed the row instead of the physical card");
+            preview.Focus=1;preview.Scroll=400;
+            preview.Rebind(new[]{copies[1],new CombatCardView("a","changed",f.Player,CardZone.Discard,null)});
+            Assert(preview.Focus==0&&preview.Scroll==0,"A replacement inherited the previous focus");
+            Assert(offer.Picked.Count==0,"Inspecting an item selected it");
+            Assert(offer.Toggle(second.Id),"Single pick did not trigger submission");
+            f.Game.Board.RosterComplete=false;
+            var interrupted=router.SubmitCards(entry,offer.Picked,false);
+            Assert(!interrupted.IsSuccess&&interrupted.Error.Code==CoreErrorCode.SourceUnavailable&&
+                result==null&&offer.Picked.Count==0,"An interrupted submit retained an automatic selection");
+            f.Game.Board.RosterComplete=true;
+            Assert(router.PrepareCards(entry)&&offer.Toggle(first.Id)&&offer.Picked.Single()==first.Id,
+                "Retry submitted a previously selected physical card");
+            var multi=new ChoiceRouter.CardOffer{Spec=new CardSelectionRequest("Two",2,2,completeAtLimit:true),Shown=offer.Shown};
+            Assert(!multi.Toggle(first.Id)&&multi.Toggle(second.Id)&&!multi.Toggle("extra")&&!multi.Toggle(first.Id)&&
+                multi.Picked.SequenceEqual(new[]{second.Id}),"Only a newly completed selection can auto-submit");
             first.Zone=CardZone.Hand;
-            Take(router.SubmitCards(entry,new[]{first.Id},false));
+            Take(router.SubmitCards(entry,offer.Picked,false));
             Assert(result!.Selected.Single().InstanceId==first.Id&&result.Selected[0].Zone==CardZone.Hand,"A legal pile move invalidated guidance");
             Assert(!router.SubmitCards(entry,new[]{second.Id},false).IsSuccess,"Late double submission");
             result=null;
@@ -128,7 +153,32 @@ namespace Aura.Combat.Tests
             Assert(!router.SubmitCards(entry,new[]{second.Id,second.Id},false).IsSuccess,"Same physical card selected twice");
             Take(router.SubmitCards(entry,new[]{"temporary",second.Id},false));
             Assert(result!.Selected.Select(x=>x.InstanceId).SequenceEqual(new[]{"temporary",second.Id}),"Multi-selection order");
-            var ordered=new CardSelectionRequest("指引",1,1,"关闭",refreshPool:true).WithFirstShownOnCancel();
+            var ordered=new CardSelectionRequest("指引",1,1,"关闭",refreshPool:true).WithFirstShownOnCancel().WithPoolWait();
+            f.Game.Opening=true;
+            result=null;
+            Take(api.ChooseCards(f.Battle,ordered,c=>c.Zone==CardZone.Hand,x=>result=x));
+            entry=router.Active!;
+            for(int retry=0;retry<15;retry++)
+            {
+                entry.Cards!.RetryAfter=0;
+                Assert(!router.PrepareCards(entry)&&router.Active==entry&&result==null,"Opening the hand expired a live guidance request");
+            }
+            f.Game.Opening=false;entry.Cards!.RetryAfter=0;
+            Assert(router.PrepareCards(entry)&&entry.Cards.Shown.Length>0,"The recovered hand did not reopen the pending choice");
+            Take(router.SubmitCards(entry,new[]{second.Id},false));
+            Assert(result!.Selected.Single().InstanceId==second.Id,"Failed to resume guidance after a delayed hand");
+            f.Game.Opening=true;result=null;
+            bool alive=true;
+            Take(router.RequestCards(f.A,f.Battle,ordered,c=>true,x=>result=x,()=>alive));
+            entry=router.Active!;alive=false;
+            Assert(!router.PrepareCards(entry)&&router.Active==null&&result==null,"An expired wait ran the close fallback");
+            f.Game.Opening=false;
+            var invalid=api.ChooseCards(f.Battle,ordered,c=>throw new InvalidOperationException("bad filter"),x=>result=x);
+            Assert(!invalid.IsSuccess&&router.Active==null,"A failed filter must not wait for the hand");
+            var caption=new Aura.Core.Api.GUI.GuiText("首张","首張","First card","先頭");
+            var localized=ordered.WithPresentation(caption,caption,caption);
+            Assert(localized.SelectFirstShownOnCancel&&localized.WaitForPool&&ordered.LocalizedTitle==null&&localized.CancelLabel==ordered.CancelLabel&&
+                localized.LocalizedCancel?.Resolve("en")=="First card","Picker text changed selection or cancellation policy");
             var rule=new Aura.Core.Api.Combat.Careers.CareerRule("One.Test","1",Array.Empty<string>(),Array.Empty<string>(),Array.Empty<string>(),Array.Empty<string>());
             string[] requiredBuffs={"pouch"};
             var registered=rule.WithBeforeCardEffects(requiredBuffs);
@@ -155,6 +205,13 @@ namespace Aura.Combat.Tests
             Assert(result!.Selected.Single().InstanceId==third.Id,"Refreshed first copy was not applied");
             third.Zone=CardZone.Hand;
             var trace=new List<string>();
+            var paid=PaidActionPolicy.Next(PaidSignals.None,CareerMoment.PaymentConfirmed,"original","original");
+            Assert(paid==PaidSignals.Payment&&PaidActionPolicy.Handles(paid,true,false)&&!PaidActionPolicy.Handles(paid,false,true)&&
+                PaidActionPolicy.Next(paid,CareerMoment.PaymentConfirmed,"original","original")==PaidSignals.None&&
+                PaidActionPolicy.Next(paid,CareerMoment.ActionResolved,"original","replacement")==PaidSignals.None&&
+                PaidActionPolicy.Next(paid,CareerMoment.ActionCommitted,"original","original")==PaidSignals.Committed&&
+                PaidActionPolicy.Next(PaidSignals.Resolved,CareerMoment.ActionCommitted,"original","original")==PaidSignals.None,
+                "Paid callback reentry, an unrelated physical card or an expired play changed the original dispatch");
             var step=new Aura.Core.Combat.Careers.CareerRuleService.EffectWait(ok=>trace.Add(ok?"native":"aborted"));
             var parent=step.Hold();
             step.Return(true);
@@ -251,6 +308,7 @@ namespace Aura.Combat.Tests
 
         public static void Run(string root)
         {
+            NativePaidHooks(root);
             PhysicalTagChecks();
             var mutable=new CardBoard();
             var revisionCard=new CardRecord{Id="revisionCard",Tags=new[]{"tag"},Targets=new[]{"enemy"}};

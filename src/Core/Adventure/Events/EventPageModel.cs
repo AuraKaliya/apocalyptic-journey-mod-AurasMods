@@ -19,6 +19,41 @@ namespace Aura.Core.Adventure.Events
         internal string? EmptyArgument { get; private set; }
         internal long Version { get; private set; } = 1;
         internal bool Submitted;
+        internal bool RestoreEntry;
+        internal string Save = "";
+        // Only this live page can vouch for the effects of these completed steps.
+        internal readonly HashSet<string> Continued = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<(string Id,int Index)> exits = new HashSet<(string,int)>();
+        internal string ClickIntent() => "ui/"+Id+"/choice/"+Guid.NewGuid().ToString("N");
+        internal void CaptureExits(Func<EventOption,bool> isExit)
+        {
+            foreach(var option in Options.Where(isExit))
+                if(option.NativeIndex is int index)exits.Add((option.Id,index));
+        }
+        internal bool SupportsContinuation => exits.Count!=0;
+        internal bool HasExit => Decision.Kind==EventDecision.Personal&&Options.Any(IsExit);
+        internal bool IsExit(EventOption option) => option.NativeIndex is int index&&exits.Contains((option.Id,index))&&
+            option.DisabledReason==null&&option.Gold==0&&option.Branch==null;
+        internal void Continue(string operation)
+        {
+            Continued.Add(operation);
+            Version++;
+            Submitted=false;
+        }
+        internal void LockBranch(int index) => Disable(o=>o.NativeIndex==index,"原生选项已锁定");
+        internal void LimitToExit() => Disable(o=>!IsExit(o),"上次选择已记录，请选择离开");
+        private void Disable(Func<EventOption,bool> match,string reason)
+        {
+            bool changed=false;
+            for(int i=0;i<Options.Count;i++)
+            {
+                var o=Options[i];
+                if(o.DisabledReason!=null||!match(o))continue;
+                Options[i]=new EventOption(o.Id,o.Label,o.Branch,o.Gold,reason,o.NativeIndex);
+                changed=true;
+            }
+            if(changed)Version++;
+        }
         private string? lastVote;
         private long voteSequence;
         internal string VoteIntent(string option)

@@ -22,7 +22,12 @@ namespace Aura.Core.Companions
         }
         internal void InitialAttributes(Partner partner,string owner)
         {
-            var row=Initial(partner,owner);if(row==null||native is not NativeCompanions n)return;
+            var row=Initial(partner,owner);if(native is not NativeCompanions n)return;
+            if(row==null)
+            {
+                if(!scopes.IsAuthority)n.RememberUnboundPartner(partner);
+                return;
+            }
               if(row.RoleCareer.Length!=0)
               {
                   partner.MaxHp=partner.CurHp=row.Health;partner.Attack=row.Attack;partner.Defend=row.Defense;
@@ -165,6 +170,9 @@ namespace Aura.Core.Companions
             }
             activeSlot=slot;
             BindDeclaredSlot(a,slot,card);
+            if(d.AttachedToOwner&&model is Partner follower&&native is NativeCompanions host&&
+                plannerCards.TryGetValue(card.dataConfig,out var intent)&&!intent.Definition.Wait)
+                host.Focus(follower,intent.Definition.Type,card.dataConfig.scriptExecutor.Target as StatusManager);
             if(scopes.IsAuthority&&TempDataManager.Instance?.RoleStatusMap is { } map)
             {
                 var owners=map.Where(k=>k.Value!=null&&k.Value.Contains(model.InstanceId)).Select(k=>k.Key).Distinct().ToArray();

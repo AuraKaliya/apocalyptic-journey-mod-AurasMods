@@ -51,7 +51,7 @@ internal sealed partial class AdventureRecordService
             var w=activity[i];
             if(!w.Scope.Equals(w.Scope.Kind==ScopeKind.Battle?battle:adventure)||!w.Access.IsActive||
                 !w.Access.HasLocalPlayer||!w.Owner.Equals(w.Access.LocalPlayer)){w.Dispose();continue;}
-            var book=temporaryCapture?temporaryBook:active;
+            var book=temporaryCapture&&temporaryBook!=null&&w.Scope.Equals(temporaryScope)?TemporaryRead():captureEnabled?active:null;
             if(w.Round==book?.LatestRound&&now<w.Next)continue;
             w.Next=now+160;
             var stamp=(book,book?.ScoreRevision??0,w.IncludeJourney?book?.JourneyRevision??0:0,battleId,temporaryCapture,captureEnabled);

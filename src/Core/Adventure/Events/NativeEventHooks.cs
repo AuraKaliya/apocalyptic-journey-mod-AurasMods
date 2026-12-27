@@ -64,6 +64,7 @@ namespace Aura.Core.Adventure.Events
                 patches.Patch(AccessTools.DeclaredMethod(typeof(MapManager),nameof(MapManager.RpcTryChange),Type.EmptyTypes),
                     prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(FinishWait)));
                 Patch("ShowChoices",nameof(BeforeOptions),nameof(AfterOptions));Patch("TryChangeMap",nameof(BeforeMapReturn),null);Patch("OnDestroy",nameof(BeforeDestroy),null);
+                Patch("LockChoice",null,nameof(AfterLockChoice));
                 patches.Patch(AccessTools.Method(typeof(Witch.UI.UIBase),"Close"),prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(ClosingWindow)));
                 patches.Patch(AccessTools.Method(typeof(Witch.UI.UIBase),"OnEnable"),postfix:new HarmonyMethod(typeof(NativeEventHooks),nameof(OpenedWindow)));
                 patches.Patch(AccessTools.Method(typeof(ShopUI),"OnDestroy"),prefix:new HarmonyMethod(typeof(NativeEventHooks),nameof(BeforeShopClose)),
@@ -115,7 +116,15 @@ namespace Aura.Core.Adventure.Events
             var owner=live;if(owner==null)return true;
             try
             {
-                owner.service.End();var next=new NativeEventWindow(__instance,owner.service);owner.current=next;
+                owner.service.End();
+                if(Modes.NativeModes.OwnsStoryWindow(__instance))
+                {
+                    // These buttons navigate a fixed memory. Keep ShowChoices' own
+                    // listeners so opening the deck cannot commit the entire page.
+                    owner.retired.Remove(__instance);owner.returned.Remove(__instance);
+                    return true;
+                }
+                var next=new NativeEventWindow(__instance,owner.service);owner.current=next;
                 __state=owner.service.Open(next);
                 if(!owner.service.OwnsWindow(next)&&ReferenceEquals(owner.current,next)){owner.current=null;next.Release();}
                 return !__state;
@@ -124,12 +133,24 @@ namespace Aura.Core.Adventure.Events
         }
         private static void AfterOptions(EventUI __instance,bool __state)
         {var owner=live;if(owner?.current?.Matches(__instance)!=true||__state)return;owner.service.BindOriginal(owner.current);}
+        private static void AfterLockChoice(EventUI __instance,string __0)
+        {
+            // The game changes ButtonManager, but leaves ChoiceN in the config untouched.
+            var owner=live;
+            if(owner?.current is NativeEventWindow window&&window.Matches(__instance)&&int.TryParse(__0,out int index))
+                owner.service.LockChoice(window,index);
+        }
         private static bool BeforeMapReturn(EventUI __instance)
         {var owner=live;if(owner==null)return true;
             var window=owner.current;
             if(owner.closingShop!=null&&owner.shopOwners.TryGetValue(owner.closingShop,out var shop)&&
                (!ReferenceEquals(shop.View,__instance)||shop.Page!=null&&(!ReferenceEquals(shop.Page,window)||!owner.service.OwnsWindow(shop.Page))))return false;
             if(owner.retired.TryGetValue(__instance,out _)||owner.returned.TryGetValue(__instance,out _))return false;
+            if(Modes.NativeModes.OwnsStoryWindow(__instance))
+            {
+                if(!Modes.NativeModes.CanExitStory(__instance))return false;
+                owner.returned.Add(__instance,new object());return true;
+            }
             if(window==null||!window.Matches(__instance)||!owner.service.OwnsWindow(window))return true;
             owner.returned.Add(__instance,new object());window.Leaving=true;return true;}
         internal void AcceptWindow(NativeEventWindow next)
@@ -152,7 +173,9 @@ namespace Aura.Core.Adventure.Events
             if(__instance is ShopUI shop)live.shopOwners.GetValue(shop,_=>
             {
                 var source=Witch.UI.UIManager.Instance?.GetUI<EventUI>("EventUI");var page=live.current;
-                return new ShopOrigin(source,page!=null&&ReferenceEquals(source,page.View)&&live.service.OwnsWindow(page)?page:null);
+                if(page==null||!ReferenceEquals(source,page.View)||!live.service.OwnsWindow(page))return new ShopOrigin(source,null);
+                if(page.RunningChoice)page.OpenedShop=true;
+                return new ShopOrigin(source,page);
             });
         }
         private static void BeforeShopClose(ShopUI __instance,ref ShopUI? __state)
@@ -163,9 +186,24 @@ namespace Aura.Core.Adventure.Events
         public void Dispose(){if(live==this)live=null;wait=null;patches.UnpatchAll(PatchId);current?.Release();current=null;}
     }
 
+    internal static class NativeEventScript
+    {
+        // A recovery exit must do nothing except prepare the native Entry button.
+        internal static bool IsPlainExit(EventOption option,IDictionary<string,string> data,IDictionary<string,string> vars)
+        {
+            if(!option.NativeIndex.HasValue||option.Gold!=0||option.DisabledReason!=null||option.Branch!=null)return false;
+            int index=option.NativeIndex.Value;
+            return option.Id=="Game/"+index&&vars.TryGetValue("Choice"+index,out var value)&&value!="0"&&value!="2"&&
+                data.TryGetValue(index+"Script",out var script)&&script?.Trim()=="PlayerInfo.EndEvent();"&&
+                data.TryGetValue("EntryScript",out var entry)&&string.IsNullOrWhiteSpace(entry);
+        }
+    }
+
     internal sealed class NativeEventWindow:IEventWindow
     {
         private static readonly FieldInfo Config=AccessTools.Field(typeof(EventUI),"dataConfig");
+        private static readonly FieldInfo Closed=AccessTools.Field(typeof(EventUI),"hasClosed");
+        private static readonly FieldInfo ChosenButton=AccessTools.Field(typeof(EventUI),"ChickObj");
         private static readonly FieldInfo NativeChoices=AccessTools.Field(typeof(EventUI),"choiceList");
         private static readonly MethodInfo Click=AccessTools.Method(typeof(EventUI),"Chicked");
         private static readonly MethodInfo SetText=AccessTools.Method(typeof(EventUI),"SetAllText");
@@ -174,7 +212,8 @@ namespace Aura.Core.Adventure.Events
         private readonly EventUI view;private readonly DataConfig data;private readonly AdventureEventService owner;
         private readonly List<ButtonManager> touched=new List<ButtonManager>();private readonly List<GameObject> extras=new List<GameObject>();
         private GameObject? trigger;private bool released;
-        internal bool Leaving;
+        private int lastClickFrame=-1;
+        internal bool Leaving,OpenedShop,RunningChoice;
         internal NativeEventWindow(EventUI view,AdventureEventService owner)
         {this.view=view;this.owner=owner;data=(DataConfig)Config.GetValue(view);}
         internal bool Matches(EventUI target)=>ReferenceEquals(view,target);
@@ -183,6 +222,20 @@ namespace Aura.Core.Adventure.Events
         public string Node=>"map/"+MapManager.Instance.Level;
         public string Save=>owner.SaveIdentity();
         public int Wallet=>RoleTable.Instance.Money;
+        private bool Current=>!released&&!Leaving&&!OpenedShop&&view!=null&&ReferenceEquals(Config.GetValue(view),data);
+        public bool IsChoosing=>Current&&view.isActiveAndEnabled&&Closed.GetValue(view) is false;
+        public bool Ended=>Current&&Closed.GetValue(view) is true;
+        public bool HasPlainEntry=>data.data.TryGetValue("EntryScript",out var entry)&&string.IsNullOrWhiteSpace(entry);
+        public void PrepareEntry()
+        {
+            if(!IsChoosing||!HasPlainEntry)throw new InvalidOperationException("Native event is not ready to leave.");
+            if(ChosenButton.GetValue(view) is not GameObject button||button==null)
+                ChosenButton.SetValue(view,Selector.Find("option1").gameObject);
+            view.EndEvent();
+            HideNavigation();
+        }
+        private void HideNavigation(){foreach(var item in extras)if(item!=null)item.SetActive(false);}
+        public bool IsPlainExit(EventOption option)=>NativeEventScript.IsPlainExit(option,data.data,data.Vars);
         private Transform Selector=>view.transform.Find("Windows/Map0/Content/Selector");
         public IEnumerable<int> NativeBranches()=>Enumerable.Range(1,10).Where(i=>data.data.TryGetValue(i+"Script",out var script)&&!string.IsNullOrEmpty(script));
         public EventOption[] Options()=>Enumerable.Range(1,10).Where(i=>data.Vars.TryGetValue("Choice"+i,out var value)&&value!="0").Take(4).Select(i=>
@@ -193,19 +246,39 @@ namespace Aura.Core.Adventure.Events
         public void Notify(string message)=>Witch.UI.UIManager.Instance?.GetUI<CaptionUI>("CaptionUI")?.ShowCaption(message,CaptionStyle.Top,1f,1.5f,3);
         public void Run(EventOption option)
         {
-            if(released||Leaving)throw new InvalidOperationException("Event window has closed.");
+            if(!Current||Closed.GetValue(view) is not false)throw new InvalidOperationException("Event window has closed.");
             if(option.Gold>0){if(Wallet<option.Gold)throw new InvalidOperationException("Insufficient native wallet.");RoleTable.Instance.Money-=option.Gold;}
             if(option.NativeIndex.HasValue){var button=trigger??ButtonFor(option.Id)?.gameObject??Selector.Find("option1").gameObject;
-                ClickFx.Invoke(view,new object[]{button.transform});Click.Invoke(view,new object[]{button,option.NativeIndex.Value.ToString()});}
+                RunningChoice=true;
+                try{ClickFx.Invoke(view,new object[]{button.transform});Click.Invoke(view,new object[]{button,option.NativeIndex.Value.ToString()});}
+                finally{RunningChoice=false;}
+                if(!IsChoosing)HideNavigation();}
             else view.Init(option.Branch);
         }
         private readonly Dictionary<string,ButtonManager> buttons=new Dictionary<string,ButtonManager>(StringComparer.Ordinal);
         private ButtonManager? ButtonFor(string id)=>buttons.TryGetValue(id,out var button)?button:null;
-        internal void BindOriginal(EventPageModel model,Action<string> choose)
+        internal void SyncDisabled(EventPageModel model)
+        {
+            foreach(var option in model.Options)
+                if(option.DisabledReason!=null&&ButtonFor(option.Id) is ButtonManager button&&button!=null)
+                    button.Interactable(false);
+        }
+        public void BindOriginal(EventPageModel model,Action<string> choose)
         {
             for(int i=0;i<model.Options.Count;i++)
             {var option=model.Options[i];var button=Selector.Find("option"+(i+1)).GetComponent<ButtonManager>();buttons[option.Id]=button;
-                if(option.DisabledReason==null)Bind(button,()=>{trigger=button.gameObject;try{choose(option.Id);}finally{trigger=null;}});}
+                if(option.DisabledReason==null)BindChoice(button,option,choose);
+                else {button.onClick.RemoveAllListeners();button.Interactable(false);}}
+        }
+        private void BindChoice(ButtonManager button,EventOption option,Action<string> choose)
+        {
+            Bind(button,()=>
+            {
+                if(!IsChoosing||option.DisabledReason!=null||Time.frameCount==lastClickFrame)return;
+                lastClickFrame=Time.frameCount;
+                trigger=button.gameObject;
+                try{choose(option.Id);}finally{trigger=null;}
+            });
         }
         private void Bind(ButtonManager button,Action action)
         {button.onClick.RemoveAllListeners();button.onClick=new UnityEvent();button.onClick.AddListener(()=>{if(!released)action();});touched.Add(button);}
@@ -216,7 +289,7 @@ namespace Aura.Core.Adventure.Events
             ButtonManager? previous=null,next=null;
             void Draw(int page)
             {
-                if(released)return;native.Clear();buttons.Clear();
+                if(released||model.Submitted||Leaving||OpenedShop)return;native.Clear();buttons.Clear();
                 for(int i=0;i<4;i++)
                 {
                     var control=selector.Find("option"+(i+1)).GetComponent<ButtonManager>();int pos=4*page+i;
@@ -225,7 +298,7 @@ namespace Aura.Core.Adventure.Events
                     var o=model.Options[pos];native.Add(Tuple.Create((o.NativeIndex??(i+1)).ToString(),o.DisabledReason==null?"1":"2"));buttons[o.Id]=control;
                     SetText.Invoke(view,new object[]{control.transform,"Description",o.Label+(o.Gold>0?"　"+o.Gold+" 金币":"")+(o.DisabledReason==null?"":"　"+o.DisabledReason)});
                     control.Interactable(o.DisabledReason==null);
-                    Bind(control,()=>{if(o.DisabledReason!=null)return;trigger=control.gameObject;try{choose(o.Id);}finally{trigger=null;}});
+                    BindChoice(control,o,choose);
                 }
                 if(previous!=null){previous.Interactable(page>0);Bind(previous,()=>{if(page>0)Draw(page-1);});}
                 if(next!=null){next.Interactable((page+1)*4<model.Options.Count);Bind(next,()=>{if((page+1)*4<model.Options.Count)Draw(page+1);});}

@@ -64,7 +64,7 @@ namespace Aura.Core.Combat.Careers
         }
         private Result<Revision> DefineAuthority(SessionAccess owner,string career,string version,string buff,string card,Revision? expected,Action<ICareerAuthorityTurn> handler,string[] statuses)
         {
-            var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+            var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(handler==null||!ValidId(version)||!declarations.TryGetValue(career,out var d)||!d.Handlers.ContainsKey(owner)||!d.Spec.Buffs.Contains(buff)||
                 !d.Spec.Cards.Concat(d.Spec.Skills).Contains(card)||statuses==null||statuses.Length>256||statuses.Distinct().Count()!=statuses.Length||statuses.Any(s=>!d.Spec.Buffs.Contains(s)))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Authority rules require their own registered source card, career and statuses.");

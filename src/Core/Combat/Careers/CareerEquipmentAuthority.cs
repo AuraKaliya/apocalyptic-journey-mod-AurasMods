@@ -66,7 +66,7 @@ internal sealed partial class CareerRuleService
     }
     private Result<Revision> StoreGear(SessionAccess owner,string career,string version,IReadOnlyList<string> items,Revision? expected,Action<ICareerEquipmentTurn> handler,string[] statuses)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(!declarations.TryGetValue(career,out var own)||!own.Handlers.ContainsKey(owner)||!ValidId(version)||handler==null||
             items==null||items.Count==0||items.Count>256||items.Distinct().Count()!=items.Count||items.Any(i=>!own.Spec.Equipment.Contains(i))||
             statuses==null||statuses.Length>128||statuses.Any(i=>!ValidId(i))||statuses.Distinct().Count()!=statuses.Length)

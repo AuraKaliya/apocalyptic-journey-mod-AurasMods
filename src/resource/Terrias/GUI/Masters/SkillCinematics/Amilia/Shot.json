@@ -1,0 +1,84 @@
+{
+  "revision": 1,
+  "status": "review",
+  "id": "Amilia",
+  "name": "神选",
+  "slot": "SkillScene",
+  "provider": "Terrias",
+  "subject": "career_1/careercard_1",
+  "definition": "Bundled.Skill.official.career_1.careercard_1",
+  "input": {
+    "actor": "阿米莉娅",
+    "sourcePortraitSha256": "3e2e48eb8c010e4c20fcb6547bbeb1b1e2e52738761db4ad5fe92be1fc7f3ddc",
+    "portrait": "src/resource/Terrias/Resources/Media/Scenes/Roles/1/skill_cg.png",
+    "description": "本人从抽牌堆选择一张牌，所选实牌实际进入手牌。",
+    "receipt": "SelectedDeckCardEnteredHand",
+    "motifs": [
+      "玫紫色帽檐",
+      "折光棱晶",
+      "背面牌阵"
+    ]
+  },
+  "references": [
+    [
+      "https://www.youtube.com/watch?v=9dMRIV8dijI",
+      "观察占卜题材的手势与星光如何分出两个视觉中心。棱晶固定在手上方，连线只向左侧展开。"
+    ],
+    [
+      "https://www.youtube.com/watch?v=oz3AOWxq8KY",
+      "研究神秘感和牌面意象。仅用抽象牌背讲清多选一，牌背不指代真实手牌。"
+    ]
+  ],
+  "art": {
+    "plate": "Invocation.png",
+    "prompt": "Prompt.txt"
+  },
+  "strategies": {
+    "paint": "newPortrait",
+    "focus": "manual",
+    "layers": "reservedSpace",
+    "sky": "painted",
+    "action": "fan",
+    "vfx": "prism"
+  },
+  "focus": [
+    [
+      0.428,
+      0.56
+    ],
+    [
+      0.622,
+      0.39
+    ],
+    [
+      0.248,
+      0.51
+    ]
+  ],
+  "timeline": [
+    [
+      0,
+      "棱晶接光"
+    ],
+    [
+      0.42,
+      "五张密牌沿弧线展开"
+    ],
+    [
+      1.08,
+      "一道折光留下一张牌"
+    ],
+    [
+      1.73,
+      "余牌化为微尘，金牌滑入手边"
+    ]
+  ],
+  "duration": 2.4,
+  "poster": 44,
+  "delivery": [
+    "layers",
+    "film",
+    "still",
+    "skip"
+  ]
+}

@@ -139,8 +139,20 @@ namespace Aura.Core.Content.Resources
             }
             return new PublishedResourceManifest(Revision,found.Values.ToArray(),missing);
         }
-        internal IEnumerable<PublishedResource> EffectiveWorks() => (roomCurrent ?? authored).Values
-            .Where(Workshop.WorkFormat.IsWork).OrderBy(r => r.Identity.Id.ToString(), StringComparer.Ordinal);
+        internal IEnumerable<PublishedResource> EffectiveWorks() => ActiveRoots()
+            .Where(item => Workshop.WorkFormat.IsWork(item) ||
+                item.Descriptor.Kind == ResourceKind.PixelEmoji && Workshop.WorkFormat.Example(item))
+            .OrderBy(r => r.Identity.Id.ToString(), StringComparer.Ordinal);
+
+        // A room can share a playable edition. Only a matching installed declaration grants copying.
+        internal bool OwnExample(PublishedResourceRef reference) =>
+            active.TryGetValue(reference.Id,out var local) && Workshop.WorkFormat.Example(local) &&
+            local.Identity.Equals(reference) && Active(reference.Id) is {IsSuccess:true} current &&
+            current.Value.Identity.Equals(reference) && CatalogRules.Equal(local.Descriptor,current.Value.Descriptor);
+        internal IEnumerable<PublishedResource> Templates() => active.Values
+            .Where(r => r.Descriptor.Kind == ResourceKind.CardTemplate && OwnExample(r.Identity))
+            .OrderBy(r => r.Identity.Id.ToString(),StringComparer.Ordinal);
+
         internal IEnumerable<PublishedResource> ArchivedWorks()
         {
             string folder = AtomicFileStore.Resolve(cache, "Manifests");
@@ -245,6 +257,7 @@ namespace Aura.Core.Content.Resources
                     if(!StringComparer.OrdinalIgnoreCase.Equals(file.FullPath,AtomicFileStore.Resolve(pkg.Root,item.Descriptor.PackagePath)))
                         return Missing(item.Identity.ToString(),"Resource path changed.");
                     if(!file.VerifySource())started=0;
+                    if(!BlobReady(item))return Missing(item.Identity.ToString(),"Registered bytes are missing or damaged.");
                 }
                 foreach (var dep in item.Descriptor.Dependencies)
                 {
@@ -296,6 +309,18 @@ namespace Aura.Core.Content.Resources
                 var item = new PublishedResource(reference,d,file.Size,pkg.Version);
                 string source = AtomicFileStore.Resolve(pkg.Root,d.PackagePath);
                 file.VerifySource();
+                if (d.Kind == ResourceKind.CardTemplate || d.PackagePath.StartsWith("Resources/Workshop/",StringComparison.Ordinal))
+                {
+                    if (!Workshop.WorkFormat.Example(item) || item.ByteLength > Workshop.WorkFormat.MaxBytes)
+                        return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"工坊案例的身份、类型、大小或同步策略无效。");
+                    var bytes = file.ReadVerified();
+                    if (d.Kind == ResourceKind.CardTemplate) Workshop.WorkshopService.ParseTemplate(item,bytes);
+                    else
+                    {
+                        var parsed = Workshop.WorkPublication.Read(item,bytes,Dependency);
+                        if (!parsed.IsSuccess) return Result<Unit>.Failure(parsed.Error);
+                    }
+                }
                 // On a warm start the content-addressed release is already
                 // present. Do not allocate a second copy of every texture,
                 // music track and model on the game thread.
@@ -411,25 +436,37 @@ namespace Aura.Core.Content.Resources
         private string BlobPath(PublishedResource r) => AtomicFileStore.Resolve(cache,
             "Blobs/" + r.Identity.Sha256 + Path.GetExtension(r.Descriptor.PackagePath).ToLowerInvariant());
 
+        // Native tables and private package dependencies have no public resource ID.
+        // Their caller verifies purpose and package ownership before capturing this immutable input.
+        // Never add them to ActiveRoots or advertise them to another room.
+        internal byte[] ReadPackageOriginal(PublishedFile original)
+        {
+            if(!ValidDigest(original.Digest)||original.Role!="resource")
+                throw new InvalidDataException("Invalid package resource proof.");
+            var path=AtomicFileStore.Resolve(cache,"Blobs/"+original.Digest.ToLowerInvariant()+
+                Path.GetExtension(original.FullPath).ToLowerInvariant());
+            var saved=new PublishedFile(path,"resource",original.Size,original.Digest);
+            original.VerifySource();
+            try { if(File.Exists(path))return saved.ReadVerified(); }
+            catch(InvalidDataException) { /* Repair only from this accepted package below. */ }
+            var bytes=original.ReadVerified();
+            if(!InstallOnce(path,bytes,original.Digest.ToLowerInvariant()))
+            {
+                try { return saved.ReadVerified(); }
+                catch(InvalidDataException) { AtomicFileStore.Write(path,bytes); }
+            }
+            return saved.ReadVerified();
+        }
+
         // Capture identities on the host thread. Large presentation files are read and verified off-thread
         // without accessing a mutable catalogue. The view checks the resource revision before applying them.
         internal (PublishedResource Item, Func<byte[]> Read) CapturePresentation(PublishedResourceRef id, bool dependency = false)
         {
-            PublishedResource? item;
-            bool archived = roomReleases != null;
-            if (roomReleases != null && dependency) roomReleases.TryGetValue(id, out item);
-            else (roomCurrent ?? active).TryGetValue(id.Id, out item);
-            if (!archived && dependency && item != null && !item.Identity.Equals(id) && ValidReference(id))
-            {
-                // A still-active dependency may have advanced since this model pinned its release.
-                item = Decode(File.ReadAllText(MetadataPath(id)));
-                archived = true;
-            }
-            if (item == null || !item.Identity.Equals(id))
-                throw new InvalidDataException("Missing active presentation file: " + id);
-            string path = archived ? BlobPath(item) :
-                AtomicFileStore.Resolve(packages[id.Id.Provider.Value].Root, item.Descriptor.PackagePath);
-            var file=new PublishedFile(path,"resource",item.ByteLength,id.Sha256);
+            var checkedItem=dependency?Dependency(id):Active(id.Id);
+            if(!checkedItem.IsSuccess||!checkedItem.Value.Identity.Equals(id))
+                throw new InvalidDataException("Missing active presentation file: "+id);
+            var item=checkedItem.Value;
+            var file=new PublishedFile(BlobPath(item),"resource",item.ByteLength,id.Sha256);
             return (item,file.ReadVerified);
         }
 
@@ -447,7 +484,7 @@ namespace Aura.Core.Content.Resources
         private static bool ValidReference(PublishedResourceRef r) => CatalogRules.Identifier(r.Id.Provider.Value) &&
             CatalogRules.Identifier(r.Id.LocalId) && r.Version != null && r.Version.Build >= 0 && ValidDigest(r.Sha256);
         private static bool FileError(Exception ex) => ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException ||
-            ex is JsonException || ex is FormatException || ex is InvalidOperationException || ex is KeyNotFoundException || ex is InvalidDataException;
+            ex is JsonException || ex is FormatException || ex is OverflowException || ex is InvalidOperationException || ex is KeyNotFoundException || ex is InvalidDataException;
         private static Result<PublishedResource> Missing(string id, string reason) =>
             Result<PublishedResource>.Failure(new CoreError(CoreErrorCode.SourceUnavailable, reason, "resource", null, new[] { id }));
 

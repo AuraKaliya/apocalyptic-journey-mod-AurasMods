@@ -1,0 +1,89 @@
+{
+  "schema": 1,
+  "id": "Card.Group",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "群体攻击",
+  "category": "Basic",
+  "order": 4,
+  "combination": true,
+  "previewCard": "Terrias_terrias_burning_crown_oath",
+  "caption": "对所有敌人各造成 4 点普通伤害。",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "node.ForEach",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "actor": "Enemies"
+      },
+      {
+        "id": "n2",
+        "type": "node.If",
+        "version": 2,
+        "x": 728,
+        "y": 0
+      },
+      {
+        "id": "n3",
+        "type": "value.Exists",
+        "version": 2,
+        "x": 364,
+        "y": 268,
+        "actor": "Current"
+      },
+      {
+        "id": "n4",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 1092,
+        "y": 0,
+        "actor": "Current",
+        "numbers": {
+          "a": {
+            "value": 4,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "body",
+        "input": "in"
+      },
+      {
+        "from": "n3",
+        "to": "n2",
+        "output": "result",
+        "input": "condition"
+      },
+      {
+        "from": "n2",
+        "to": "n4",
+        "output": "then",
+        "input": "in"
+      }
+    ]
+  }
+}

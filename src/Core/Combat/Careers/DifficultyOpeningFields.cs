@@ -29,7 +29,7 @@ internal sealed partial class CareerRuleService
     }
     private Result<Revision> SetAmbientField(SessionAccess owner,string field,string version,int maximum,CareerFieldEffects effects,Revision? expected)
     {
-        var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+        var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
         if(!ValidId(field)||!ValidId(version)||maximum<1||maximum>100000||effects==null||!ValidFieldEffects(effects))
             return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid ambient field identity, maximum or native round procedure.");
         fieldRules.TryGetValue(field,out var old);
@@ -44,6 +44,7 @@ internal sealed partial class CareerRuleService
             var entry=new FieldRule{Provider=owner.Provider.Value,Spec=spec,Signature=signature,Version=++fieldRegistration};
             if(old!=null)entry.Holders.UnionWith(old.Holders);
             fieldRules[field]=entry;old=entry;
+            if(expected.HasValue&&IsFieldAuthority)sendFieldFeedback=true;
         }
         if(old.Holders.Add(owner))owner.OnClose(()=>{
             if(fieldRules.TryGetValue(field,out var active)&&active.Holders.Remove(owner)&&active.Holders.Count==0)RemoveField(active);
@@ -76,7 +77,7 @@ internal sealed partial class CareerRuleService
             var chosen=candidates.Values.ElementAt(UnityEngine.Random.Range(0,candidates.Count));
             var slot=FieldSlot(change.Scope);
             FieldChange(slot.State,chosen.Rule,new CareerFieldTrigger(chosen.Sources[0],chosen.Count),out var next);
-            slot.State=next;fieldDirty.Add(change.Scope);network.ProjectionsChanged();
+            slot.Change(next);fieldDirty.Add(change.Scope);network.ProjectionsChanged();
             Diag.For(log, "difficulty.opening-field")?.Write(
                 ("battle", change.Scope.InstanceId), ("candidates", candidates.Count), ("sources", string.Join(",",chosen.Sources)),
                 ("field", next.Field), ("stacks", next.Stacks));

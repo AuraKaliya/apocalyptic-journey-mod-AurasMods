@@ -39,8 +39,15 @@ internal static class RuntimeExperienceChecks
         q.Cancel("last");q.Advance(5);
         Require(!q.HasWork,"cancelled ticket retained");
         Priorities();
+        SustainedInteraction();
         Require(NativeMediaSignals.SealFill("0.55")==0.55f&&NativeMediaSignals.SealFill(null)==1&&
             NativeMediaSignals.SealFill("NaN")==1&&NativeMediaSignals.SealFill("3")==1,"scale must be opt-in and bounded");
+        foreach(var row in new[]{(128f,61.9f),(128f,61f),(130f,61f)})
+        {
+            var fit=SealIconLayout.CompactSeal(.55f,row.Item1,row.Item2,60);
+            Require(Math.Abs(row.Item1*fit.Scale-33)<.001f&&fit.Inset==16.5f,
+                "The seal must stay within the thumbnail on shop, equipped deck and vault rows.");
+        }
         Directory.CreateDirectory(path);
         var file=Path.Combine(path,"published-source.bin");
         var bytes=new byte[]{1,2,3};
@@ -52,6 +59,23 @@ internal static class RuntimeExperienceChecks
         bool rejected=false;
         try{source.VerifySource();}catch(InvalidDataException){rejected=true;}
         Require(rejected,"same-size replacement must be checked");
+    }
+    private static void SustainedInteraction()
+    {
+        long tick=0,wait=0;
+        int interactions=0,visible=0,opening=0,prefetch=0,cancelled=0,overruns=0;
+        var q=new FrameQueue(4,()=>tick,(_,ex)=>throw ex,(_,__)=>overruns++);
+        q.WaitMeasured=(priority,ticks,dead)=>{if(dead)cancelled++;else if(priority==FramePriority.Visible)wait=ticks;};
+        q.Add(0,"input",()=>{interactions++;tick+=4;return false;},null,FramePriority.Interaction);
+        q.Add(0,"visible",()=>{visible++;tick+=4;return true;},null,FramePriority.Visible);
+        q.Add(0,"open",()=>{opening++;tick+=4;return true;},null,FramePriority.Opening);
+        q.Add(0,"background",()=>{prefetch++;return true;},null,FramePriority.Prefetch);
+        for(int frame=1;frame<=120;frame++){q.Advance(frame);q.Advance(frame);}
+        Require(visible==1&&opening==1&&interactions==118&&wait==4*(FrameQueue.PromotionAge-1)&&overruns==0,
+            "eligible UI waits must be bounded even at exactly the frame budget");
+        Require(prefetch==0,"speculation cannot displace interactive work");
+        q.Cancel("input");q.Advance(121);
+        Require(cancelled==1&&prefetch==1&&!q.HasWork,"retired work releases the queue");
     }
     private static void Priorities()
     {

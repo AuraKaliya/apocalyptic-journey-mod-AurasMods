@@ -11,6 +11,16 @@ namespace AuraTools.Presentation;
 internal sealed partial class SettingsPanel
 {
     // 预设记录的是玩家覆盖值，包括“跟随默认”。不能只比较当前显示值。
+    private bool Selectable(PresetRow row)=>previewChanges.Contains(row.Key)&&row.Writer.HasValue&&row.Blocked==null&&
+        !appliedPreset.Contains(row.Key)&&(row.Writer!=SettingWriter.Host||sharedTicket==null&&rejectedFields.Length==0);
+
+    private Result<Unit> TogglePresetGroup(string key)
+    {
+        var ids=previewPlan?.Rows.Where(row=>Selectable(row)&&key=="Bulk/"+row.Writer).Select(row=>row.Key).ToArray();
+        if(ids==null||ids.Length<2)return Result<Unit>.Failure(CoreErrorCode.StaleRevision,SourceUnavailable);
+        if(ids.All(selectedPreset.Contains))selectedPreset.ExceptWith(ids);else selectedPreset.UnionWith(ids);
+        return Refresh();
+    }
     private readonly HashSet<string> previewChanges=new(StringComparer.Ordinal);
     private readonly HashSet<string> appliedPreset=new(StringComparer.Ordinal);
     private string RetryText=>T("重发原申请","重送原申請","Resend request","再送信");
@@ -70,7 +80,11 @@ internal sealed partial class SettingsPanel
                 SettingWriter.Host=>T("共享设置","共用設定","Shared settings","共有設定"),
                 _=>SourceUnavailable
             };
-            items.Add(GuiControls.Section("Group/"+group.Key,label));
+            var pending=group.Where(x=>Selectable(x)).ToArray();
+            int picked=pending.Count(x=>selectedPreset.Contains(x.Key));
+            var heading=GuiControls.Section("Group/"+group.Key,label+(pending.Length>0?"    "+picked+" / "+pending.Length:""));
+            items.Add(pending.Length<2?heading:GuiControls.ContextBar("GroupTools/"+group.Key,heading,
+                Button("Bulk/"+group.Key,picked==pending.Length?T("取消全选","取消全選","Deselect all","すべて解除"):T("全选本组","全選本組","Select group","すべて選択"))));
             if(group.Key.HasValue&&groupResults.TryGetValue(group.Key.Value,out var outcome))items.Add(Label("Result/"+group.Key,outcome));
             foreach(var item in group)
             {
@@ -107,7 +121,7 @@ internal sealed partial class SettingsPanel
                     items.Add(GuiControls.DetailNote("LogRetentionWarning","detail.warning",LogRetentionWarning));
                 string action=group.Any(i=>i.RequiresHostRequest)?T("向主机申请","向主機申請","Request from host","ホストに申請"):
                     T("确认应用","確認套用","Apply changes","変更を適用");
-                int count=group.Count(i=>selectedPreset.Contains(i.Key));
+                int count=picked;
                 items.Add(GuiControls.Primary("Apply/"+group.Key,action+" · "+count,count>0));
             }
         }

@@ -95,6 +95,7 @@ namespace Aura.Core.Replay
                 var list=archive.ListRecords();if(!list.IsSuccess)return Result<PlaybackSession>.Failure(list.Error);
                 var record=list.Value.FirstOrDefault(r=>r.Id==recordId&&r.Perspective==perspective.Id);
                 if(record==null)return Result<PlaybackSession>.Failure(CoreErrorCode.SourceUnavailable,"该玩家没有这份冒险记录。");
+                using var open=Diag.Time(service.log,"replay.open");
                 var timeline=ReplayTimeline.Open(archive,record);if(!timeline.IsSuccess)return Result<PlaybackSession>.Failure(timeline.Error);
                 var media=archive.GetLocalObservations(recordId,0,record.LastSequence);
                 if(!media.IsSuccess)return Result<PlaybackSession>.Failure(media.Error);
@@ -112,6 +113,7 @@ namespace Aura.Core.Replay
                 if(!found.IsSuccess)return null;
                 var player=found.Value;
                 if(player.DrawnAt==player.Milliseconds&&player.DrawnSequence==player.Sequence)return player.Image;
+                using var render=Diag.Time(service.log,"replay.display");
                 player.DrawnAt=player.Milliseconds;player.DrawnSequence=player.Sequence;
                 player.Image=null;
                 var segment=player.Timeline.Segment(player.Sequence);
@@ -120,14 +122,14 @@ namespace Aura.Core.Replay
                 if(!current.IsSuccess)return null;
                 try
                 {
-                    player.Screen??=new StructuredFrameRenderer(player.Native.Structured,1600,900);
+                    player.Screen??=new StructuredFrameRenderer(player.Native.Structured,1600,900,service.log);
                     player.Image=player.Screen.Display(current.Value,segment);
                     player.Missing=null;
                 }
                 catch(Exception ex)
                 {
                     var why=ex.GetBaseException().Message;
-                    if(player.Missing!=why)Diag.For(service.log,"replay.screen-unavailable")?.Write(
+                    if(player.Missing!=why)Diag.For(service.log,"replay.scene-render-failed")?.Write(
                         ("record",session.RecordId),("sequence",player.Sequence),("reason",why));
                     player.Missing=why;
                 }
@@ -143,6 +145,7 @@ namespace Aura.Core.Replay
             {
                 var found=Find(session);if(!found.IsSuccess)return Result<RenderedReplayPicture>.Failure(found.Error);
                 if(width<320||height<180||width>1920||height>1080)return Result<RenderedReplayPicture>.Failure(CoreErrorCode.InvalidInput,"画面尺寸须在 320×180 至 1920×1080 以内。");
+                using var preview=Diag.Time(service.log,"replay.preview");
                 var p=found.Value;var span=p.Timeline.Segment(p.Sequence);
                 if(span==null)return Result<RenderedReplayPicture>.Failure(CoreErrorCode.SourceUnavailable,"该位置缺少可还原的状态区间。");
                 var frame=p.Timeline.Frame(p.Sequence,p.Milliseconds);if(!frame.IsSuccess)return Result<RenderedReplayPicture>.Failure(frame.Error);
@@ -151,7 +154,7 @@ namespace Aura.Core.Replay
                     if(p.Preview==null||p.PreviewSize!=(width,height))
                     {
                         p.Preview?.Dispose();p.Preview=null;
-                        p.Preview=new ReplayImage(new VideoProfile(width,height,15),p.Native);p.PreviewSize=(width,height);
+                        p.Preview=new ReplayImage(new VideoProfile(width,height,15),p.Native,service.log);p.PreviewSize=(width,height);
                     }
                     return Result<RenderedReplayPicture>.Success(p.Preview.Preview(frame.Value,span));
                 }
@@ -160,6 +163,7 @@ namespace Aura.Core.Replay
             public Result<ReplayFrame> Seek(PlaybackSession session,long sequence)
             {
                 var found=Find(session,true);if(!found.IsSuccess)return Result<ReplayFrame>.Failure(found.Error);
+                using var seek=Diag.Time(service.log,"replay.seek.sequence");
                 var p=found.Value;var frame=p.Timeline.Frame(sequence);if(!frame.IsSuccess)return frame;
                 p.Pause(); p.Sequence=sequence;p.Milliseconds=frame.Value.PresentationMilliseconds;Notify(p.Listeners,frame.Value);return frame;
             }
@@ -180,6 +184,7 @@ namespace Aura.Core.Replay
                 var found=Find(session,true);if(!found.IsSuccess)return Result<ReplayFrame>.Failure(found.Error);
                 if(segment==null||!session.Segments.Contains(segment)||presentationMilliseconds<segment.StartMilliseconds||presentationMilliseconds>segment.EndMilliseconds)
                     return Result<ReplayFrame>.Failure(CoreErrorCode.InvalidInput,"时间位于所选可还原区间之外。");
+                using var seek=Diag.Time(service.log,"replay.seek.time");
                 var p=found.Value;long sequence=p.Timeline.SequenceAt(presentationMilliseconds,segment.FirstSequence,segment.LastSequence);
                 var frame=p.Timeline.Frame(sequence,presentationMilliseconds);if(!frame.IsSuccess)return frame;
                 p.Pause();p.Sequence=sequence;p.Milliseconds=presentationMilliseconds;Notify(p.Listeners,frame.Value);return frame;
@@ -212,6 +217,7 @@ namespace Aura.Core.Replay
             }
             public Result<VideoPlan> PlanVideo(PlaybackSession session,long firstSequence,long lastSequence,VideoProfile profile)
             {
+                using var plan=Diag.Time(service.log,"replay.export.plan");
                 var found=Find(session);return found.IsSuccess?VideoRequest.Prepare(found.Value.Timeline,found.Value.Media,firstSequence,lastSequence,profile,found.Value.Native):Result<VideoPlan>.Failure(found.Error);
             }
             public Result<VideoExport> ExportVideo(PlaybackSession session,VideoPlan plan,string destinationName,bool acceptMissingMedia)
@@ -221,11 +227,11 @@ namespace Aura.Core.Replay
                 if(plan.MissingMedia.Count>0&&!acceptMissingMedia)return Result<VideoExport>.Failure(CoreErrorCode.Conflict,"请先核对音画缺项并确认降级。");
                 try
                 {
-                    var job=new VideoExportJob(service.dataRoot,request,destinationName,service.Encoder,acceptMissingMedia);
+                    var job=new VideoExportJob(service.dataRoot,request,destinationName,service.Encoder,acceptMissingMedia,service.log);
                     found.Value.Jobs.Add(job.Status,job);found.Value.Progress.Add(job.Status,new List<Action<VideoExport>>());
                     Diag.For(service.log, "replay.export-start")?.Write(
-                        ("record", session.RecordId), ("job", job.Status.Id), ("first", request.First),
-                        ("last", request.Last));
+                        ("record", session.RecordId), ("job", job.Status.Id), ("operation",job.Status.Id), ("first", request.First),
+                        ("last", request.Last),("status",OperationStatus.Accepted));
                     return Result<VideoExport>.Success(job.Status);
                 }
                 catch(Exception ex) when(ex is IOException||ex is InvalidDataException||ex is ArgumentException||ex is UnauthorizedAccessException)
@@ -241,7 +247,12 @@ namespace Aura.Core.Replay
             public Result<Unit> CancelExport(VideoExport job)
             {
                 var owner=JobOwner(job,true);if(!owner.IsSuccess)return Result<Unit>.Failure(owner.Error);
-                owner.Value.Jobs[job].Dispose();Notify(owner.Value.Progress[job],job);return Result<Unit>.Success(Unit.Value);
+                if(job.State==ExportState.Queued||job.State==ExportState.Encoding)
+                {
+                    owner.Value.Jobs[job].Cancel(CancelReason.Requested);
+                    Notify(owner.Value.Progress[job],job);
+                }
+                return Result<Unit>.Success(Unit.Value);
             }
             internal void Tick(long now)
             {
@@ -263,12 +274,12 @@ namespace Aura.Core.Replay
                     }
                     foreach(var job in p.Jobs.Values.Where(x=>x.Status.State==ExportState.Encoding||x.Status.State==ExportState.Queued).Take(1).ToArray())
                     {
-                        job.Tick();var status=job.Status;
-                        if(status.State!=ExportState.Encoding||status.FramesWritten%6==0)Notify(p.Progress[status],status);
-                        if(status.State==ExportState.Failed||status.State==ExportState.Completed)
-                            Diag.For(service.log, "replay.export-end")?.Write(
-                                ("record", pair.Key.RecordId), ("job", status.Id), ("status", status.State),
-                                ("reason", status.Reason));
+                        var status=job.Status;
+                        var previous=status.State;
+                        int delivered=status.FramesWritten;
+                        job.Tick();
+                        if(previous!=status.State||delivered!=status.FramesWritten&&status.FramesWritten%6==0)
+                            Notify(p.Progress[status],status);
                     }
                 }
             }

@@ -1,0 +1,3 @@
+Pi Agent Core and Pi AI provide agent execution, tool calls, and model transport.
+The packaged local process includes Node.js and uses o200k_base to estimate the request budget.
+The provider's usage counters remain authoritative. esbuild is a build-time dependency only.

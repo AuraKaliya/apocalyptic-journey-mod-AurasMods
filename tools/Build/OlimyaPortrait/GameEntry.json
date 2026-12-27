@@ -1,0 +1,9 @@
+{
+  "ReferenceWidth": 1920,
+  "ReferenceHeight": 1080,
+  "OffsetX": -54,
+  "OffsetY": -31,
+  "Scale": 0.63,
+  "CropToPage": false,
+  "GazeArea": { "X": 1008, "Y": 8, "Width": 832, "Height": 1248 }
+}

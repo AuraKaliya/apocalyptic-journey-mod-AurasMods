@@ -18,6 +18,7 @@ internal sealed class WorkshopContext : IDisposable
     private readonly SessionAccess access;
     private readonly ContentCatalog catalog;
     private readonly WorkshopService service;
+    internal bool InTacticalCatalog(string nativeCard)=>catalog.OwnsTactical(access.Provider.Value,nativeCard,false);
     internal OwnerRef Author => access.LocalPlayer;
     internal IWorkshopApi Api { get; }
     internal IWorkshopEditHistoryApi History => (IWorkshopEditHistoryApi)Api;

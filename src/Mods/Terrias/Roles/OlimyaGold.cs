@@ -12,8 +12,9 @@ namespace Terrias.Roles;
 
 internal static partial class OlimyaGold
 {
-    private const string Row="Terrias_terrias_",Career="Terrias_olimya_olimya",Touch=Career+"_golden_touch";
-    private const string Mark=Row+"olimya_goldenized",False=Row+"false_gold",Tag="黄金梦";
+    internal const string Career="Terrias_olimya_olimya",FalseGold=Row+"false_gold";
+    private const string Row="Terrias_terrias_",Touch=Career+"_golden_touch";
+    private const string Mark=Row+"olimya_goldenized",Tag="黄金梦";
     private static readonly string[] Deck={"gilded_butterfly","wager","fortune_throw","display_wealth","blank_check","golden_dreamland"};
     private static readonly string[] Due={Row+"debt_due_1",Row+"debt_due_2",Row+"debt_due_3"};
     private static readonly string[] Tiers={Row+"golden_potential_zero",Row+"golden_potential_k",Row+"golden_potential_m",Row+"golden_potential_b"};
@@ -26,7 +27,7 @@ internal static partial class OlimyaGold
             (ContentKind.Career,"olimya","olimya"),(ContentKind.Role,"olimya","olimya"),
             (ContentKind.Card,"olimya","olimya_golden_touch"),(ContentKind.CardPack,"terrias","cardpack_false_gold_dream"),
             (ContentKind.Enchantment,"terrias","gold_dream_keyword")};
-        var statuses=new[]{Mark,False}.Concat(Due).Concat(Tiers).ToArray();
+        var statuses=new[]{Mark,FalseGold}.Concat(Due).Concat(Tiers).ToArray();
         entries.AddRange(Deck.Select(id=>(ContentKind.Card,"terrias",id)));
         entries.AddRange(statuses.Select(id=>(ContentKind.Buff,"terrias",id.Substring(Row.Length))));
         foreach(var item in entries)
@@ -56,9 +57,9 @@ internal static partial class OlimyaGold
             new DamageDividend(Career,"GoldenIncome","1",DamageReceiver.OwnerHittingMarkedTarget,DamageMeasure.Both,DamageBenefit.AdventureGold,Mark),
             new TargetedBuffSkill(Career,"GoldenTouch","1",Touch,Mark,1,3),
             new CareerGoldTrade(Career,"Wager","1",Row+"wager",50,true,walletDivisor:10),
-            new CareerGoldTrade(Career,"FortuneThrow","1",Row+"fortune_throw",1000,true,creditStatus:False),
-            new CareerGoldTrade(Career,"Exchange","1",Row+"golden_dreamland",0,false,balanceStatus:False,statusDivisor:2),
-            new CareerGoldTrade(Career,"DebtDue","1",null,0,true,balanceStatus:Due[0],creditStatus:False,limitToWallet:true)
+            new CareerGoldTrade(Career,"FortuneThrow","1",Row+"fortune_throw",1000,true,creditStatus:FalseGold),
+            new CareerGoldTrade(Career,"Exchange","1",Row+"golden_dreamland",0,false,balanceStatus:FalseGold,statusDivisor:2),
+            new CareerGoldTrade(Career,"DebtDue","1",null,0,true,balanceStatus:Due[0],creditStatus:FalseGold,limitToWallet:true)
         };
         foreach(var definition in definitions)
         {
@@ -97,7 +98,7 @@ internal static partial class OlimyaGold
                 break;
             case CareerMoment.CardPrepared:
                 if(turn.Definition==Row+"wager"){int stake=Stake(turn.AdventureGold);turn.SetValueDisplay(stake);turn.SetUsable(turn.AdventureGold>=stake);}
-                if(turn.Definition==Row+"fortune_throw"){turn.SetValueDisplay(Saturate((long)Ascension(turn)+1));turn.SetUsable((long)turn.Buff(False)+turn.AdventureGold>=1000);}
+                if(turn.Definition==Row+"fortune_throw"){turn.SetValueDisplay(Saturate((long)Ascension(turn)+1));turn.SetUsable((long)turn.Buff(FalseGold)+turn.AdventureGold>=1000);}
                 break;
             case CareerMoment.Card:
                 if(Deck.Any(id=>Row+id==turn.Definition)){Play(turn);}
@@ -118,14 +119,14 @@ internal static partial class OlimyaGold
     {
         internal int Coins,First,Second,Third;
         internal int Total=>Saturate((long)First+Second+Third);
-        internal Debt(ICareerTurn turn){Coins=turn.Buff(False);First=turn.Buff(Due[0]);Second=turn.Buff(Due[1]);Third=turn.Buff(Due[2]);}
+        internal Debt(ICareerTurn turn){Coins=turn.Buff(FalseGold);First=turn.Buff(Due[0]);Second=turn.Buff(Due[1]);Third=turn.Buff(Due[2]);}
         internal void Apply(ICareerTradeTurn turn)
         {
             First=Math.Max(0,First);
             Second=Math.Clamp(Second,0,int.MaxValue-First);
             Third=Math.Clamp(Third,0,int.MaxValue-First-Second);
             void Set(string id,int value){if(turn.Buff(id)!=value)turn.SetBuffLevel(id,value);}
-            Set(False,Coins);Set(Due[0],First);Set(Due[1],Second);Set(Due[2],Third);
+            Set(FalseGold,Coins);Set(Due[0],First);Set(Due[1],Second);Set(Due[2],Third);
             turn.RefreshTradePreviews();
         }
     }

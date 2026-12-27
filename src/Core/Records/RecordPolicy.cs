@@ -13,10 +13,15 @@ internal sealed partial class AdventureRecordService
 {
     private sealed class RecordRequest
     {
+        internal readonly object Connection;
+        internal RecordRequest(object connection){Connection=connection;}
         internal RecordDetailLevel Detail;
         internal long Head;
         internal long Seen;
-        internal string Preview="",Adventure="";
+        internal string Token="",Adventure="";
+        internal bool Temporary;
+        // Only immutable pages advance this cursor. Head can include pages still in flight.
+        internal readonly Dictionary<string,long> Delivered=new(StringComparer.Ordinal);
     }
     private readonly Dictionary<string,RecordRequest> requested=new(StringComparer.Ordinal);
     private bool relayActive;
@@ -28,6 +33,9 @@ internal sealed partial class AdventureRecordService
     private string temporaryId="";
     private bool battleCaptureAtOpen,adventureCaptureAtOpen;
     private long nextRecordRequest;
+    private string durableReader="";
+    private bool startFromNow;
+    private (string Owner,string Host,string Adventure,long After) resume;
 
     private bool ShouldCapture=>captureEnabled||relayActive||temporaryCapture;
     private bool PrivateDetailed=>captureEnabled&&Detailed;
@@ -71,6 +79,7 @@ internal sealed partial class AdventureRecordService
         if(enabled)
         {
             if(temporaryCapture)EndTemporaryInternal(null);
+            if(!Authority)BeginPersonalReader();
             if(active==null)
             {
                 detail=CurrentDetail();
@@ -97,6 +106,12 @@ internal sealed partial class AdventureRecordService
             return;
         }
         if(temporaryCapture){EnsureHeavyHooks();return;}
+        if(!Authority)
+        {
+            StopReading(durableReader);
+            durableReader="";startFromNow=false;resume=default;
+            pendingAck=null;currentPage=null;
+        }
         if(active!=null)
         {
             if(Authority)
@@ -159,17 +174,35 @@ internal sealed partial class AdventureRecordService
         else if(!needsTransfers&&transfers!=null){transfers.Dispose();transfers=null;ClearTransfers();}
     }
 
+    private void BeginPersonalReader()
+    {
+        durableReader=Guid.NewGuid().ToString("N");
+        startFromNow=adventure.HasValue;
+        resume=default;nextRecordRequest=0;
+    }
+
+    private void StopReading(string token)
+    {
+        var room=network.CurrentMembership;
+        if(!room.Connected||room.IsHost)return;
+        var result=network.SendRecordWindow(room.HostMember,RecordJson.Encode(new[]{"records.stop.v1",token}));
+        if(!result.IsSuccess)Diag.For(log,"records.stop-failed")?.Write(("reason",result.Error.Message));
+    }
+
+    private void ReleaseReader(string member)
+    {
+        requested.Remove(member);sent.Remove(member);
+        if(closingDelivery.Remove(member))retentionDirty=true;
+        projectionDirty=true;
+    }
+
     private void SyncRelay()
     {
         long now=clock.ElapsedMilliseconds;
         var room=network.CurrentMembership;
         foreach(var pair in requested.ToArray())
             if(!room.Connected||!room.Members.Contains(pair.Key)||now-pair.Value.Seen>8000L)
-            {
-                requested.Remove(pair.Key);sent.Remove(pair.Key);
-                if(closingDelivery.TryGetValue(pair.Key,out var pending)&&pending.Count>0&&!room.Members.Contains(pair.Key))
-                    closingDelivery.Remove(pair.Key);
-            }
+                ReleaseReader(pair.Key);
         bool wanted=RelayWanted;
         if(wanted&&!relayActive)
         {
@@ -197,21 +230,33 @@ internal sealed partial class AdventureRecordService
         if(active!=null)projectionDirty=true;
     }
 
-    private void AcceptRecordRequest(string sender,string detail,long head,string preview,string adventureId)
+    private void AcceptRecordRequest(string sender,string detail,long head,string preview,string adventureId,
+        string durableToken,bool startNow,long after)
     {
         var room=network.CurrentMembership;
         if(!room.Connected||!room.IsHost||!room.Members.Contains(sender)||sender==room.LocalMember)return;
+        var connection=network.MemberConnection(sender);
+        if(connection==null)return;
         var level=(detail??"").Trim('"') switch
         {
             "Detailed"=>RecordDetailLevel.Detailed,"Complete"=>RecordDetailLevel.Complete,_=>RecordDetailLevel.Basic
         };
         if(head<0||!Digest(adventureId)||preview.Length!=0)head=0;
-        if(ReaderToken(sender)!=preview&&sent.TryGetValue(sender,out var prior))
+        bool temporary=preview.Length!=0;
+        string token=temporary?preview:durableToken;
+        bool changedReader=!requested.TryGetValue(sender,out var previous)||!ReferenceEquals(previous.Connection,connection)||
+            previous.Token!=token||previous.Temporary!=temporary;
+        var reader=changedReader?new RecordRequest(connection){Token=token,Temporary=temporary}:previous!;
+        if(changedReader)
         {
-            if(ReaderToken(sender).Length!=0)acknowledged.Remove(prior.Window);
-            sent.Remove(sender);
+            ReleaseReader(sender);
+            if(!temporary&&startNow&&active!=null)
+                reader.Delivered[active.Header.Adventure]=active.Head;
+            else if(!temporary&&after>0&&after<=head)
+                reader.Delivered[adventureId]=after;
         }
-        requested[sender]=new RecordRequest{Detail=level,Head=head,Seen=clock.ElapsedMilliseconds,Preview=preview,Adventure=adventureId};
+        reader.Detail=level;reader.Head=head;reader.Seen=clock.ElapsedMilliseconds;reader.Adventure=adventureId;
+        requested[sender]=reader;
         if(IsolatedPreview)return;
         if(!captureEnabled&&active!=null&&adventureId==active.Header.Adventure&&head>active.Head)
         {
@@ -228,7 +273,13 @@ internal sealed partial class AdventureRecordService
         }
         EnsureRelayBook();
         projectionDirty=true;
-        try{network.ProjectionChanged("Records.Adventure");}
+        try
+        {
+            // A fresh client window has neither the original page nor the battle binding.
+            // Both can be identical to the last acknowledged payload in the delta cache.
+            if(changedReader)network.RetryMemberProjection("Records.Adventure",sender);
+            else network.ProjectionChanged("Records.Adventure");
+        }
         catch(Exception ex){Diag.For(log,"records.relay-refresh-failed")?.Write(("reason",ex.GetBaseException()));}
     }
 
@@ -239,8 +290,13 @@ internal sealed partial class AdventureRecordService
         if(clock.ElapsedMilliseconds<nextRecordRequest)return;
         nextRecordRequest=clock.ElapsedMilliseconds+1500;
         var level=temporaryCapture?RecordDetailLevel.Basic:detail;
-        long head=temporaryCapture?0:(replicaArchive?.Head??0);
-        var sent=network.SendRecordWindow(room.HostMember,RecordJson.Encode(new[]{"records.request.v1",level.ToString(),head.ToString(CultureInfo.InvariantCulture),previewReader,replicaArchive?.Header.Adventure??""}));
+        bool continuing=!temporaryCapture&&resume.Owner==room.LocalMember&&resume.Host==room.HostMember;
+        string run=replicaArchive?.Header.Adventure??(continuing?resume.Adventure:"");
+        long after=continuing&&resume.Adventure==run?resume.After:0;
+        long head=temporaryCapture?0:(replicaArchive?.Head??after);
+        var sent=network.SendRecordWindow(room.HostMember,RecordJson.Encode(new[]{"records.request.v1",level.ToString(),
+            head.ToString(CultureInfo.InvariantCulture),previewReader,run,temporaryCapture?"":durableReader,
+            startFromNow?"now":"",after.ToString(CultureInfo.InvariantCulture)}));
         if(!sent.IsSuccess)Diag.For(log,"records.request-failed")?.Write(("reason",sent.Error.Message));
     }
 

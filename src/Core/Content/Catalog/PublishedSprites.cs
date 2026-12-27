@@ -63,7 +63,7 @@ internal sealed partial class ContentCatalog
             original.Role!="resource"||original.Size>limit||!string.Equals(file.Digest,original.Digest,StringComparison.OrdinalIgnoreCase)||
             !string.Equals(AtomicFileStore.Resolve(pkg.Root,file.File),original.FullPath,StringComparison.OrdinalIgnoreCase))
             return null;
-        return new PublishedSpriteSource(original.Digest,Path.GetFileNameWithoutExtension(file.File),original.ReadVerified,()=>original.VerifySource());
+        return new PublishedSpriteSource(original.Digest,Path.GetFileNameWithoutExtension(file.File),()=>resources.ReadPackageOriginal(original),()=>original.VerifySource());
     }
     // Extensionless table keys use the same precedence as ResourceLoader.CustomLoad. The index also has
     // folder entries for recorded frame sequences, so require a complete match before accepting any file.

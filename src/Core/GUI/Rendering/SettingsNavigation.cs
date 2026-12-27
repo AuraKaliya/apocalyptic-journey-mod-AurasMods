@@ -218,14 +218,14 @@ internal sealed partial class UnityViewHost
         {
             if(window==null||!views.IsCurrent(window.Instance))return null;
             var root=window.Instance.Root;
-            string? key=root.Kind==ComponentKind.SettingsColumns&&root.Resource.Length!=0?root.Resource:window.Definition.BackKey;
+            string? key=window.Instance.OpenField?.Children[0].Key??(root.Kind==ComponentKind.SettingsColumns&&root.Resource.Length!=0?root.Resource:root.DetailBackKey??window.Definition.BackKey);
             return key!=null&&window.Instance.Components.TryGetValue(key,out var button)&&(button.Kind==ComponentKind.Button||button.Kind==ComponentKind.Search&&button.Text.Length>0)&&button.Enabled&&!button.Waiting?(window,key):null;
         }
         return Target(settingsDetail)??Target(settingsDirectory);
     }
     private void SettingsSearchShortcut()
     {
-        if(Keyboard.current?.slashKey.wasPressedThisFrame!=true||modal!=null||overlayOwnsInput||NativeFieldFocused()||
+        if(Keyboard.current?.slashKey.wasPressedThisFrame!=true||choiceMenu!=null||modal!=null||overlayOwnsInput||NativeFieldFocused()||
            nativeSlots.SettingsPage==null||settingsDirectory==null)return;
         var field=settingsDirectory.Widgets.Values.FirstOrDefault(w=>w.Data.Kind==ComponentKind.Search)?.Object.GetComponent<TMP_InputField>();
         if(field!=null&&field.isActiveAndEnabled){field.Select();field.ActivateInputField();}

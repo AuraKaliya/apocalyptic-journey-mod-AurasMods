@@ -1,0 +1,4 @@
+interface:
+  display_name: "游戏 Live2D 动态立绘"
+  short_description: "制作与审查备战场景、冒险待机和剧情角色，核对目标尺寸与运行时"
+  default_prompt: "用 $aura-create-live2d 从指定玩家入口核对角色工程，完成获准的制作或审片并交代验证范围。"

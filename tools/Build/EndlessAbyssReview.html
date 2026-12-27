@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>无尽深渊 · 美术母版</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; color:#e7e3eb; background:#100f15; font:14px/1.5 "Microsoft YaHei",sans-serif }
+  main { display:flex; flex-direction:column; min-height:100svh }
+  header,footer { display:flex; align-items:center; flex-wrap:wrap; gap:10px 22px; padding:12px 22px; background:#1b1922 }
+  header { border-bottom:1px solid #322d3b }
+  h1 { display:flex; align-items:baseline; gap:12px; margin:0; font-size:17px; font-weight:650; color:#f8e1b7 }
+  h1 small { color:#bbb4c7; font-size:12px; font-weight:400 }
+  nav,.tools { display:flex; align-items:center; gap:6px; flex-wrap:wrap }
+  .tools { margin-left:auto }
+  button,select { font:inherit; color:inherit; cursor:pointer; border:1px solid #464151; border-radius:6px; background:#25222e; padding:6px 13px; min-height:34px }
+  button:focus-visible,select:focus-visible { outline:2px solid #f9dcaf; outline-offset:3px }
+  button:hover { background:#332e42 }
+  button[aria-pressed="true"],#compare:active { color:#ffe4b5; background:#483327; border-color:#bf905b }
+  #compare { user-select:none; touch-action:none }
+  .canvas { display:grid; flex:1; place-items:center; background:#08070c }
+  #scene { position:relative; width:min(100vw,calc((100svh - 120px)*16/9)); max-width:100%; aspect-ratio:16/9; isolation:isolate; overflow:hidden; user-select:none; line-height:normal }
+  #scene>svg,#scene>.layer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+  #scene>svg { display:block }
+  #scene [hidden],#scene>svg[hidden] { display:none!important }
+  #scene [data-hit] { position:absolute; padding:0; min-height:0; border:0; border-radius:0; pointer-events:auto; color:transparent; background:transparent; font-size:0; touch-action:manipulation; outline-offset:-2px }
+  #scene [data-hit]:disabled { cursor:default; pointer-events:none }
+  #scene [data-hit].option:focus-visible { outline:none; background:linear-gradient(#ffe4a7 0 0) left top,linear-gradient(#ffe4a7 0 0) left top,linear-gradient(#ffe4a7 0 0) right top,linear-gradient(#ffe4a7 0 0) right top,linear-gradient(#ffe4a7 0 0) left bottom,linear-gradient(#ffe4a7 0 0) left bottom,linear-gradient(#ffe4a7 0 0) right bottom,linear-gradient(#ffe4a7 0 0) right bottom; background-repeat:no-repeat; background-size:6% 3px,3px 5%,6% 3px,3px 5%,6% 3px,3px 5%,6% 3px,3px 5% }
+  #scene .light { filter:brightness(1.26) }
+  #scene .pressed { filter:brightness(.85) }
+  #scene .inactive { opacity:.62; filter:grayscale(.75) }
+  #shock:disabled { opacity:.6; cursor:default }
+  #scene [aria-disabled="true"] { cursor:help }
+  #screenTools { display:none }
+  body.full #screenTools { position:absolute; top:8px; left:8px; display:flex; gap:6px }
+  #screenTools button { background:#171320ea; font-size:13px }
+  #scene.comparing>*:not(#HostStage),#scene.comparing #Backdrop { visibility:hidden }
+  #scene .stageArt { image-rendering:pixelated }
+  footer { background:#15141b; border-top:1px solid #302c37; color:#c1b9cb; padding-block:11px; font-size:13px }
+  #detail { margin:0; color:#e1d9e9; flex:1 }
+  #note { color:#b3a9be }
+  body.full header,body.full footer,body.export header,body.export footer { display:none }
+  body.full #scene,body.export #scene { width:min(100vw,177.7777778svh) }
+  @media(max-width:1010px) {
+    header,footer { padding:10px; gap:9px }
+    .tools { margin-left:0 }
+    #scene { width:100vw }
+    #detail { flex-basis:100% }
+    button,select { font-size:13px; padding-inline:8px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>无尽深渊 <small>美术母版</small></h1>
+    <nav aria-label="切换页面">
+      <button id="map">地图</button>
+      <button id="shock">深渊震荡</button>
+    </nav>
+    <div class="tools">
+      <select id="sample" aria-label="排样场景">
+        <option value="regular">第 5 层 · 房主</option>
+        <option value="cross">第 7 → 8 层 · 房主</option>
+        <option value="guest">第 5 层 · 队员</option>
+        <option value="complete">第 5 层 · 已完成</option>
+      </select>
+      <button id="reset">重置示例</button>
+      <button id="compare">按住对照原图</button>
+      <button id="full">放大</button>
+    </div>
+  </header>
+  <div class="canvas">
+    <section id="scene" aria-label="1600 × 900 美术排样">
+      <svg id="HostStage" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" aria-hidden="true">
+        <defs><clipPath id="OriginalPrompt"><rect x="1373" y="85" width="222" height="96"/></clipPath></defs>
+        <image href="{{MapRef}}" width="1600" height="900"/>
+        <g id="Backdrop" clip-path="url(#OriginalPrompt)">
+          <image href="{{Gallery}}" width="1600" height="900" class="stageArt" style="filter:brightness(.9)"/>
+          <image href="{{Curtains}}" width="1600" height="900" class="stageArt" style="filter:brightness(.9)"/>
+        </g>
+      </svg>
+      {{Map}}
+      {{Shock}}
+      <div class="layer" id="mapHits"></div>
+      <div class="layer" id="shockHits"></div>
+    </section>
+  </div>
+  <div id="screenTools">
+    <button id="leaveFull">退出放大</button>
+    <button id="repeatFull" hidden>重置示例</button>
+  </div>
+  <footer>
+    <p id="detail" aria-live="polite"></p>
+    <span id="note">排样数据 · 不读写游戏　← → 切页　Esc 收起</span>
+  </footer>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const scene=byId('scene');
+const optionNames={Sacrifice:'献祭',Crack:'裂痕',Evolution:'进化',Gaze:'注视'};
+const info={
+  Sacrifice:'每人随机失去一件已装备遗物并获得两张牌。同一策略下多人无目标，队伍也只增加一点注视。',
+  Crack:'从本人主牌组随机抽取至多两张无裂痕牌。有一张就抽一张，没有才触发额外注视。金币按普通倍率展示。',
+  Evolution:'敌方进化增加一级，每位玩家各自获得一个随机祝福。',
+  Gaze:'队伍注视增加一级。每人的生命上限增加 20，随机一项本源增加 2，受本人上限限制。'
+};
+let state;
+function hot(parent,id,label,x,y,w,h,run,explain) {
+  const b=document.createElement('button');
+  b.type='button';
+  b.dataset.hit=id;
+  b.setAttribute('aria-label',label);
+  b.style.cssText='left:'+x/16+'%;top:'+y/9+'%;width:'+w/16+'%;height:'+h/9+'%';
+  byId(parent).append(b);
+  const lit=v=>byId(id).classList.toggle('light',v);
+  const pressed=v=>byId(id).classList.toggle('pressed',v);
+  const hover=()=>{
+    lit(true);
+    if(explain) byId('detail').textContent=explain();
+    if(explain&&state.guest&&id.startsWith('Option')) byId('ShockExplanation').textContent=explain();
+  };
+  const leave=()=>{
+    lit(false);pressed(false);message();
+    if(id.startsWith('Option')) byId('ShockExplanation').textContent=estimate().text;
+  };
+  b.addEventListener('pointerenter',hover);
+  b.addEventListener('pointerleave',leave);
+  b.addEventListener('pointerdown',()=>pressed(true));
+  b.addEventListener('pointerup',()=>pressed(false));
+  b.addEventListener('pointercancel',leave);
+  b.addEventListener('focus',hover);
+  b.addEventListener('blur',leave);
+  b.addEventListener('click',()=>{leave();run()});
+  return b;
+}
+const task=hot('mapHits','MapTask','深渊震荡',1367,89,204,55,()=>show('shock',true));
+const cards=[],refresh=[];
+const fold=hot('shockHits','Fold','收起',1407,38,144,45,()=>show('map',true));
+for(let i=0;i<3;++i) {
+  const x=400+i*400, id='Option'+(i+1);
+  const option=byId(id);
+  option.querySelector('.refresh').id='Refresh'+i;
+  const b=hot('shockHits',id,'策略',x-164,191,328,434,()=>{
+    if(state.guest) {
+      byId('detail').textContent=byId('ShockExplanation').textContent=info[state.cards[i].kind];
+      return;
+    }
+    if(!state.cards[i].picked&&estimate().count===state.required) {
+      byId('ShockExplanation').textContent='已选满 '+state.required+' 项。先取消一项，再选择其他策略。';
+      byId('detail').textContent='已选满。先点一张带红色勾选标记的牌取消选择，再选择其他策略。';
+      return;
+    }
+    state.cards[i].picked=!state.cards[i].picked;
+    state.last=i;
+    draw();
+  },()=>info[state.cards[i].kind]);
+  b.className='option';
+  cards.push(b);
+  refresh.push(hot('shockHits','Refresh'+i,'刷新',x-99,635,198,46,()=>{
+    const replacement=Object.keys(optionNames).find(k=>!state.cards.some(c=>c.kind===k));
+    state.cards[i]={kind:replacement,picked:false,spent:true};
+    state.last=i;
+    draw();
+    cards[i].focus({preventScroll:true});
+  },()=>'只替换此卡位，已选的其他卡保持不变。每个卡位可以免费刷新一次。'));
+}
+const confirmShock=hot('shockHits','ConfirmShock','确认震荡',663,774,274,70,()=>{
+  const forecast=estimate();
+  state.gaze=forecast.gaze;
+  state.evo=forecast.evo;
+  state.done=true;
+  show('map');
+  byId(document.body.classList.contains('full')?'repeatFull':'reset').focus({preventScroll:true});
+},()=>'演示队伍数值变化。先确定全部代价，再发放收益。不会写入存档。');
+function reset(page) {
+  const sample=byId('sample').value, cross=sample==='cross', done=sample==='complete';
+  state={
+    page,cross,done,guest:sample==='guest',floor:cross?8:5,gaze:cross?8:done?6:5,evo:cross?3:done?2:1,
+    required:cross?3:2, last:0,
+    cards:['Sacrifice','Crack','Evolution'].map((kind,i)=>({kind,picked:cross||i!==1,spent:false}))
+  };
+  show(done?'map':page);
+}
+function message() {
+  let message;
+  if(state.done) message='队伍震荡已完成，地图撤下入口。'+(state.cross?'下一步是第 8 层个人里程碑，本次审阅到此为止。':'本例只展示震荡前后的数值。');
+  else if(state.page==='map') message='上方牌匾显示当前楼层和队伍数值。点右上角的入口可返回本次选择。';
+  else if(state.guest) message='队员只能查看房主的选择。收起后可从地图再次查看。';
+  else if(state.cross) message='地图已到第 8 层。先处理第 7 层首领战的震荡，再领取新一层的里程碑。';
+  else message='点选卡牌或刷新单个位置。收起后保留选择，确认后才更新地图数值。';
+  byId('detail').textContent=message;
+}
+function show(page,moveFocus=false) {
+  if(state.done&&page==='shock')return;
+  state.page=page;
+  draw();
+  if(moveFocus) (page==='map'?task:state.guest?fold:cards[state.last]).focus({preventScroll:true});
+}
+function estimate() {
+  const has=kind=>state.cards.some(c=>c.picked&&c.kind===kind);
+  const adds=[];
+  if(has('Sacrifice'))adds.push('有人未装备遗物，献祭使全队注视 +1');
+  if(has('Gaze'))adds.push('选择注视 +1');
+  if(state.cross)adds.push('战后注视 +1');
+  return {
+    count:state.cards.filter(c=>c.picked).length,
+    gaze:state.gaze+adds.length, evo:state.evo+Number(has('Evolution')),
+    text:adds.join('　·　')||'每位队员分别承担代价并获得收益'
+  };
+}
+function draw() {
+  const map=state.page==='map', next=estimate();
+  const hide=(id,v)=>byId(id).toggleAttribute('hidden',v);
+  const write=(id,text)=>{byId(id).textContent=text};
+  hide('AbyssShock',map);
+  byId('repeatFull').hidden=!state.done||byId('sample').value==='complete';
+  hide('shockHits',map);
+  hide('mapHits',!map||state.done);
+  hide('MapTask',!map||state.done);
+  byId('map').setAttribute('aria-pressed',map);
+  byId('shock').setAttribute('aria-pressed',!map);
+  byId('shock').disabled=state.done;
+  write('MapFloor','第 '+state.floor+' 层');
+  write('MapPhase',state.cross?'无尽阶段':'潜行阶段');
+  write('MapPressure',state.gaze);
+  write('MapLevel',state.evo);
+  write('MapTaskLabel','深渊震荡');
+  task.setAttribute('aria-label',byId('MapTaskLabel').textContent);
+  byId('ShockSource').firstChild.nodeValue=(state.cross?'第 7 层首领战后':'第 5 层')+'　·　房主为全队选择 ';
+  byId('ShockSource').querySelector('tspan').textContent=state.required;
+  for(let i=0;i<3;i++) {
+    const c=state.cards[i],el=byId('Option'+(i+1)),name=optionNames[c.kind];
+    el.dataset.kind=c.kind;
+    el.dataset.selected=c.picked;
+    const ref=(selector,id)=>el.querySelector(selector).setAttributeNS('http://www.w3.org/1999/xlink','href','#'+id);
+    ref('.choiceContent','Rules'+c.kind);
+    ref('.refresh',c.spent?'SpentControl':'RefreshControl');
+    cards[i].setAttribute('aria-disabled',state.guest);
+    cards[i].setAttribute('aria-pressed',c.picked);
+    cards[i].setAttribute('aria-label',name);
+    refresh[i].disabled=c.spent||state.guest;
+    refresh[i].setAttribute('aria-label','刷新'+name);
+    byId('Refresh'+i).classList.toggle('inactive',state.guest);
+  }
+  write('SelectionCount','已选  '+next.count+' / '+state.required);
+  write('GazeCurrent',state.gaze);write('GazeNext',next.gaze);
+  write('EvolutionCurrent',state.evo);write('EvolutionNext',next.evo);
+  write('ShockExplanation',next.text);
+  write('ShockButtonText',state.guest?'等待房主':'确认震荡');
+  confirmShock.disabled=state.guest||next.count!==state.required;
+  byId('ConfirmShock').classList.toggle('inactive',confirmShock.disabled);
+  message();
+}
+byId('sample').onchange=()=>reset(state.page);
+byId('reset').onclick=()=>reset(state.page);
+byId('map').onclick=()=>show('map');
+byId('shock').onclick=()=>show('shock');
+const compare=byId('compare');
+const comparison=on=>scene.classList.toggle('comparing',on);
+compare.onpointerdown=e=>{compare.setPointerCapture(e.pointerId);comparison(true)};
+compare.onpointerup=compare.onpointercancel=compare.onlostpointercapture=compare.onblur=()=>comparison(false);
+compare.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();comparison(true)}};
+compare.onkeyup=()=>comparison(false);
+window.addEventListener('blur',()=>comparison(false));
+function full(on) {
+  document.body.classList.toggle('full',on);
+  byId(on?'leaveFull':'full').focus({preventScroll:true});
+}
+byId('full').onclick=()=>full(true);
+byId('leaveFull').onclick=()=>full(false);
+byId('repeatFull').onclick=()=>{reset('map');task.focus({preventScroll:true})};
+scene.addEventListener('dblclick',e=>{if(e.target===scene)document.body.classList.remove('full')});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='SELECT'||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Escape'){
+    if(document.body.classList.contains('full'))full(false);
+    else if(state.page==='shock')show('map',true);
+  } else if(e.key==='ArrowLeft'||e.key==='ArrowRight') {
+    const page=e.key==='ArrowLeft'?'map':'shock';
+    if(!state.done)show(page,true);
+  }
+});
+reset(location.hash==='#shock'?'shock':'map');
+</script>
+</body>
+</html>

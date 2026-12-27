@@ -45,7 +45,7 @@ internal sealed partial class MediaPanel
                 T("个人设置　","個人設定　","Preference · ","個人設定　"))+(saved==null?Unavailable:Caption(saved))));
         }
         if(state.Reason.Length>0)rows.Add(GuiControls.Label("EffectiveReason",state.Reason));
-        AddRecent(rows,state);
+        if(slot!=PresentationSlot.BattlefieldBackdrop)AddRecent(rows,state);
         if(state.Selection!=null&&!state.Inherited)
             rows.Add(Button("Reset",subject=="*"?
                 T("恢复默认设置","恢復預設設定","Restore defaults","初期設定に戻す"):
@@ -56,7 +56,7 @@ internal sealed partial class MediaPanel
     {
         if(image==null)return Unavailable;
         if(image.StartsWith("personal:",StringComparison.Ordinal))return "个人素材";
-        if(GameMedia.TryResolveAddress(image,out _,out _))return T("游戏本体","遊戲本體","Base game","ゲーム本編");
+        if(GameMedia.TryResolveAddress(image,out _,out _)||PresentationAssets.TryNativeMusic(image,out _,out _))return T("游戏本体","遊戲本體","Base game","ゲーム本編");
         return ResourceId.TryParse(image,out var id)?id.Provider.Value:Unavailable;
     }
 
@@ -69,10 +69,16 @@ internal sealed partial class MediaPanel
             GuiControls.DetailNote("SkinStatus/"+id,current?"detail.current":selected?"detail.pending":"detail.status",status));
     }
 
-    private void Options(List<ViewComponent> rows,PresentationChoices state,ScopeRef scope)
+    private ViewComponent FilteredChoice()=>GuiControls.Label("HiddenChoice",T(
+        "待选素材不在本页，请重新选择或清空搜索。","待選素材不在本頁，請重新選擇或清空搜尋。",
+        "Select a visible resource or clear the search.","素材を選び直すか検索をクリアしてください。"));
+
+    private bool Options(List<ViewComponent> rows,PresentationChoices state,ScopeRef scope)
     {
+        var filtered=GuiDirectory.Filter(state.Options.Select(o=>(Option:o,Name:Caption(o,!skinEditor))),
+            optionQuery,item=>item.Name,item=>SkinSource(item.Option.Resource));
         rows.Add(GuiControls.Section("Options",skinEditor?T("皮肤选择","皮膚選擇","Choose a skin","スキン選択"):
-            T("可选素材","可用素材","Resources","素材")+"　"+state.Options.Count));
+            T("可选素材","可用素材","Resources","素材")+"　"+filtered.Length+(optionQuery.Length==0?"":" / "+state.Options.Count)));
         // The unmodified appearance is a current reference, never a made-up preference id.
         if(skinEditor&&subject!="*"&&state.Effective==null)
         {
@@ -84,7 +90,7 @@ internal sealed partial class MediaPanel
             rows.Add(GuiControls.Label("NoOptions",skinEditor&&subject=="*"?
                 T("暂无通用皮肤","暫無通用皮膚","No general skins","共通スキンはありません"):
                 T("暂无可用素材","暫無可用素材","No resources available","使用可能な素材がありません")));
-            return;
+            return false;
         }
         if(state.Options.Count>6||optionQuery.Length!=0)
         {
@@ -92,13 +98,18 @@ internal sealed partial class MediaPanel
                 T("搜索皮肤","搜尋皮膚","Search skins","スキンを検索"):T("搜索素材","搜尋素材","Search resources","素材を検索"),optionGeneration));
             actions["OptionSearch"]=value=>{optionQuery=value??"";page=0;};
         }
-        var filtered=state.Options.Select(o=>(Option:o,Name:Caption(o,!skinEditor)))
-            .Where(item=>item.Name.Contains(optionQuery.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
         page=Math.Min(page,Math.Max(0,(filtered.Length-1)/OptionsPerPage));
+        bool visible=false;
         foreach(var (option,name) in filtered.Skip(page*OptionsPerPage).Take(OptionsPerPage))
         {
             string key="Pick/"+option.Id;
             bool selected=Same(option,pendingOption),current=option.Available&&option.Id==state.Effective;
+            visible|=selected&&option.Available;
+            if(slot==PresentationSlot.BattlefieldBackdrop)
+            {
+                rows.Add(MediaEntry(option,name,selected,current,false));
+                continue;
+            }
             if(skinEditor)
                 rows.Add(SkinRow(GuiControls.Choice(key,name,selected,option.Available),option.Id,
                     OptionImage("SkinImage/"+option.Id,scope,PresentationSlot.RoleSkin,subject,option),
@@ -117,20 +128,32 @@ internal sealed partial class MediaPanel
         }
         if(filtered.Length==0)rows.Add(GuiControls.Label("NoMatch",T("没有匹配的素材","沒有符合的素材","No matches","該当なし")));
         if(filtered.Length>OptionsPerPage)rows.Add(Paging(false,filtered.Length,OptionsPerPage));
+        return visible;
     }
 
     private ViewComponent Selection(ScopeRef scope,PresentationSlot section,(string Id,string Name)[] subjects,string current)
     {
         var list=new List<ViewComponent>();
         var preview=new List<ViewComponent>();
-        if(!skinEditor)preview.Add(GuiControls.Section("CurrentSubject",current));
+        ViewComponent? objects=null;
+        if(!skinEditor)
+        {
+            objects=ObjectList(subjects,out bool visible);
+            if(!visible)
+            {
+                var hint=GuiControls.Label("HiddenSubject",T("当前对象不在本页，请重新选择或清空搜索。","目前對象不在本頁，請重新選擇或清空搜尋。",
+                    "Select a visible target or clear the search.","対象を選び直すか検索をクリアしてください。"));
+                return GuiControls.DetailSplit("MediaBody",objects,GuiControls.List("PreviewPane",new[]{hint}),.255f);
+            }
+            preview.Add(GuiControls.Section("CurrentSubject",current));
+        }
         var result=media.GetPresentationChoices(scope,section,subject);
         ViewComponent? frame=null,commands=null;
         if(!result.IsSuccess)preview.Add(GuiControls.Label("MediaError",Unavailable));
         else
         {
             var state=result.Value;
-            Options(list,state,scope);
+            bool onPage=Options(list,state,scope);
             CurrentPreference(preview,state);
             var selected=state.Options.FirstOrDefault(o=>Same(o,pendingOption));
             var effective=state.Options.FirstOrDefault(o=>o.Id==state.Effective&&o.Available);
@@ -141,12 +164,13 @@ internal sealed partial class MediaPanel
                 frame??=OptionImage("PreviewImage",scope,section,subject,effective);
             }
             if(!skinEditor&&frame!=null)preview.Add(frame);
-            if(selected!=null)
+            if(selected!=null&&!onPage)preview.Add(FilteredChoice());
+            else if(selected!=null)
             {
                 var operations=SelectionActions(section,state,selected);
                 if(skinEditor)
                     commands=GuiControls.DetailBlock("SkinActions","detail.actions",operations);
-                else preview.AddRange(operations);
+                else commands=GuiControls.DetailBlock("MediaSelectionActions","detail.actions",operations);
                 Pending(preview,section,state,selected);
             }
             else if(pendingOption!=null)preview.Add(GuiControls.Label("ChangedSource",
@@ -170,8 +194,10 @@ internal sealed partial class MediaPanel
             var side=GuiControls.DetailBlock("SkinInspector","detail.inspector",GuiControls.List("Candidates",list),commands);
             return GuiControls.DetailSplit("Compare",display,side,.625f);
         }
-        var work=GuiControls.DetailSplit("Compare",GuiControls.List("Candidates",list),GuiControls.List("PreviewPane",preview),.46f);
-        return GuiControls.DetailSplit("MediaBody",ObjectList(subjects),work,.255f);
+        var inspector=GuiControls.List("PreviewPane",preview);
+        if(commands!=null)inspector=GuiControls.DetailBlock("MediaInspector","detail.media-pane",inspector,commands);
+        var work=GuiControls.DetailSplit("Compare",GuiControls.List("Candidates",list),inspector,.46f);
+        return GuiControls.DetailSplit("MediaBody",objects!,work,.255f);
     }
 
     private string SkinPreviewText=>T("预览","預覽","Preview","プレビュー");
@@ -218,23 +244,28 @@ internal sealed partial class MediaPanel
             rows.Add(GuiControls.DetailDisclosure("ShowOptions",
                 T("统一演出","統一演出","Group playback","全員で再生"),showOptions));
             if(!showOptions)return;
-            if(backupOption!=null)
-            {
-                bool valid=state.Options.Any(o=>Same(o,backupOption));
-                rows.Add(GuiControls.Label("BackupName",T("备用　","備用　","Backup · ","予備　")+(valid?Caption(backupOption):Unavailable)));
-                rows.Add(Button("ClearBackup",T("清除备用","清除備用","Clear backup","予備を解除"),()=>backupOption=null,CanEdit));
-            }
-            if(state.Options.Any(o=>o.Available&&o.Id!=option.Id&&o.Resource!=option.Resource))
-                rows.Add(Button("Backup",T("设为备用素材","設為備用素材","Use as backup","予備に設定"),()=>backupOption=option,CanEdit&&!Same(option,backupOption)));
-            rows.Add(GuiControls.SettingsRow("WaitRow",GuiControls.SettingsLabel("WaitLabel",T("等待参与者看完或共同跳过",
-                "等待參與者看完或共同跳過","Wait for everyone to finish or skip","全員の視聴終了またはスキップを待つ")),
-                GuiControls.Switch("Wait",wait?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),wait,CanEdit)));
-            if(CanEdit)actions["Wait"]=_=>wait=!wait;
-            bool withBackup=backupOption!=null&&backupOption.Id!=option.Id;
-            rows.Add(Button("United",withBackup?
-                T("试演已选素材与备用项","試演已選素材與備用項","Test playback with backup","選択した素材と予備を試す"):
-                T("试演已选素材","試演已選素材","Test selected resource","選択した素材を試す"),()=>Play(section,false),CanEdit));
+            GroupPlayback(rows,section,state,option);
         }
+    }
+
+    private void GroupPlayback(List<ViewComponent> rows,PresentationSlot section,PresentationChoices state,PresentationOption option)
+    {
+        if(backupOption!=null)
+        {
+            bool valid=state.Options.Any(o=>Same(o,backupOption));
+            rows.Add(GuiControls.Label("BackupName",T("备用　","備用　","Backup · ","予備　")+(valid?Caption(backupOption):Unavailable)));
+            rows.Add(Button("ClearBackup",T("清除备用","清除備用","Clear backup","予備を解除"),()=>backupOption=null,CanEdit));
+        }
+        if(state.Options.Any(o=>o.Available&&o.Id!=option.Id&&o.Resource!=option.Resource))
+            rows.Add(Button("Backup",T("设为备用素材","設為備用素材","Use as backup","予備に設定"),()=>backupOption=option,CanEdit&&!Same(option,backupOption)));
+        rows.Add(GuiControls.SettingsRow("WaitRow",GuiControls.SettingsLabel("WaitLabel",T("等待所有人播放完毕或共同跳过",
+            "等待所有人播放完畢或共同跳過","Wait for everyone to finish or skip","全員の視聴終了またはスキップを待つ")),
+            GuiControls.Switch("Wait",wait?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),wait,CanEdit)));
+        if(CanEdit)actions["Wait"]=_=>wait=!wait;
+        bool withBackup=backupOption!=null&&backupOption.Id!=option.Id;
+        rows.Add(Button("United",withBackup?
+            T("全员试演（含备用）","全員試演（含備用）","Group playback with backup","選択した素材と予備を試す"):
+            T("全员试演","全員試演","Play for everyone","選択した素材を試す"),()=>{pendingOption=option;Play(section,false);},CanEdit));
     }
 
     private void MaterialControls(List<ViewComponent> rows,ICardMaterialApi controls,PresentationOption option)

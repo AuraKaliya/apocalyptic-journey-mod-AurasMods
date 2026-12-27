@@ -18,9 +18,9 @@ internal sealed class StudioPreviewMedia : IWorkshopArtworkApi,IWorkshopImageFil
         ("gold_butterfly","鎏金蝴蝶"),("morning_star_stage","晨星：星台"),("solar_prayer","太阳圣祷"),("solar_ignition","日耀：引燃")
     };
     private readonly WorkshopArtworkItem[] items=Cards.Select(c=>c.key=="void_study"
-        ?new WorkshopArtworkItem(c.key,c.key,c.label,ArtworkOrigin.Game,"游戏主体",new[]{"亏空","生机窃取"},"preview")
+        ?new WorkshopArtworkItem(c.key,"Icon/Card/无力感",c.label,ArtworkOrigin.Game,"游戏主体",new[]{"亏空","生机窃取"},"preview")
         :new WorkshopArtworkItem(
-        c.key,c.key,c.label,ArtworkOrigin.Mod,"Terrias",new[]{c.label},"preview")).ToArray();
+        "Terrias_terrias_"+(c.key=="gold_butterfly"?"gilded_butterfly":c.key),c.key,c.label,ArtworkOrigin.Mod,"Terrias",new[]{c.label},"preview")).ToArray();
     public StudioPreviewMedia(Func<string,Tuple<int,int,byte[]>>? image)=>this.image=image;
     internal PixelArt Illustration(string key)
     {
@@ -31,7 +31,7 @@ internal sealed class StudioPreviewMedia : IWorkshopArtworkApi,IWorkshopImageFil
     public Result<IReadOnlyList<WorkshopArtworkItem>> ListCardArt(string locale)=>Result<IReadOnlyList<WorkshopArtworkItem>>.Success(items);
     public Result<WorkshopArtworkPreview> PreviewCardArt(WorkshopArtworkItem item,int size)
     {
-        using var input=Read(item.NativeId);
+        using var input=Read(item.Origin==ArtworkOrigin.Game?item.NativeId:item.Icon);
         return Result<WorkshopArtworkPreview>.Success(new WorkshopArtworkPreview(item,input.SourceWidth,input.SourceHeight,
             input.ConvertArt(size,ArtworkFit.Contain,100,0,0).Value));
     }

@@ -15,6 +15,9 @@ namespace Aura.Combat.Tests
                     case "cards": CombatCardContractChecks.Run(root); break;
                     case "effects": CombatEffectsContractChecks.Run(root); break;
                     case "simulation": SimulationContractChecks.Run(root); break;
+                    case "tactics": TacticalChecks.Run(root); break;
+                    case "battle-rules": BattleRuleChecks.Run(root); break;
+                    case "tactical-agent": TacticalChecks.Bridge(root,args[2],args[3]); break;
                     default: throw new ArgumentException("Unknown scenario: " + args[0]);
                 }
                 Console.WriteLine("PASS " + args[0]);

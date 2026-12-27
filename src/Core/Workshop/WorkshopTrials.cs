@@ -26,7 +26,8 @@ internal sealed partial class WorkshopService
             if(program.Blueprint is {} graph&&source!=null)
             {
                 findings.ExecutableCount=graph.ExecutableCount;findings.Depth=graph.Depth;findings.LargestRepeat=graph.LargestRepeat;
-                var warnings=graph.Warnings.Select(w=>new WorkDiagnostic("blueprint."+w.NodeId,w.Message)).ToList();
+                var warnings=graph.Warnings.Select(w=>new WorkDiagnostic("blueprint."+w.NodeId,w.Message,
+                    kind:w.UnusedNode?WorkDiagnosticKind.UnusedNode:WorkDiagnosticKind.General)).ToList();
                 var hints=new List<WorkDiagnostic>();
                 var used=source.Edges.Where(e=>e.Output!="next").Select(e=>e.From).ToHashSet();
                 foreach(var n in source.Nodes.Where(n=>graph.ExecutedNodes.Contains(n.Id)))

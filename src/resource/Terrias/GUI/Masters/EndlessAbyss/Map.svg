@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1600 900" width="1600" height="900" xml:lang="zh-CN" id="AbyssMap" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" text-anchor="middle">
+  <title>无尽深渊 · 地图抬头与收起入口</title>
+  <desc>在地图舞台上层展示模式、楼层、阶段和队伍数值。下方六个节点、人物、前进箭头与手牌均由原生地图绘制。</desc>
+  <defs>
+    <linearGradient id="MapMetal" x2="0" y2="1">
+      <stop stop-color="#fff1bc"/><stop offset=".16" stop-color="#dcb687"/><stop offset=".36" stop-color="#91634e"/>
+      <stop offset=".54" stop-color="#f6d3a0"/><stop offset=".76" stop-color="#a77556"/><stop offset="1" stop-color="#644751"/>
+    </linearGradient>
+    <linearGradient id="MapInk" x2="0" y2="1">
+      <stop stop-color="#2b2345"/><stop offset=".48" stop-color="#15122b"/><stop offset="1" stop-color="#090922"/>
+    </linearGradient>
+    <radialGradient id="MapVelvet" r=".7" cy=".1">
+      <stop stop-color="#3a3057"/><stop offset=".64" stop-color="#1e1838"/><stop offset="1" stop-color="#110e21"/>
+    </radialGradient>
+    <linearGradient id="MapGold" x2="0" y2="1">
+      <stop stop-color="#fff8da"/><stop offset=".54" stop-color="#ffedba"/><stop offset="1" stop-color="#dbae72"/>
+    </linearGradient>
+    <linearGradient id="MapBlood" x2="0" y2="1">
+      <stop stop-color="#70213f"/><stop offset=".55" stop-color="#4d132c"/><stop offset="1" stop-color="#280c21"/>
+    </linearGradient>
+    <filter id="MapDrop" x="-15%" width="130%" y="-40%" height="200%">
+      <feDropShadow dx="0" dy="3" stdDeviation="1.5" flood-opacity=".85" flood-color="#090119"/>
+    </filter>
+    <g id="MapSpike">
+      <path fill="#150c22" stroke="url(#MapMetal)" stroke-width="1.5" d="M0 0Q19 8 42 3L65 -5 50 8 77 10 48 16 31 28 34 18Q27 15 20 22L6 40Q10 25 15 17L25 12 10 10Z"/>
+      <path fill="url(#MapMetal)" d="M1 0L31 9 58 0Q50 8 40 11L53 12 25 14 18 17 8 34 16 12Z"/>
+      <path fill="#946248" d="M7 4L36 11 20 11Z"/><path fill="#ffefb6" d="M6 2L28 8 24 9Z"/>
+    </g>
+    <g id="MapStar">
+      <path d="M-10 0L-2 -2 0 -7 2 -2 10 0 2 2 0 7 -2 2Z" fill="#ffe3ab"/>
+      <path d="M-2 0L0 -3 2 0 0 3Z" fill="#985b5d"/>
+    </g>
+    <g id="MapWing">
+      <path d="M-278 50L-244 48 -237 41 -139 41 -109 65 -133 90 -231 90 -248 74 -261 74 -254 66Z" fill="url(#MapInk)" stroke="url(#MapMetal)" stroke-width="3"/>
+      <path d="M-261 53H-240L-232 46H-125M-240 74L-228 85H-125" stroke="#83605b" fill="none"/>
+      <use xlink:href="#MapSpike" transform="translate(-278 40) scale(.75)"/>
+      <path d="M-151 49L-172 26 -132 37 -114 39 -112 89 -160 104 -148 89Z" fill="#100c23" stroke="url(#MapMetal)" stroke-width="1.6"/>
+      <path d="M-142 46L-167 30 -127 42 -137 52M-146 86L-156 101 -132 88Z" fill="url(#MapMetal)"/>
+    </g>
+    <g id="MapSpur">
+      <path d="M-151 63L-135 56 -128 45 -124 58 -102 64 -121 70 -129 90 -136 71Z" fill="#241932" stroke="url(#MapMetal)" stroke-width="2"/>
+      <path d="M-147 63L-132 61 -128 49 -125 62 -104 64 -125 68 -129 82 -132 67Z" fill="url(#MapMetal)"/>
+      <path d="M-135 64L-129 55 -123 64 -129 73Z" fill="#a63262" stroke="#ffe6aa"/>
+    </g>
+  </defs>
+  <g id="NativeMap" data-host="MapSelectUI"/>
+  <g id="MapCrown" transform="translate(800 0)" filter="url(#MapDrop)">
+    <use xlink:href="#MapWing"/><use xlink:href="#MapWing" transform="scale(-1 1)"/>
+    <path d="M-160 44H-130L-112 31H112L130 44H160L145 57V86L128 99H-128L-145 86V57Z" fill="url(#MapInk)" stroke="#160c1c" stroke-width="6"/>
+    <path d="M-159 43H-132L-111 30H111L132 43H159L144 57V86L128 98H-128L-144 86V57Z" fill="url(#MapVelvet)" stroke="url(#MapMetal)" stroke-width="3"/>
+    <path d="M-133 49L-108 36H108L133 49V82L124 91H-124L-133 82Z" fill="none" stroke="#ac815c" stroke-width="1.2"/>
+    <path d="M-112 95H112L105 101H34L24 105H-24L-34 101H-105Z" fill="#191226" stroke="url(#MapMetal)" stroke-width="1.5"/>
+    <path d="M-71 97H-9L0 102 9 97H71" fill="none" stroke="#fae0a0" stroke-width="1.6"/>
+    <use xlink:href="#MapSpur" transform="translate(-52 24) scale(.61 .63)"/><use xlink:href="#MapSpur" transform="translate(52 24) scale(-.61 .63)"/>
+    <g id="MapStage">
+      <path d="M-97 17L-68 19 -59 9H59L68 19 97 17 74 33 55 34 49 40H-49L-55 34 -74 33Z" fill="url(#MapBlood)" stroke="url(#MapMetal)" stroke-width="2"/>
+      <path d="M-96 18L-64 25 -53 15 -58 29 -72 31ZM96 18L64 25 53 15 58 29 72 31Z" fill="url(#MapMetal)"/>
+      <text id="MapPhase" x="0" y="31" font-size="16.5" font-weight="650" letter-spacing="2" fill="#ffe3ab">潜行阶段</text>
+    </g>
+    <g id="MapHeading" font-size="27" font-weight="850" font-family="Noto Serif SC, SimSun, serif" fill="url(#MapGold)" stroke="#0f071d" stroke-width="2" paint-order="stroke">
+      <text id="MapName" x="-50" y="77" letter-spacing="1">无尽深渊</text>
+      <use xlink:href="#MapStar" transform="translate(19 65) scale(.66)"/>
+      <text id="MapFloor" x="72" y="76" font-size="25">第 5 层</text>
+    </g>
+    <g id="MapGaze">
+      <image xlink:href="Artwork/Gaze.png" x="-260" y="49" width="44" height="34"/>
+      <text x="-197" y="73" font-weight="600" font-size="17.5" fill="#ffdfd3">注视</text>
+      <text id="MapPressure" x="-162" y="74" font-weight="800" font-size="22" fill="#ff9196">5</text>
+    </g>
+    <g id="MapEvolution">
+      <image xlink:href="Artwork/Evolution.png" x="144" y="49" width="34" height="34"/>
+      <text x="196" y="73" font-weight="600" font-size="17.5" fill="#ecdeff">进化</text>
+      <text id="MapLevel" x="229" y="74" font-weight="800" font-size="22" fill="#d599ff">1</text>
+    </g>
+  </g>
+  <g id="MapTask" transform="translate(1478 116)" filter="url(#MapDrop)">
+    <path d="M-110 -25H80L90 -16V16L80 25H-110L-99 0Z" fill="#180c28" stroke="#1c0a18" stroke-width="5"/>
+    <path d="M-110 -25H80L90 -16V16L80 25H-110L-99 0Z" stroke="url(#MapMetal)" fill="url(#MapBlood)" stroke-width="2.5"/>
+    <path d="M-91 -20H77L85 -12V12L77 20H-91" fill="none" stroke="#af5260"/>
+    <path d="M-74 -29L-50 -7 -50 6 -74 31 -98 7 -98 -7Z" fill="#201228" stroke="url(#MapMetal)" stroke-width="2"/>
+    <image id="TaskSeal" xlink:href="Artwork/Gaze.png" x="-112" y="-21" width="78" height="48"/>
+    <text id="MapTaskLabel" x="8" y="8" font-weight="650" font-size="22" fill="#fff0ca" letter-spacing="2">深渊震荡</text>
+    <path id="TaskArrow" d="M65 -9L76 0 65 9 69 0Z" fill="#fbe6aa"/>
+  </g>
+</svg>

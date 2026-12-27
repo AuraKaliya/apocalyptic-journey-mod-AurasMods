@@ -185,7 +185,7 @@ function prayer(c,f,soft){
 }
 async function render(){
   assert(['Amilia','Prayer'].includes(id))
-  const back=id==='Amilia'?await loadImage(path.join(root,'src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png')):null
+  const back=id==='Amilia'?await loadImage(path.join(root,'src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Direction/Verso.png')):null
   const c=createCanvas(W,H).getContext('2d'),trace=[]
   c.imageSmoothingQuality='high'
   const a=c.createImageData(W,H),b=c.createImageData(W,H)

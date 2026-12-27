@@ -13,7 +13,8 @@ internal static partial class WunaSolar
     private const string Role="Terrias_wuna_wuna",Solar="Terrias_terrias_",RoleCards="Terrias_wuna_wuna_";
     private const string Prayer=RoleCards+"white_sun_prayer",Requiem=RoleCards+"grave_song",Token=RoleCards+"coronation_token";
     private const int RequiemMinimum=31;
-    private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",Crown=Solar+"solar_crown",
+    internal const string Crown=Solar+"solar_crown";
+    private const string Burn="buff_burn",Extraordinary="buff_extraordinary",Radiance=Solar+"solar_radiance",
         Tier=Solar+"solar_crown_tier",Ember=Solar+"ember",Cloak=Solar+"ember_cloak",BodyBurn=Solar+"body_burn",Flame=Solar+"gathered_flame";
     private static readonly string[] SolarCards={"spark","draw_flame","solar_coronation","solar_ignition","ember_cloak_card","gathered_flame_shield","solar_return","blazing_crown_collapse"};
     private const string OriginRadiance=Solar+"origin_core_radiance";

@@ -38,6 +38,7 @@ namespace Aura.Core.Adventure.SharedInventory
                 declaration.Holders.Add(access,Release);access.OnClose(Release);
             }
             public Result<SharedInventorySnapshot> RegisterStock(ScopeRef adventure,string localId,IReadOnlyList<SharedItem> items)=>Read(adventure,()=>{
+                if(access.IsTool())return Error<SharedInventorySnapshot>(CoreErrorCode.NotAuthorized,"工具不能登记共享物品。");
                 if(!world.Host)return Error<SharedInventorySnapshot>(CoreErrorCode.NotAuthorized,"Only the host may offer a shared entitlement stock.");
                 if(!ValidStock(localId,items))return Error<SharedInventorySnapshot>(CoreErrorCode.InvalidInput,"Each offered entitlement needs a unique stable instance and definition.");
                 string id=access.Provider.Value+"/"+localId;

@@ -10,6 +10,7 @@ public sealed class CompanionRosterBootstrap
     public string Deployment { get; }
     public int Version { get; }
     public int ProfileCount { get; }
+    /// <summary>Local identifier of the provider’s registered personal Boolean setting.</summary>
     public string ConfigurationKey { get; }
     public Func<string,string,Result<CompanionBirthProfile>> CheckProfile { get; }
 

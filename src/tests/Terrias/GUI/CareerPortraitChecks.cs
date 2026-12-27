@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.GUI;
+using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Content.Resources;
@@ -24,8 +26,9 @@ internal static class CareerPortraitChecks
     }
 
     private const string Career = "Terrias_wuna_wuna";
-    private const string Summer = "AuraTools/Bundled.Skin.WunaSummer";
+    private const string Summer = "Terrias/Bundled.Skin.WunaSummer";
     private const string WhiteSun = "Terrias/Skin.Wuna.WhiteSun";
+    private const string WhiteSunTitle = "碎镜烛火";
     private const string OriginalArt = "Terrias/Appearance.Wuna.Career";
 
     private static void Check(bool pass, string reason)
@@ -35,6 +38,34 @@ internal static class CareerPortraitChecks
 
     private static RoundServices World(ModuleRound round) =>
         (RoundServices)typeof(ModuleRound).GetField("services", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(round)!;
+
+    private static void CheckTravel(RoundServices world,bool open)
+    {
+        var media=world.MediaSignals;
+        var targets=new[]{
+            ("Terrias/DimensionMarket","Olimya"), ("Partner_10001","Raven"), ("Partner_10002","ChestCat"),
+            ("Partner_10003","Nightmare"), ("Partner_10004","MageCat"), ("Partner_10005","Krisna"),
+            ("Terrias_terrias_dusk","Dusk"), ("Terrias_terrias_star_clay_doll","ClayDoll"),
+            ("Terrias_terrias_sandrone_cat","SandroneCat")
+        };
+        foreach(var (id,actor) in targets)
+        {
+            var shop=actor=="Olimya";
+            var role=media.ScenePortraitFor(shop?ScenePortraitSlot.MarketHost:ScenePortraitSlot.Familiar,id);
+            Check(role!=null&&role.Rule.Spec.Model.Id.ToString()=="Terrias/Travel."+actor+".Model.model3.json"&&
+                role.Use==(shop?ResourceUse.DialoguePortrait:ResourceUse.FamiliarPortrait)&&
+                (role.Selected==null)==shop,"exact scene subject "+id);
+            var spec=role!.Rule.Spec;
+            Check(media.PortraitFor(spec.Career,null)==null,"scene portrait is not a wardrobe item");
+            if(!open)continue;
+            var data=new MediaService.PortraitFiles(world.Content.ResourceStore,media.Resources,spec,e=>throw e,role.Use);
+            var files=data.ReadModel(CancellationToken.None).GetAwaiter().GetResult();
+            Check(files.Count==4&&files.ContainsKey("Portrait/Rig.moc3")&&files.ContainsKey("Portrait/Atlas.png")&&
+                files.ContainsKey("Portrait/Idle.motion3.json")&&data.Poster[0]==137,"complete scene portrait "+id);
+        }
+        Check(media.ScenePortraitFor(ScenePortraitSlot.MarketHost,"Core/DimensionMarket")==null&&
+            media.ScenePortraitFor(ScenePortraitSlot.Familiar,"*10002")==null,"native unlock markers and foreign markets");
+    }
 
     internal static void Standalone(ModuleRound round)
     {
@@ -52,11 +83,16 @@ internal static class CareerPortraitChecks
                 !NativeMediaSignals.SkillPoseActive(IStatusManager.AnimatedState.Idle,IStatusManager.State.Dead,.5f),
                 "confirmed skill poses yield to native actions, expiry and death");
             var api=media.Bind(access);
+            StarlakeChecks.Run(world,access,false);
+            InvitationChecks.Run(world,access,false);
+            CheckTravel(world,false);
+            MoonTideChecks.Run(world,access,false);
             PresentationChoices Choices()=>api.GetPresentationChoices(access.Runtime,PresentationSlot.RoleSkin,Career).Value;
             var first=Choices();
             var skin=first.Options.Single(o=>o.Id==WhiteSun);
-            Check(media.CanDress&&media.ManageSkin==null&&first.Selection==null&&skin.Available&&skin.HasLivePortrait&&
-                first.Options.All(o=>o.Id==WhiteSun||o.Id==VisualScope.Original),"Terrias-only wardrobe");
+            Check(media.CanDress&&media.ManageSkin==null&&first.Selection==null&&skin.Title==WhiteSunTitle&&
+                skin.Available&&skin.HasLivePortrait&&
+                first.Options.Any(o=>o.Id==Summer&&o.Available)&&first.Options.All(o=>o.Id==WhiteSun||o.Id==Summer||o.Id==VisualScope.Original),"Terrias-only wardrobe");
             var sheet=SceneSheet.Dressing(skin.Title,"试穿中",true,true,canManage:false);
             Check(sheet.Parts.All(p=>p.Key!="Manage")&&sheet.Parts.Single(p=>p.Key=="Reset").W==328&&
                 SceneSheet.Dressing(skin.Title,"使用中",true,false).Parts.Any(p=>p.Key=="Manage"),"optional manager");
@@ -74,6 +110,12 @@ internal static class CareerPortraitChecks
 
     internal static void Run(ModuleRound round)
     {
+        Check(NativeMediaSignals.FormCaption("阿黎","哥伦比娅","哥伦比娅",true)=="阿黎 · 哥伦比娅"&&
+            NativeMediaSignals.FormCaption("阿黎","乌娜","乌娜",false)=="阿黎"&&
+            NativeMediaSignals.FormCaption("乌娜","Wuna","乌娜",false)=="Wuna",
+            "a borrowed form keeps its player nickname and resolves names on language changes");
+        Check(!NativeMediaSignals.SameAvatarMember("B","A")&&NativeMediaSignals.SameAvatarMember("B","B"),
+            "a late backpack response must not write into another member's recycled status item");
         var world = World(round);
         var media = world.MediaSignals;
         var whiteSun = media.PortraitFor(Career, WhiteSun) ?? throw new Exception("Missing White Sun costume.");
@@ -113,6 +155,10 @@ internal static class CareerPortraitChecks
         try
         {
             var presentation = media.Bind(access);
+            StarlakeChecks.Run(world,access,true);
+            InvitationChecks.Run(world,access,true);
+            CheckTravel(world,true);
+            MoonTideChecks.Run(world,access,true);
             var operations = world.Operations.Bind(access);
             string Take(string subject)=>media.PersonalAssets(access.Runtime,PresentationSlot.Voice,subject).First().Resource;
             string selection=PresentationSubjects.Selection(Career);
@@ -182,7 +228,7 @@ internal static class CareerPortraitChecks
             {
                 var choices = presentation.GetPresentationChoices(access.Runtime, PresentationSlot.RoleSkin, Career).Value;
                 var skin=choices.Options.Single(o=>o.Id==WhiteSun);
-                Check(skin.Title=="白曜圣女"&&skin.Available&&!skin.CareerPortraitOnly&&skin.HasLivePortrait&&skin.LocalArtwork!=null&&
+                Check(skin.Title==WhiteSunTitle&&skin.Available&&!skin.CareerPortraitOnly&&skin.HasLivePortrait&&skin.LocalArtwork!=null&&
                       skin.SyncPolicy==PresentationSyncPolicy.Local&&skin.Tracks.Count==5&&skin.Resource==spec.Poster.Id.ToString()&&
                       Resolve(new CharacterAppearance(Career,ResourceUse.RoleSkin,published:spec.Poster)).Value.Image==skin.Resource,
                       "one local skin includes the P07 poster and adventure tracks");
@@ -249,13 +295,55 @@ internal static class CareerPortraitChecks
                 !media.CanShareOption(access.Runtime,PresentationSlot.RoleSkin,WhiteSun)&&
                 media.CanShareOption(access.Runtime,PresentationSlot.RoleSkin,Summer),"local costume survives an explicit share override");
             Change(WhiteSun);
+            // FightInit creates and measures the body before ReadyToStart and the formal battle scope.
+            var entrance=world.Scopes.Open(ScopeKind.Adventure,access.Runtime,OwnerRef.System,"outfit-entry");
+            try
+            {
+                var member=access.LocalPlayer.Id;
+                var selected=media.BattleRoleAssets(entrance,member,Career,true).Single();
+                var opening=media.RoleFrames(entrance,selected,"Idle").Value;
+                Check(opening.FirstIdle?.Resource==WhiteSun+".Idle.001"&&opening.Frames.Count==72&&
+                    media.BattleRoleAssets(entrance,"peer",Career,true).Length==0&&
+                    media.BattleRoleAssets(entrance,"peer",Career,false).Length==0&&
+                    media.BattleRoleAssets(entrance,member,Career,false).Length==0,
+                    "entry chooses the owner's idle only, without sending it to a second Wuna");
+                var fightScope=world.Scopes.Open(ScopeKind.Battle,entrance,OwnerRef.System,"outfit-battle");
+                try
+                {
+                    var live=media.BattleRoleAssets(fightScope,member,Career,true).Single();
+                    var all=media.RoleFrames(fightScope,live).Value;
+                    CheckCrown(media,fightScope,all);
+                    Check(media.BuffFrames(entrance,all,Career)==null&&media.BuffFrames(fightScope,opening,Career)==null&&
+                        media.BuffFrames(fightScope,all,"Terrias_loneer_loneer")==null,"no crown on a chest, an idle-only preview or a different role");
+                    var damaged=all.Frames[all.Tracks.Single(t=>t.State=="Defend").Frames[0]];
+                    var playable=all.Playable(new HashSet<MediaService.Asset>{damaged}).Select(t=>t.State).ToArray();
+                    Check(playable.Length==4&&playable.Contains("Idle")&&!playable.Contains("Defend"),
+                        "a decode failure affects only that action, without rewriting the authorized plan");
+                    Check(live.Id==selected.Id&&all.FirstIdle!.Identity==opening.FirstIdle!.Identity&&all.Tracks.Count==5&&
+                        opening.SameFrames(media.RoleFrames(fightScope,live,"Idle").Value)&&
+                        all.SameFrames(media.RoleFrames(entrance,selected).Value),
+                        "first visible frame and battle share the selected idle");
+                }
+                finally {world.Scopes.Close(fightScope);}
+                Check(media.BattleRoleAssets(fightScope,member,Career,true).Length==0,"closed battle cannot lease an idle");
+                var chest=media.BattleRoleAssets(entrance,member,Career,true).Single();
+                Check(chest.Id==selected.Id&&opening.SameFrames(media.RoleFrames(entrance,chest,"Idle").Value)&&
+                    media.BattleRoleAssets(entrance,member,"Terrias_columbina_columbina",true).All(asset=>asset.Id!=selected.Id),
+                    "the adventure can keep the correct owner's frame after combat without leaking it to a borrowed career");
+            }
+            finally {world.Scopes.Close(entrance);}
+            Check(media.BattleRoleAssets(entrance,access.LocalPlayer.Id,Career,true).Length==0,"closing the adventure also ends chest presentation");
             var local=media.PersonalAssets(access.Runtime,PresentationSlot.RoleSkin,Career).Single();
             Check(!media.AcceptsOffer(access.Runtime,PresentationSlot.RoleSkin,Career,local,true)&&
                 media.VerifyRemoteCandidates(access.Runtime,PresentationSlot.RoleSkin,Career,new[]{local}).Length==0,
                 "a local costume cannot enter a room or a unified performance");
             CheckRoomPortraits(world,access,spec,career,archive);
             Change(VisualScope.Original);
+            Check(media.BattleRoleAssets(access.Runtime,access.LocalPlayer.Id,Career,true).Length==0,"original keeps native first frame");
             Change(Summer);
+            var summerEntry=media.BattleRoleAssets(access.Runtime,access.LocalPlayer.Id,Career,true).First();
+            Check(summerEntry.Id==Summer&&media.RoleFrames(access.Runtime,summerEntry,"Idle").Value.FirstIdle!=null,
+                "ordinary published motion skins use the same entry path");
             var summerAsset=media.PersonalAssets(access.Runtime,PresentationSlot.RoleSkin,Career).First();
             Check(media.VerifyRemoteCandidates(access.Runtime,PresentationSlot.RoleSkin,Career,new[]{summerAsset}).Length==1,
                 "an ordinary action skin can still be shared");
@@ -349,6 +437,53 @@ internal static class CareerPortraitChecks
         Console.WriteLine("PASS Wuna career portrait, skin transitions, package, layout, fallback and gaze");
     }
 
+    private static void CheckCrown(MediaService media,ScopeRef scope,MediaService.RoleSet set)
+    {
+        var plan=media.BuffFrames(scope,set,Career)??throw new Exception("Missing native battle appearance.");
+        var rule=plan.Rule;
+        Check(rule.Buff=="Terrias_terrias_solar_crown"&&rule.EnterSeconds==1.32&&rule.ExitSeconds==.83&&
+            rule.IdleTransition.Id.ToString()==WhiteSun+".Crown.Idle"&&plan.Poses.Count==4&&
+            new[]{"Attack","Skill","Defend","Hit"}.All(state=>plan.Poses[state].Resource==WhiteSun+".Crown."+state&&
+                AtomicFileStore.Digest(File.ReadAllBytes(plan.Poses[state].Path))==rule.Poses[state].Sha256),
+            "positive crown stacks use four distinct pinned poses");
+        var clock=new RoleBuffPlayback();
+        void Move(int stacks,double elapsed)=>clock.Advance(stacks>0,elapsed,rule.EnterSeconds,rule.ExitSeconds);
+        Move(1,.66);Check(clock.Step(32)==16&&clock.Active,"enter");
+        Move(2,.66);Move(1,.5);Check(clock.Step(32)==32,"refresh or lose one stack without replay");
+        Move(0,.415);Check(clock.Step(32)==16&&!clock.Active,"early clearing reverses");
+        Move(1,.33);Check(clock.Step(32)==24,"reacquire during release");
+        Move(0,.83);Check(clock.Step(32)==0,"restore original");
+        clock.Snap(true);Check(clock.Step(32)==32&&clock.Active,"late binding or revival");
+        clock.Snap(false);Check(clock.Step(32)==0&&!clock.Active,"release");
+        Move(2,.4);Check(clock.ShowPose()&&clock.Step(32)==32,"no rewind to fragments after a crowned hit");
+        Move(0,.25);Check(!clock.ShowPose()&&clock.Step(32)==0,"no return to a fading crown after normal defense");
+        var frames=RoleFrameTransition.Load(plan.File,rule.IdleTransition.Sha256,72);
+        Check(frames.Width==384&&frames.Height==384&&frames.Steps==32,"transition footprint");
+        var buffer=new byte[frames.PixelBytes];
+        var seen=new HashSet<string>();
+        for(int i=0;i<frames.Count;i++)
+        {
+            frames.Draw(i,frames.Steps,buffer);
+            var digest=AtomicFileStore.Digest(buffer);
+            Check(seen.Add(digest),"frozen crowned idle");
+            if(i==47)Check(digest=="e60d92194a14cef66e60d7869f9c15cdd7f440aaad80f42a6f8f2001ddc35985","rear hair and crown alignment");
+            int offset=204*384*4;
+            var lower=buffer.Take(offset).ToArray();
+            for(int j=1;j<frames.Steps;j++)
+            {
+                frames.Draw(i,j,buffer);
+                Check(buffer.AsSpan(0,offset).SequenceEqual(lower),"transition changed lower body");
+            }
+            frames.Draw(i,frames.Steps,buffer);
+            Check(AtomicFileStore.Digest(buffer)==digest,"random access carries no earlier frame");
+        }
+        using var stream=File.OpenRead(plan.File);
+        try{_=new RoleFrameTransition(stream,71);throw new Exception("Incompatible idle accepted.");}
+        catch(InvalidDataException){}
+        try{_=RoleFrameTransition.Load(plan.File,rule.Poses["Attack"].Sha256,72);throw new Exception("Mismatched transition accepted.");}
+        catch(InvalidDataException){}
+    }
+
     private static void CheckRoomPortraits(RoundServices world,SessionAccess access,CareerPortraitDefinition spec,
         CharacterAppearance career,CharacterAppearance archive)
     {
@@ -366,6 +501,9 @@ internal static class CareerPortraitChecks
         var battleRequest=new CharacterAppearance(Career,ResourceUse.BattlePortrait,AppearanceMotion.Frames);
         var tracks=media.Bind(access).GetPresentationChoices(access.Runtime,PresentationSlot.RoleSkin,Career).Value.Options.Single(o=>o.Id==WhiteSun).Tracks;
         var frames=tracks.SelectMany(t=>t.Frames).Select(f=>Find(f.Id.ToString())).ToArray();
+        var crown=new[]{"Idle","Attack","Skill","Defend","Hit"}.Select(state=>Find(WhiteSun+".Crown."+state)).ToArray();
+        Check(crown.All(f=>!f.Descriptor.Creative)&&crown[0].Descriptor.HasUsage(ResourceUse.RoleFrameTransition,Career)&&
+            crown.Skip(1).All(f=>f.Descriptor.HasUsage(ResourceUse.RoleAnimationFrame,Career)),"internal battle appearance parts");
         Check(frames.All(f=>!f.Descriptor.Creative&&f.Descriptor.HasUsage(ResourceUse.RoleAnimationFrame,Career))&&
             !status.Descriptor.Creative,"skin parts are scoped internal dependencies");
         var sidecars=model.Descriptor.Dependencies.Select(file=>Find(file.Id.ToString())).ToArray();
@@ -382,6 +520,27 @@ internal static class CareerPortraitChecks
         }
         try
         {
+            var adventure=world.Scopes.Open(ScopeKind.Adventure,access.Runtime,OwnerRef.System,"crown-entry");
+            try
+            {
+                var battle=world.Scopes.Open(ScopeKind.Battle,adventure,OwnerRef.System,"crown-battle");
+                try
+                {
+                    var full=frames.Concat(crown).Append(poster).Append(status).ToArray();
+                    world.Content.SetRoomResources(full);
+                    var selected=media.BattleRoleAssets(battle,access.LocalPlayer.Id,Career,true).Single();
+                    var set=media.RoleFrames(battle,selected).Value;
+                    Check(media.BuffFrames(battle,set,Career)!=null,"full room supplies the local binding");
+                    foreach(var missing in crown)
+                    {
+                        world.Content.SetRoomResources(full.Where(f=>f!=missing).ToArray());
+                        Check(media.BuffFrames(battle,set,Career)==null&&media.RoleFrames(battle,selected).Value.SameFrames(set),
+                            "missing crown component retains the normal appearance");
+                    }
+                }
+                finally{world.Scopes.Close(battle);}
+            }
+            finally{world.Scopes.Close(adventure);}
             world.Content.SetRoomResources(new[]{poster});
             PosterOnly();
             world.Content.SetRoomResources(new[]{poster,nativeStatus});
@@ -406,8 +565,14 @@ internal static class CareerPortraitChecks
             Check(partial.Frames.Count==75&&partial.Tracks.All(t=>t.State!="Defend")&&
                 media.RoleFrames(access.Runtime,primary,"Idle").Value.Frames.Count==72&&
                 !media.RoleFrames(access.Runtime,primary,"Defend").IsSuccess,"partial battle, only affected state uses native fallback");
+            world.Content.SetRoomResources(withoutDefense.Append(nativeStatus).ToArray());
+            var stillChosen=media.BattleRoleAssets(access.Runtime,access.LocalPlayer.Id,Career,true).Single();
+            Check(partial.SameFrames(media.RoleFrames(access.Runtime,stillChosen).Value),
+                "an unrelated room resource does not invalidate the player's motion");
             world.Content.SetRoomResources(withoutDefense.Where(f=>f.Identity.Id.ToString()!=WhiteSun+".Idle.039").ToArray());
-            Check(!Resolve(mapRequest).IsSuccess&&media.RoleFrames(access.Runtime,primary).Value.Frames.Count==3&&
+            Check(!partial.SameFrames(media.RoleFrames(access.Runtime,primary).Value),"a missing middle frame invalidates the held motion");
+            Check(!Resolve(mapRequest).IsSuccess&&media.RoleFrames(access.Runtime,primary).Value.FirstIdle==null&&
+                media.RoleFrames(access.Runtime,primary).Value.Frames.Count==3&&
                 media.RoleFrames(access.Runtime,primary,"Attack").Value.Frames.Count==1,"never play an incomplete idle track");
             world.Content.SetRoomResources(withoutDefense.Where(f=>f.Identity.Id.ToString()!=WhiteSun+".Idle.039").Append(poster).ToArray());
             var partialOption=media.Bind(access).GetPresentationChoices(access.Runtime,PresentationSlot.RoleSkin,Career).Value.Options.Single(o=>o.Id==WhiteSun);

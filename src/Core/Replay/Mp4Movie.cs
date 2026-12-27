@@ -20,10 +20,13 @@ internal sealed class Mp4Movie : IDisposable
     private Task<string>? errors;
     private bool closed,disposed;
     private readonly Stopwatch waiting=new();
+    private readonly Action<string>? log;
+    internal int DeliveredFrames { get; private set; }
+    internal Task PipesClosed { get; private set; }=Task.CompletedTask;
 
-    internal Mp4Movie(string encoder,string path,VideoProfile profile,int frames,bool sound)
+    internal Mp4Movie(string encoder,string path,VideoProfile profile,int frames,bool sound,Action<string>? log=null)
     {
-        this.encoder=encoder;this.path=path;this.profile=profile;wave=path+".wav";
+        this.log=log;this.encoder=encoder;this.path=path;this.profile=profile;wave=path+".wav";
         if(!sound)return;
         samples=checked((int)((long)frames*SampleRate/profile.FramesPerSecond));
         int bytes=checked(36+samples*4);
@@ -40,8 +43,10 @@ internal sealed class Mp4Movie : IDisposable
 
     internal bool Ready(ReplaySoundtrack sound,long start)
     {
+        if(disposed)throw new ObjectDisposedException(nameof(Mp4Movie));
         if(audio!=null)
         {
+            using var mix=Diag.Time(log,"replay.export.mix");
             int count=Math.Min(samples-mixed,4096);
             byte[] data=sound.Mix(mixed,count,start);
             audio.Write(data,0,data.Length);mixed+=count;
@@ -68,6 +73,9 @@ internal sealed class Mp4Movie : IDisposable
                 return false;
             }
             pending.GetAwaiter().GetResult();pending=null;
+            DeliveredFrames++;
+            // Measure through the next host poll. No diagnostics or Unity objects enter the writer.
+            Diag.Owner(log)?.Measure("replay.export.delivery",1,waiting.Elapsed.TotalMilliseconds,profile.Width*profile.Height*4L);
         }
         if(!closed&&process.HasExited)throw new IOException("编码器提前退出，无法完成导出。");
         return true;
@@ -75,6 +83,8 @@ internal sealed class Mp4Movie : IDisposable
 
     internal void Write(byte[] rgba)
     {
+        if(disposed)throw new ObjectDisposedException(nameof(Mp4Movie));
+        if(process==null||closed||pending!=null)throw new InvalidOperationException("视频编码器尚未准备好接收下一帧。");
         if(rgba.Length!=profile.Width*profile.Height*4)throw new InvalidDataException("回放帧尺寸与导出分辨率不一致。");
         var stream=process!.StandardInput.BaseStream;
         waiting.Restart();
@@ -82,24 +92,39 @@ internal sealed class Mp4Movie : IDisposable
     }
     internal bool Finished()
     {
+        if(disposed)throw new ObjectDisposedException(nameof(Mp4Movie));
+        if(pending!=null)return false;
         if(!closed){process!.StandardInput.Close();closed=true;waiting.Restart();}
         if(!process!.HasExited||!errors!.IsCompleted)
         {
             if(waiting.Elapsed.TotalSeconds>60)throw new IOException("视频编码器收尾超时。");
             return false;
         }
+        Diag.Owner(log)?.Measure("replay.export.finalize",1,waiting.Elapsed.TotalMilliseconds);
         if(process.ExitCode!=0||!File.Exists(path)||new FileInfo(path).Length==0)
             throw new IOException("编码失败。"+errors.GetAwaiter().GetResult().Trim());
         return true;
     }
-    private static void Observe(Task? task)
+    // Only pipe handles for this terminated process can outlive a cancellation. Neither the
+    // replay nor the output files are touched by this continuation, even during session close.
+    private static async Task ClosePipes(Process encoder,bool closed,Task? writer,Task? reader)
     {
-        if(task==null)return;
         try
         {
-            if(!task.Wait(500))_=task.ContinueWith(t=>{_=t.Exception;},TaskContinuationOptions.OnlyOnFaulted);
+            using(encoder)
+            {
+                if(writer!=null)
+                    try{await writer.ConfigureAwait(false);}
+                    catch(Exception){ /* Cancellation broke the input pipe. */ }
+                // Close stdin before awaiting stderr, also allowing EOF if Kill raced with exit.
+                if(!closed)try{encoder.StandardInput.Close();}catch(IOException){}
+                if(reader!=null)
+                    try{await reader.ConfigureAwait(false);}
+                    catch(Exception){ /* Process termination interrupted stderr. */ }
+                encoder.StandardError.Dispose();
+            }
         }
-        catch(AggregateException){ /* cancellation closes the input pipe */ }
+        catch(Exception error){Trace.TraceWarning("Replay pipe cleanup: "+error.GetType().Name);}
     }
     public void Dispose()
     {
@@ -107,22 +132,22 @@ internal sealed class Mp4Movie : IDisposable
         disposed=true;
         try
         {
-            if(process!=null)
+            if(process!=null&&!process.HasExited)
             {
-                // Kill first so a blocked writer can leave the pipe before its owner is disposed.
-                if(!process.HasExited)
-                {
-                    try{process.Kill();}catch(InvalidOperationException) when(process.HasExited){}
-                    process.WaitForExit(1500);
-                }
-                Observe(pending);
-                Observe(errors);
-                if(!closed)try{process.StandardInput.Close();}catch(IOException){}
+                using var stop=Diag.Time(log,"replay.export.stop");
+                try{process.Kill();}catch(InvalidOperationException) when(process.HasExited){}
+                // Keep the file ownership barrier. The writer and stderr drain need no host waits.
+                if(!process.WaitForExit(1500))throw new IOException("视频编码器未能及时退出。");
             }
         }
         finally
         {
-            process?.Dispose();audio?.Dispose();
+            if(process!=null)
+            {
+                PipesClosed=ClosePipes(process,closed,pending,errors);
+                process=null;pending=null;errors=null;
+            }
+            audio?.Dispose();
             if(samples>0)try{File.Delete(wave);}
             catch(Exception error) when(error is IOException or UnauthorizedAccessException)
             {Trace.TraceWarning("Replay audio cleanup: "+error.Message);}

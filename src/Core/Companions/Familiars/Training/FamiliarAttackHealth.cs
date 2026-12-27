@@ -21,7 +21,7 @@ internal sealed partial class FamiliarSelectionService
     private sealed class RequestedAttackRead
     {
         internal AttackRead Request=null!;
-        internal DateTime Until;
+        internal TimeSpan Until;
         internal bool Settled;
         internal int Health=-1;
     }
@@ -38,7 +38,7 @@ internal sealed partial class FamiliarSelectionService
     {
         var f=batch.Fact;
         var read=new AttackRead{Id=id,Action=f.Id,Actor=f.Player,Room=f.Room,Members=f.Members,Source=f.Source};
-        attackHealthRequests.Add((batch.Fight.Scope,id),new RequestedAttackRead{Request=read,Until=DateTime.UtcNow.AddSeconds(20)});
+        attackHealthRequests.Add((batch.Fight.Scope,id),new RequestedAttackRead{Request=read,Until=RuntimeClock.AfterSeconds(20)});
         network.ProjectionsChanged();
     }
     private IReadOnlyDictionary<string,string> ProjectAttackHealth(ScopeRef scope,string member)=>attackHealthRequests

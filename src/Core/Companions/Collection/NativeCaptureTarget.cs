@@ -82,8 +82,8 @@ namespace Aura.Core.Companions.Collection
                 if(primary==null||!primary.TryGetValue("Animation",out dictionary)||string.IsNullOrWhiteSpace(dictionary))return false;
             }
             string key=dictionary+"|"+path;
-            if(artPath==key&&(artReady||DateTime.UtcNow.Ticks<retryArt))return artReady;
-            artPath=key;artReady=false;retryArt=DateTime.UtcNow.AddSeconds(2).Ticks;
+            if(artPath==key&&(artReady||RuntimeClock.Elapsed.Ticks<retryArt))return artReady;
+            artPath=key;artReady=false;retryArt=RuntimeClock.AfterSeconds(2).Ticks;
             try{artReady=ArtworkReady(dictionary,path,hasFrames);}
             catch(Exception){artReady=false;}
             return artReady;

@@ -18,6 +18,14 @@ foreach ($product in 'Terrias','AuraTools') {
     $spec = Get-Content -Raw -LiteralPath (Join-Path $root "src/Mods/$product/Package/Product.json") | ConvertFrom-Json
     $package = Join-Path $FixtureRoot $product
     $manifest = Get-Content -Raw -LiteralPath (Join-Path $package 'CorePackage.json') | ConvertFrom-Json
+    $config = Get-Content -Raw -LiteralPath "$package/ModConfig.json" | ConvertFrom-Json
+    $profile = Get-Content -Raw -LiteralPath "$root/docs/构建发布/MOD信息/$product/发布记录.json" | ConvertFrom-Json
+    $expectedMarker = [Text.Encoding]::UTF8.GetPreamble() + [Text.Encoding]::UTF8.GetBytes($profile.workshopId)
+    if ($manifest.files.path -contains '.workshop-id' -or $config.PublishedFileId -cne $profile.workshopId -or
+        ![Linq.Enumerable]::SequenceEqual([byte[]]$expectedMarker, [IO.File]::ReadAllBytes("$package/.workshop-id")) -or
+        (Get-FileHash -LiteralPath "$package/Icon.png").Hash -cne (Get-FileHash -LiteralPath "$root/src/resource/$product/Icon.png").Hash) {
+        throw "Workshop release does not match the product's item and icon: $product"
+    }
     $sources = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $targets = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     foreach ($file in $manifest.files) { [void]$targets.Add($file.path) }
@@ -33,7 +41,8 @@ foreach ($product in 'Terrias','AuraTools') {
     # storyboard and generation receipts. Check the exact bytes and reject publishing either path or digest.
     $references = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     $masters = Join-Path $root "src/resource/$product/GUI/Masters/SkillCinematics"
-    foreach ($shotFile in Get-ChildItem -Path "$masters/*/Shot.json" -File) {
+    $shots = if (Test-Path -LiteralPath $masters) { Get-ChildItem -Path "$masters/*/Shot.json" -File }
+    foreach ($shotFile in $shots) {
         $shot = Get-Content -LiteralPath $shotFile.FullName -Raw | ConvertFrom-Json
         $digest = $shot.input.sourcePortraitSha256
         if (!$digest) { continue }
@@ -73,6 +82,46 @@ function Expect-Rejection([string]$Package, [string]$ExpectedError) {
 
 $manifestPath = Join-Path $terrias 'CorePackage.json'
 $originalManifest = [IO.File]::ReadAllBytes($manifestPath)
+try {
+    foreach ($path in 'ModsData/AuraCore/Config/local.json','Resources/mOdDaTa/preferences.json','resources/Drafts/user.json',
+        'Resources/ModsData./x.bin','Resources/ Drafts/x.bin','Resources/folder /x.bin') {
+        $bad = [Text.Encoding]::UTF8.GetString($originalManifest) | ConvertFrom-Json -AsHashtable
+        $bad.files[0].path = $path
+        [IO.File]::WriteAllText($manifestPath,($bad | ConvertTo-Json -Depth 20))
+        Expect-Rejection $terrias "Non-distribution path: $path"
+    }
+} finally {
+    [IO.File]::WriteAllBytes($manifestPath,$originalManifest)
+}
+
+$configPath = Join-Path $terrias 'ModConfig.json'
+$originalConfig = [IO.File]::ReadAllBytes($configPath)
+$markerPath = Join-Path $terrias '.workshop-id'
+$originalMarker = [IO.File]::ReadAllBytes($markerPath)
+try {
+    $config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json
+    $config.PublishedFileId = [IO.File]::ReadAllText("$tools/.workshop-id")
+    [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json))
+    Expect-Rejection $terrias 'Invalid Workshop item ID'
+    [IO.File]::WriteAllBytes($markerPath,[IO.File]::ReadAllBytes("$tools/.workshop-id"))
+    Expect-Rejection $terrias 'Invalid Workshop item ID'
+    [IO.File]::WriteAllBytes($markerPath,$originalMarker)
+    $config.PublishedFileId = [IO.File]::ReadAllText("$terrias/.workshop-id")
+    $config.WorkshopVisibility = $null
+    [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json))
+    Expect-Rejection $terrias 'Invalid Workshop metadata'
+    $config.WorkshopVisibility = 'Public'
+    $config.IconPath = 'Resources/Icon.png'
+    [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json))
+    Expect-Rejection $terrias 'Invalid Workshop metadata'
+    $config.IconPath = 'Icon.png'
+    $config.WorkshopTags = @('','unknown')
+    [IO.File]::WriteAllText($configPath,($config | ConvertTo-Json))
+    Expect-Rejection $terrias 'Invalid Workshop metadata'
+} finally {
+    [IO.File]::WriteAllBytes($configPath,$originalConfig)
+    [IO.File]::WriteAllBytes($markerPath,$originalMarker)
+}
 
 # A pack made from a CRLF checkout is internally consistent but cannot register the LF release.
 $archiveRelative = 'Resources/Archive/witches.json'

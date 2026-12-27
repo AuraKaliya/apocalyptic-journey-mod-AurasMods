@@ -47,7 +47,7 @@ internal sealed class ArchiveCatalog
         internal Service(ArchiveCatalog catalog,SessionAccess access){this.catalog=catalog;this.access=access;}
         public Result<Unit> Register(LibraryArchive page)
         {
-            var check=access.CheckControl();
+            var check=access.CheckContentControl();
             if(!check.IsSuccess)return check;
             if(page==null || string.IsNullOrWhiteSpace(page.Id) || page.Id.Contains('/') || string.IsNullOrWhiteSpace(page.Title) ||
                 !ValidSource(page))

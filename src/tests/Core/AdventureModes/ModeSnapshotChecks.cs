@@ -6,6 +6,8 @@ using Aura.Core.Api.Adventure.Modes;
 using Aura.Core.Registration;
 using Aura.Core.Adventure.Modes;
 using Aura.Core.Api.Operations;
+using Aura.Core.Api.Networking;
+using Aura.Core.Networking.Commands;
 using Aura.Foundation.Storage;
 using Newtonsoft.Json;
 
@@ -19,7 +21,7 @@ namespace Aura.Adventure.Tests
         private static ModeSpec Read(string json) =>
             ((AdventureModePoints.Declaration)RegistrationData.Thaw(json,typeof(AdventureModePoints.Declaration))!).Spec;
 
-        private static ModeSpec RoundTrip(ModeSpec spec)
+        internal static ModeSpec RoundTrip(ModeSpec spec)
         {
             var original = new AdventureModePoints.Declaration("AtlasA",spec);
             var bytes = RegistrationData.Freeze(original);
@@ -31,8 +33,23 @@ namespace Aura.Adventure.Tests
             return result;
         }
 
+        private static void CheckReceiptPoll()
+        {
+            NetworkMembership Room(string id,long generation)=>new NetworkMembership(id,generation,"host","owner",new[]{"host","owner"},false);
+            var room=Room("first",1);
+            var poll=new NetworkReceiptPoll(new NetworkTicket("original"),room,TimeSpan.Zero);
+            bool Query(int t,NetworkMembership member,OperationStatus status=OperationStatus.Accepted)=>
+                poll.QueryDue(member,TimeSpan.FromSeconds(t),status);
+            Check(!Query(0,room)&&!Query(1,Room("first",2))&&!Query(1,Room("second",1))&&!Query(1,NetworkMembership.Offline),
+                "A lost career or draw receipt was queried in another room or generation.");
+            foreach(int second in new[]{1,3,7,15,23})
+                Check(!Query(second-1,room)&&!Query(second,room,OperationStatus.Committed)&&Query(second,room)&&!Query(second,room),
+                    "An accepted command lost its original query schedule or was queried after a local decision.");
+        }
+
         internal static void Run()
         {
+            CheckReceiptPoll();
             var plain = RoundTrip(new ModeSpec("Standard","Standard","Normal",Array.Empty<ModeSectionSpec>()));
             Check(plain.Route==null && plain.Preparation==null && plain.BattleRules==null && plain.Expedition==null,
                 "An unconfigured mode should not opt into extra features.");
@@ -103,9 +120,11 @@ namespace Aura.Adventure.Tests
                 new[]{encounter},ending);
             var solar = RoundTrip(new ModeSpec("Solar","Solar","Normal",Array.Empty<ModeSectionSpec>(),null,route)
                 .WithPreparation(new OpeningPreparation(11,50,new Dictionary<int,int>{{1,2},{3,1}})
+                    .WithCardPacks("sun","SUN")
                     .WithStory(new OpeningStory(pages,true)))
                 .WithBattleRules(new ModeBattleRules(300,new ModeRelicReward(1,new[]{2},new[]{"excluded"}))));
             Check(solar.Route?.Finale?.Counters["stacks"]==17 && solar.Preparation?.Story?.Pages.First==pages.First
+                && solar.Preparation.AdditionalCardPacks.Single()=="sun"
                 && solar.Preparation.BlessingsPerTier[3]==1 && solar.BattleRules?.EnemyInitialHealthPercent==300,
                 "Route, preparation, story or battle rules disappeared.");
 

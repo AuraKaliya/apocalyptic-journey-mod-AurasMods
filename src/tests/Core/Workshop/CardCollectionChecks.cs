@@ -53,9 +53,11 @@ internal static class CardCollectionChecks
             var b=Take(cards.PublishCard(saved,new Version(1,0,1),new CardPublication(CardPermission.Personal,true)));
             second=b.Reference;
             Check(Pack(b)=="cardpack_1"&&Pack(a)==WorkFormat.HistoryPack&&!cards.SetPublishing(first,false).IsSuccess,"只有最新发布版可停止，指定新版加入卡池");
+            Check(author.InTacticalCatalog(b.NativeCardId!)&&!author.InTacticalCatalog(a.NativeCardId!),
+                "Only the current admitted edition may enter the tactical catalog");
             personal=File.ReadAllBytes(Take(author.Exchange.ExportRelease(second)));
             Take(cards.SetPublishing(second,false));
-            Check(Pack(b)==WorkFormat.HistoryPack&&Take(api.ListAvailable(WorkKind.Card)).Count==0&&Take(api.ReadRelease(first)).Policy.Notes=="first","停止后撤出候选，旧版仍可读");
+            Check(!author.InTacticalCatalog(b.NativeCardId!)&&Pack(b)==WorkFormat.HistoryPack&&Take(api.ListAvailable(WorkKind.Card)).Count==0&&Take(api.ReadRelease(first)).Policy.Notes=="first","停止后撤出候选，旧版仍可读");
         }
         using(var author=new WorkshopContext(root))
         {

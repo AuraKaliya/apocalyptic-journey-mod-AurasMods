@@ -10,8 +10,14 @@ namespace Aura.Core.Api.Adventure.Modes
         public string Option {get;}
         public string Title {get;}
         public string? RequiredPack {get;}
+        public IReadOnlyList<string> Cards {get;}=Array.Empty<string>();
+        public bool ShouldSerializeCards()=>Cards.Count!=0;
         public ExpeditionTheme(string option,string title,string? requiredPack=null)
         {Option=option;Title=title;RequiredPack=requiredPack;}
+        /// <summary>An ordered first-map deck. Repeated definitions denote separate physical copies.</summary>
+        [RegistrationConstructor]
+        public ExpeditionTheme(string option,string title,string? requiredPack,IEnumerable<string>? cards)
+            :this(option,title,requiredPack){Cards=Array.AsReadOnly(cards?.ToArray()??Array.Empty<string>());}
     }
 
     /// <summary>A repeating six-node native map. The host owns the floor, eight offers and the two locked positions.
@@ -24,6 +30,10 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<string> LateBossEnemies { get; }
         public int LateBossFloor { get; }
         public IReadOnlyList<ExpeditionTheme> Themes {get;private set;}=Array.Empty<ExpeditionTheme>();
+        public int MinimumOriginCap {get;private set;}
+        public bool ShouldSerializeMinimumOriginCap()=>MinimumOriginCap>0;
+        public ModeExpedition WithMinimumOriginCap(int value)
+        {var copy=(ModeExpedition)MemberwiseClone();copy.MinimumOriginCap=value;return copy;}
         public ExpeditionCombat? Combat {get;private set;}
         public ExpeditionChoices? Choices {get;private set;}
         public ExpeditionEnemies? Enemies {get;private set;}
@@ -53,11 +63,11 @@ namespace Aura.Core.Api.Adventure.Modes
         [RegistrationConstructor]
         private ModeExpedition(int firstEliteFloor,int endlessFloor,int lateBossFloor,IEnumerable<string>? earlyBossEnemies,
             IEnumerable<string>? lateBossEnemies,IEnumerable<ExpeditionTheme>? themes,
-            ExpeditionCombat? combat,ExpeditionChoices? choices,ExpeditionEnemies? enemies,ExpeditionCardRules? cardRules)
+            ExpeditionCombat? combat,ExpeditionChoices? choices,ExpeditionEnemies? enemies,ExpeditionCardRules? cardRules,int minimumOriginCap=0)
             : this(firstEliteFloor,endlessFloor,lateBossFloor,earlyBossEnemies,lateBossEnemies)
         {
             Themes=Array.AsReadOnly((themes??Array.Empty<ExpeditionTheme>()).ToArray());
-            Combat=combat;Choices=choices;Enemies=enemies;CardRules=cardRules;
+            Combat=combat;Choices=choices;Enemies=enemies;CardRules=cardRules;MinimumOriginCap=minimumOriginCap;
         }
     }
 

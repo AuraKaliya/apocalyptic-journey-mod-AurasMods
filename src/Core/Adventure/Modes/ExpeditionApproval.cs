@@ -15,9 +15,9 @@ namespace Aura.Core.Adventure.Modes
         public Dictionary<string,string[]> Tags=new Dictionary<string,string[]>();
         internal static ExpeditionRoleState Capture(RoleTable role)=>new ExpeditionRoleState
         {
-            Baseline=OpeningBaseline.Read(role),Physical=OpeningOrder.Hash(OpeningBaseline.Canonical(JObject.FromObject(role))),
+            Baseline=OpeningBaseline.Read(role),Physical=NativeModes.PhysicalDigest(role,""),
             Money=role.Money,MoneyMultiplier=role.MoneyMultiplier,
-            MaxHealth=role.MaxSan,DeckLimit=role.CardTopCount,ReserveLimit=role.VarsMap["Wisdom"]/2+2,
+            MaxHealth=role.MaxSan,DeckLimit=role.CardTopCount,ReserveLimit=role.MaxAlCardCount,
             Equipped=role.relicList.ToDictionary(x=>x.InstanceID,x=>x.data["Id"],StringComparer.Ordinal),
             Spare=role.WithoutArmedRelicList.ToDictionary(x=>x.InstanceID,x=>x.data["Id"],StringComparer.Ordinal),
             Tags=ExpeditionGrant.PhysicalCards(role).ToDictionary(x=>x.InstanceID,ExpeditionGrant.Tags,StringComparer.Ordinal)
@@ -50,8 +50,8 @@ namespace Aura.Core.Adventure.Modes
                 case ExpeditionEffect.MarkRandomCards:
                 case ExpeditionEffect.RemoveCardTag:
                     if(!before.Tags.TryGetValue(s.Instance,out var original)||!after.Tags.TryGetValue(s.Instance,out var now))return false;
-                    var oldCard=before.Baseline.Deck.Concat(before.Baseline.Reserve).SingleOrDefault(x=>x.Instance==s.Instance);
-                    var realCard=ExpeditionGrant.PhysicalCards(role).SingleOrDefault(x=>x.InstanceID==s.Instance);
+                    var oldCard=before.Baseline.Deck.SingleOrDefault(x=>x.Instance==s.Instance);
+                    var realCard=ExpeditionGrant.MainCards(role).SingleOrDefault(x=>x.InstanceID==s.Instance);
                     if(oldCard==null||realCard==null||realCard.data["Id"]!=oldCard.Definition)return false;
                     bool add=s.Kind==ExpeditionEffect.MarkRandomCards;
                     return original.Contains(s.Definition)!=add&&now.Contains(s.Definition)==add&&
@@ -59,14 +59,18 @@ namespace Aura.Core.Adventure.Modes
                 case ExpeditionEffect.GiveCards:
                 case ExpeditionEffect.GivePackCard:
                     if(ContainsCard(before))return false;
-                    if(before.Baseline.Deck.Length<before.DeckLimit)return after.Baseline.Deck.Any(Card);
-                    if(before.Baseline.Reserve.Length<before.ReserveLimit)return after.Baseline.Reserve.Any(Card);
-                    return !ContainsCard(after);
+                    var destination=CardDestination(s.Kind,before.Baseline.Deck.Length,after.DeckLimit,before.Baseline.Reserve.Length,after.ReserveLimit);
+                    if(destination==""||destination=="deck"&&!after.Baseline.Deck.Any(Card)||
+                        destination=="reserve"&&!after.Baseline.Reserve.Any(Card)||
+                        destination==ExpeditionDeferredCard.Pending&&ContainsCard(after))return false;
+                    s.Native=new[]{destination};
+                    return true;
                 case ExpeditionEffect.ChooseRelic:
                     return !before.Equipped.ContainsKey(s.Instance)&&!before.Spare.ContainsKey(s.Instance)&&
                         (after.Equipped.TryGetValue(s.Instance,out var equipped)&&equipped==s.Definition||after.Spare.TryGetValue(s.Instance,out var stored)&&stored==s.Definition);
                 case ExpeditionEffect.EnchantCard:
-                    return before.Tags.ContainsKey(s.Instance)&&after.Tags.ContainsKey(s.Instance)&&!before.Baseline.Enchantments.ContainsKey(s.Instance)&&
+                    return before.Baseline.Deck.Any(c=>c.Instance==s.Instance&&after.Baseline.Deck.Any(next=>next.Instance==s.Instance&&next.Definition==c.Definition))&&
+                        !before.Baseline.Enchantments.ContainsKey(s.Instance)&&
                         after.Baseline.Enchantments.TryGetValue(s.Instance,out var enchant)&&enchant.Definition==s.Definition&&
                         enchant.Instance==new Guid(s.Id.Substring(0,32)).ToString();
                 case ExpeditionEffect.GiveGold:
@@ -92,6 +96,8 @@ namespace Aura.Core.Adventure.Modes
                 default:return false;
             }
         }
+        internal static string CardDestination(ExpeditionEffect kind,int deck,int deckLimit,int reserve,int reserveLimit)=>
+            deck<deckLimit?"deck":reserve<reserveLimit?"reserve":kind==ExpeditionEffect.GiveCards?ExpeditionDeferredCard.Pending:"";
         internal bool VerifyEnd(ExpeditionDecision row,string actor,JObject proof,ExpeditionCheckpoint? last)
         {
             if(Observed.Count!=Plan.Steps.Count||Plan.Steps.Count!=0&&(last?.Ordinal!=Plan.Steps.Count||last.Step!=Plan.Steps.Last().Id)||
@@ -104,6 +110,25 @@ namespace Aura.Core.Adventure.Modes
                     (string?)actual["instance"]!=expected.Instance||(string?)actual["after"]!=Observed[i])return false;
                 if(expected.Kind==ExpeditionEffect.GiveGold&&(!MoneyFacts.TryGetValue(expected.Id,out var expectedMoney)||
                     actual["actual"] is not JArray received||!received.Values<string>().SequenceEqual(expectedMoney)))return false;
+                if(expected.Kind is ExpeditionEffect.GiveCards or ExpeditionEffect.GivePackCard)
+                {
+                    if(actual["actual"] is not JArray destination||destination.Count!=1)return false;
+                    string? delivered=(string?)destination[0];
+                    if(delivered=="native-capacity")
+                    {
+                        // A saved recipient may predate the host checkpoint.
+                        // The old overflow receipt can never stand in for an actual card.
+                        if(expected.Kind!=ExpeditionEffect.GiveCards)return false;
+                        if(expected.Native.Length==0)expected.Native=new[]{ExpeditionDeferredCard.Pending};
+                        delivered=ExpeditionDeferredCard.Pending;
+                    }
+                    if(expected.Native.Length==0)
+                    {
+                        // Checkpoints saved before the destination was included in the host plan.
+                        if(delivered!="deck"&&delivered!="reserve")return false;
+                    }
+                    else if(expected.Native.Length!=1||expected.Native[0]!=delivered)return false;
+                }
             }
             return true;
         }

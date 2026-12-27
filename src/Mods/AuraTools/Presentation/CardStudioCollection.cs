@@ -33,7 +33,7 @@ internal sealed partial class WorkshopPanel
     private void InvalidateCollection()
     {
         inventory=null;editions=null;visibleDrafts.Clear();validCards.Clear();
-        examples.Clear();exampleArt.Clear();collectionIssue=checkedLocal="";damage=null;
+        templates=null;examples.Clear();exampleArt.Clear();collectionIssue=checkedLocal="";damage=null;
     }
     private void ClearCollection()
     {
@@ -100,19 +100,19 @@ internal sealed partial class WorkshopPanel
         var actions=new List<ViewComponent>{Label("WorkTitle",title)};
         if(!modal)
         {
-            if(library)actions.Add(Command("Home","创作首页"));
+            if(library&&(draft!=null||bulk||shelf!=Shelf.Personal))actions.Add(Command("Home","创作首页"));
             if(home||library)actions.Add(Command("Import",receipts.Count>0?"继续导入":"导入作品"));
             if(home)actions.Add(Command("Browse","作品库"));
-            if(library)actions.Add(Command("StudioNew","新建卡牌"));
+            if(library&&!bulk)actions.Add(Command("StudioNew","新建卡牌"));
         }
         string back=popup=="InspectRemote"?"返回详情":modal?"取消":showGraph&&(home||library)?"返回预览":home?"返回设置":
-            library&&bulk?"取消多选":library&&shelf!=Shelf.Personal?"返回我的作品":
+            library&&manageWork.Length!=0?"收起管理":library&&bulk?"退出多选":library&&shelf!=Shelf.Personal?"返回我的作品":
             library?(draft==null?"创作首页":"返回编辑"):"返回";
         actions.Add(Command("Close",back));
         var bar=GuiControls.Toolbar("DocumentBar",actions.ToArray());
         var header=library&&!modal?Stack("StudioHeader","Plain",new[]{54,46},bar,
             Band("BookTabs","Line",new[]{-1,-1,-1,-1,-1,-5},Tab("ReturnLibrary","我的作品",shelf==Shelf.Personal),
-                Tab("Templates","内置模板",shelf==Shelf.Templates),Tab("Fragments","我的片段",shelf==Shelf.Fragments),
+                Tab("Templates","案例模板",shelf==Shelf.Templates),Tab("Fragments","我的片段",shelf==Shelf.Fragments),
                 Tab("Releases","我的发布",shelf==Shelf.Published),Tab("Available","可用作品",shelf==Shelf.Available),Label("TabsEnd",""))):bar;
         string tip="";
         var bottom=new List<ViewComponent>();
@@ -140,48 +140,54 @@ internal sealed partial class WorkshopPanel
             Label("Title/Resume",before?WorkName(draft!.Content)+(dirty?"  ·  未保存":""):"新建卡牌"),
             Hint("Workspace",before?(editorTab==Page.Card?"卡牌属性":editorTab==Page.Art?"卡面":"效果蓝图"):"从空白蓝图开始，设计效果和卡面。"),
             before?Line("HeroActions",GuiControls.Primary("Continue","继续编辑"),Command("StudioNew","新建卡牌")):
-                Line("HeroActions",GuiControls.Primary("Blank","新建蓝图"),Command("FromFile","从文件开始")));
-        var hero=Band("Moonlight","Hero",new[]{-57,-43},left,before?Proof("Mini/Recent"):TemplateProof(2,"Mini/Recent"));
+                Band("HeroActions","Line",new[]{-1,-1},GuiControls.Primary("Blank","新建蓝图"),Label("HeroSpace","")));
+        var hero=Band("Moonlight","Hero",new[]{-57,-43},left,before?Proof("Mini/Recent"):CatalogTemplates.Length==0?Label("Mini/Recent",""):TemplateProof(Math.Min(2,CatalogTemplates.Length),"Mini/Recent"));
         var right=new List<ViewComponent>{Head("Recent","最近编辑")};
         foreach(var row in recent)
             right.Add(Command("Open/"+row.LocalId,row.Title+"    "+When(row.SavedUtc)));
-        if(recent.Length==0){right.Add(Hint("GettingStarted","导入后可编辑独立副本。"));right.Add(Command("ChooseWorkFile","选择文件"));}
+        if(recent.Length==0)right.Add(Hint("GettingStarted",before?"这里会显示其他最近保存的作品。":"保存后，可从这里继续编辑。"));
         return Stack("Welcome","Plain",new[]{-38,-62},
             Band("Top","Plain",new[]{-64,-36},hero,Stack("RecentWorks","Sheet",new[]{36}.Concat(right.Skip(1).Select(_=>56)).ToArray(),right.ToArray())),TemplateShelf(true));
     }
     private static readonly string[] categories={"全部","基础效果","条件效果","多段效果","特殊触发"};
-    private static int Category(int i)=>i switch{1 or 2 or 4=>1,3 or 7 or 11=>2,5 or 6 or 9 or 12=>3,_=>4};
+    private int Category(int i)=>(int)TemplateAt(i).Category;
     private WorkDraft? Example(int i)
     {
         if(examples.TryGetValue(i,out var old))return old;
-        var sample=workshop.OpenDraft(WorkKind.Card,"example"+i,true);
-        var graph=BuildTemplate(i);
-        if(!sample.IsSuccess||!graph.IsSuccess)return null;
-        var card=sample.Value.Content;card.Nodes.Clear();card.Name=Templates[i];card.Blueprint=graph.Value;
-        return examples[i]=sample.Value;
+        var copy=CopyTemplate(i);
+        return copy.IsSuccess?examples[i]=copy.Value:null;
     }
     private ViewComponent TemplateProof(int i,string key)
     {
         var sample=Example(i);
         if(sample==null)return Label(key,"模板暂不可用");
-        string title=i switch {1=>"星火",2=>"晨光壁垒",3=>"聚炎护盾",4=>"燃冠誓言",5=>"耀焰斩",6=>"引炎",7=>"凝烬成塔",8=>"无力感",9=>"鎏金蝴蝶",10=>"星图",11=>"太阳圣祷",_=>"晨星：星台"};
-        if(!exampleArt.TryGetValue(title,out var art)&&artworkApi?.ListCardArt(graphLocale) is {IsSuccess:true} list)
+        var definition=TemplateAt(i);
+        string preview=definition.PreviewCardId;
+        string identity=ReleaseKey(definition.Reference);
+        if(!exampleArt.TryGetValue(identity,out var art)&&preview.Length>0&&artworkApi?.ListCardArt(graphLocale) is {IsSuccess:true} list)
         {
-            var entry=list.Value.FirstOrDefault(s=>s.Name==title&&(s.Provider=="Terrias"||s.Origin==ArtworkOrigin.Game));
-            if(entry!=null&&artworkApi.PreviewCardArt(entry,64) is {IsSuccess:true} preview)
-                exampleArt[title]=art=preview.Value.Sample;
+            var candidates=list.Value.Where(s=>s.Origin==ArtworkOrigin.Game?s.Icon==preview:
+                s.NativeId==preview&&s.Provider==definition.Reference.Id.Provider.Value).Take(2).ToArray();
+            if(candidates.Length==1&&artworkApi.PreviewCardArt(candidates[0],64) is {IsSuccess:true} image)
+                exampleArt[identity]=art=image.Value.Sample;
         }
-        return ProofOf(key,sample,sample:art);
+        return ProofOf(key,sample,sample:art,templateCaption:definition.Caption.Length>0?definition.Caption:null);
     }
     private ViewComponent TemplateShelf(bool home)
     {
         int columns=compact?4:5,capacity=home?columns:columns*2;
-        var choices=new[]{1,2,4,5,10,3,6,7,8,9,11,12}.Where(n=>templateGroup==0||Category(n)==templateGroup).ToArray();
+        var choices=Enumerable.Range(1,CatalogTemplates.Length).Where(n=>templateGroup==0||Category(n)==templateGroup).ToArray();
+        if (choices.Length==0)
+        {
+            showGraph=false;
+            return templateGroup==0 ? Hint("NoTemplates","暂无可用模板，可以从空白蓝图开始。") :
+                Line("EmptyGroup",Tab("Category/0","全部",false),Hint("NoTemplates","此分类暂无可用模板。"));
+        }
         templatePage=Math.Clamp(templatePage,0,(choices.Length-1)/capacity);
         var visible=choices.Skip(templatePage*capacity).Take(capacity).ToArray();
         if(!visible.Contains(featured))featured=visible[0];
         var bars=categories.Select((name,i)=>Tab("Category/"+i,name,templateGroup==i)).ToList();
-        if(home){bars.Insert(0,Head("Start","从模板开始"));bars.Add(Command("Templates","全部模板"));}
+        if(home){bars.Insert(0,Head("Start","从模板开始"));bars.Add(Command("Templates","打开模板库"));}
         var rows=new List<ViewComponent>{Line("TemplateKinds",bars.ToArray())};
         for(int r=0;r<(home?1:2);r++)
         {
@@ -192,16 +198,16 @@ internal sealed partial class WorkshopPanel
             while(cells.Count<columns)cells.Add(Label("Vacant/"+r+"/"+cells.Count,""));
             rows.Add(Line("TemplateLine/"+r,cells.ToArray()));
         }
-        rows.Add(Pager("Examples",templatePage,choices.Length,capacity));
+        if(choices.Length>capacity)rows.Add(Pager("Examples",templatePage,choices.Length,capacity));
         var sample=Example(featured);
         var info=new List<ViewComponent>{Head("Template","模板预览")};
-        if(showGraph&&sample?.Content.Blueprint!=null)return GraphReview(sample.Content.Blueprint,Templates[featured],true);
+        if(showGraph&&sample?.Content.Blueprint!=null)return GraphReview(sample.Content.Blueprint,TemplateAt(featured).Name,true);
         var proof=TemplateProof(featured,"Spot/Template");
         info.Add(proof);
-        info.Add(Label("Center/Example",Templates[featured]));
+        info.Add(Label("Center/Example",TemplateAt(featured).Name));
         info.Add(Label("TemplateSummary",proof.Card?.Description??""));
         info.Add(Line("TemplateOperations",Command("ShowGraph","查看蓝图"),GuiControls.Primary("UseTemplate","使用模板")));
-        return Band("TemplateShelf","Plain",new[]{-67,-33},Stack("TemplateGrid","Sheet",home?new[]{44,-1,40}:new[]{44,-1,-1,40},rows.ToArray()),
+        return Band("TemplateShelf","Plain",new[]{-67,-33},Stack("TemplateGrid","Sheet",rows.Select((x,i)=>i==0?44:x.Key=="ExamplesPages"?40:-1).ToArray(),rows.ToArray()),
             Stack("Selection","Sheet",new[]{32,-1,38,home?56:88,48},info.ToArray()));
     }
     private ViewComponent GraphReview(WorkBlueprint graph,string title,bool template)

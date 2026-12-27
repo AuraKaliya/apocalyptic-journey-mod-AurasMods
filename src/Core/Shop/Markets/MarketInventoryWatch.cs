@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Collections.Specialized;
 using System.Linq;
-using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Mirror;
 using Witch;
@@ -12,7 +11,7 @@ namespace Aura.Core.Shop;
 
 internal sealed partial class PersonalMarketService
 {
-    private NetworkTicket? pendingReceipt;
+    private MarketReceipt? pendingReceipt;
     private RoleTable? watched;
     private bool inventoryChanged,watching;
     private RoleTable? InventoryOwner=>RoleTable.Instance is {} role&&role.Id==local?.Player&&
@@ -80,15 +79,17 @@ internal sealed partial class PersonalMarketService
             TrackCollections(watched);
             if(ValuesChanged(watched))inventoryChanged=true;
         }
-        if(pendingReceipt!=null)
+        if(pendingReceipt is {} original&&CurrentReceipt(original,receiptIntent))
         {
-            var reply=tradeActions.GetNetworkResult(pendingReceipt);
+            var reply=original.Read(tradeActions,network.CurrentMembership);
+            if(reply.IsSuccess&&reply.Value.Status==OperationStatus.Committed)RecoverMarketProjection(original);
+            if(!ReferenceEquals(pendingReceipt,original))return;
             if(reply.IsSuccess&&reply.Value.Status==OperationStatus.NeedsReconciliation)
             {
                 const string notice="交易结果待核对，已保留原单。";
                 if(detail!=notice){detail=notice;inventoryChanged=true;}
             }
-            else if(!reply.IsSuccess||reply.Value.Status is OperationStatus.Rejected or OperationStatus.Cancelled)
+            else if(reply.IsSuccess&&reply.Value.Status is OperationStatus.Rejected or OperationStatus.Cancelled)
             {
                 pendingReceipt=null;inventoryChanged=true;
                 detail="原报价未生效，请核对物品和价格。";
@@ -100,7 +101,7 @@ internal sealed partial class PersonalMarketService
         WatchInventory();
         Changed();
     }
-    private Result<Unit> TrackReceipt(Visit visit,Result<Unit> result,NetworkTicket? ticket)
+    private Result<Unit> TrackReceipt(Visit visit,Result<Unit> result,MarketReceipt? ticket)
     {
         if(!result.IsSuccess)IssueTrade(visit.Player,result.Error.Message);
         else

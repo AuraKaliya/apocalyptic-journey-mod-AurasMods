@@ -57,7 +57,7 @@ internal sealed partial class CompanionProjectionService
         internal string Issued="",Applying="",RestoreResult="",Paying="",Refund="",LastIssue="";
         internal bool Closed;
         internal int OpenAttempts,ConfirmAttempts;
-        internal DateTime NextOpen,ConfirmAfter,PaymentDeadline;
+        internal long NextOpen,ConfirmAfter,PaymentDeadline;
     }
     private readonly Dictionary<(ScopeRef Battle,string Rule),LocalCarry> localCarries=new();
     private readonly Dictionary<(ScopeRef Battle,string Owner,string Rule),CarrySeat> carrySeats=new();

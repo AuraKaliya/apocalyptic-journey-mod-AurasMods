@@ -47,7 +47,7 @@ internal sealed partial class CompanionProjectionService
     {if(actionTables.TryGetValue(id,out var c)&&c.Holders.Remove(actor)&&c.Holders.Count==0){actionTables.Remove(id);intentCatalogRevision++;}}
     private Result<CompanionIntentRegistration> SaveActions(SessionAccess actor,CompanionIntentCatalog spec,CompanionIntentRegistration? expected)
     {
-        var ok=actor.CheckControl();if(!ok.IsSuccess)return Result<CompanionIntentRegistration>.Failure(ok.Error);
+        var ok=actor.CheckContentControl();if(!ok.IsSuccess)return Result<CompanionIntentRegistration>.Failure(ok.Error);
         if(spec==null||!Named(spec.LocalId,80)||spec.LocalId.Contains("/")||!Named(spec.Collection)||
             !spec.Source.Id.Provider.Equals(actor.Provider)||!Digest(spec.Source.Sha256))return Fail<CompanionIntentRegistration>(CoreErrorCode.InvalidInput,"缺少意图目录、收藏身份或本提供者的发布文件。");
         string key=actor.Provider.Value+"/"+spec.LocalId;actionTables.TryGetValue(key,out var old);

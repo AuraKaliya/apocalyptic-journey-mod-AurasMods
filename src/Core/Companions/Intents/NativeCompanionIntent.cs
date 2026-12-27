@@ -132,14 +132,14 @@ internal sealed partial class NativeCompanions
         var window=manager.TempVarsMap;
         try
         {
-            var until=DateTime.UtcNow.AddSeconds(10);
-            while(DateTime.UtcNow<until&&ReferenceEquals(active,host)&&ReferenceEquals(manager,FightManager.Instance)&&ReferenceEquals(window,manager.TempVarsMap)&&
+            var until=RuntimeClock.AfterSeconds(10);
+            while(RuntimeClock.Elapsed<until&&ReferenceEquals(active,host)&&ReferenceEquals(manager,FightManager.Instance)&&ReferenceEquals(window,manager.TempVarsMap)&&
                 host.world.AwaitDeclaredPlan(body,manager))yield return null;
             while(original.MoveNext())
             {
                 yield return original.Current;
-                var due=DateTime.UtcNow.AddSeconds(20);
-                while(DateTime.UtcNow<due&&ReferenceEquals(active,host)&&ReferenceEquals(manager,FightManager.Instance)&&ReferenceEquals(window,manager.TempVarsMap)&&
+                var due=RuntimeClock.AfterSeconds(20);
+                while(RuntimeClock.Elapsed<due&&ReferenceEquals(active,host)&&ReferenceEquals(manager,FightManager.Instance)&&ReferenceEquals(window,manager.TempVarsMap)&&
                     host.world.WaitingOwnerWrites(body))yield return null;
             }
         }

@@ -17,13 +17,14 @@ internal sealed partial class NativeCombatCards
 {
     private const string PaidPatch="Aura.Core.PaidCardContinuation";
     private static readonly MethodInfo OriginalTry=AccessTools.Method(typeof(CommonCardItem),"TryUse",Type.EmptyTypes);
+    private static readonly MethodInfo InvokeCallback=AccessTools.Method(typeof(Action),nameof(Action.Invoke));
     private static bool tailsBound;
     private Harmony? paidHooks;
 
     private static MethodInfo PaidMethod(string name)=>AccessTools.Method(typeof(NativeCombatCards),name)
         ??throw new MissingMethodException(typeof(NativeCombatCards).FullName,name);
 
-    private void InstallPaidHooks()
+    internal void InstallPaidHooks()
     {
         if(paidHooks!=null)return;
         var hooks=new Harmony(PaidPatch);
@@ -38,6 +39,8 @@ internal sealed partial class NativeCombatCards
         }
         try
         {
+            hooks.Patch(AccessTools.DeclaredMethod(typeof(CommonCardItem),"$Rougamo_TryUse",Type.EmptyTypes),
+                transpiler:new HarmonyMethod(PaidMethod(nameof(ObserveNativePayment))));
             foreach(var original in new[]{common,attack})
             {
                 hooks.Patch(original,transpiler:new HarmonyMethod(PaidMethod(nameof(HoldAfterPayment))));
@@ -62,9 +65,9 @@ internal sealed partial class NativeCombatCards
     // No reconstruction of the original use loop, event sequence, or tag callbacks.
     // Locals and internal branches in the suffix are copied by Harmony from this game build.
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void CommonTail(CommonCardItem self,(bool,Action?) result,bool late)=>throw new InvalidOperationException("Unbound common paid tail.");
+    private static void CommonTail(CommonCardItem self,(bool,Action?) result)=>throw new InvalidOperationException("Unbound common paid tail.");
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void AttackTail(AttackCardItem self,(bool,Action?) result,bool late)=>throw new InvalidOperationException("Unbound attack paid tail.");
+    private static void AttackTail(AttackCardItem self,(bool,Action?) result)=>throw new InvalidOperationException("Unbound attack paid tail.");
 
     private static int TryPosition(List<CodeInstruction> body)
     {
@@ -77,21 +80,38 @@ internal sealed partial class NativeCombatCards
     {
         var body=instructions.ToList();
         int beginning=TryPosition(body)+1;
+        if(body.Skip(beginning).Count(i=>i.Calls(InvokeCallback))!=1)
+            throw new InvalidOperationException("Expected one native after-use callback in TrueUse.");
         yield return new CodeInstruction(OpCodes.Ldarg_1);
-        int reads=0;
-        for(int i=beginning;i<body.Count;i++)
-        {
-            var line=body[i];
-            if(line.opcode==OpCodes.Call && line.operand is MethodInfo method && method.DeclaringType==typeof(GameSaveManager)
-                && method.Name=="GetValue" && method.ReturnType==typeof(bool) && body[i-1].LoadsConstant((int)GameVar.LateThrow))
-            {
-                reads++;
-                yield return new CodeInstruction(OpCodes.Pop).MoveLabelsFrom(line).MoveBlocksFrom(line);
-                yield return new CodeInstruction(OpCodes.Ldarg_2);
-            }
-            else yield return line;
-        }
-        if(reads!=2)throw new InvalidOperationException("Expected both native LateThrow reads after TryUse.");
+        for(int i=beginning;i<body.Count;i++)yield return body[i];
+    }
+
+    // Witch 27595138 decides the timing once in TryUse. Only the early branch invokes
+    // the delegate here. The returned delegate (including Ouroboros) stays in TrueUse.
+    private static IEnumerable<CodeInstruction> ObserveNativePayment(IEnumerable<CodeInstruction> instructions)
+    {
+        var body=instructions.ToList();
+        var setter=AccessTools.PropertySetter(typeof(FightPlayer),nameof(FightPlayer.CurPowerCount));
+        int write=body.FindIndex(i=>i.Calls(setter));
+        if(write<1 || body[write-1].opcode!=OpCodes.Sub || body.FindLastIndex(i=>i.Calls(setter))!=write)
+            throw new InvalidOperationException("Expected one native power debit in CommonCardItem.TryUse.");
+        // At sub the stack already holds the player, original power and computed debit.
+        body[write-1].opcode=OpCodes.Ldarg_0;
+        body[write].opcode=OpCodes.Call;
+        body[write].operand=PaidMethod(nameof(WriteCardDebit));
+
+        int at=body.FindIndex(i=>i.Calls(InvokeCallback));
+        bool hasTiming=false;
+        for(int i=write+1;i<at;i++)
+            if(body[i-1].LoadsConstant((int)GameVar.LateThrow) && body[i].opcode==OpCodes.Call &&
+                body[i].operand is MethodInfo method && method.DeclaringType==typeof(GameSaveManager) &&
+                method.Name=="GetValue" && method.ReturnType==typeof(bool))hasTiming=true;
+        if(!hasTiming || body.FindLastIndex(i=>i.Calls(InvokeCallback))!=at)
+            throw new InvalidOperationException("Expected the early LateThrow callback in CommonCardItem.TryUse.");
+        body[at].opcode=OpCodes.Ldarg_0;
+        body[at].operand=null;
+        body.Insert(at+1,new CodeInstruction(OpCodes.Call,PaidMethod(nameof(InvokeOrDeferEarly))));
+        return body;
     }
 
     private static IEnumerable<CodeInstruction> HoldAfterPayment(IEnumerable<CodeInstruction> instructions,ILGenerator generator)
@@ -113,7 +133,7 @@ internal sealed partial class NativeCombatCards
     private static bool AllowCard(CommonCardItem __instance)=>!ReferenceEquals(current?.resumingItem,__instance) &&
         (!BlocksPaidInput() || !ReferenceEquals(__instance.status,FightPlayer.Instance?.Status));
     private static bool AllowSkill(SkillItem __instance)=>!BlocksPaidInput() || !ReferenceEquals(__instance.status,FightPlayer.Instance?.Status);
-    private static bool AllowBattleShortcut()=>!BlocksBattleInput();
+    private static bool AllowBattleShortcut()=>!BlocksBattleInput()&&!Presentation.UnityViewHost.BlockBattleShortcut;
     private static bool AllowTurnButton(ButtonManager __instance)=>!BlocksBattleInput() || __instance!=UI?.turnButton;
     private static bool BlocksPaidInput()=>current?.heldPlay!=null||current?.closingTurn!=null||current?.world.SettlementPending?.Invoke()==true;
     private static bool BlocksBattleInput()

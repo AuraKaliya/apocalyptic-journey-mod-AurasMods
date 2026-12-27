@@ -7,11 +7,11 @@
   "coordinates": "left-top",
   "images": [
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/solar/background.png",
       "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
     },
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/solar/frame.png",
       "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
     },
     {

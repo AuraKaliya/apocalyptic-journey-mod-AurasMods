@@ -168,18 +168,16 @@ namespace Aura.Core.Presentation
                 }
                 if(style=="Stage"&&!root.Find("StarChart"))
                 {
-                    var dial=StudioLayout.Decor(root,"StarChart",art("AstralDial"));
+                    var dial=StudioLayout.Decor(root,"StarChart",art("AstralDial"),background:true);
                     dial.color=new Color(1,.91f,.85f,.18f);dial.preserveAspect=true;
                     dial.rectTransform.anchorMin=new Vector2(.14f,.09f);dial.rectTransform.anchorMax=new Vector2(.86f,.91f);
-                    dial.transform.SetAsFirstSibling();
                 }
                 if(style=="CardBack"&&!root.Find("VioletBack"))
                 {
-                    var back=StudioLayout.Decor(root,"VioletBack",art("VioletBack"));
+                    var back=StudioLayout.Decor(root,"VioletBack",art("VioletBack"),background:true);
                     back.rectTransform.anchorMin=new Vector2(.13f,.18f);
                     back.rectTransform.anchorMax=new Vector2(.87f,.88f);
                     back.preserveAspect=true;
-                    back.transform.SetAsFirstSibling();
                 }
                 if(Tile(style))
                 {

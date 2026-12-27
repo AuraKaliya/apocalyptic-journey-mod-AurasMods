@@ -117,14 +117,19 @@ namespace Aura.Core.Api.Workshop
         { Kind = kind; LocalId = localId; Resource = resource; Revision = revision; Content = content; HasImportOriginal=hasImportOriginal; }
     }
 
+    /// <summary>Consumers use these categories to offer repairs independently of the display language.</summary>
+    public enum WorkDiagnosticKind { General, UnusedNode, StatusSourceChanged }
+
     public sealed class WorkDiagnostic
     {
+        public WorkDiagnosticKind Kind { get; }
         public string Path { get; }
         public string Message { get; }
         public bool RequiresUseTarget => TargetConflictAt.HasValue;
         public WorkTrigger? TargetConflictAt { get; }
-        internal WorkDiagnostic(string path, string message, WorkTrigger? targetConflictAt = null)
-        { Path = path; Message = message; TargetConflictAt = targetConflictAt; }
+        internal WorkDiagnostic(string path, string message, WorkTrigger? targetConflictAt = null,
+            WorkDiagnosticKind kind = WorkDiagnosticKind.General)
+        { Path = path; Message = message; TargetConflictAt = targetConflictAt; Kind = kind; }
     }
 
     public sealed class WorkRelease
@@ -134,6 +139,8 @@ namespace Aura.Core.Api.Workshop
         public WorkContent Content { get; }
         public string? NativeCardId { get; }
         public CardPublication Policy { get; }
+        public bool ProviderExample { get; internal set; }
+        public bool CanCopy { get; internal set; }
         public string Automatic { get; }
         internal WorkRelease(PublishedResourceRef reference, WorkKind kind, WorkContent content, string? nativeCardId, CardPublication? policy=null,string automatic="")
         { Reference = reference; Kind = kind; Content = content; NativeCardId = nativeCardId; Policy=policy??new CardPublication(); Automatic=automatic; }

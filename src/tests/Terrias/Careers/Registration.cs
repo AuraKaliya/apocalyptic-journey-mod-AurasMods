@@ -25,6 +25,13 @@ internal sealed class Registration : ICoreSession, IContentApi, ICareerRuleApi, 
     internal readonly Dictionary<string,Action<ICareerNextTurnBuff>> Next=new();
     private const string NoHud="Headless career fixture ends at the HUD boundary.";
     private static Result<Revision> Registered=>Result<Revision>.Success(new Revision(1));
+    private readonly object[] extensions=Array.Empty<object>();
+    internal Registration(Aura.Core.Api.Combat.ITacticalKnowledgeApi knowledge,Aura.Core.Api.Simulation.ICardForecastApi forecasts)
+    {
+        extensions=new object[]{knowledge,forecasts};
+        Load("TacticalNotes");
+        Load("BattleForecasts");
+    }
 
     internal Registration(string role)
     {
@@ -42,6 +49,13 @@ internal sealed class Registration : ICoreSession, IContentApi, ICareerRuleApi, 
         var type=typeof(TerriasModule).Assembly.GetType(name.Contains('.')?"Terrias."+name:"Terrias.Roles."+name,true)!;
         var entry=type.GetMethod("Register",BindingFlags.Static|BindingFlags.NonPublic|BindingFlags.Public)
             ??throw new MissingMethodException(type.FullName,"Register");
+        if(entry.GetParameters().Length==1)
+        {
+            var publish=(Func<ICoreSession,Result<Unit>>)entry.CreateDelegate(typeof(Func<ICoreSession,Result<Unit>>));
+            var receipt=publish(this);
+            if(!receipt.IsSuccess)throw new InvalidOperationException(name+" "+receipt.Error.Message);
+            return;
+        }
         var register=(Func<ICoreSession,ScopeRef,Result<Unit>>)entry.CreateDelegate(typeof(Func<ICoreSession,ScopeRef,Result<Unit>>));
         var result=register(this,new ScopeRef(ScopeKind.Runtime,"careers",1,OwnerRef.System));
         if(!result.IsSuccess&&(name!="ColumbinaMoon"||result.Error.Message!=NoHud))
@@ -51,6 +65,7 @@ internal sealed class Registration : ICoreSession, IContentApi, ICareerRuleApi, 
     public Result<T> GetService<T>() where T:class
     {
         if(this is T service)return Result<T>.Success(service);
+        foreach(var extension in extensions)if(extension is T implementation)return Result<T>.Success(implementation);
         if(typeof(T)==typeof(ICareerBoardApi))return Result<T>.Failure(CoreErrorCode.SourceUnavailable,NoHud);
         throw new NotSupportedException(typeof(T).FullName);
     }

@@ -41,7 +41,7 @@ internal sealed partial class MediaService
     {
         public Result<Revision> RegisterNotation(CombatNotationDefinition definition,Revision? expected=null)
         {
-            var check=actor.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+            var check=actor.CheckContentControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
             if(!ValidNotation(definition))return Fail<Revision>(CoreErrorCode.InvalidInput,"谱面来源、真实原卡或符号映射不完整。");
             string id=actor.Provider.Value+"/"+definition.LocalId;string content=AtomicFileStore.Key(JsonConvert.SerializeObject(definition));
             string signature=AtomicFileStore.Key(content+"|"+JsonConvert.SerializeObject(definition.Layout));

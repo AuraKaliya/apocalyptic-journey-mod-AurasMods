@@ -22,6 +22,7 @@ internal static class Program
             switch(args[0])
             {
                 case "wuna": Wuna.Run();break;
+                case "card-forecasts": CardForecasts.Run(args[1]);break;
                 case "olimya": Olimya.Run();break;
                 case "masquerade": Masquerade.Run();break;
                 case "columbina":

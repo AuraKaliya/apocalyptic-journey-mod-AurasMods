@@ -14,6 +14,7 @@ internal sealed partial class ChoiceRouter
 {
     internal void AfterCardsReleased(Action action)=>mainThread.Enqueue(action);
     internal CombatCardService? Cards;
+    internal Func<ScopeRef,string?,string?,Func<CombatCardView,bool>?>? HandSuggestion;
     internal Action<ScopeRef,string,string,string,CardSelectionResult>? RecordCards;
     internal Action<ScopeRef,string,string,string,long>? RecordPickup;
     private void SelectionEvent(SessionAccess owner,ScopeRef battle,string operation,string status,int candidates,int selected)
@@ -32,6 +33,7 @@ internal sealed partial class ChoiceRouter
         internal CardSelectionRequest Spec=null!;
         internal Func<bool> Live=null!;
         internal Func<CombatCardView,bool> Eligible=null!;
+        internal Func<CombatCardView,bool>? Suggested;
         internal Action<CardSelectionResult> Complete=null!;
         internal CombatCardView[] Shown=Array.Empty<CombatCardView>();
         internal HashSet<(string,string)> Original=new();
@@ -39,9 +41,27 @@ internal sealed partial class ChoiceRouter
         internal readonly List<string> Picked=new();
         internal int Focus;
         internal float Scroll;
+        internal void Rebind(CombatCardView[] current)
+        {
+            // A suspended choice can return with a different pile order. Never
+            // transfer focus to a namesake just because it took the same slot.
+            var before=Focus>=0&&Focus<Shown.Length?Shown[Focus]:null;
+            int next=before==null?-1:Array.FindIndex(current,c=>c.InstanceId==before.InstanceId&&c.NativeId==before.NativeId);
+            if(next<0||next!=Focus)Scroll=0;
+            Focus=Math.Max(0,next);
+            Shown=current;
+        }
         internal long RetryAfter;
         internal int Attempts;
         internal int Revision;
+        internal bool Toggle(string id)
+        {
+            if(Picked.Remove(id))return false;
+            if(Max==1)Picked.Clear();
+            if(Picked.Count>=Max)return false;
+            Picked.Add(id);
+            return Spec.CompleteAtLimit&&Picked.Count==Max;
+        }
         internal int Min=>Math.Min(Spec.Minimum,Shown.Length);
         internal int Max=>Math.Min(Spec.Maximum,Shown.Length);
     }
@@ -58,16 +78,19 @@ internal sealed partial class ChoiceRouter
             return Result<CombatCardView[]>.Failure(CoreErrorCode.ScopeClosed,"原战斗、行动者或目标已失效。");
         return Cards.SelectionSnapshot(owner,battle,c=>
             (offer.Spec.RefreshPool||offer.Original.Count==0||offer.Original.Contains((c.InstanceId,c.NativeId)))&&offer.Eligible(c),
-            quote,offer.Spec.RequiresBattleDeck);
+            quote,offer.Spec.RequiresBattleDeck,offer.Spec.WaitForPool);
     }
 
     internal Result<Unit> RequestCards(SessionAccess owner,ScopeRef battle,CardSelectionRequest request,Func<CombatCardView,bool> eligible,
         Action<CardSelectionResult> complete,Func<bool> live,Action? release=null)
+        =>RequestCards(owner,battle,request,eligible,complete,live,release,null);
+    internal Result<Unit> RequestCards(SessionAccess owner,ScopeRef battle,CardSelectionRequest request,Func<CombatCardView,bool> eligible,
+        Action<CardSelectionResult> complete,Func<bool> live,Action? release,Func<CombatCardView,bool>? suggested)
     {
         if(request==null||eligible==null||complete==null||battle.Kind!=ScopeKind.Battle)
             return Result<Unit>.Failure(CoreErrorCode.InvalidInput,"需要战斗、选牌规则和结果处理器。");
         var check=owner.CheckWrite(battle);if(!check.IsSuccess)return check;
-        var offer=new CardOffer{Spec=request,Eligible=eligible,Complete=complete,Live=live};
+        var offer=new CardOffer{Spec=request,Eligible=eligible,Complete=complete,Live=live,Suggested=suggested};
         var read=Candidates(owner,battle,offer);
         if(!read.IsSuccess&&read.Error.Code!=CoreErrorCode.SourceUnavailable)return Result<Unit>.Failure(read.Error);
         if(read.IsSuccess)offer.Shown=read.Value;
@@ -100,7 +123,7 @@ internal sealed partial class ChoiceRouter
         var read=Candidates(entry.Owner,entry.Parent,offer,true);
         if(!read.IsSuccess)
         {
-            if(read.Error.Code==CoreErrorCode.SourceUnavailable&&offer.Attempts++<12)
+            if(read.Error.Code==CoreErrorCode.SourceUnavailable&&(offer.Spec.WaitForPool||offer.Attempts++<12))
             {offer.RetryAfter=(long)System.Diagnostics.Stopwatch.GetTimestamp()+System.Diagnostics.Stopwatch.Frequency*15/100;return false;}
             Finish(entry,ChoiceStatus.Invalidated,reason:read.Error.Message);failed?.Invoke(read.Error.Message);return false;
         }
@@ -108,7 +131,7 @@ internal sealed partial class ChoiceRouter
         if(offer.Original.Count==0)offer.Original=read.Value.Select(c=>(c.InstanceId,c.NativeId)).ToHashSet();
         var surviving=read.Value.Select(c=>(c.InstanceId,c.NativeId)).ToHashSet();
         offer.Picked.RemoveAll(id=>!offer.Shown.Any(c=>c.InstanceId==id&&surviving.Contains((id,c.NativeId))));
-        offer.Shown=read.Value;offer.Revision++;
+        offer.Rebind(read.Value);offer.Revision++;
         if(offer.Shown.Length!=0)
         {
             SelectionEvent(entry.Owner,entry.Parent,entry.State.Request.InstanceId,"Presented",offer.Shown.Length,offer.Picked.Count);
@@ -134,7 +157,12 @@ internal sealed partial class ChoiceRouter
             var read=Candidates(entry.Owner,entry.Parent,offer);
             if(!read.IsSuccess)
             {
-                if(read.Error.Code==CoreErrorCode.SourceUnavailable){offer.Revision++;Revision++;}
+                if(read.Error.Code==CoreErrorCode.SourceUnavailable)
+                {
+                    // Retrying an automatic submit must require a fresh choice.
+                    if(offer.Spec.CompleteAtLimit)offer.Picked.Clear();
+                    offer.Revision++;Revision++;
+                }
                 else Finish(entry,ChoiceStatus.Invalidated,reason:read.Error.Message);
                 return Result<ChoiceState>.Failure(read.Error);
             }
@@ -150,7 +178,7 @@ internal sealed partial class ChoiceRouter
                  ids.Any(id=>!shown.TryGetValue(id,out var old)||!valid.TryGetValue(id,out var item)||old.NativeId!=item.NativeId)))))
             {
                 SelectionEvent(entry.Owner,entry.Parent,entry.State.Request.InstanceId,"Reselect",now.Length,0);
-                offer.Picked.Clear();offer.Shown=now;offer.Revision++;Revision++;
+                offer.Picked.Clear();offer.Rebind(now);offer.Revision++;Revision++;
                 if(remaining.Length==0)offer.Original=now.Select(c=>(c.InstanceId,c.NativeId)).ToHashSet();
                 return Result<ChoiceState>.Failure(CoreErrorCode.StaleRevision,"候选牌已变化，请重新选择。");
             }

@@ -90,7 +90,7 @@ internal sealed partial class CheckedCardRewardService : IDisposable
     }
     private Result<Revision> Register(SessionAccess owner,CheckedCardReward d,Revision? expected)
     {
-        var check=owner.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+        var check=owner.CheckContentControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
         if(d==null||!Name(d.LocalId)||!Name(d.Version)||!Name(d.NativeCard)||d.Threshold<0||d.Threshold>100||
             d.RelicRarity<1||d.RelicRarity>4||d.Excluded.Count>128||d.Excluded.Any(x=>!Name(x)))return Fail<Revision>(CoreErrorCode.InvalidInput,"原卡、检定范围或遗物声明无效。");
         var key=(owner.Provider.Value,d.LocalId);active.TryGetValue(key,out var old);

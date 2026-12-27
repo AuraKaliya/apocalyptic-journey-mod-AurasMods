@@ -2,7 +2,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using Data.Save;
+using HarmonyLib;
 using Witch.Core;
 using Witch.UI.Window;
 
@@ -20,7 +20,6 @@ internal sealed partial class NativeCombatCards
         internal readonly NativeAttempt Attempt;
         internal readonly CombatCardService.PlayAttempt Play;
         internal readonly (bool Use,Action? Callbacks) Result;
-        internal readonly bool Late;
         internal readonly FightManager Fight;
         internal readonly FightPlayer Player;
         internal readonly StatusManager Body;
@@ -41,7 +40,6 @@ internal sealed partial class NativeCombatCards
         internal PaidContinuation(NativeCombatCards host,NativeAttempt attempt,(bool,Action?) result)
         {
             Attempt=attempt;Play=attempt.Play!;Result=result;
-            Late=GameSaveManager.GetValue<bool>(GameVar.LateThrow);
             Fight=FightManager.Instance;Player=FightPlayer.Instance;View=UI;Turn=host.turn;
             Body=attempt.Item.status;Role=RoleTable.Instance;Epoch=Fight.TempVarsMap;
             OriginalTurn=FightUnitField.GetValue(Fight);
@@ -83,34 +81,49 @@ internal sealed partial class NativeCombatCards
             TargetLive();
     }
 
+    private bool NeedsPrelude(NativeAttempt attempt)=>attempt.Play is {Paid:true,NativeAdventure:true} play &&
+        world.BeginPaidPrelude!=null && world.HasPaidPrelude?.Invoke(play)==true;
+
+    private static void InvokeOrDeferEarly(Action callbacks,CommonCardItem item)
+    {
+        // Discarding here would invalidate the paid card while a prelude is waiting.
+        if(current is {} host && host.Active(item) is {} attempt && host.NeedsPrelude(attempt))
+            attempt.EarlyCallbacks=callbacks;
+        else callbacks();
+    }
+
     private static bool InterceptPaid((bool,Action?) result,CommonCardItem item)
     {
-        var host=current;
-        var begin=host?.world.BeginPaidPrelude;
-        if(host==null || begin==null || host.Active(item) is not {Play:{Paid:true,NativeAdventure:true}} attempt)return false;
-        if(host.world.HasPaidPrelude?.Invoke(attempt.Play)!=true)return false;
-        var hold=new PaidContinuation(host,attempt,result);
-        host.heldPlay=hold;
+        if(current is not {} host || host.Active(item) is not {} attempt)return false;
+        if(host.NeedsPrelude(attempt) && host.HoldPaid(attempt,result))return true;
+        attempt.EarlyCallbacks?.Invoke();
+        return false;
+    }
+
+    private bool HoldPaid(NativeAttempt attempt,(bool,Action?) result)
+    {
+        var hold=new PaidContinuation(this,attempt,result);
+        heldPlay=hold;
         bool claimed;
         try
         {
-            using var cause=attempt.Play.Cause.Enter();
-            claimed=begin(attempt.Play,()=>hold.Live(host),success=>host.CompletePaid(hold,success));
+            using var cause=hold.Play.Cause.Enter();
+            claimed=world.BeginPaidPrelude!(hold.Play,()=>hold.Live(this),success=>CompletePaid(hold,success));
         }
         catch(Exception error)
         {
             hold.Outcome=false;claimed=true;
-            Diag.For(host.world.Log,"combat.paid-prelude-failed")?.Write(("play",attempt.Play.Play),("reason",error.GetBaseException().Message));
+            Diag.For(world.Log,"combat.paid-prelude-failed")?.Write(("play",hold.Play.Play),("reason",error.GetBaseException().Message));
         }
         if(hold.Closed)return true;
-        if(attempt.Play.Delayed && (claimed || hold.Outcome.HasValue))attempt.TimelockSource=hold;
-        if(!claimed && (hold.Outcome==null || hold.Outcome==true && hold.Live(host) && hold.OriginalTargetWillRun()))
+        if(hold.Play.Delayed && (claimed || hold.Outcome.HasValue))attempt.TimelockSource=hold;
+        if(!claimed && (hold.Outcome==null || hold.Outcome==true && hold.Live(this) && hold.OriginalTargetWillRun()))
         {
-            host.heldPlay=null;hold.Closed=true;
+            heldPlay=null;hold.Closed=true;
             return false;
         }
         attempt.Prelude=hold;
-        if(!hold.Live(host))hold.Outcome=false;
+        if(!hold.Live(this))hold.Outcome=false;
         return true;
     }
 
@@ -173,7 +186,15 @@ internal sealed partial class NativeCombatCards
     private static void InvokePaidTail(PaidContinuation hold,bool run)
     {
         var item=hold.Attempt.Item;
-        var result=run?hold.Result:(Use:false,Callbacks:CancellationDisposition(hold));
+        var early=hold.Attempt.EarlyCallbacks;
+        var result=hold.Result;
+        if(!run)
+        {
+            early=DispositionOnly(early);
+            result=(false,DispositionOnly(result.Callbacks));
+            if(early==null && result.Callbacks==null && hold.InWait)
+                result.Callbacks=()=>item.InternalThrow();
+        }
         if(item is AttackCardItem attack)
         {
             var old=Selected.GetValue(attack);
@@ -181,7 +202,8 @@ internal sealed partial class NativeCombatCards
             try
             {
                 if(run){Selected.SetValue(attack,hold.Target);hold.Executor.Target=hold.Target;}
-                AttackTail(attack,result,hold.Late);
+                early?.Invoke();
+                AttackTail(attack,result);
             }
             finally
             {
@@ -196,7 +218,8 @@ internal sealed partial class NativeCombatCards
             try
             {
                 if(run)hold.Executor.Target=hold.ScriptTarget;
-                CommonTail(item,result,hold.Late);
+                early?.Invoke();
+                CommonTail(item,result);
             }
             finally
             {
@@ -205,21 +228,22 @@ internal sealed partial class NativeCombatCards
         }
     }
 
-    private static Action? CancellationDisposition(PaidContinuation hold)
+    internal static Action? DispositionOnly(Action? callbacks)
     {
+        if(callbacks==null)return null;
         Action? disposition=null;
-        if(hold.Result.Callbacks!=null)
-            foreach(Action part in hold.Result.Callbacks.GetInvocationList())
-            {
-                // Verified Witch 25641160 callback closures: Burnout, Fragmented and Ouroboros.
-                // Instant queues the card's own scripts and Combo invokes gameplay; neither is a disposition.
-                var type=part.Method.DeclaringType;
-                if(type==typeof(CommonCardItem) && part.Method.Name=="<TryUse>b__11_0" ||
-                    type?.DeclaringType==typeof(CommonCardItem) && part.Method.Name is "<.cctor>b__7" or "<.cctor>b__8" or "<.cctor>b__12")
-                    disposition+=part;
-            }
-        if(disposition==null && hold.InWait)
-            disposition=()=>hold.Attempt.Item.InternalThrow();
+        foreach(Action part in callbacks.GetInvocationList())
+        {
+            // Generated closure numbers also identify Instant and Combo in other builds.
+            // Keep only the game's own return, discard and burn actions.
+            var method=part.Method;
+            var type=method.DeclaringType;
+            if(type!=typeof(CommonCardItem) && type?.DeclaringType!=typeof(CommonCardItem))continue;
+            if(method==AccessTools.DeclaredMethod(typeof(CommonCardItem),"ReturnToDrawPile",Type.EmptyTypes) ||
+                PatchProcessor.ReadMethodBody(method).Any(i=>i.Value is MethodInfo call &&
+                    call.DeclaringType==typeof(CardItem) && call.Name is nameof(CardItem.InternalThrow) or nameof(CardItem.InternalBurning)))
+                disposition+=part;
+        }
         return disposition;
     }
 }

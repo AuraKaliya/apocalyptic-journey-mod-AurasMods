@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "id": "Card.ShieldStrike",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "护盾后攻击",
+  "category": "Basic",
+  "order": 2,
+  "combination": true,
+  "previewCard": "Terrias_terrias_morning_light_bulwark",
+  "caption": "",
+  "blueprint": {
+    "version": 2,
+    "targeted": true,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 5,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n2",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 6,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n2",
+        "output": "next",
+        "input": "in"
+      }
+    ]
+  }
+}

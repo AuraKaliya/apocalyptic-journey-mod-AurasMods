@@ -1,0 +1,10 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Columbina-Scene.moc3",
+    "Textures": ["Textures/Texture00.png"],
+    "DisplayInfo": "Columbina-Scene.cdi3.json",
+    "Motions": { "Idle": [{"File": "Motions/MoonTideIdle.motion3.json"}] }
+  },
+  "Groups": []
+}

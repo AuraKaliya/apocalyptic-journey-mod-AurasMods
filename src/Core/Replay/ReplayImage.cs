@@ -34,10 +34,10 @@ namespace Aura.Core.Replay
             internal readonly string Text; internal readonly int X, Y, MaxX; internal readonly Color32 Color;
             internal Caption(string text,int x,int y,int maxX,Color32 color){Text=text;X=x;Y=y;MaxX=maxX;Color=color;}
         }
-        internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original=null)
+        internal ReplayImage(VideoProfile profile,ReplaySceneTrack? original,Action<string>? log)
         {
             this.original=original;
-            if(original!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height,profile.IncludeHud);
+            if(original!=null)structured=new StructuredFrameRenderer(original.Structured,profile.Width,profile.Height,log,profile.IncludeHud);
             width=profile.Width;height=profile.Height;size=Math.Max(11,Math.Min(24,height/24));
             font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC","Arial"},size);
             if(font==null)throw new InvalidOperationException("未能打开回放画面的中文字体。");

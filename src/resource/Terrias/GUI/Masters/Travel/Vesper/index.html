@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080c20">
+  <title>角色选取 · 流光</title>
+  <link rel="preload" as="image" href="assets/sky.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="select.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="library" aria-hidden="true">
+    <defs>
+      <linearGradient id="alloy" x2="0.22" y2="1">
+        <stop stop-color="#fff4c7"/><stop offset=".19" stop-color="#eabe6a"/>
+        <stop offset=".43" stop-color="#fffbd7"/><stop offset=".69" stop-color="#d8a454"/>
+        <stop offset=".9" stop-color="#ffeda4"/><stop offset="1" stop-color="#f9cb77"/>
+      </linearGradient>
+      <linearGradient id="border" x2=".16" y2="1">
+        <stop stop-color="#fff6cf"/><stop offset=".14" stop-color="#e9c288"/>
+        <stop offset=".38" stop-color="#fffded"/><stop offset=".57" stop-color="#987c62"/>
+        <stop offset=".82" stop-color="#dcbea3"/><stop offset="1" stop-color="#f9dfa4"/>
+      </linearGradient>
+      <linearGradient id="seal" x2=".22" y2="1">
+        <stop stop-color="#ffde8a"/><stop offset=".53" stop-color="#d7983e"/><stop offset="1" stop-color="#aa611e"/>
+      </linearGradient>
+      <linearGradient id="porcelain" x2="0" y2="1">
+        <stop stop-color="#fffcee"/><stop offset=".42" stop-color="#fff5d9"/>
+        <stop offset="1" stop-color="#f5d89a"/>
+      </linearGradient>
+      <linearGradient id="fiber">
+        <stop stop-color="#ffe2ac" stop-opacity="0"/><stop offset=".92" stop-color="#ffe8b2"/>
+      </linearGradient>
+      <symbol id="spark" viewBox="-20 -20 40 40">
+        <path fill="currentColor" d="M0-20C1.7-4.6 4.6-1.7 20 0 4.6 1.7 1.7 4.6 0 20-1.7 4.6-4.6 1.7-20 0-4.6-1.7-1.7-4.6 0-20Z"/>
+      </symbol>
+      <symbol id="polar" viewBox="-32 -32 64 64">
+        <g fill="currentColor">
+          <path d="M0-32 4.2-6.2 20-20 6.2-4.2 32 0 6.2 4.2 20 20 4.2 6.2 0 32-4.2 6.2-20 20-6.2 4.2-32 0-6.2-4.2-20-20-4.2-6.2Z"/>
+          <path d="M0-22 3-3 0 0-3-3ZM0 22 3 3 0 0-3 3Z" fill="#fff" opacity=".7"/>
+        </g>
+      </symbol>
+      <g id="heading-line" color="#ffe3a3">
+        <path d="M-30-0.65H187V.65H-30Z" fill="url(#fiber)"/>
+        <path d="M85 0L166-1.6 191 0 166 1.6Z" fill="currentColor"/>
+        <g transform="translate(209)" stroke="currentColor" fill="none">
+          <path d="M-29 0Q-9-3 0-19 9-3 29 0 9 3 0 19-9 3-29 0Z" stroke-width="1.2"/>
+          <path d="M-39 0H31" opacity=".73"/>
+        </g>
+        <path d="M209-25 212-4 232 0 212 4 209 25 206 4 186 0 206-4Z" fill="currentColor"/>
+        <path d="M167-4l4 4-4 4-4-4Zm76 0 4 4-4 4-4-4Z" fill="currentColor"/>
+        <circle cx="152" r="1.6" fill="currentColor"/>
+      </g>
+
+      <!-- Each sigil is designed for one portrait. -->
+      <symbol id="astra" viewBox="-26 -26 52 52">
+        <g stroke="currentColor" fill="none">
+          <path d="M-14 5A15 15 0 0 1 6-14M15-3A15 15 0 0 1-6 14" stroke-width="1.45"/>
+          <ellipse rx="25" ry="7.2" transform="rotate(-38)" stroke-width="1.4"/>
+        </g>
+        <path fill="currentColor" d="M0-21Q1-2 16 0 2 1 0 21-2 2-16 0-1-2 0-21Z"/>
+        <circle cx="-11" cy="-13" r="2.2" fill="currentColor"/>
+        <use href="#spark" x="6" y="5" width="15" height="15"/>
+      </symbol>
+      <symbol id="sun" viewBox="-26 -26 52 52">
+        <path id="sun-ray" fill="currentColor" d="M0-25 2.45-13.6 0-11.3-2.45-13.6Z"/>
+        <g id="sun-quadrant" fill="currentColor">
+          <path d="M0-19 1.5-13 0-11.5-1.5-13Z" transform="rotate(22.5)"/>
+          <path d="M0-19 1.5-13 0-11.5-1.5-13Z" transform="rotate(67.5)"/>
+          <use href="#sun-ray" transform="rotate(45) scale(1 .924)"/>
+          <use href="#sun-ray" transform="rotate(90)"/>
+        </g>
+        <use href="#sun-quadrant" transform="rotate(90)"/>
+        <use href="#sun-quadrant" transform="rotate(180)"/>
+        <g transform="rotate(270)">
+          <use href="#sun-quadrant"/>
+        </g>
+        <circle r="10" fill="none" stroke="currentColor" stroke-width="1.3"/>
+        <path fill="currentColor" d="M0-9C1-3 3-1 8 0 3 1 1 3 0 9-1 3-3 1-8 0-3-1-1-3 0-9Z"/>
+      </symbol>
+      <symbol id="prism" viewBox="-26 -26 52 52">
+        <g fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round">
+          <path d="M0-21 12-3 0 19-12-3ZM-12-3H12M0-20 5-3 0 18-5-3Z"/>
+          <path d="M-10-10-20-14-16 0-7 11M10-10 20-14 16 0 7 11"/>
+        </g>
+        <path d="M0-20 5-3 0-6-5-3ZM0 20V0L5-3Z" fill="currentColor"/>
+        <use href="#spark" x="-22" y="3" width="12" height="12"/>
+        <use href="#spark" x="10" y="3" width="12" height="12"/>
+        <circle cx="0" cy="23" r="1.6" fill="currentColor"/>
+      </symbol>
+      <symbol id="luna" viewBox="-26 -26 52 52">
+        <path fill="currentColor" d="M3-20A20.2 20.2 0 1 0 20 8 17 17 0 0 1 3-20ZM-7-14A18 18 0 0 0 11 14C-5 22-23 1-7-14Z" fill-rule="evenodd"/>
+        <path fill="currentColor" d="M7-16Q8-6 17-4 8-3 7 8 6-3-3-4 6-6 7-16Z"/>
+        <use href="#spark" x="12" y="-20" width="10" height="10"/>
+        <circle cx="18" cy="3" r="1.5" fill="currentColor"/>
+      </symbol>
+
+      <!-- The same bevels are used for the cutout and the metal inlay. -->
+      <path id="panel" d="M20 1H342L349 8V678L328 699H8L1 692V20Z"/>
+      <g id="facet" fill="currentColor">
+        <path d="M4 39V22L22 4H109L30 7 8 28Z"/>
+        <path d="M11 41V32L31 11H38L15 33Z"/>
+        <path d="M11 47 13.3 53 11 59 8.7 53Z"/>
+        <path d="M11 55v83" stroke="currentColor" stroke-width="1"/>
+        <circle cx="11" cy="146" r="1.2"/>
+        <path d="M5 122V56L6 43Z"/>
+      </g>
+      <g id="bevel" fill="currentColor">
+        <path d="M5 40V5H102L31 7 10 10Z"/>
+        <path d="M4 120V58L5.5 48Z"/>
+        <path d="M12 16h12L16 18 12 25Z"/>
+      </g>
+      <symbol id="frame" viewBox="0 0 350 700">
+        <use href="#panel" fill="none" stroke="url(#border)" stroke-width="1.8"/>
+        <path d="M6 180V529M344 170V520" stroke="url(#alloy)" opacity=".6" fill="none"/>
+        <use href="#facet"/>
+        <use href="#facet" transform="translate(350 700)scale(-1 -1)"/>
+        <use href="#bevel" transform="translate(350 0)scale(-1 1)"/>
+        <use href="#bevel" transform="translate(0 700)scale(1 -1)"/>
+        <g transform="translate(175 680)" fill="currentColor">
+          <path d="M-138 0-17-.7-6 0-17 .7ZM138 0 17-.7 6 0 17 .7Z"/>
+          <path d="M0-4 4 0 0 4-4 0Z"/>
+        </g>
+      </symbol>
+      <symbol id="lit-frame" viewBox="0 0 350 700">
+        <path d="M18-4H344L354 6V680L330 704H6L-4 694V18Z" fill="none" stroke="#ffe2a0" stroke-width="1.2"/>
+        <use href="#panel" fill="none" stroke="url(#alloy)" stroke-width="4.4"/>
+        <use href="#panel" fill="none" stroke="#fffde5" stroke-width="1.5"/>
+        <path d="M10 78V25L26 10H124M225 10H340V92M340 622V675L324 690H226M125 690H10V608" fill="none" stroke="#ffecb3" stroke-width="1.15"/>
+      </symbol>
+      <symbol id="nimbus" viewBox="-84 -38 168 76">
+        <g fill="none" stroke="currentColor" stroke-width="1.1">
+          <circle r="28" opacity=".78" stroke-dasharray="35 9" transform="rotate(9)"/>
+          <path d="M-34 0A34 34 0 0 0 34 0" opacity=".55"/>
+          <path d="M-35 0A35 35 0 0 1 35 0" stroke-dasharray="1 3" opacity=".65"/>
+        </g>
+        <path fill="currentColor" d="M-84 0-39-1-36-4-31 0-36 4-39 1ZM84 0 39-1 36-4 31 0 36 4 39 1Z"/>
+        <use href="#spark" x="-7" y="26" width="14" height="14"/>
+      </symbol>
+      <g id="thin-ray">
+        <path fill="currentColor" opacity=".67" d="M0 0 71-.8 103 0 71 .8Z"/>
+        <path fill="currentColor" d="M89 0l6-2.6L101 0 95 2.6Z"/>
+        <circle cx="79" r="1.3" fill="currentColor"/>
+      </g>
+      <symbol id="divider" viewBox="0 -16 250 32">
+        <use href="#thin-ray" x="3"/><use href="#thin-ray" transform="translate(247)scale(-1 1)"/>
+        <path fill="none" stroke="currentColor" stroke-width="1" d="M109 0Q120-2 125-11 130-2 141 0 130 2 125 11 120 2 109 0Z"/>
+        <path fill="currentColor" d="M125-16 127.2-2.7 138 0 127.2 2.7 125 16 122.8 2.7 112 0 122.8-2.7Z"/>
+      </symbol>
+      <symbol id="tick" viewBox="-64 -36 128 72">
+        <path d="M-64 0-29-3 0-29 29-3 64 0 29 3 0 29-29 3Z" fill="url(#alloy)"/>
+        <path d="M-35 0Q-14-12 0-35 13-14 35 0 13 14 0 35-14 12-35 0Z" fill="#fff3c4" stroke="url(#alloy)" stroke-width="2"/>
+        <path d="M-29 0Q-12-12 0-29 12-12 29 0 12 12 0 29-12 12-29 0Z" fill="url(#seal)"/>
+        <path d="M-11 0-4 7 11-8" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+      </symbol>
+
+      <symbol id="arrow" viewBox="0 0 80 88">
+        <path d="M59 14Q39 27 25 44 39 61 59 74L37 44Z" fill="currentColor"/>
+        <path d="M48 8 12 44 48 80" fill="none" stroke="currentColor" stroke-width="1.3" opacity=".8"/>
+        <path d="M12 37 19 44 12 51 5 44Z" fill="currentColor"/>
+      </symbol>
+      <symbol id="arrow-right" viewBox="0 0 80 88">
+        <use href="#arrow" width="80" height="88" transform="translate(80) scale(-1 1)"/>
+      </symbol>
+      <symbol id="expand" viewBox="0 0 32 32">
+        <path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      </symbol>
+      <symbol id="shrink" viewBox="0 0 32 32">
+        <path d="M5 12H12V5M20 5V12H27M27 20H20V27M12 27V20H5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+      </symbol>
+      <symbol id="pause" viewBox="0 0 30 30">
+        <path d="M9 7V23M21 7V23" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="play" viewBox="0 0 30 30">
+        <path d="M8 5 25 15 8 25Z" fill="currentColor"/>
+      </symbol>
+      <filter id="pigment" color-interpolation-filters="sRGB" x="-1%" y="-1%" width="102%" height="102%">
+        <feColorMatrix type="matrix" values="1 0 0 0 0   0 1 0 0 0   0 0 1 0 0   -2.4 -2.4 -2.9 0 7.31"/>
+      </filter>
+      <symbol id="cross" viewBox="0 0 32 32">
+        <path d="M6 6 26 26M26 6 6 26" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      </symbol>
+      <path id="confirm-shape" d="M-198 0Q-178-9-161-38H161Q178-9 198 0 178 9 161 38H-161Q-178 9-198 0Z"/>
+      <g id="confirm-tip">
+        <path fill="none" stroke="currentColor" stroke-width="1.5" d="M154-38Q177-7 204 0 177 7 154 38"/>
+        <path fill="currentColor" d="M174 0 206-3.5 239 0 206 3.5Z"/>
+        <use href="#spark" x="186" y="-18" width="36" height="36"/>
+        <path fill="currentColor" d="M248-5 253 0 248 5 243 0Z"/>
+        <use href="#spark" x="123" y="-12" color="#b58343" width="24" height="24"/>
+        <path fill="#bd8b46" d="M112-2.5 114.5 0 112 2.5 109.5 0Z"/>
+      </g>
+      <symbol id="confirm-face" viewBox="-260 -48 520 96">
+        <use href="#confirm-shape" fill="url(#porcelain)" stroke="url(#alloy)" stroke-width="4"/>
+        <use href="#confirm-shape" transform="scale(.955 .87)" fill="none" stroke="#c9a55c" stroke-width="1.5"/>
+        <g color="#ffe0a1">
+          <use href="#confirm-tip"/><use href="#confirm-tip" transform="scale(-1 1)"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="sky" aria-hidden="true"></div>
+  <canvas class="stream" width="1920" height="1080" aria-hidden="true"></canvas>
+  <div class="stage" id="stage">
+    <div id="firmament" aria-hidden="true"></div>
+    <main id="selection" aria-labelledby="heading">
+      <section class="exhibit" aria-label="当前角色">
+        <div class="orbits" aria-hidden="true">
+          <svg viewBox="-525 -525 1050 1050">
+            <g fill="none" stroke="currentColor">
+              <circle r="382" opacity=".42"/>
+              <circle r="393" opacity=".72" stroke-dasharray="1 8" stroke-width="3"/>
+              <circle r="400" opacity=".48"/>
+              <circle r="429" opacity=".65"/>
+              <circle r="440" opacity=".21"/>
+            </g>
+            <g class="constellation" stroke="currentColor" fill="none"></g>
+          </svg>
+        </div>
+        <div class="portraits" aria-hidden="true"></div>
+        <div class="signature">
+          <div class="insignia" aria-hidden="true">
+            <svg viewBox="0 -30 520 60">
+              <use href="#heading-line"/><use href="#heading-line" transform="translate(520)scale(-1 1)"/>
+            </svg>
+            <svg class="symbol"><use href="#sun"/></svg>
+          </div>
+          <h2></h2><p lang="en"></p>
+        </div>
+      </section>
+      <button class="round help" title="操作说明" aria-label="操作说明" aria-haspopup="dialog">?</button>
+      <button class="round fullscreen" title="全屏" aria-label="全屏"><svg aria-hidden="true"><use href="#expand"/></svg></button>
+      <div class="deck">
+        <header class="title">
+        <svg viewBox="0 -30 810 60" aria-hidden="true">
+          <use href="#heading-line"/><use href="#heading-line" transform="translate(810)scale(-1 1)"/>
+        </svg>
+        <h1 id="heading">角色选取</h1>
+        <p lang="en">Character Select</p>
+      </header>
+      <div class="rail">
+          <div class="roster" role="radiogroup" aria-label="选择角色"></div>
+        </div>
+        <div class="pager">
+          <button class="previous nav" aria-label="上一位角色"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <div class="marks" aria-label="角色顺序"></div>
+          <button class="next nav" aria-label="下一位角色"><svg aria-hidden="true"><use href="#arrow-right"/></svg></button>
+          <button class="cycle" aria-label="暂停轮播" title="暂停轮播">
+            <svg class="timer" aria-hidden="true" viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="20" stroke="#e5d9b655" fill="none" stroke-width="1.5"/>
+              <circle class="progress" cx="22" cy="22" r="20" transform="rotate(-90 22 22)" pathLength="1" stroke="currentColor" stroke-width="2" fill="none" stroke-dasharray="1" stroke-dashoffset="1"/>
+              <use href="#pause" x="11" y="11" width="22" height="22"/>
+            </svg>
+          </button>
+        </div>
+        <footer>
+          <button class="confirm"><svg aria-hidden="true"><use href="#confirm-face"/></svg><span>确认选择</span></button>
+        </footer>
+      </div>
+    </main>
+    <div class="overlay" id="guide" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+      <section>
+        <button class="close round" aria-label="关闭操作说明"><svg aria-hidden="true"><use href="#cross"/></svg></button>
+        <svg class="guide-star" aria-hidden="true"><use href="#polar"/></svg>
+        <h2 id="help-title">操作说明</h2>
+        <dl>
+          <div><dt>切换角色</dt><dd><kbd>←</kbd><kbd>→</kbd> 或 <kbd>A</kbd><kbd>D</kbd></dd></div>
+          <div><dt>直接选取</dt><dd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dd></div>
+          <div><dt>暂停或继续轮播</dt><dd><kbd>Space</kbd></dd></div>
+          <div><dt>确认选择</dt><dd><kbd>Enter</kbd></dd></div>
+          <div><dt>返回</dt><dd><kbd>Esc</kbd></dd></div>
+        </dl>
+        <p>点选或左右滑动卡片后，轮播会暂停。</p>
+      </section>
+    </div>
+    <div class="notice" aria-live="polite" role="status"></div>
+  </div>
+</body>
+</html>

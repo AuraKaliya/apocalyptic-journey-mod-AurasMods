@@ -24,11 +24,13 @@ namespace Aura.Core.Adventure.Modes
             var cardRules=ValidateCardRules(rules);if(!cardRules.IsSuccess)return cardRules;
             if(mode.BaseMode!="Normal"||mode.Route!=null||mode.Sections.Any(s=>
                 (s.Section==ModeSection.Map||s.Section==ModeSection.Node)&&s.Behavior!=ModeBehavior.Inherit)||
-                rules.FirstEliteFloor<1||rules.LateBossFloor<1||rules.EndlessFloor<rules.LateBossFloor||
+                rules.MinimumOriginCap<0||rules.MinimumOriginCap>10000||rules.FirstEliteFloor<1||rules.LateBossFloor<1||rules.EndlessFloor<rules.LateBossFloor||
                 rules.EarlyBossEnemies.Concat(rules.LateBossEnemies).Any(id=>!Id(id))||
                 rules.Themes.Count!=rules.Themes.Select(t=>t?.Option).Distinct(StringComparer.Ordinal).Count()||
                 rules.Themes.Any(t=>t==null||!Id(t.Option)||string.IsNullOrWhiteSpace(t.Title)||t.Title.Length>160||
-                    t.RequiredPack!=null&&!Id(t.RequiredPack)||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option))))
+                    t.RequiredPack!=null&&!Id(t.RequiredPack)||(mode.Preparation?.DeckSize>0?
+                        t.Cards.Count!=mode.Preparation.DeckSize||t.Cards.Any(id=>!Id(id)):
+                        t.Cards.Count!=0||!mode.StartFields.Any(f=>f.Slot==StartSlot.Deck&&f.Options.Any(o=>o.Id==t.Option)))))
                 return No(CoreErrorCode.InvalidInput,"循环地图需要独立的普通模式地图、正楼层和可定位的首领表身份。");
             var combat=ValidateExpeditionCombat(rules);if(!combat.IsSuccess)return combat;
             var enemies=ValidateExpeditionEnemies(rules);return enemies.IsSuccess?ValidateExpeditionChoices(rules):enemies;
@@ -65,12 +67,14 @@ namespace Aura.Core.Adventure.Modes
         private static bool IsDispatcher(NativeModes h,NormalMapManager manager)=>
             h.installed is ModeManagerProxy proxy&&ReferenceEquals(proxy.Base,manager);
         private void ClearExpedition()
-        {LocalChoiceCount=0;pendingRoleGrant=false;replicaChoicesScope=null;remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";replicaChoices=Array.Empty<ExpeditionDecision>();seenChoices="";activeGrantOpening=null;World.ClearProgressReceipts();ClearExpeditionDelivery();}
+        {deferredNotice="";deferredConsent.Clear();LocalChoiceCount=0;pendingRoleGrant=false;replicaChoicesScope=null;observedEligibility=pendingPackOrder="";pendingPackOffer=null;lastBook=null;lastBookText=null;readyCosts.Clear();readyOrder="";remoteProgress=new ExpeditionProgress();remoteFloor=null;cachedFloor=null;cachedFloorText="";remoteFloorScope=null;expeditionError="";replicaChoices=Array.Empty<ExpeditionDecision>();seenChoices="";CloseGrantOpening();World.ClearProgressReceipts();ClearExpeditionDelivery();}
         private ExpeditionFloor? ReadFloor()
         {
             if(World.IsRemote)return remoteFloorScope.HasValue&&remoteFloorScope.Equals(lifetime?.Adventure)?remoteFloor:null;
             var save=GameSaveManager.GetNowSave();
-            if(save?.GameVars==null||!save.GameVars.TryGetValue(ExpeditionKey,out string raw))return null;
+            if(save?.GameVars==null)return null;
+            NativeWriteReceipt.Check(save);
+            if(!save.GameVars.TryGetValue(ExpeditionKey,out string raw))return null;
             if(cachedFloor!=null&&cachedFloorText==raw&&cachedFloor.Valid(installedPlan!.ModeId,World.CurrentSave))return cachedFloor;
             var document=JsonConvert.DeserializeObject<ExpeditionFloor>(raw);
             if(document?.Valid(installedPlan!.ModeId,World.CurrentSave)!=true)throw new InvalidOperationException("当前循环地图的存档身份、版本或节点原件不完整。");
@@ -79,7 +83,8 @@ namespace Aura.Core.Adventure.Modes
         private void ExpeditionProblem(Exception error)
         {
             string why=error.GetBaseException().Message;if(expeditionError==why)return;expeditionError=why;
-            Diag.For(World.Log, "mode.expedition-paused")?.Write(("reason", why));UIManager.Instance?.ShowTip(why);
+            Diag.For(World.Log, "mode.expedition-paused")?.Write(("reason", why));
+            UIManager.Instance?.ShowTip(why.Contains("blessing_")?"正在核对本源触发的超凡祝福，请等待角色同步。":why);
         }
         private MapTree.Node SlotNode(ExpeditionSlot slot,Dice origin)
         {
@@ -91,6 +96,7 @@ namespace Aura.Core.Adventure.Modes
             if(!expeditionSelectorsReady)throw new InvalidOperationException("循环地图的原生锁槽或候选读取点尚未就绪。");
             if(!NetworkServer.active||!IsDispatcher(this,manager)||installedPlan==null||World.CurrentSave.Length==0)throw new InvalidOperationException("原房间和存档尚未绑定。");
             var save=GameSaveManager.GetNowSave();
+            if(save!=null)NativeWriteReceipt.Check(save);
             if(save?.mapTree?.treedice==null||save.GameVars==null||Attr(save)!=installedPlan.ModeId||save.Level!=manager.Level)
                 throw new InvalidOperationException("原生地图和当前权威进度尚未一致。");
             var prior=ReadFloor();
@@ -111,20 +117,20 @@ namespace Aura.Core.Adventure.Modes
             tree.DefaultNode.Add(SlotNode(next.Boss,tree.treedice));
             tree.SelectNode.AddRange(next.Offers.Select(o=>SlotNode(o,tree.treedice)));
             tree.hasUsed.Add(0);
-            save.GameVars.TryGetValue(ExpeditionKey,out var previousData);
-            try
+            var originalMap=boundMap;
+            void BindConfirmedFloor()
             {
-                save.mapTree=tree;save.LastNode=tree.root;save.Level=0;save.GameVars[ExpeditionKey]=raw;
-                NativeAdventureSave.Write(save);
+                if(originalMap==null||!ReferenceEquals(originalMap,boundMap)||!ReferenceEquals(GameSaveManager.GetNowSave(),save)||
+                    !ReferenceEquals(save.mapTree,tree)||!IsDispatcher(this,manager))return;
+                originalMap.SetLevel(0);originalMap.mapList=Array.Empty<string>();originalMap.mapData=Array.Empty<string>();
+                cachedFloor=next;cachedFloorText=raw;expeditionError="";World.PublishFinale();
             }
-            catch
+            NativeWriteReceipt.Commit(save,()=>{save.mapTree=tree;save.LastNode=tree.root;save.Level=0;},()=>
             {
+                if(!ReferenceEquals(save.mapTree,tree))return;
                 save.mapTree=oldTree;save.LastNode=oldNode;save.Level=oldLevel;
-                if(previousData==null)save.GameVars.Remove(ExpeditionKey);else save.GameVars[ExpeditionKey]=previousData;
-                throw;
-            }
-            boundMap!.SetLevel(0);boundMap.mapList=Array.Empty<string>();boundMap.mapData=Array.Empty<string>();
-            cachedFloor=next;cachedFloorText=raw;expeditionError="";World.PublishFinale();
+            },NativeAdventureSave.Write,SaveInfo.Load,BindConfirmedFloor,(ExpeditionKey,raw));
+            BindConfirmedFloor();
             Diag.For(World.Log, "mode.expedition-floor")?.Write(
                 ("mode", next.Mode), ("run", next.Run), ("floor", next.Floor),
                 ("first", next.Start.Destination), ("boss", next.Boss.Destination));
@@ -205,7 +211,12 @@ namespace Aura.Core.Adventure.Modes
         {
             var h=ActiveExpedition();if(h==null)return true;
             if(!h.OwnsView(__instance))return false;
-            try{return h.ReadFloor()!=null&&h.LocalFinale()==null&&!h.NeedsDecisions();}
+            try
+            {
+                if(h.ReadFloor()==null||h.LocalFinale()!=null)return false;
+                if(!h.NeedsDecisions())return true;
+                h.RefreshExpeditionPanel();h.World.expeditionChoices?.Resume();return false;
+            }
             catch(Exception error){h.ExpeditionProblem(error);return false;}
         }
         private static void ExpeditionSend(MapManager __instance,string[] __0,string[] __1,bool __2,NetworkConnectionToClient __3)

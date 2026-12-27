@@ -80,6 +80,14 @@ namespace Aura.Core.Api.Presentation
     {
         public PanelSheet? Panel {get;private set;}
         public IReadOnlyDictionary<string,CharacterAppearance>? PanelPortraits {get;private set;}
+        internal IReadOnlyDictionary<string,SelectionArtwork>? PanelArtwork {get;private set;}
+        public ViewComponent WithPanelArtwork(IReadOnlyDictionary<string,SelectionArtwork> artwork)
+        {
+            if(Panel==null)throw new InvalidOperationException("Expected a panel.");
+            PanelArtwork=new System.Collections.ObjectModel.ReadOnlyDictionary<string,SelectionArtwork>(
+                artwork.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal));
+            return this;
+        }
         internal Records.PlaybackSession? PanelPlayback {get;private set;}
         internal string PlaybackSlot {get;private set;}="";
         /// <summary>Display the caller's local replay inside a non-interactive panel slot. The host owns the rendering target.</summary>
@@ -92,16 +100,20 @@ namespace Aura.Core.Api.Presentation
             return this;
         }
         internal Action? PanelDismissed {get;private set;}
+        internal Action? PanelUnavailable {get;set;}
+        internal bool ReplacesMapTitle {get;set;}
         public static ViewComponent PanelWindow(PanelSheet sheet,IReadOnlyDictionary<string,CharacterAppearance> portraits,Action? dismissed=null)
         {
             var poses=portraits.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
             if(poses.Values.Any(p=>p==null||p.Motion is not (AppearanceMotion.Still or AppearanceMotion.Frames)||
-                p.Published!=null||p.Use is not (Content.ResourceUse.SpiritAvatar or Content.ResourceUse.SpiritPortrait or
-                    Content.ResourceUse.Avatar or Content.ResourceUse.CareerPortrait))||
+                (p.Use==Content.ResourceUse.FamiliarPortrait
+                    ? p.Motion!=AppearanceMotion.Still
+                    : p.Published!=null||p.Use is not (Content.ResourceUse.SpiritAvatar or Content.ResourceUse.SpiritPortrait or
+                        Content.ResourceUse.Avatar or Content.ResourceUse.CareerPortrait or Content.ResourceUse.DialoguePortrait)))||
                 sheet.Parts.Any(p=>p.Type==PanelSheet.Kind.Portrait&&!poses.ContainsKey(p.Key)))
-                throw new ArgumentException("Panel portraits require a native still or frame sequence.",nameof(portraits));
+                throw new ArgumentException("Unsupported panel portrait source or motion.",nameof(portraits));
             sheet.Seal();
-            var buttons=sheet.Parts.Where(p=>p.Type is PanelSheet.Kind.Button or PanelSheet.Kind.Shortcut or PanelSheet.Kind.Slider or PanelSheet.Kind.Field)
+            var buttons=sheet.Parts.Where(p=>p.Type is PanelSheet.Kind.Button or PanelSheet.Kind.Alternate or PanelSheet.Kind.Preview or PanelSheet.Kind.Shortcut or PanelSheet.Kind.Slider or PanelSheet.Kind.Field)
                 .Select(p=>{
                     var kind=p.Type switch{PanelSheet.Kind.Slider=>ComponentKind.Slider,PanelSheet.Kind.Field=>ComponentKind.Input,_=>ComponentKind.Button};
                     var control=new ViewComponent(p.Key,kind,p.Value,enabled:p.Enabled);
@@ -110,6 +122,23 @@ namespace Aura.Core.Api.Presentation
             return new ViewComponent("PanelWindow",ComponentKind.Column,children:buttons)
                 {Panel=sheet,PanelPortraits=new System.Collections.ObjectModel.ReadOnlyDictionary<string,CharacterAppearance>(poses),
                     PanelDismissed=dismissed};
+        }
+        public ConversationSheet? Conversation {get;private set;}
+        public static ViewComponent ConversationWindow(ConversationSheet sheet)
+        {
+            var controls=new List<ViewComponent>{new("Consult",ComponentKind.Button,sheet.Open?"收起":"展开")};
+            if(sheet.Open)
+            {
+                if(sheet.Editable)
+                {
+                    controls.Add(new("Draft",ComponentKind.Input,sheet.Draft));
+                    controls.Add(new("Send",ComponentKind.Input,sheet.Submit));
+                }
+                controls.AddRange(sheet.Lines.Concat(sheet.Actions).Where(i=>i.Key.Length!=0)
+                    .Select(i=>new ViewComponent(i.Key,ComponentKind.Button,i.Text)));
+                controls.AddRange(sheet.Lines.Where(i=>i.ObjectKey.Length!=0).Select(i=>new ViewComponent(i.ObjectKey,ComponentKind.Button,i.ObjectName)));
+            }
+            return new ViewComponent("Conversation",ComponentKind.Column,children:controls){Conversation=sheet};
         }
         public SceneSheet? Scene {get;private set;}
         public static ViewComponent SceneWindow(SceneSheet sheet)
@@ -133,7 +162,7 @@ namespace Aura.Core.Api.Presentation
         }
         public ViewComponent OnSheet(InventoryCell placement)
         {
-            if(placement==null||placement.Key!=Key||placement.W<1||placement.H<1||Children.Count!=0)
+            if(placement==null||placement.Key!=Key||placement.W<1||placement.H<1||Children.Count!=0&&!(Resource=="detail.select"&&placement.Kind=="Column"&&placement.DragGroup==""&&!placement.AllowInspect))
                 throw new ArgumentException("Invalid collection cell.");
             var copy=(ViewComponent)MemberwiseClone();
             copy.Placement=placement;

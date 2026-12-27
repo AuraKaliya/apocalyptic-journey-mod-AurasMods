@@ -44,7 +44,7 @@ namespace AuraTools.Opening
                         list.Clear();list.AddRange(Draft.Global.List(Deck));
                     })),"Link");
             if(mode!="replace"&&data.List(Deck).Count>0)
-                Button("RestoreList",524,6,231,52,L("恢复自定义"),()=>SwitchMode("replace"),"Link");
+                Put("StoredList",475,6,407,52,L(mode=="empty"?"本栏留空，已保留自定义清单":"已保留自定义清单")+"   ·   "+data.List(Deck).Count,"Muted");
             Put("Source",920,6,162,52,L(Deck?"卡牌来源":"遗物来源"),"Center");
             int i=0;
             foreach(var tag in new[]{"inherit","native","replace","empty"})
@@ -88,7 +88,10 @@ namespace AuraTools.Opening
             var search=(query,f.Pack,f.Provider,f.Type,f.Cost,f.Tier,f.Chosen,s.Language);
             if(f.Results==null||f.Search!=search||f.Chosen&&!selected.SetEquals(f.Selection))
             {
-                f.Results=items.Where(Match).ToArray();
+                var matches=items.Where(Match);
+                f.Results=query.Length==0?matches.ToArray():matches.OrderBy(v=>
+                    string.Equals(v.Name,query,StringComparison.OrdinalIgnoreCase)?0:
+                    v.Name?.StartsWith(query,StringComparison.OrdinalIgnoreCase)==true?1:Contains(v.Name,query)?2:3).ToArray();
                 f.Search=search;
                 f.Selection=f.Chosen?selected:null;
                 f.Direction=1;
@@ -185,19 +188,33 @@ namespace AuraTools.Opening
                 Button("Reset",410,682,400,54,L("重置筛选"),()=>filters[Deck?0:1]=new Filters());
                 Button("FilterDone",870,682,400,54,L("确定"),()=>f.Show="","Primary");return;
             }
-            string Key(Entry v)=>f.Show switch{"pack"=>v.Pack,"provider"=>Provider(v),"type"=>v.Type,"cost"=>Cost(v),_=>v.Tier.ToString()};
-            var options=items.Select(Key).Where(v=>v!="").Distinct().OrderBy(v=>v,StringComparer.Ordinal).Prepend("").ToList();
+            var options=FilterValues(f.Show).ToList();
             int at=0;
-            foreach(string option in options.Skip(f.Options*20).Take(20))
+            foreach(var option in options.Skip(f.Options*20).Take(20))
             {
-                string text=option==""?L("全部"):f.Show=="pack"?items.Find(v=>v.Pack==option)?.PackName??option:option;
-                Button("Value."+at,160+at%4*344,224+at/4*84,314,58,text,()=>{
-                    switch(f.Show){case "pack":f.Pack=option;break;case "provider":f.Provider=option;break;
-                        case "type":f.Type=option;break;case "cost":f.Cost=option;break;case "tier":f.Tier=option;break;}
-                    f.At=0;f.Show="";
-                });at++;
+                Button("Value."+at,160+at%4*344,224+at/4*84,314,58,option.Name,()=>{
+                    option.Apply();f.Show="";
+                },"Segment",option.Selected);
+                at++;
             }
             Pager("Filters",684,695,f.Options,(options.Count+19)/20,p=>f.Options=p);
+        }
+        public IEnumerable<(string Name,bool Selected,Action Apply)> FilterValues(string field)
+        {
+            var f=Filter;
+            var items=Deck?s.Cards:s.Relics;
+            string Key(Entry v)=>field switch{"pack"=>v.Pack,"provider"=>Provider(v),"type"=>v.Type,"cost"=>Cost(v),_=>v.Tier.ToString()};
+            string current=field switch{"pack"=>f.Pack,"provider"=>f.Provider,"type"=>f.Type,"cost"=>f.Cost,_=>f.Tier};
+            var labels=items.Where(i=>!string.IsNullOrEmpty(i.Pack)).GroupBy(i=>i.Pack).ToDictionary(g=>g.Key,g=>g.First().PackName);
+            string Label(string option)=>option==""?L("全部"):field=="pack"&&labels.TryGetValue(option,out var name)?name:option;
+            foreach(var option in items.Select(Key).Where(v=>v!="").Distinct().OrderBy(Label,StringComparer.Ordinal).Prepend(""))
+            {
+                yield return (Label(option),option==current,()=>{
+                    switch(field){case "pack":f.Pack=option;break;case "provider":f.Provider=option;break;
+                        case "type":f.Type=option;break;case "cost":f.Cost=option;break;case "tier":f.Tier=option;break;}
+                    f.At=0;
+                });
+            }
         }
         void RelicPreview(Entry item,IReadOnlyList<string> ids)
         {

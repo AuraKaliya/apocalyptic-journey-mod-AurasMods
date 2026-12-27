@@ -21,10 +21,22 @@ namespace Aura.Adventure.Tests
         public static void Run(string root)
         {
             ModeSnapshotChecks.Run();
+            AdventureSaveChecks.Run(Path.Combine(root,"indexed"));
+            RoomSaveChecks.Run();
             var s=new ScopeCatalog("mode-test",1,Console.WriteLine);
             var registry=new RegistrationRegistry(s.Contains,AdventureModePoints.All);var ops=new OperationCoordinator(root,Console.WriteLine);
             var a=new SessionAccess(s,"AtlasA","Provider",Console.WriteLine);var b=new SessionAccess(s,"AtlasB","RoomUI",Console.WriteLine);
             var host=new SessionAccess(s,"Core","Modes",Console.WriteLine);var w=new AdventureModeService(s,registry,ops,host,root,Console.WriteLine);
+            var saves=w.BindSaves(a,null!);
+            var otherSaves=w.BindSaves(new SessionAccess(s,"AtlasA","Other",Console.WriteLine),null!);
+            Ok(saves.RegisterSaveType("Standard",AdventureSaveKind.Adventure,1));
+            Ok(saves.RegisterSaveType("Standard",AdventureSaveKind.Adventure,1));
+            Check(!otherSaves.RegisterSaveType("Standard",AdventureSaveKind.Adventure,1).IsSuccess&&
+                !otherSaves.GetSaveSummary("Standard").IsSuccess&&!saves.RegisterSaveType("Standard",AdventureSaveKind.World,2).IsSuccess&&
+                !saves.RegisterSaveType("Next",AdventureSaveKind.Adventure,2).IsSuccess,"save declaration conflict or unsupported version");
+            s.Authority=()=>false;
+            Check(saves.GetSaveStatus("Standard").Error.Code==CoreErrorCode.NotAuthorized,"guest gained the host slot");
+            s.Authority=()=>true;
             var api=w.Bind(a);var front=w.Bind(b);w.SaveIdentity=()=>"first-save";string active="Normal";w.CurrentMode=()=>Aura.Core.Adventure.Modes.NativeModes.SaveIdentityResult.FromMode(active);w.IsDefinition=(slot,id)=>id!="missing";
             var room=s.Open(ScopeKind.Lobby,s.Root,OwnerRef.System,"two");var advent=s.Open(ScopeKind.Adventure,s.Root,OwnerRef.System,"run");
             StartEquipmentChecks.Run(room,a);

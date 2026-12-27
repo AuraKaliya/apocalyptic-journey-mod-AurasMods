@@ -70,7 +70,7 @@ namespace Aura.Core.Combat.Careers
         }
         private Result<Revision> DeclareRank(SessionAccess owner,CareerRankTrack spec,Revision? expected)
         {
-            var can=owner.CheckControl();if(!can.IsSuccess)return Result<Revision>.Failure(can.Error);
+            var can=owner.CheckContentControl();if(!can.IsSuccess)return Result<Revision>.Failure(can.Error);
             if(!ValidRank(owner.Provider.Value,spec))return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Invalid rank source, branch, or benefit.");
             string key=owner.Provider.Value+"/"+spec.Id;
             if(rankTracks.Values.Any(r=>r.Key!=key&&(r.Spec.SourceCard==spec.SourceCard||r.Spec.DisplayBuff==spec.DisplayBuff)))

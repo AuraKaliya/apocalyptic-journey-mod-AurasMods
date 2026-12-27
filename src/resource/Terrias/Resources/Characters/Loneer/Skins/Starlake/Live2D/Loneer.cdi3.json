@@ -1,0 +1,1836 @@
+{
+	"Version": 3,
+	"Parameters": [
+		{
+			"Id": "ParamFloatX",
+			"GroupId": "LoneerGroup0",
+			"Name": "水平漂移"
+		},
+		{
+			"Id": "ParamFloatY",
+			"GroupId": "LoneerGroup0",
+			"Name": "纵向悬浮"
+		},
+		{
+			"Id": "ParamBreath",
+			"GroupId": "LoneerGroup0",
+			"Name": "呼吸"
+		},
+		{
+			"Id": "ParamShoulder",
+			"GroupId": "LoneerGroup0",
+			"Name": "领缘"
+		},
+		{
+			"Id": "ParamPelvis",
+			"GroupId": "LoneerGroup0",
+			"Name": "重心"
+		},
+		{
+			"Id": "ParamSpine",
+			"GroupId": "LoneerGroup0",
+			"Name": "腰背"
+		},
+		{
+			"Id": "ParamChest",
+			"GroupId": "LoneerGroup0",
+			"Name": "肩线"
+		},
+		{
+			"Id": "ParamEyeLOpen",
+			"GroupId": "LoneerGroup1",
+			"Name": "左眼开合"
+		},
+		{
+			"Id": "ParamEyeROpen",
+			"GroupId": "LoneerGroup1",
+			"Name": "右眼开合"
+		},
+		{
+			"Id": "ParamEyeBallX",
+			"GroupId": "LoneerGroup1",
+			"Name": "视线水平"
+		},
+		{
+			"Id": "ParamEyeBallY",
+			"GroupId": "LoneerGroup1",
+			"Name": "视线升降"
+		},
+		{
+			"Id": "ParamTender",
+			"GroupId": "LoneerGroup1",
+			"Name": "抬眼 · 嘴角"
+		},
+		{
+			"Id": "ParamBrow",
+			"GroupId": "LoneerGroup1",
+			"Name": "抬眼 · 眉梢"
+		},
+		{
+			"Id": "ParamHead",
+			"GroupId": "LoneerGroup1",
+			"Name": "回望晨星"
+		},
+		{
+			"Id": "ParamStarHeight",
+			"GroupId": "LoneerGroup2",
+			"Name": "离掌高度"
+		},
+		{
+			"Id": "ParamPulse",
+			"GroupId": "LoneerGroup2",
+			"Name": "晨星明暗"
+		},
+		{
+			"Id": "ParamStardust",
+			"GroupId": "LoneerGroup2",
+			"Name": "星尘漂浮"
+		},
+		{
+			"Id": "ParamLaceFall",
+			"GroupId": "LoneerGroup2",
+			"Name": "袖口余摆"
+		},
+		{
+			"Id": "ParamSleeveFall",
+			"GroupId": "LoneerGroup2",
+			"Name": "垂袖余摆"
+		},
+		{
+			"Id": "ParamSilkRise",
+			"GroupId": "LoneerGroup2",
+			"Name": "举袖褶边"
+		},
+		{
+			"Id": "ParamLiftArm",
+			"GroupId": "LoneerGroup2",
+			"Name": "托星肩"
+		},
+		{
+			"Id": "ParamLiftElbow",
+			"GroupId": "LoneerGroup2",
+			"Name": "托星肘"
+		},
+		{
+			"Id": "ParamLiftWrist",
+			"GroupId": "LoneerGroup2",
+			"Name": "托星腕"
+		},
+		{
+			"Id": "ParamStar",
+			"GroupId": "LoneerGroup2",
+			"Name": "晨星朝向"
+		},
+		{
+			"Id": "ParamLaceL",
+			"GroupId": "LoneerGroup2",
+			"Name": "托星袖"
+		},
+		{
+			"Id": "ParamReach",
+			"GroupId": "LoneerGroup2",
+			"Name": "垂臂肩"
+		},
+		{
+			"Id": "ParamElbow",
+			"GroupId": "LoneerGroup2",
+			"Name": "垂臂肘"
+		},
+		{
+			"Id": "ParamWrist",
+			"GroupId": "LoneerGroup2",
+			"Name": "垂臂腕"
+		},
+		{
+			"Id": "ParamLaceR",
+			"GroupId": "LoneerGroup2",
+			"Name": "垂袖"
+		},
+		{
+			"Id": "ParamVeilFall",
+			"GroupId": "LoneerGroup3",
+			"Name": "纱尾回摆"
+		},
+		{
+			"Id": "ParamFringe",
+			"GroupId": "LoneerGroup3",
+			"Name": "额发轻拂"
+		},
+		{
+			"Id": "ParamEarSwing",
+			"GroupId": "LoneerGroup3",
+			"Name": "耳坠"
+		},
+		{
+			"Id": "ParamWispL",
+			"GroupId": "LoneerGroup3",
+			"Name": "左侧发尾"
+		},
+		{
+			"Id": "ParamWispR",
+			"GroupId": "LoneerGroup3",
+			"Name": "右侧发尾"
+		},
+		{
+			"Id": "ParamPlaitFallL",
+			"GroupId": "LoneerGroup3",
+			"Name": "左辫梢"
+		},
+		{
+			"Id": "ParamPlaitFallR",
+			"GroupId": "LoneerGroup3",
+			"Name": "右辫梢"
+		},
+		{
+			"Id": "ParamHairL",
+			"GroupId": "LoneerGroup3",
+			"Name": "长发左"
+		},
+		{
+			"Id": "ParamHairR",
+			"GroupId": "LoneerGroup3",
+			"Name": "长发右"
+		},
+		{
+			"Id": "ParamPlaitL",
+			"GroupId": "LoneerGroup3",
+			"Name": "发辫左"
+		},
+		{
+			"Id": "ParamPlaitR",
+			"GroupId": "LoneerGroup3",
+			"Name": "发辫右"
+		},
+		{
+			"Id": "ParamVeil",
+			"GroupId": "LoneerGroup3",
+			"Name": "蕾丝头纱"
+		},
+		{
+			"Id": "ParamPanel",
+			"GroupId": "LoneerGroup4",
+			"Name": "裙角滞后"
+		},
+		{
+			"Id": "ParamPendant",
+			"GroupId": "LoneerGroup4",
+			"Name": "怀表轻摆"
+		},
+		{
+			"Id": "ParamSash",
+			"GroupId": "LoneerGroup4",
+			"Name": "束腰飘带"
+		},
+		{
+			"Id": "ParamSilk",
+			"GroupId": "LoneerGroup4",
+			"Name": "白裙内褶"
+		},
+		{
+			"Id": "ParamHemStarL",
+			"GroupId": "LoneerGroup4",
+			"Name": "左外摆垂尖"
+		},
+		{
+			"Id": "ParamHemStarR",
+			"GroupId": "LoneerGroup4",
+			"Name": "右外摆垂尖"
+		},
+		{
+			"Id": "ParamChainBow",
+			"GroupId": "LoneerGroup4",
+			"Name": "链弧"
+		},
+		{
+			"Id": "ParamWatchTurn",
+			"GroupId": "LoneerGroup4",
+			"Name": "表壳摆角"
+		},
+		{
+			"Id": "ParamCharmLag",
+			"GroupId": "LoneerGroup4",
+			"Name": "表尾星坠"
+		},
+		{
+			"Id": "ParamHemL",
+			"GroupId": "LoneerGroup4",
+			"Name": "夜空外摆左"
+		},
+		{
+			"Id": "ParamHemR",
+			"GroupId": "LoneerGroup4",
+			"Name": "夜空外摆右"
+		},
+		{
+			"Id": "ParamLining",
+			"GroupId": "LoneerGroup4",
+			"Name": "内衬"
+		},
+		{
+			"Id": "ParamToeFront",
+			"GroupId": "LoneerGroup5",
+			"Name": "前脚脚尖"
+		},
+		{
+			"Id": "ParamToeBack",
+			"GroupId": "LoneerGroup5",
+			"Name": "后脚脚尖"
+		},
+		{
+			"Id": "ParamKneeFront",
+			"GroupId": "LoneerGroup5",
+			"Name": "近腿髋"
+		},
+		{
+			"Id": "ParamShinFront",
+			"GroupId": "LoneerGroup5",
+			"Name": "近腿膝"
+		},
+		{
+			"Id": "ParamFootFront",
+			"GroupId": "LoneerGroup5",
+			"Name": "近腿踝"
+		},
+		{
+			"Id": "ParamKneeBack",
+			"GroupId": "LoneerGroup5",
+			"Name": "远腿髋"
+		},
+		{
+			"Id": "ParamShinBack",
+			"GroupId": "LoneerGroup5",
+			"Name": "远腿膝"
+		},
+		{
+			"Id": "ParamFootBack",
+			"GroupId": "LoneerGroup5",
+			"Name": "远腿踝"
+		},
+		{
+			"Id": "ParamLiftSmall",
+			"GroupId": "LoneerGroup7",
+			"Name": "托星手 · 小指"
+		},
+		{
+			"Id": "ParamLiftRing",
+			"GroupId": "LoneerGroup7",
+			"Name": "托星手 · 无名指"
+		},
+		{
+			"Id": "ParamLiftMiddle",
+			"GroupId": "LoneerGroup7",
+			"Name": "托星手 · 中指"
+		},
+		{
+			"Id": "ParamLiftIndex",
+			"GroupId": "LoneerGroup7",
+			"Name": "托星手 · 食指"
+		},
+		{
+			"Id": "ParamLiftFold",
+			"GroupId": "LoneerGroup7",
+			"Name": "托星手 · 拇指"
+		},
+		{
+			"Id": "ParamReachIndex",
+			"GroupId": "LoneerGroup7",
+			"Name": "垂手 · 食指"
+		},
+		{
+			"Id": "ParamReachMiddle",
+			"GroupId": "LoneerGroup7",
+			"Name": "垂手 · 中指"
+		},
+		{
+			"Id": "ParamReachRing",
+			"GroupId": "LoneerGroup7",
+			"Name": "垂手 · 无名指"
+		},
+		{
+			"Id": "ParamReachSmall",
+			"GroupId": "LoneerGroup7",
+			"Name": "垂手 · 小指"
+		},
+		{
+			"Id": "ParamReachThumb",
+			"GroupId": "LoneerGroup7",
+			"Name": "垂手 · 拇指"
+		},
+		{
+			"Id": "ParamRadiance",
+			"GroupId": "LoneerGroup8",
+			"Name": "总光"
+		},
+		{
+			"Id": "ParamBeacon",
+			"GroupId": "LoneerGroup8",
+			"Name": "星芒"
+		},
+		{
+			"Id": "ParamFirefly",
+			"GroupId": "LoneerGroup8",
+			"Name": "星屑浮光"
+		},
+		{
+			"Id": "ParamPalmGold",
+			"GroupId": "LoneerGroup8",
+			"Name": "掌心暖光"
+		},
+		{
+			"Id": "ParamEyeSpark",
+			"GroupId": "LoneerGroup8",
+			"Name": "瞳中星芒"
+		},
+		{
+			"Id": "ParamGlaze",
+			"GroupId": "LoneerGroup8",
+			"Name": "表镜星闪"
+		},
+		{
+			"Id": "ParamSilver",
+			"GroupId": "LoneerGroup8",
+			"Name": "银线天光"
+		},
+		{
+			"Id": "ParamDawn",
+			"GroupId": "LoneerGroup8",
+			"Name": "两侧星绣"
+		},
+		{
+			"Id": "ParamKneeShade",
+			"GroupId": "LoneerGroup8",
+			"Name": "交叠阴影"
+		},
+		{
+			"Id": "ParamMSPrayers",
+			"GroupId": "Morning0",
+			"Name": "全景 · 愿光"
+		},
+		{
+			"Id": "ParamMSVelvetC",
+			"GroupId": "Morning0",
+			"Name": "两翼帷幕 · 横相"
+		},
+		{
+			"Id": "ParamMSVelvetS",
+			"GroupId": "Morning0",
+			"Name": "两翼帷幕 · 纵相"
+		},
+		{
+			"Id": "ParamMSHarvestC",
+			"GroupId": "Morning0",
+			"Name": "麦穗与芒尖 · 横相"
+		},
+		{
+			"Id": "ParamMSHarvestS",
+			"GroupId": "Morning0",
+			"Name": "麦穗与芒尖 · 纵相"
+		},
+		{
+			"Id": "ParamMSWakeC",
+			"GroupId": "Morning0",
+			"Name": "水下折射 · 横相"
+		},
+		{
+			"Id": "ParamMSWakeS",
+			"GroupId": "Morning0",
+			"Name": "水下折射 · 纵相"
+		},
+		{
+			"Id": "ParamMSWestLace",
+			"GroupId": "Morning0",
+			"Name": "西帷 · 金线"
+		},
+		{
+			"Id": "ParamMSEastLace",
+			"GroupId": "Morning0",
+			"Name": "东帷 · 金线"
+		},
+		{
+			"Id": "ParamMSCoronaC",
+			"GroupId": "Morning1",
+			"Name": "远方光幕 · 横相"
+		},
+		{
+			"Id": "ParamMSCoronaS",
+			"GroupId": "Morning1",
+			"Name": "远方光幕 · 纵相"
+		},
+		{
+			"Id": "ParamMSStreamC",
+			"GroupId": "Morning1",
+			"Name": "近处流光 · 横相"
+		},
+		{
+			"Id": "ParamMSStreamS",
+			"GroupId": "Morning1",
+			"Name": "近处流光 · 纵相"
+		},
+		{
+			"Id": "ParamMSPolarFar",
+			"GroupId": "Morning1",
+			"Name": "北辰 · 远帘"
+		},
+		{
+			"Id": "ParamMSOpalFar",
+			"GroupId": "Morning1",
+			"Name": "东天 · 远帘"
+		},
+		{
+			"Id": "ParamMSPolarNear",
+			"GroupId": "Morning1",
+			"Name": "北辰 · 近帘"
+		},
+		{
+			"Id": "ParamMSOpalNear",
+			"GroupId": "Morning1",
+			"Name": "东天 · 近帘"
+		},
+		{
+			"Id": "ParamMSDeepSky0",
+			"GroupId": "Morning2",
+			"Name": "远空星尘 1"
+		},
+		{
+			"Id": "ParamMSDeepSky1",
+			"GroupId": "Morning2",
+			"Name": "远空星尘 2"
+		},
+		{
+			"Id": "ParamMSDeepSky2",
+			"GroupId": "Morning2",
+			"Name": "远空星尘 3"
+		},
+		{
+			"Id": "ParamMSPolaris",
+			"GroupId": "Morning2",
+			"Name": "北方星 · 连星"
+		},
+		{
+			"Id": "ParamMSPolarisFire",
+			"GroupId": "Morning2",
+			"Name": "北方星 · 闪耀"
+		},
+		{
+			"Id": "ParamMSSpica",
+			"GroupId": "Morning2",
+			"Name": "谷星 · 连星"
+		},
+		{
+			"Id": "ParamMSSpicaFire",
+			"GroupId": "Morning2",
+			"Name": "谷星 · 闪耀"
+		},
+		{
+			"Id": "ParamMSRoof",
+			"GroupId": "Morning2",
+			"Name": "拱顶 · 金箔"
+		},
+		{
+			"Id": "ParamMSCrown",
+			"GroupId": "Morning2",
+			"Name": "拱顶 · 星芒"
+		},
+		{
+			"Id": "ParamMSSnow0_0",
+			"GroupId": "Morning3",
+			"Name": "细雪1 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow0_0Lit",
+			"GroupId": "Morning3",
+			"Name": "细雪1 · 隐现"
+		},
+		{
+			"Id": "ParamMSSnow0_1",
+			"GroupId": "Morning3",
+			"Name": "细雪2 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow0_1Lit",
+			"GroupId": "Morning3",
+			"Name": "细雪2 · 隐现"
+		},
+		{
+			"Id": "ParamMSSnow1_0",
+			"GroupId": "Morning3",
+			"Name": "中景1 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow1_0Lit",
+			"GroupId": "Morning3",
+			"Name": "中景1 · 隐现"
+		},
+		{
+			"Id": "ParamMSSnow1_1",
+			"GroupId": "Morning3",
+			"Name": "中景2 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow1_1Lit",
+			"GroupId": "Morning3",
+			"Name": "中景2 · 隐现"
+		},
+		{
+			"Id": "ParamMSSnow2_0",
+			"GroupId": "Morning3",
+			"Name": "近雪1 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow2_0Lit",
+			"GroupId": "Morning3",
+			"Name": "近雪1 · 隐现"
+		},
+		{
+			"Id": "ParamMSSnow2_1",
+			"GroupId": "Morning3",
+			"Name": "近雪2 · 落下"
+		},
+		{
+			"Id": "ParamMSSnow2_1Lit",
+			"GroupId": "Morning3",
+			"Name": "近雪2 · 隐现"
+		},
+		{
+			"Id": "ParamMSWick",
+			"GroupId": "Morning4",
+			"Name": "提灯 · 烛芯"
+		},
+		{
+			"Id": "ParamMSSnowLight",
+			"GroupId": "Morning4",
+			"Name": "提灯 · 落星"
+		},
+		{
+			"Id": "ParamMSAfter",
+			"GroupId": "Morning4",
+			"Name": "足迹 · 雪光"
+		},
+		{
+			"Id": "ParamMSWindow",
+			"GroupId": "Morning4",
+			"Name": "药星 · 窗灯"
+		},
+		{
+			"Id": "ParamMSVillagers",
+			"GroupId": "Morning4",
+			"Name": "远村的回声"
+		},
+		{
+			"Id": "ParamMSFlour",
+			"GroupId": "Morning4",
+			"Name": "谷星 · 金芒"
+		},
+		{
+			"Id": "ParamMSPollen0",
+			"GroupId": "Morning4",
+			"Name": "麦粒升空 1"
+		},
+		{
+			"Id": "ParamMSPollen0Lit",
+			"GroupId": "Morning4",
+			"Name": "麦尘消隐 1"
+		},
+		{
+			"Id": "ParamMSPollen1",
+			"GroupId": "Morning4",
+			"Name": "麦粒升空 2"
+		},
+		{
+			"Id": "ParamMSPollen1Lit",
+			"GroupId": "Morning4",
+			"Name": "麦尘消隐 2"
+		},
+		{
+			"Id": "ParamMSWestLake",
+			"GroupId": "Morning5",
+			"Name": "灯火 · 碎金"
+		},
+		{
+			"Id": "ParamMSWestLakeJourney",
+			"GroupId": "Morning5",
+			"Name": "灯火 · 水上路径"
+		},
+		{
+			"Id": "ParamMSWestLakeJourneyLit",
+			"GroupId": "Morning5",
+			"Name": "灯火 · 水光"
+		},
+		{
+			"Id": "ParamMSEastLake",
+			"GroupId": "Morning5",
+			"Name": "谷星 · 碎金"
+		},
+		{
+			"Id": "ParamMSEastLakeJourney",
+			"GroupId": "Morning5",
+			"Name": "谷星 · 水上路径"
+		},
+		{
+			"Id": "ParamMSEastLakeJourneyLit",
+			"GroupId": "Morning5",
+			"Name": "谷星 · 水光"
+		},
+		{
+			"Id": "ParamMSWave0",
+			"GroupId": "Morning6",
+			"Name": "第1重 · 扩散"
+		},
+		{
+			"Id": "ParamMSWave0Lit",
+			"GroupId": "Morning6",
+			"Name": "第1重 · 退隐"
+		},
+		{
+			"Id": "ParamMSWave1",
+			"GroupId": "Morning6",
+			"Name": "第2重 · 扩散"
+		},
+		{
+			"Id": "ParamMSWave1Lit",
+			"GroupId": "Morning6",
+			"Name": "第2重 · 退隐"
+		},
+		{
+			"Id": "ParamMSWave2",
+			"GroupId": "Morning6",
+			"Name": "第3重 · 扩散"
+		},
+		{
+			"Id": "ParamMSWave2Lit",
+			"GroupId": "Morning6",
+			"Name": "第3重 · 退隐"
+		},
+		{
+			"Id": "ParamMSWave3",
+			"GroupId": "Morning6",
+			"Name": "第4重 · 扩散"
+		},
+		{
+			"Id": "ParamMSWave3Lit",
+			"GroupId": "Morning6",
+			"Name": "第4重 · 退隐"
+		},
+		{
+			"Id": "ParamMSAnswer",
+			"GroupId": "Morning6",
+			"Name": "星落湖心"
+		},
+		{
+			"Id": "ParamMSShards0",
+			"GroupId": "Morning6",
+			"Name": "浪花弧线1"
+		},
+		{
+			"Id": "ParamMSShards0Lit",
+			"GroupId": "Morning6",
+			"Name": "星屑退隐1"
+		},
+		{
+			"Id": "ParamMSShards1",
+			"GroupId": "Morning6",
+			"Name": "浪花弧线2"
+		},
+		{
+			"Id": "ParamMSShards1Lit",
+			"GroupId": "Morning6",
+			"Name": "星屑退隐2"
+		},
+		{
+			"Id": "ParamMSPendulum0",
+			"GroupId": "Morning7",
+			"Name": "星雨下坠 1"
+		},
+		{
+			"Id": "ParamMSPendulum0Lit",
+			"GroupId": "Morning7",
+			"Name": "星雨消隐 1"
+		},
+		{
+			"Id": "ParamMSPendulum1",
+			"GroupId": "Morning7",
+			"Name": "星雨下坠 2"
+		},
+		{
+			"Id": "ParamMSPendulum1Lit",
+			"GroupId": "Morning7",
+			"Name": "星雨消隐 2"
+		},
+		{
+			"Id": "ParamMSCity0",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 1"
+		},
+		{
+			"Id": "ParamMSCity1",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 2"
+		},
+		{
+			"Id": "ParamMSCity2",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 3"
+		},
+		{
+			"Id": "ParamMSCity3",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 4"
+		},
+		{
+			"Id": "ParamMSCity4",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 5"
+		},
+		{
+			"Id": "ParamMSCity5",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 6"
+		},
+		{
+			"Id": "ParamMSCity6",
+			"GroupId": "Morning7",
+			"Name": "拱廊传灯 7"
+		},
+		{
+			"Id": "ParamMSRim",
+			"GroupId": "Morning7",
+			"Name": "镜湖下缘"
+		},
+		{
+			"Id": "ParamMSHours",
+			"GroupId": "Morning7",
+			"Name": "残钟 · 刻度"
+		},
+		{
+			"Id": "ParamMSNorthfall",
+			"GroupId": "Morning8",
+			"Name": "雪岸 · 北辰 · 路径"
+		},
+		{
+			"Id": "ParamMSNorthfallLit",
+			"GroupId": "Morning8",
+			"Name": "雪岸 · 北辰 · 亮度"
+		},
+		{
+			"Id": "ParamMSGrainfall",
+			"GroupId": "Morning8",
+			"Name": "麦岸 · 谷星 · 路径"
+		},
+		{
+			"Id": "ParamMSGrainfallLit",
+			"GroupId": "Morning8",
+			"Name": "麦岸 · 谷星 · 亮度"
+		},
+		{
+			"Id": "ParamMSCurlC",
+			"GroupId": "Morning9",
+			"Name": "纸纤维卷动 · 横相"
+		},
+		{
+			"Id": "ParamMSCurlS",
+			"GroupId": "Morning9",
+			"Name": "纸纤维卷动 · 纵相"
+		},
+		{
+			"Id": "ParamMSFoldX1",
+			"GroupId": "Morning9",
+			"Name": "雪岸3 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY1",
+			"GroupId": "Morning9",
+			"Name": "雪岸3 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber1",
+			"GroupId": "Morning9",
+			"Name": "雪岸3 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX2",
+			"GroupId": "Morning9",
+			"Name": "雪岸2 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY2",
+			"GroupId": "Morning9",
+			"Name": "雪岸2 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber2",
+			"GroupId": "Morning9",
+			"Name": "雪岸2 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX3",
+			"GroupId": "Morning9",
+			"Name": "雪岸1 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY3",
+			"GroupId": "Morning9",
+			"Name": "雪岸1 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber3",
+			"GroupId": "Morning9",
+			"Name": "雪岸1 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX4",
+			"GroupId": "Morning9",
+			"Name": "麦岸1 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY4",
+			"GroupId": "Morning9",
+			"Name": "麦岸1 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber4",
+			"GroupId": "Morning9",
+			"Name": "麦岸1 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX5",
+			"GroupId": "Morning9",
+			"Name": "麦岸2 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY5",
+			"GroupId": "Morning9",
+			"Name": "麦岸2 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber5",
+			"GroupId": "Morning9",
+			"Name": "麦岸2 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX6",
+			"GroupId": "Morning9",
+			"Name": "麦岸3 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY6",
+			"GroupId": "Morning9",
+			"Name": "麦岸3 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber6",
+			"GroupId": "Morning9",
+			"Name": "麦岸3 · 焦边"
+		},
+		{
+			"Id": "ParamMSFoldX7",
+			"GroupId": "Morning9",
+			"Name": "麦岸4 · 偏移"
+		},
+		{
+			"Id": "ParamMSFoldY7",
+			"GroupId": "Morning9",
+			"Name": "麦岸4 · 升降"
+		},
+		{
+			"Id": "ParamMSEmber7",
+			"GroupId": "Morning9",
+			"Name": "麦岸4 · 焦边"
+		},
+		{
+			"Id": "ParamMSAsh1_0",
+			"GroupId": "Morning10",
+			"Name": "雪岸3 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh1_0Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸3 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh1_1",
+			"GroupId": "Morning10",
+			"Name": "雪岸3 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh1_1Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸3 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh2_0",
+			"GroupId": "Morning10",
+			"Name": "雪岸2 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh2_0Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸2 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh2_1",
+			"GroupId": "Morning10",
+			"Name": "雪岸2 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh2_1Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸2 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh3_0",
+			"GroupId": "Morning10",
+			"Name": "雪岸1 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh3_0Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸1 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh3_1",
+			"GroupId": "Morning10",
+			"Name": "雪岸1 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh3_1Lit",
+			"GroupId": "Morning10",
+			"Name": "雪岸1 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh4_0",
+			"GroupId": "Morning10",
+			"Name": "麦岸1 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh4_0Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸1 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh4_1",
+			"GroupId": "Morning10",
+			"Name": "麦岸1 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh4_1Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸1 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh5_0",
+			"GroupId": "Morning10",
+			"Name": "麦岸2 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh5_0Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸2 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh5_1",
+			"GroupId": "Morning10",
+			"Name": "麦岸2 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh5_1Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸2 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh6_0",
+			"GroupId": "Morning10",
+			"Name": "麦岸3 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh6_0Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸3 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh6_1",
+			"GroupId": "Morning10",
+			"Name": "麦岸3 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh6_1Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸3 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamMSAsh7_0",
+			"GroupId": "Morning10",
+			"Name": "麦岸4 · 飞灰1"
+		},
+		{
+			"Id": "ParamMSAsh7_0Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸4 · 灰烬消散1"
+		},
+		{
+			"Id": "ParamMSAsh7_1",
+			"GroupId": "Morning10",
+			"Name": "麦岸4 · 飞灰2"
+		},
+		{
+			"Id": "ParamMSAsh7_1Lit",
+			"GroupId": "Morning10",
+			"Name": "麦岸4 · 灰烬消散2"
+		},
+		{
+			"Id": "ParamSpineBlend",
+			"GroupId": "",
+			"Name": "腰背"
+		},
+		{
+			"Id": "ParamChestBlend",
+			"GroupId": "",
+			"Name": "肩线"
+		},
+		{
+			"Id": "ParamHeadBlend",
+			"GroupId": "",
+			"Name": "回望晨星"
+		},
+		{
+			"Id": "ParamLiftArmBlend",
+			"GroupId": "",
+			"Name": "托星肩"
+		},
+		{
+			"Id": "ParamLiftElbowBlend",
+			"GroupId": "",
+			"Name": "托星肘"
+		},
+		{
+			"Id": "ParamReachBlend",
+			"GroupId": "",
+			"Name": "垂臂肩"
+		},
+		{
+			"Id": "ParamElbowBlend",
+			"GroupId": "",
+			"Name": "垂臂肘"
+		}
+	],
+	"ParameterGroups": [
+		{
+			"Id": "LoneerGroup0",
+			"GroupId": "",
+			"Name": "悬浮与呼吸"
+		},
+		{
+			"Id": "LoneerGroup1",
+			"GroupId": "",
+			"Name": "视线"
+		},
+		{
+			"Id": "LoneerGroup2",
+			"GroupId": "",
+			"Name": "双臂与晨星"
+		},
+		{
+			"Id": "LoneerGroup3",
+			"GroupId": "",
+			"Name": "长发与头纱"
+		},
+		{
+			"Id": "LoneerGroup4",
+			"GroupId": "",
+			"Name": "长裙与怀表"
+		},
+		{
+			"Id": "LoneerGroup5",
+			"GroupId": "",
+			"Name": "腿与脚踝"
+		},
+		{
+			"Id": "LoneerGroup7",
+			"GroupId": "",
+			"Name": "指节"
+		},
+		{
+			"Id": "LoneerGroup8",
+			"GroupId": "",
+			"Name": "晨星与材质光"
+		},
+		{
+			"Id": "Morning0",
+			"GroupId": "",
+			"Name": "舞台"
+		},
+		{
+			"Id": "Morning1",
+			"GroupId": "",
+			"Name": "极光"
+		},
+		{
+			"Id": "Morning2",
+			"GroupId": "",
+			"Name": "星图"
+		},
+		{
+			"Id": "Morning3",
+			"GroupId": "",
+			"Name": "雪"
+		},
+		{
+			"Id": "Morning4",
+			"GroupId": "",
+			"Name": "雪灯 · 村窗 · 谷星"
+		},
+		{
+			"Id": "Morning5",
+			"GroupId": "",
+			"Name": "湖上归光"
+		},
+		{
+			"Id": "Morning6",
+			"GroupId": "",
+			"Name": "镜湖涟漪"
+		},
+		{
+			"Id": "Morning7",
+			"GroupId": "",
+			"Name": "倒悬城"
+		},
+		{
+			"Id": "Morning8",
+			"GroupId": "",
+			"Name": "流星与余迹"
+		},
+		{
+			"Id": "Morning9",
+			"GroupId": "",
+			"Name": "七封星札"
+		},
+		{
+			"Id": "Morning10",
+			"GroupId": "",
+			"Name": "逆雪"
+		}
+	],
+	"Parts": [
+		{
+			"Id": "PartHead",
+			"Name": "头部"
+		},
+		{
+			"Id": "PartHairBack",
+			"Name": "后发"
+		},
+		{
+			"Id": "PartFace",
+			"Name": "面部"
+		},
+		{
+			"Id": "PartHairFront",
+			"Name": "前发"
+		},
+		{
+			"Id": "PartHeadAccessories",
+			"Name": "头部附件"
+		},
+		{
+			"Id": "PartExtra",
+			"Name": "附加物"
+		},
+		{
+			"Id": "PartBody",
+			"Name": "身体"
+		}
+	],
+	"Drawables": [
+		{
+			"Id": "ArtMeshLayer",
+			"Name": "EyeUpperL"
+		},
+		{
+			"Id": "ArtMeshLayer2",
+			"Name": "EyeLowerL"
+		},
+		{
+			"Id": "ArtMeshLayer3",
+			"Name": "EyeIrisL"
+		},
+		{
+			"Id": "ArtMeshLayer4",
+			"Name": "EyeWhiteL"
+		},
+		{
+			"Id": "ArtMeshLayer5",
+			"Name": "EyeUpperR"
+		},
+		{
+			"Id": "ArtMeshLayer6",
+			"Name": "EyeLowerR"
+		},
+		{
+			"Id": "ArtMeshLayer7",
+			"Name": "EyeIrisR"
+		},
+		{
+			"Id": "ArtMeshLayer8",
+			"Name": "EyeWhiteR"
+		},
+		{
+			"Id": "ArtMeshLayer9",
+			"Name": "StarDust"
+		},
+		{
+			"Id": "ArtMeshLayer10",
+			"Name": "BraidSun"
+		},
+		{
+			"Id": "ArtMeshLayer11",
+			"Name": "BraidLeft"
+		},
+		{
+			"Id": "ArtMeshLayer12",
+			"Name": "EarringR"
+		},
+		{
+			"Id": "ArtMeshLayer13",
+			"Name": "BraidMoon"
+		},
+		{
+			"Id": "ArtMeshLayer14",
+			"Name": "BraidRight"
+		},
+		{
+			"Id": "ArtMeshLayer15",
+			"Name": "EarringL"
+		},
+		{
+			"Id": "ArtMeshLayer16",
+			"Name": "FaceDawn"
+		},
+		{
+			"Id": "ArtMeshFace",
+			"Name": "Head"
+		},
+		{
+			"Id": "ArtMeshLayer17",
+			"Name": "PalmLight"
+		},
+		{
+			"Id": "ArtMeshLayer18",
+			"Name": "Raise"
+		},
+		{
+			"Id": "ArtMeshLayer19",
+			"Name": "TouchLight"
+		},
+		{
+			"Id": "ArtMeshLayer20",
+			"Name": "Drape"
+		},
+		{
+			"Id": "ArtMeshLayer21",
+			"Name": "BowSilver"
+		},
+		{
+			"Id": "ArtMeshLayer22",
+			"Name": "Bodice"
+		},
+		{
+			"Id": "ArtMeshLayer23",
+			"Name": "AnklePearl"
+		},
+		{
+			"Id": "ArtMeshLayer24",
+			"Name": "NearLeg"
+		},
+		{
+			"Id": "ArtMeshLayer25",
+			"Name": "FarPearl"
+		},
+		{
+			"Id": "ArtMeshLayer26",
+			"Name": "CrossShade"
+		},
+		{
+			"Id": "ArtMeshLayer27",
+			"Name": "FarLeg"
+		},
+		{
+			"Id": "ArtMeshLayer28",
+			"Name": "CharmFire"
+		},
+		{
+			"Id": "ArtMeshLayer29",
+			"Name": "StarCharm"
+		},
+		{
+			"Id": "ArtMeshLayer30",
+			"Name": "ChainStar"
+		},
+		{
+			"Id": "ArtMeshLayer31",
+			"Name": "WatchGlass"
+		},
+		{
+			"Id": "ArtMeshLayer32",
+			"Name": "PocketWatch"
+		},
+		{
+			"Id": "ArtMeshLayer33",
+			"Name": "ChainFire"
+		},
+		{
+			"Id": "ArtMeshLayer34",
+			"Name": "Chain"
+		},
+		{
+			"Id": "ArtMeshLayer35",
+			"Name": "Ivory"
+		},
+		{
+			"Id": "ArtMeshLayer36",
+			"Name": "Dress"
+		},
+		{
+			"Id": "ArtMeshLayer37",
+			"Name": "StarSeamsL"
+		},
+		{
+			"Id": "ArtMeshLayer38",
+			"Name": "StitchLeft"
+		},
+		{
+			"Id": "ArtMeshLayer39",
+			"Name": "TrainLeft"
+		},
+		{
+			"Id": "ArtMeshLayer40",
+			"Name": "StarSeamsR"
+		},
+		{
+			"Id": "ArtMeshLayer41",
+			"Name": "StitchRight"
+		},
+		{
+			"Id": "ArtMeshLayer42",
+			"Name": "TrainRight"
+		},
+		{
+			"Id": "ArtMeshLayer43",
+			"Name": "VeilSilver"
+		},
+		{
+			"Id": "ArtMeshLayer44",
+			"Name": "Mantle"
+		},
+		{
+			"Id": "ArtMeshLayer45",
+			"Name": "Satellites"
+		},
+		{
+			"Id": "ArtMeshLayer46",
+			"Name": "Sunburst"
+		},
+		{
+			"Id": "ArtMeshLayer47",
+			"Name": "MorningStar"
+		},
+		{
+			"Id": "ArtMeshLayer48",
+			"Name": "Cinder7_1"
+		},
+		{
+			"Id": "ArtMeshLayer49",
+			"Name": "Cinder7_0"
+		},
+		{
+			"Id": "ArtMeshLayer50",
+			"Name": "Script7"
+		},
+		{
+			"Id": "ArtMeshLayer51",
+			"Name": "Letter7"
+		},
+		{
+			"Id": "ArtMeshLayer52",
+			"Name": "Cinder6_1"
+		},
+		{
+			"Id": "ArtMeshLayer53",
+			"Name": "Cinder6_0"
+		},
+		{
+			"Id": "ArtMeshLayer54",
+			"Name": "Script6"
+		},
+		{
+			"Id": "ArtMeshLayer55",
+			"Name": "Letter6"
+		},
+		{
+			"Id": "ArtMeshLayer56",
+			"Name": "Cinder5_1"
+		},
+		{
+			"Id": "ArtMeshLayer57",
+			"Name": "Cinder5_0"
+		},
+		{
+			"Id": "ArtMeshLayer58",
+			"Name": "Script5"
+		},
+		{
+			"Id": "ArtMeshLayer59",
+			"Name": "Letter5"
+		},
+		{
+			"Id": "ArtMeshLayer60",
+			"Name": "Cinder4_1"
+		},
+		{
+			"Id": "ArtMeshLayer61",
+			"Name": "Cinder4_0"
+		},
+		{
+			"Id": "ArtMeshLayer62",
+			"Name": "Script4"
+		},
+		{
+			"Id": "ArtMeshLayer63",
+			"Name": "Letter4"
+		},
+		{
+			"Id": "ArtMeshLayer64",
+			"Name": "Cinder3_1"
+		},
+		{
+			"Id": "ArtMeshLayer65",
+			"Name": "Cinder3_0"
+		},
+		{
+			"Id": "ArtMeshLayer66",
+			"Name": "Script3"
+		},
+		{
+			"Id": "ArtMeshLayer67",
+			"Name": "Letter3"
+		},
+		{
+			"Id": "ArtMeshLayer68",
+			"Name": "Cinder2_1"
+		},
+		{
+			"Id": "ArtMeshLayer69",
+			"Name": "Cinder2_0"
+		},
+		{
+			"Id": "ArtMeshLayer70",
+			"Name": "Script2"
+		},
+		{
+			"Id": "ArtMeshLayer71",
+			"Name": "Letter2"
+		},
+		{
+			"Id": "ArtMeshLayer72",
+			"Name": "Cinder1_1"
+		},
+		{
+			"Id": "ArtMeshLayer73",
+			"Name": "Cinder1_0"
+		},
+		{
+			"Id": "ArtMeshLayer74",
+			"Name": "Script1"
+		},
+		{
+			"Id": "ArtMeshLayer75",
+			"Name": "Letter1"
+		},
+		{
+			"Id": "ArtMeshLayer76",
+			"Name": "GrainfallStar"
+		},
+		{
+			"Id": "ArtMeshLayer77",
+			"Name": "GrainfallFilament"
+		},
+		{
+			"Id": "ArtMeshLayer78",
+			"Name": "GrainfallReflection"
+		},
+		{
+			"Id": "ArtMeshLayer79",
+			"Name": "NorthfallStar"
+		},
+		{
+			"Id": "ArtMeshLayer80",
+			"Name": "NorthfallFilament"
+		},
+		{
+			"Id": "ArtMeshLayer81",
+			"Name": "NorthfallReflection"
+		},
+		{
+			"Id": "ArtMeshLayer82",
+			"Name": "Hours"
+		},
+		{
+			"Id": "ArtMeshLayer83",
+			"Name": "LakeEdge"
+		},
+		{
+			"Id": "ArtMeshLayer84",
+			"Name": "City6B"
+		},
+		{
+			"Id": "ArtMeshLayer85",
+			"Name": "City6A"
+		},
+		{
+			"Id": "ArtMeshLayer86",
+			"Name": "City5B"
+		},
+		{
+			"Id": "ArtMeshLayer87",
+			"Name": "City5A"
+		},
+		{
+			"Id": "ArtMeshLayer88",
+			"Name": "City4B"
+		},
+		{
+			"Id": "ArtMeshLayer89",
+			"Name": "City4A"
+		},
+		{
+			"Id": "ArtMeshLayer90",
+			"Name": "City3B"
+		},
+		{
+			"Id": "ArtMeshLayer91",
+			"Name": "City3A"
+		},
+		{
+			"Id": "ArtMeshLayer92",
+			"Name": "City2B"
+		},
+		{
+			"Id": "ArtMeshLayer93",
+			"Name": "City2A"
+		},
+		{
+			"Id": "ArtMeshLayer94",
+			"Name": "City1B"
+		},
+		{
+			"Id": "ArtMeshLayer95",
+			"Name": "City1A"
+		},
+		{
+			"Id": "ArtMeshLayer96",
+			"Name": "City0A"
+		},
+		{
+			"Id": "ArtMeshLayer97",
+			"Name": "Pendulum1"
+		},
+		{
+			"Id": "ArtMeshLayer98",
+			"Name": "Pendulum0"
+		},
+		{
+			"Id": "ArtMeshLayer99",
+			"Name": "Shards1"
+		},
+		{
+			"Id": "ArtMeshLayer100",
+			"Name": "Shards0"
+		},
+		{
+			"Id": "ArtMeshLayer101",
+			"Name": "Well"
+		},
+		{
+			"Id": "ArtMeshLayer102",
+			"Name": "Wave3"
+		},
+		{
+			"Id": "ArtMeshLayer103",
+			"Name": "Wave2"
+		},
+		{
+			"Id": "ArtMeshLayer104",
+			"Name": "Wave1"
+		},
+		{
+			"Id": "ArtMeshLayer105",
+			"Name": "Wave0"
+		},
+		{
+			"Id": "ArtMeshLayer106",
+			"Name": "EastLakeTrace"
+		},
+		{
+			"Id": "ArtMeshLayer107",
+			"Name": "EastLake"
+		},
+		{
+			"Id": "ArtMeshLayer108",
+			"Name": "WestLakeTrace"
+		},
+		{
+			"Id": "ArtMeshLayer109",
+			"Name": "WestLake"
+		},
+		{
+			"Id": "ArtMeshLayer110",
+			"Name": "Pollen1"
+		},
+		{
+			"Id": "ArtMeshLayer111",
+			"Name": "Pollen0"
+		},
+		{
+			"Id": "ArtMeshEars",
+			"Name": "Ears"
+		},
+		{
+			"Id": "ArtMeshLayer112",
+			"Name": "Hearth"
+		},
+		{
+			"Id": "ArtMeshLayer113",
+			"Name": "MedicineStar"
+		},
+		{
+			"Id": "ArtMeshLayer114",
+			"Name": "SnowLantern"
+		},
+		{
+			"Id": "ArtMeshLayer115",
+			"Name": "Wick"
+		},
+		{
+			"Id": "ArtMeshLayer116",
+			"Name": "SnowCast"
+		},
+		{
+			"Id": "ArtMeshLayer117",
+			"Name": "OpalNearMirror"
+		},
+		{
+			"Id": "ArtMeshLayer118",
+			"Name": "PolarNearMirror"
+		},
+		{
+			"Id": "ArtMeshLayer119",
+			"Name": "Snow2_1"
+		},
+		{
+			"Id": "ArtMeshLayer120",
+			"Name": "Snow2_0"
+		},
+		{
+			"Id": "ArtMeshLayer121",
+			"Name": "Snow1_1"
+		},
+		{
+			"Id": "ArtMeshLayer122",
+			"Name": "Snow1_0"
+		},
+		{
+			"Id": "ArtMeshLayer123",
+			"Name": "Snow0_1"
+		},
+		{
+			"Id": "ArtMeshLayer124",
+			"Name": "Snow0_0"
+		},
+		{
+			"Id": "ArtMeshLayer125",
+			"Name": "Crown"
+		},
+		{
+			"Id": "ArtMeshLayer126",
+			"Name": "Canopy"
+		},
+		{
+			"Id": "ArtMeshLayer127",
+			"Name": "SpicaHearts"
+		},
+		{
+			"Id": "ArtMeshLayer128",
+			"Name": "SpicaLines"
+		},
+		{
+			"Id": "ArtMeshLayer129",
+			"Name": "PolarisHearts"
+		},
+		{
+			"Id": "ArtMeshLayer130",
+			"Name": "PolarisLines"
+		},
+		{
+			"Id": "ArtMeshLayer131",
+			"Name": "DeepSky2"
+		},
+		{
+			"Id": "ArtMeshLayer132",
+			"Name": "DeepSky1"
+		},
+		{
+			"Id": "ArtMeshLayer133",
+			"Name": "DeepSky0"
+		},
+		{
+			"Id": "ArtMeshLayer134",
+			"Name": "OpalNear"
+		},
+		{
+			"Id": "ArtMeshLayer135",
+			"Name": "PolarNear"
+		},
+		{
+			"Id": "ArtMeshLayer136",
+			"Name": "OpalFar"
+		},
+		{
+			"Id": "ArtMeshLayer137",
+			"Name": "PolarFar"
+		},
+		{
+			"Id": "ArtMeshLayer138",
+			"Name": "Mere"
+		},
+		{
+			"Id": "ArtMeshLayer139",
+			"Name": "EastSilk"
+		},
+		{
+			"Id": "ArtMeshLayer140",
+			"Name": "EastDrape"
+		},
+		{
+			"Id": "ArtMeshLayer141",
+			"Name": "WestSilk"
+		},
+		{
+			"Id": "ArtMeshLayer142",
+			"Name": "WestDrape"
+		},
+		{
+			"Id": "ArtMeshLayer143",
+			"Name": "Harvest"
+		},
+		{
+			"Id": "ArtMeshLayer144",
+			"Name": "Snowbank"
+		},
+		{
+			"Id": "ArtMeshLayer145",
+			"Name": "Inverted"
+		},
+		{
+			"Id": "ArtMeshLayer146",
+			"Name": "Midnight"
+		}
+	]
+}

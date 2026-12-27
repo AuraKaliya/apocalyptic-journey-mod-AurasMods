@@ -8,6 +8,8 @@ namespace Aura.Core.Api.Presentation;
 /// <summary>Scopes used by personal card overrides. Pack and role keys use table identities, never display text.</summary>
 public interface IVisualPreferences
 {
+    /// <summary>Effective outfit if only the subject's personal override is removed. Does not mutate the profile.</summary>
+    Aura.Core.Api.Operations.Result<string> InheritedOutfit(Aura.Core.Api.Hosting.ScopeRef scope,string subject);
     Aura.Core.Api.Operations.Result<IDisposable> RegisterDressingRoom(Func<bool> enabled,Action<string> manage);
     Aura.Core.Api.Operations.Result<IReadOnlyDictionary<string,string>> ReadOverrides(Aura.Core.Api.Hosting.ScopeRef scope,PresentationSlot slot);
 }
@@ -59,6 +61,10 @@ public sealed class PoseCursor
 
 public sealed class VisualPose
 {
+    internal Aura.Core.Api.Hosting.ScopeRef? FieldScope {get;private set;}
+    /// <summary>Preview a pinned field option in the same scope that supplied the choice.</summary>
+    public static VisualPose Battlefield(Aura.Core.Api.Hosting.ScopeRef scope,string subject,PresentationOption source)=>
+        new VisualPose(PresentationSlot.BattlefieldBackdrop,subject,source,playing:true){FieldScope=scope};
     internal PresentationOption Source {get;}
     public PresentationSlot Slot {get;}
     public string Subject {get;}

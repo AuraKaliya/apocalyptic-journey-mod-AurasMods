@@ -28,7 +28,7 @@ internal sealed partial class FamiliarSelectionService
     private CompanionProjectionService? victories;
     private IDisposable? trainingProjection;
     private long trainingRevision;
-    private DateTime nextTraining;
+    private TimeSpan nextTraining;
     private string lastTrainingProblem="";
     internal void ConfigureTraining(SystemFileStore files,OperationCoordinator operations,CompanionProjectionService records,string dataRoot)
     {
@@ -83,7 +83,7 @@ internal sealed partial class FamiliarSelectionService
                 if(w?.Id==pair.Key&&w.Player==host.LocalPlayer.Id&&w.Host==network.CurrentMembership.HostMember)PutWin("owner",w.Player,w);
             }
             catch(Exception error){TrainingProblem(error.GetBaseException().Message);}
-        nextTraining=DateTime.MinValue;
+        nextTraining=TimeSpan.MinValue;
     }
     private void TrainingProblem(string reason){if(lastTrainingProblem!=reason){lastTrainingProblem=reason;Diag.For(log, "familiar.training-pending")?.Write(("reason", reason));}}
     private string? OwnProfile=>Singleton<GameRuntimeData>.Instance is GameRuntimeData p&&TrainingCatalog.Name(p.PlayerId)?p.PlayerId:null;
@@ -97,8 +97,8 @@ internal sealed partial class FamiliarSelectionService
     private ScopeRef? TrainingAdventure()=>scopes.OfKind(ScopeKind.Adventure).Select(s=>(ScopeRef?)s).LastOrDefault();
     private void TickTraining()
     {
-        if(trainingStore==null||DateTime.UtcNow<nextTraining||!host.HasLocalPlayer||OwnProfile is not string profile||FightManager.Instance?.IsFake==true)return;
-        nextTraining=DateTime.UtcNow.AddSeconds(1);
+        if(trainingStore==null||RuntimeClock.Elapsed<nextTraining||!host.HasLocalPlayer||OwnProfile is not string profile||FightManager.Instance?.IsFake==true)return;
+        nextTraining=RuntimeClock.AfterSeconds(1);
         using var timing=Diag.Time(log,"familiar.check");
         var blocked=new HashSet<string>(StringComparer.Ordinal);
         try
@@ -135,12 +135,12 @@ internal sealed partial class FamiliarSelectionService
         if(!sourceHistory.TryGetValue(signature,out var rule))return TrainingFail<Unit>(CoreErrorCode.SourceUnavailable,"等待本人原局开始时的养成来源。");
         return trainingStore.Write(own,profile,plan,"adventure/"+choice.Operation,signature,null,doc=>
         {
-            string partner=rule.Definition(choice.Partner)?.FullSpeciesId??choice.Partner;
+            string partner=rule.Definition(choice.Partner)?.PartnerId??choice.Partner;
             var departure=Departure(doc,plan,profile,choice)??throw new InvalidDataException("未读到本人在原选择或原冒险出发时采样的修订。");
-            var body=FamiliarTrainingStore.Body(departure,partner,rule);
-            if(doc["bodies"]![partner]==null)FamiliarTrainingStore.Put(doc,body);
+            var body=FamiliarTrainingStore.Profile(departure,partner,rule);
+            if(doc["bodies"]![FamiliarTrainingStore.StoredPartner(doc,partner,rule)]==null)FamiliarTrainingStore.Put(doc,body);
             doc["rules"]![signature]=JObject.FromObject(rule.Plan);
-            doc["runs"]![choice.Operation]=new JObject{["raw"]=choice.Partner,["partner"]=partner,["signature"]=signature,["original"]=JObject.FromObject(body),
+            doc["runs"]![choice.Operation]=new JObject{["raw"]=choice.Partner,["partner"]=body.Partner,["signature"]=signature,["original"]=JObject.FromObject(body),
                 ["departure"]=departure["identity"]!.DeepClone(),["revision"]=departure["revision"]!.DeepClone(),["restored"]=choice.TrainingRestored};
         });
     }
@@ -155,7 +155,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private Result<Revision> RegisterTraining(SessionAccess owner,FamiliarTrainingPlan plan,Revision? expected)
     {
-        var check=owner.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+        var check=owner.CheckContentControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
         try
         {
             var catalog=new TrainingCatalog(owner.Provider.Value,plan);string key=owner.Provider.Value+"/"+plan.Id;trainingPlans.TryGetValue(key,out var old);
@@ -223,9 +223,10 @@ internal sealed partial class FamiliarSelectionService
                 var catalog=service.trainingPlans.TryGetValue(plan,out var live)?live.Catalog:
                     service.ReadRules(doc,plan,((JObject)doc["rules"]!).Properties().LastOrDefault()?.Name??"");
                 var extra=ArchiveSpecies(plan).ToDictionary(x=>x.Partner,StringComparer.Ordinal);
-                var available=catalog.SpeciesById.Keys.Concat(extra.Keys).Concat(((JObject)doc["bodies"]!).Properties().Select(x=>x.Name)).Distinct(StringComparer.Ordinal);
+                var available=catalog.SpeciesById.Keys.Concat(extra.Keys).Concat(((JObject)doc["bodies"]!).Properties().Select(x=>x.Name))
+                    .Select(catalog.PartnerKey).Distinct(StringComparer.Ordinal);
                 return new FamiliarRosterSnapshot(new Revision(revision),plan,available.Select(p=>{
-                    var body=FamiliarTrainingStore.Body(doc,p,catalog);
+                    var body=FamiliarTrainingStore.Profile(doc,p,catalog);
                     ApplyArchiveName(body,extra.Values);
                     if(body.PendingId==""||body.OfferSource=="")return body.View(catalog);
                     try
@@ -250,8 +251,10 @@ internal sealed partial class FamiliarSelectionService
             if(!access.IsSuccess)return Result<IReadOnlyList<FamiliarLife>>.Failure(access.Error);
             return service.trainingStore!.Read<IReadOnlyList<FamiliarLife>>(owner.LocalPlayer,access.Value,plan,(doc,_)=>{
                 if(!TrainingCatalog.Name(partner))throw new InvalidDataException("缺少使魔身份。");
-                var key=service.trainingPlans.TryGetValue(plan,out var live)?live.Catalog.Definition(partner)?.FullSpeciesId??partner:partner;
-                return FamiliarTrainingStore.Lives(doc,key);
+                if(!service.trainingPlans.TryGetValue(plan,out var live)&&!doc["rules"]!.HasValues)
+                    return FamiliarTrainingStore.Lives(doc,partner);
+                var catalog=live?.Catalog??service.ReadRules(doc,plan,((JObject)doc["rules"]!).Properties().Last().Name);
+                return FamiliarTrainingStore.History(doc,catalog.Definition(partner)?.PartnerId??partner,catalog);
             });
         }
         public Result<IReadOnlyList<FamiliarGuideEntry>> Guide(ScopeRef scope,string plan,string partner)
@@ -355,9 +358,9 @@ internal sealed partial class FamiliarSelectionService
         private FamiliarBody Existing(JObject doc,TrainingCatalog rules,string plan,string partner)
         {
             if(!TrainingCatalog.Name(partner))throw new InvalidDataException("需要真实完整 Partner 编号。");
-            string key=rules.Definition(partner)?.FullSpeciesId??partner;
+            string key=rules.Definition(partner)?.PartnerId??partner;
             if(!rules.SpeciesById.ContainsKey(key)&&!ArchiveSpecies(plan).Any(x=>x.Partner==key)&&doc["bodies"]?[key]==null)throw new InvalidDataException("该使魔尚无本人的原选择记录。");
-            return FamiliarTrainingStore.Body(doc,key,rules);
+            return FamiliarTrainingStore.Profile(doc,key,rules);
         }
         public Result<Unit> Rename(ScopeRef scope,string plan,string partner,string name,Revision expected,string intent)=>
             Edit(scope,plan,intent,expected,new[]{"rename",partner,name},(doc,r)=>{var b=Existing(doc,r,plan,partner);

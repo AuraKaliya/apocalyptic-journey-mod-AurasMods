@@ -20,6 +20,8 @@ internal static class EventCatalog
         Define("Core.Hosting", LogCategory.Bootstrap, Severity.Info, "startup.phases");
         Define("Core.Hosting", LogCategory.Business, Severity.Info, "screen.timing");
         Define("Core.Hosting", LogCategory.Business, Severity.Warning, "frame.job-failed");
+        Define("Core.Adventure", LogCategory.Business, Severity.Info, "event.exit-only","journey.entry","mode.save-selection");
+        Define("Core.Adventure", LogCategory.Business, Severity.Warning,"journey.entry-timeout","mode.save-unavailable");
         Define("Core.Adventure", LogCategory.Business, Severity.Debug,
             "adventure.origin-award", "adventure.origin-role-rejected", "event.choice", "event.choice-rejected",
             "event.edit-rejected", "event.empty-cycle", "event.open", "event.team-rejected", "event.vote-rejected",
@@ -27,7 +29,7 @@ internal static class EventCatalog
             "expedition.intent-asset", "map.advanced", "map.edit-rejected", "ordinary-opening.authorized",
             "shared-inventory.claim", "shared-inventory.native-benefit", "wallet.admitted", "wallet.phase");
         Define("Core.Adventure", LogCategory.Business, Severity.Error,
-            "event.native-read-failed", "event.wait-init-failed", "events.presentation-observer-failed",
+            "event.journal-unavailable", "event.native-read-failed", "event.wait-init-failed", "events.presentation-observer-failed",
             "ordinary-start.observer-failed", "shared-inventory.observer-failed", "wallet.needs-reconciliation");
         Define("Core.Adventure", LogCategory.Business, Severity.Warning,
             "adventure.origin-observer-unavailable", "expedition.card-cycle-unavailable",
@@ -48,7 +50,7 @@ internal static class EventCatalog
             "mode.role-reused", "mode.route-enter", "mode.section-cancelled", "mode.settlement-resume-required",
             "mode.start-hook-rejected", "mode.start-rejected", "mode.story");
         Define("Core.Adventure.Mode", LogCategory.Business, Severity.Error,
-            "mode.encounter-program-failed", "mode.opening-role-check-failed");
+            "mode.encounter-program-failed", "mode.opening-role-check-failed", "mode.native-save-deferred");
         Define("Core.Adventure.Mode", LogCategory.Business, Severity.Info,
             "mode.settlement", "mode.start-committed");
         Define("Core.Adventure.Mode", LogCategory.Business, Severity.Warning,
@@ -166,8 +168,9 @@ internal static class EventCatalog
             "companion.entry-card-unavailable", "companion.entry-unavailable", "companion.entry-unconfirmed",
             "companion.growth-record-unavailable", "companion.growth-unavailable",
             "companion.intent-candidate-unavailable", "companion.intent-deck-unavailable",
-            "companion.intent-icon-unavailable", "companion.intent-source-unavailable", "companion.intent-unavailable",
+            "companion.attachment-failed", "companion.intent-icon-unavailable", "companion.intent-source-unavailable", "companion.intent-unavailable",
             "companion.passive-source-unavailable", "companion.role-card-unavailable", "companion.role-card-unverified",
+            "companion.seat-notification-failed", "companion.seat-buff-unavailable",
             "companion.role-completion-unconfirmed", "companion.role-turn-unverified",
             "companion.training-contact-lost", "companion.training-observation-unavailable",
             "companion.training-source-unavailable", "companion.training-vitals-unavailable");
@@ -227,7 +230,7 @@ internal static class EventCatalog
             "gui.library.portrait-unavailable", "gui.library.search-unavailable", "gui.library.sprite-unavailable",
             "gui.library.strip-image-unavailable", "gui.library.unavailable", "gui.view.refresh-loop");
         Define("Core.Hosting", LogCategory.Bootstrap, Severity.Critical,
-            "bootstrap.rejected");
+            "bootstrap.rejected", "runtime.failed");
         Define("Core.Hosting", LogCategory.Bootstrap, Severity.Debug,
             "entry.registered", "entry.reused", "host.battle-start", "host.packages-complete", "host.precompile.after",
             "host.precompile.before", "lua.bound", "package.ready", "round.closed", "round.started",
@@ -258,6 +261,8 @@ internal static class EventCatalog
             "diagnostics.metric");
         Define("Core.Inventory", LogCategory.Business, Severity.Debug,
             "inventory.item");
+        Define("Core.Inventory", LogCategory.Business, Severity.Info,
+            "inventory.meal");
         Define("Core.Inventory", LogCategory.Business, Severity.Error,
             "inventory.meal-presentation-failed", "inventory.meal-batch-failed");
         Define("Core.Networking", LogCategory.Network, Severity.Debug,

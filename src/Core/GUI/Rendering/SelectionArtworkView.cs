@@ -83,7 +83,8 @@ internal sealed partial class UnityViewHost
             var source=resource(owner,name,scope);
             return source.IsSuccess?appearances.Resources.Sprite(source.Value):null;
         }
-        var type=artwork.Kind switch{ContentKind.Card=>DataType.Card,ContentKind.Relic=>DataType.Relic,_=>DataType.Bless};
+        var type=artwork.Kind switch{ContentKind.Card=>DataType.Card,ContentKind.CardPack=>DataType.CardPack,
+            ContentKind.Relic=>DataType.Relic,_=>DataType.Bless};
         var row=GameConfigManager.Instance?.AllowedRow(type,artwork.Definition);
         if(row==null)return null;
         var icon=row.TryGetValue("Icon",out var path)?path:"";

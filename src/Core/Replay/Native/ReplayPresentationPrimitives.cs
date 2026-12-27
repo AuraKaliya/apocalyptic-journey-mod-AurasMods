@@ -10,15 +10,16 @@ namespace Aura.Core.Replay.Native;
 
 internal sealed class ReplayAssetCache : IDisposable
 {
-    internal readonly ReplayNativeAssets Native=new();
+    internal readonly ReplayNativeAssets Native;
     private readonly Dictionary<string, ReplayAsset> assets;
     private readonly Dictionary<string, Texture2D> textures = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Sprite> sprites = new(StringComparer.Ordinal);
     private Texture2D? whiteTexture;
     private Sprite? whiteSprite;
 
-    internal ReplayAssetCache(IEnumerable<ReplayAsset> values)
+    internal ReplayAssetCache(IEnumerable<ReplayAsset> values,Action<string>? log)
     {
+        Native=new ReplayNativeAssets(log);
         assets = (values ?? Array.Empty<ReplayAsset>())
             .Where(item => item != null && !string.IsNullOrWhiteSpace(item.Sha256))
             .GroupBy(item => item.Sha256, StringComparer.OrdinalIgnoreCase)

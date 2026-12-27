@@ -109,15 +109,21 @@ namespace Aura.Core.Combat.Careers
             var id=input.Arguments[0] as string??(input.Arguments[0] as IBuffItemConfig)?.BuffId;
             if(id!=null)current.ObserveBuff(bar.status,id);
         }
+        internal event Action<IBuffItemConfig>? LevelWritten;
         private static void BuffLevelChanged(ModHookContext input)
-        {if(input.Target is IBuffItemConfig buff)CareerScriptBridge.Current?.ObserveBuff(buff.status,buff.BuffId);}
-        private void ObserveBuff(IStatusManager? target,string id)
+        {
+            if(input.Target is IBuffItemConfig buff&&CareerScriptBridge.Current is {} service)
+                service.ObserveBuff(buff.status,buff.BuffId,buff);
+        }
+        private void ObserveBuff(IStatusManager? target,string id,IBuffItemConfig? written=null)
         {
             try
             {
                 if(target!=null&&NativeCareerStatusImage.Restoring(target,id))return;
                 ObserveGazeNative(target,id);
                 if(target==null||FightManager.Instance?.statuses.TryGetValue(target.InstanceId,out var actual)!=true||!ReferenceEquals(actual,target))return;
+                // A watched buff may be refilled synchronously by the first business listener.
+                if(written!=null)LevelWritten?.Invoke(written);
                 if(declarations.Values.Any(d=>d.Spec.SupportsAutomaticTurns&&d.Spec.WatchedBuffs.Contains(id)))
                     Aura.Core.Companions.NativeCompanions.ObserveSeatStatus(target,CareerMoment.BuffChanged,id);
                 // Enemy counters are observed by the local career. A teammate has its own career and counters.
@@ -127,6 +133,8 @@ namespace Aura.Core.Combat.Careers
             catch(Exception e){Diag.For(log, "career.status-observation-failed")?.Write(("reason", e.GetBaseException()));}
         }
         internal ICareerRuleApi Bind(SessionAccess access)=>new Api(this,access);
+        internal Func<string,string,bool,bool>? OwnsCombatRow;
+        internal Func<string,string,bool>? AllowsCareerGroup;
         private static bool ValidId(string? id)=>id!=null&&id.Length>0&&id.Length<=220&&!id.Any(char.IsControl);
         private static bool Same(IReadOnlyList<string> a,IReadOnlyList<string> b)=>a.Count==b.Count&&a.All(b.Contains);
         private static bool Same(CareerRule a,CareerRule b)=>a.Version==b.Version&&Same(a.DrawSettlementStatuses,b.DrawSettlementStatuses)&&a.OpeningWard==b.OpeningWard&&a.OffsetStatus==b.OffsetStatus&&a.OffsetResource==b.OffsetResource&&a.CyclingBuff==b.CyclingBuff&&a.StackPeriod==b.StackPeriod&&a.HandlesPaymentConfirmed==b.HandlesPaymentConfirmed&&
@@ -139,7 +147,7 @@ namespace Aura.Core.Combat.Careers
             a.PartyHandSkill==b.PartyHandSkill&&a.PartyHandCooldown==b.PartyHandCooldown&&Same(a.Equipment,b.Equipment)&&SameOriginGrants(a,b)&&SameMilestones(a,b)&&Same(a.PersonalRecordFields,b.PersonalRecordFields);
         private Result<Revision> Save(SessionAccess caller,CareerRule rule,Action<ICareerTurn> handler,Revision? expected)
         {
-            var check=caller.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+            var check=caller.CheckContentControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
             bool Own(string id)=>ValidId(id)&&id.StartsWith(caller.Provider.Value+"_",StringComparison.OrdinalIgnoreCase);
             if(handler==null||rule==null||!Own(rule.Career)||!ValidId(rule.Version)||
                 rule.DrawSettlementStatuses.Any(id=>!rule.Buffs.Contains(id))||rule.OpeningWard!=null&&!rule.Buffs.Contains(rule.OpeningWard)||
@@ -154,6 +162,11 @@ namespace Aura.Core.Combat.Careers
                 rule.PersonalRecordFields.Distinct().Count()!=rule.PersonalRecordFields.Count||
                 !ValidOrigins(rule)||!ValidMilestones(rule)||rule.OnceHandTags.Any(x=>!rule.PartyHandTags.Contains(x))||rule.PartyHandTags.Count>0&&(rule.PartyHandSkill==null||!rule.Skills.Contains(rule.PartyHandSkill)||rule.PartyHandCooldown<1))
                 return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"Career scripts need unique, provider-owned definitions and a semantic version.");
+            string provider=caller.Provider.Value;
+            if(AllowsCareerGroup?.Invoke(provider,rule.Career)==false||
+                OwnsCombatRow!=null&&(rule.Cards.Concat(rule.Skills).Any(id=>!OwnsCombatRow(provider,id,false))||
+                    rule.Buffs.Any(id=>!OwnsCombatRow(provider,id,true))))
+                return Result<Revision>.Failure(CoreErrorCode.NotAuthorized,"职业脚本只能登记本人已发布的卡牌与状态。");
             declarations.TryGetValue(rule.Career,out var registration);
             if(declarations.Values.Any(d=>d!=registration&&(d.Spec.Cards.Intersect(rule.Cards).Any()||d.Spec.Buffs.Intersect(rule.Buffs).Any()||d.Spec.Equipment.Intersect(rule.Equipment).Any()||d.Spec.PersonalRecordFields.Intersect(rule.PersonalRecordFields).Any())))
                 return Result<Revision>.Failure(CoreErrorCode.Conflict,"A package card or buff script already has a handler.");

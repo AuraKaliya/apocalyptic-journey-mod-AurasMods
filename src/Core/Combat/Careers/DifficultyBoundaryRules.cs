@@ -39,7 +39,7 @@ internal sealed partial class CareerRuleService
     }
     private Result<Revision> SetBoundary(SessionAccess owner,BoundaryDifficulty d,Revision? expected)
     {
-        var check=owner.CheckControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
+        var check=owner.CheckContentControl();if(!check.IsSuccess)return Result<Revision>.Failure(check.Error);
         if(d==null||!ValidId(d.LocalId)||!ValidId(d.Version)||!ValidId(d.NativeDifficulty)||!ValidId(d.CardTag)||
             d.EveryLevels<1||d.EveryLevels>10000||d.Cards<1||d.Cards>32||d.EnemyHealthPercent<1||d.EnemyHealthPercent>1000)return Result<Revision>.Failure(CoreErrorCode.InvalidInput,"无效的关口、卡牌标签或生命比例。");
         var key=(owner.Provider.Value,d.LocalId);boundaries.TryGetValue(key,out var old);string digest=RankHash(key.Item1,JsonConvert.SerializeObject(d));

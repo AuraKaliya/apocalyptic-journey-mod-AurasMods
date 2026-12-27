@@ -90,10 +90,10 @@ internal static class WhiteSunAssets
     internal const string Status = "8f54cf8930cec1948d3b53546abcc7af2a6674a21ff452e2ef4563bd379eaae6";
     internal const string Avatar = "34b457a089f2fc92239547925b255ba117ad0b6b45e66559797b803ff52805e6";
     internal const string ChoiceIcon = "a97181b3aca7883e5e461c3f4b7991208de9ad9a7ee8e70e3cae22c8b076a701";
-    internal const string Attack = "4ab83ba5038ffcf06dc8402bc0d1330017213adfde53bd2be735c161cc83c1e5";
-    internal const string Skill = "5280aaf943a7d8e608550bd1dfcf3db4af4259c3d73087c65c54ee154ed3909a";
-    internal const string Defend = "bdf3333582c455b188f53672ea4ff0e47686e19d5f358b15fbd334886e0a790f";
-    internal const string Hit = "554de132cd8a1a21b71f58ff634d3ddf11d5954e3af3fc2431856bf8d0a4d69c";
+    internal const string Attack = "b29fb760e8a9ccc3d175a86e45328e438ae9ad70f9dda8a8d7a2ec176caa73ec";
+    internal const string Skill = "5f55ab60bd557c28ffb47560fb37a0e82013f14677b24549901237d8438042f4";
+    internal const string Defend = "e20246c6f40b5eea24a7ff7ba19db45f0854f2e868b165298beec0cc8d5bf043";
+    internal const string Hit = "53ba6f8fd88f8abb04686313556ee9993cb284f5a92ee2811a893f0c0b723819";
     internal const string Idle001 = "e74d185bdaa2a27a7a345dace34696bf88127ea2819a79d80c61bf42873114c0";
     internal const string Idle002 = "14c2ce1b0d9e41c94d9928d86a0ca1e6374dfb1188a060212f06211a80e7f9f6";
     internal const string Idle003 = "6776a5a4ec769081d2b1eba843074f0ebca7c7f2c6a2eb1a447768636a0ec8c7";

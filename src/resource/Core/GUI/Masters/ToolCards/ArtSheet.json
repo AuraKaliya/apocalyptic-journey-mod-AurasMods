@@ -1007,6 +1007,21 @@
         348,
         60
       ]
+    },
+    {
+      "owner": "AuraTools",
+      "id": "KnowledgeWorkshop",
+      "usage": "知识库工坊",
+      "mode": "Simple",
+      "file": "Icons/KnowledgeWorkshop.png",
+      "design": [32, 32],
+      "width": 64,
+      "height": 64,
+      "border": null,
+      "binding": "AuraTools/Gui.knowledge-workshop",
+      "sha256": "07ae150294c85bf943582496609abb0f346588d6c4cf8999384067f3a13deb14",
+      "visible": [12, 12, 40, 40],
+      "source": "SceneGlyphs.Book"
     }
   ]
 }

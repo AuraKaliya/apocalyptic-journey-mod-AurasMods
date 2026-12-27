@@ -59,6 +59,8 @@ namespace Aura.Core.Rewards
                 handle == null ? Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Missing pool handle.") : SavePool(handle.Scope,pool,handle,expected);
             private Result<RegistrationHandle> SavePool(ScopeRef scope,RewardPoolSpec pool,RegistrationHandle? handle,Revision revision)
             {
+                var permission=access.CheckContentControl();
+                if(!permission.IsSuccess)return Result<RegistrationHandle>.Failure(permission.Error);
                 if (pool == null || !RewardRules.Id(pool.LocalId) || pool.Refreshes < 0 ||
                     handle != null && handle.LocalId != "RewardPool." + pool.LocalId)
                     return Result<RegistrationHandle>.Failure(CoreErrorCode.InvalidInput,"Invalid reward pool identity or refresh count.");

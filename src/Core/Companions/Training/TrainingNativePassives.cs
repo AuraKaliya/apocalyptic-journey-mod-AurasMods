@@ -101,7 +101,7 @@ internal sealed partial class CompanionProjectionService
     }
     private void QueueSchoolContact(ScopeRef scope,SchoolContact contact)
     {
-        contact.Id=contact.Identity();var key=(scope,contact.Id);localContacts[key]=contact;contactExpires[key]=DateTime.UtcNow.AddSeconds(30).Ticks;
+        contact.Id=contact.Identity();var key=(scope,contact.Id);localContacts[key]=contact;contactExpires[key]=RuntimeClock.AfterSeconds(30).Ticks;
         if(scopes.IsAuthority&&ValidateContact(scope,contact.Member,contact).IsSuccess)CommitContact(scope,contact);
     }
     private void BindSchoolContacts(ScopeRef scope)
@@ -236,7 +236,7 @@ internal sealed partial class CompanionProjectionService
     private void TickSchool(ScopeRef scope)
     {
         BindSchoolContacts(scope);
-        long now=DateTime.UtcNow.Ticks;
+        long now=RuntimeClock.Elapsed.Ticks;
         foreach(var e in localContacts.Where(p=>p.Key.Item1.Equals(scope)).ToArray())
         {
             if(!contactExpires.TryGetValue(e.Key,out long until)||now>until){localContacts.Remove(e.Key);contactExpires.Remove(e.Key);contactOffers.Remove(e.Key);continue;}
@@ -253,7 +253,7 @@ internal sealed partial class CompanionProjectionService
         if(!scopes.IsAuthority)return;
         foreach(var e in shields.Where(p=>p.Key.Item1.Equals(scope)).ToArray())
         {
-            var w=e.Value;finishedShields.TryGetValue(e.Key,out var answer);if(answer==null&&now<=w.Until)continue;
+            var w=e.Value;finishedShields.TryGetValue(e.Key,out var answer);if(answer==null&&DateTime.UtcNow.Ticks<=w.Until)continue;
             FinishShield(scope,w,answer);
         }
     }

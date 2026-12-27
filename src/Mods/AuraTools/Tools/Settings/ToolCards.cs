@@ -35,6 +35,8 @@ internal sealed partial class SettingsPanel
     {
         switch(module)
         {
+            case "gameplay/advisor":return T("启用顾问、调整提醒方式和战术风格。","啟用顧問、調整提醒方式和戰術風格。","Enable advice and choose alerts and tactics.","顧問の有効化、通知、戦術を設定します。");
+            case "extensions/projection":return T("设置自己控制的魔女投影如何决策。","設定自己控制的魔女投影如何決策。","Configure decisions for your own projection.","自分が操作する投影の行動方針を設定します。");
             case "gameplay/start":return T("设置开局卡牌与遗物","設定開局卡牌與遺物","Choose starting cards and relics","初期カードと遺物を選ぶ");
             case "gameplay/random":return T("在备战时提供「？」选项。选择问号后随机决定职业或使魔。","在備戰時提供「？」選項。選擇問號後隨機決定職業或使魔。","Choose ? during preparation for a random class or familiar.","準備画面の「？」で職業や使い魔をランダムに選べます。");
             case "gameplay/cards":return T("设计效果蓝图与绘制卡面","設計效果藍圖與繪製卡面","Design effects and card art","効果の設計とカードの作画");
@@ -43,8 +45,11 @@ internal sealed partial class SettingsPanel
             case "gameplay/vault":return T("从冒险地图快捷打开保险箱","從冒險地圖快捷開啟保險箱","Open the safe from the map","冒険マップから金庫を開く");
             case "media/skin":return T("更换角色形象","更換角色形象","Choose character appearances","キャラクターの外見を変更");
             case "media/visual":return T("选择卡框、卡面与动态材质","選擇卡框、卡面與動態材質","Frames, artwork and materials","枠・絵柄・動的素材を設定");
+            case "media/scenery":return T("选择场地外观和环境光效。关闭后仍显示场地徽章。","選擇場地外觀和環境光效。關閉後仍顯示場地徽章。","Choose scenery and lighting. The field badge stays visible.","戦場の背景と光を設定。オフでもバッジは表示されます。");
             case "media/music":return T("选择战斗时播放的音乐","選擇戰鬥時播放的音樂","Choose music for combat","戦闘時の音楽を選ぶ");
             case "media/sfx":return T("替换使用卡牌时的声音","替換使用卡牌時的聲音","Change card sounds","カード使用時の音を変更");
+            case "media/scenes":return T("在商店、休息或备战界面打开场景工坊，拖动组件调整布局。","在商店、休息或備戰介面拖動組件。","Edit the layout in the shop, at rest or in preparation.","ショップ・休憩・準備画面で配置を変更");
+            case "media/tactics":return T("战斗中点击表情旁的战术按钮，点选或拖向目标。","在戰鬥中點選或拖向目標。","Click a signal or drag it to a target in combat.","戦闘中に合図を選択、または対象にドラッグ");
             case "media/emoji":return T("绘制、收藏与发送表情","繪製、收藏與傳送表情","Create, collect and send emoji","絵文字の作成・保存・送信");
             case "media/voice":return T("选择角色语音","選擇角色語音","Choose character voices","ボイスを選ぶ");
             case "media/rolecg":return T("设置技能、美餐与濒死演出","設定技能、美餐與瀕死演出","Skill, meal and near-death scenes","スキル・食事・瀕死時の演出");
@@ -84,6 +89,16 @@ internal sealed partial class SettingsPanel
             return enabled==true?mode:T("已设为","已設為","Configured · ","設定値 · ")+mode;
         }
         string Value(string field)=>menuItems.TryGetValue("field:"+field,out var item)?item.Field?.EffectiveJson?.Trim('"')??"":"";
+        if(module=="media/scenery")
+        {
+            if(enabled==false)return T("仅显示场地徽章","僅顯示場地徽章","Badge only","バッジのみ");
+            bool backdrop=Value("Core/Media.Scenery.Background")!="false";
+            if(decimal.TryParse(Value("Core/Media.Scenery.Intensity"),System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture,out var power)&&power<=0)
+                return backdrop?T("场地背景 · 光效关闭","場地背景 · 光效關閉","Scenery · Effects off","背景 · 光なし"):T("仅显示场地徽章","僅顯示場地徽章","Badge only","バッジのみ");
+            var art=!backdrop?T("仅环境光效","僅環境光效","Effects only","光のみ"):T("场地背景","場地背景","Scenery","背景");
+            return Value("Core/Media.Scenery.ReducedMotion")=="true"?art+T(" · 减少动态"," · 減少動態"," · Reduced motion"," · 動き軽減"):art;
+        }
         string value=module switch
         {
             "gameplay/refresh"=>Value("AuraTools/Tools.RefreshLimit"),
@@ -142,6 +157,15 @@ internal sealed partial class SettingsPanel
             string heading=MenuText(group.Title);
             bool? on=enabled==null?null:enabled.EffectiveJson=="true";
             string summary=Summary(module.Key,on);
+            if(group.Id.StartsWith("provider.",StringComparison.Ordinal))
+            {
+                heading=group.Title switch{"Core"=>T("基础功能","基礎功能","Core features","基本機能"),
+                    "AuraTools"=>MenuText("妙妙工具"),_=>heading};
+                int count=secondary.Length;
+                summary=T($"{count} 项设置",$"{count} 項設定",$"{count} settings",$"{count} 件の設定");
+            }
+            if(primary?.Tool?.Unavailable is {Length:>0} reason)
+                summary=MenuText(reason);
             // A registered editor owns its controls. Keep unmatched, withdrawn or unavailable
             // items reachable on the card. Searching a field still uses its original row.
             bool dedicated=group.Entry is "page:records" or "page:logs"||
@@ -149,7 +173,7 @@ internal sealed partial class SettingsPanel
                 secondary.All(i=>i.Field is {DeclarationAvailable:true} field&&
                     (field.Key is "Core/Emoji.Share" or "Core/Media.SkillScene.Trigger" or "Core/Media.SkillScene.ReducedMotion" or
                         "Core/Media.MealScene.Enabled" or "Core/Media.LowHealthScene.Enabled"||
-                     field.Key.EndsWith(".Sync",StringComparison.Ordinal)||MediaSetting(field,out _)));
+                     field.Key.StartsWith("Core/Media.Scenery.",StringComparison.Ordinal)||field.Key.EndsWith(".Sync",StringComparison.Ordinal)||MediaSetting(field,out _)));
             bool reveal=false;
             if(searching)
             {
@@ -157,7 +181,8 @@ internal sealed partial class SettingsPanel
                     DescriptionOf(module.Key,secondary.Length))||module.Any(i=>(i.Key==group.Entry||i.Key==group.Toggle)&&Matches(i));
                 var matched=secondary.Where(Matches).ToArray();
                 if(!top&&matched.Length==0)continue;
-                reveal=matched.Length!=0&&!SettingsDirectory.Matches(searchText,heading,group.Title,MenuText(pos.Category.Title),pos.Category.Title);
+                reveal=!(module.Key=="media/scenery"&&dedicated)&&matched.Length!=0&&
+                    !SettingsDirectory.Matches(searchText,heading,group.Title,MenuText(pos.Category.Title),pos.Category.Title);
                 if(reveal)secondary=matched;
             }
             if((searching||active.Id==layout.Initial)&&section!=pos.Category.Id)

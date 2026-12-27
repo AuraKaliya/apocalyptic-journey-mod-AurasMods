@@ -298,19 +298,19 @@
   "layoutSha256": "b0127648c5bc821df566e78c49b4a8fc5f415c58375b93a7de9c77ec25b2b9f4",
   "assets": [
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/morning-star/frame.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/morning-star/frame.png",
       "sha256": "99ec60aed4f3b8a2b77aace32252e29fa94c244d8b69d8a626b3ea9007153cb0"
     },
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/radiant-moon/frame.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/radiant-moon/frame.png",
       "sha256": "fcaf8b3e7b0e16d9ae4c4f2fc941c78e69a644a1280243528a48d072d3bd7d7c"
     },
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/background.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/solar/background.png",
       "sha256": "a835d7697843ee27779f625cc90a2e08e25cf960cb9b472db3096d67cc0b862d"
     },
     {
-      "file": "../../../../AuraTools/Resources/Media/Cards/Frames/solar/frame.png",
+      "file": "../../../../Terrias/Resources/Media/Cards/Frames/solar/frame.png",
       "sha256": "7fcc1b579bb7041bbf46d89b41dda22faa8b08c1682f177a2d0bf1c9c6332d08"
     },
     {

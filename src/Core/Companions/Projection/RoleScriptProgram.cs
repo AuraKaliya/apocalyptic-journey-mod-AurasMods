@@ -9,13 +9,7 @@ internal sealed partial class CompanionProjectionService
 {
     // Accept native combat expressions only when every identifier belongs to the actor surface or a declared local.
     // String contents are opaque to C# but can be status selectors, buff ids or native enum arguments.
-    private static readonly Regex ScriptLexemes=new(@"(?x)
-        (?<comment>//[^\n]*|/\*[\s\S]*?\*/)
-        |(?<literal>""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*')
-        |(?<id>[\p{L}_][\p{L}\p{N}_]*)
-        |(?<number>\d+(?:\.\d+)?[fFdDmM]?)
-        |(?<symbol>\?\.|=>|\+\+|--|==|!=|<=|>=|&&|\|\||[{}\[\]();:.,?+*/=<>&|%!-])
-        |(?<space>\s+)|(?<unknown>.)",RegexOptions.CultureInvariant);
+    private static readonly Regex ScriptLexemes=Combat.ScriptTargets.Lexemes;
     private static readonly HashSet<string> ScriptNames=new((
         "if else for foreach while break continue return in new true false null is as var int long float double decimal string bool object "+
         "List Dictionary HashSet Array Math MathF Convert IEnumerable IStatusManager StatusManager DataId DamageType State "+
@@ -53,6 +47,16 @@ internal sealed partial class CompanionProjectionService
     }
     private static bool ActorRow(IDictionary<string,string> fields)=>fields.Where(x=>x.Key.EndsWith("Script",StringComparison.Ordinal))
         .All(x=>string.IsNullOrWhiteSpace(x.Value)||new[]{"InitScript","PreUseScript","UseScript","DrawScript","DropScript"}.Contains(x.Key)&&ActorScript(x.Value));
+
+    // Only the native twin enchantment's exact self-only pre-use operation is
+    // supported. Do not generally authorize writes to dynamic variables.
+    internal static bool SeatEnchantment(IDictionary<string,string> fields)
+    {
+        if(ActorRow(fields))return true;
+        if(!fields.TryGetValue("Id",out var id)||id!=DataId.enchtag_3||!fields.TryGetValue("PreUseScript",out var code)||code==null||
+            !Regex.IsMatch(code,@"\A\s*SetStatus\(""Self""\);\s*ChangeDynamicVar\(""UseCount"",""1""\);\s*\z"))return false;
+        return ActorRow(new Dictionary<string,string>(fields){["PreUseScript"]=""});
+    }
 
     private static bool HasRoleScript(IDataConfig? c,string field)=>c?.data?.TryGetValue(field,out string text)==true&&!string.IsNullOrWhiteSpace(text);
     private static bool SameRoleScript(DataConfig card,string id,string digest,DataType type)
@@ -132,22 +136,9 @@ internal sealed partial class CompanionProjectionService
         foreach(var phase in phases)
         {
             if(config==null||!config.data.TryGetValue(phase,out var code)||string.IsNullOrWhiteSpace(code))continue;
-            var tokens=ScriptLexemes.Matches(code).Cast<Match>().Where(t=>!t.Groups["comment"].Success&&!t.Groups["space"].Success).ToArray();
-            for(int i=0;i<tokens.Length;i++)
-            {
-                if(!tokens[i].Groups["id"].Success)continue;
-                string name=tokens[i].Value;
-                if(name=="SetStatusById"){bodies.UnionWith(frame.Allies);bodies.UnionWith(frame.Opponents);continue;}
-                if(name!="SetStatus")continue;
-                if(i+2>=tokens.Length||tokens[i+1].Value!="("||!tokens[i+2].Groups["literal"].Success||
-                    i+3>=tokens.Length||tokens[i+3].Value!=")")
-                {bodies.UnionWith(frame.Allies);bodies.UnionWith(frame.Opponents);continue;}
-                string filter=tokens[i+2].Value.Trim('"','\'');
-                if(filter=="Self"||filter=="Target")continue;
-                if(filter.Contains("Friends"))bodies.UnionWith(frame.Allies);
-                else if(filter.Contains("Target"))bodies.UnionWith(frame.Opponents);
-                else{bodies.UnionWith(frame.Allies);bodies.UnionWith(frame.Opponents);}
-            }
+            var extra=Combat.ScriptTargets.Read(code,config.Vars.GetValueOrDefault("IsAllFriend","")=="True");
+            if((extra&Combat.ExtraTargets.Friends)!=0)bodies.UnionWith(frame.Allies);
+            if((extra&Combat.ExtraTargets.Enemies)!=0)bodies.UnionWith(frame.Opponents);
         }
         foreach(var unit in bodies)
             if(!ReferenceEquals(RoleBody(unit.InstanceId),unit)||!NativeCompanions.IsRoleWriter(unit)&&!(frame.NativeDispatch&&NativeCanRoute(unit)))

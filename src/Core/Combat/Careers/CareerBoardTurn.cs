@@ -30,6 +30,14 @@ namespace Aura.Core.Combat.Careers
         private CombatEffectsService? boardEffects;
         private (bool Enemy,int Delta,CareerBuffPolarity Polarity) settledBuff;
         private bool applyingBonus;
+        // AddDescription leaves an untargeted damage value signed. Hit rejects non-positive damage.
+        // Keep the host's target colours and all other description fields intact.
+        internal static void NormalizeDamagePreview(IDictionary<string,string> variables)
+        {
+            if(variables.TryGetValue("DesVal1",out var text)&&
+                int.TryParse(text,NumberStyles.Integer,CultureInfo.InvariantCulture,out int damage)&&damage<0)
+                variables["DesVal1"]="0";
+        }
         internal int AdjustBuff(StatusManager? sourceUnit,string id,int requested)
         {
             if(applyingBonus||requested<=0||sourceUnit==null||!ReferenceEquals(sourceUnit,FightPlayer.Instance?.Status)||
@@ -398,6 +406,9 @@ namespace Aura.Core.Combat.Careers
                 }
                 var originalBattle=Battle;var originalPlayer=Player;var originalTarget=executor.Target;var room=host.network.CurrentMembership.RoomId;
                 var request=new ChoiceRequest(Guid.NewGuid().ToString("N"),originalBattle,title,options,canCancel,false,true);
+                string? originalPlay=CombatCardService.CurrentPlayId,originalStep=CombatCardService.CurrentEffectStep;
+                void ReportForm(Exception error)=>Diag.For(host.log,"career.form-payment")?.Write(
+                    ("scope",originalBattle.InstanceId),("play",originalPlay),("step",originalStep),("choice",request.Id),("reason",error.GetBaseException()));
                 bool finished=false;
                 Result<Unit> Complete(string? selected)
                 {
@@ -408,7 +419,13 @@ namespace Aura.Core.Combat.Careers
                         return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"The originally selected combat target has retired.");
                     var previous=executor.Target;executor.Target=originalTarget;
                     var next=new Turn(host,active,executor,Moment,Definition,Debit,CardTags,source,()=>OriginalBoard(originalBattle,originalPlayer,room));
-                    try{finished=true;finish(next,selected);return Result<Unit>.Success(Unit.Value);}
+                    try{finish(next,selected);finished=true;return Result<Unit>.Success(Unit.Value);}
+                    catch(ChoiceRouter.RetrySelection retry){ReportForm(retry);throw;}
+                    catch(Exception ex) when(active.Rule.Spec.FormSource==Definition)
+                    {
+                        ReportForm(ex);
+                        return Result<Unit>.Failure(CoreErrorCode.NeedsReconciliation,"化身牌的发放结果未确认，请先查看手牌和弃牌堆。");
+                    }
                     finally{next.Closed=true;executor.Target=previous;}
                 }
                 var opened=host.choiceRouter.Bind(source).Request(request,selection=>Complete(selection),s=>{
@@ -466,7 +483,12 @@ namespace Aura.Core.Combat.Careers
             }
             private sealed class GiftProof {public string Player="",Step="",Definition="",Instance="";public bool Completed;}
             public void SetUsable(bool usable){CheckRead();executor.Vars["Usable"]=usable?"1":"0";}
-            public void SetDamageDisplay(int amount){CheckRead();executor.AddDescription("1","Damage",N(amount));}
+            public void SetDamageDisplay(int amount)
+            {
+                CheckRead();
+                executor.AddDescription("1","Damage",N(amount));
+                NormalizeDamagePreview(executor.Vars);
+            }
             public void GrantRandomPositiveBuff(int count){if(count>0)Act(CareerTargets.Self,()=>executor.RandomAddGoodBuff(N(count)));}
             public bool HasBuff(string definition){CheckRead();return executor.Self.GetBuff(definition)?.buffConfig!=null;}
             public void SetBuffLevel(string definition,int level,bool keepZero=false)

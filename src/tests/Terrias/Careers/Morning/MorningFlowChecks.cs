@@ -48,7 +48,7 @@ internal static partial class MorningFlowChecks
 
     private static void WhiteStone(Action<ICareerTurn> respond)
     {
-        var t = new Turn(respond);
+        var t = new Turn(respond){GuideInfo=new CareerCardDefinition(NewGuide,"引路星光",1,Array.Empty<string>(),Array.Empty<string>(),true)};
         t.Seed(Pouch, 4, 7);
         t.Seed(Light, 2, 30);
         t.Seed(Clock, 5, 12);
@@ -69,7 +69,7 @@ internal static partial class MorningFlowChecks
             t.Buff(Clock) == 5, "white must grant the old card, leave the clock alone and await the choice");
         t.FinishChoice("copy-b");
         Require(!t.Pending && t.ReadText("指引牌") == NewGuide && t.ReadText("指引原件") == "copy-b" &&
-            t.ReadText("指引牌名") == NewGuide, "the selected same-name physical card was lost");
+            t.ReadText("指引牌名") == "引路星光", "the selected same-name physical card or its translated label was lost");
     }
 
     private static void PrayerReduction(Action<ICareerTurn> respond, string oldGuide, int black, int after)
@@ -107,6 +107,8 @@ internal static partial class MorningFlowChecks
             "an empty *old* guide must grant the score and wait for a fresh choice");
         t.FinishChoice("new-copy");
         Require(t.ReadText("指引牌") == NewGuide && t.ReadText("指引原件") == "new-copy", "fresh guidance was not committed");
+        Require(t.ReadText("指引牌名").Length>0 && t.ReadText("指引牌名")!=NewGuide,
+            "a missing guidance label exposed the stored definition");
     }
 
     private static void BlackStoneAndClock(Action<ICareerTurn> respond)
@@ -314,7 +316,8 @@ internal static partial class MorningFlowChecks
             Grants.Add(definition);
             history.Add("give/" + definition);
         }
-        public virtual CareerCardDefinition? CardInfo(string definition) => null;
+        internal CareerCardDefinition? GuideInfo;
+        public virtual CareerCardDefinition? CardInfo(string definition) => GuideInfo?.Id==definition?GuideInfo:null;
         public void Notice(string message) => Notices.Add(message);
         public int Cooldown(string skill) => cooldown;
         public void SetCooldown(string skill, int turns) { cooldown = turns; CooldownWrites++; }
@@ -323,6 +326,11 @@ internal static partial class MorningFlowChecks
             bool requireOriginalTarget = false, Func<IReadOnlyList<CombatCardView>, IEnumerable<string>>? automatic = null)
         {
             Require(!Pending && request.SelectFirstShownOnCancel, "guidance must request the displayed first card on close");
+            Require(request.CompleteAtLimit && request.Minimum==1 && request.Maximum==1 && request.RefreshPool && request.WaitForPool &&
+                request.LocalizedTitle?.Chinese==request.Title && request.LocalizedCancel?.Chinese==request.CancelLabel &&
+                request.Instruction?.Chinese.Contains("费用固定为 1")==true &&
+                request.Instruction.English.Contains("Burnout") && request.Instruction.Japanese.Contains("虚無"),
+                "Opening and replacement choices need the same copy rule and an explicit first-card fallback");
             history.Add("choose");
             shown = Piles.Where(eligible).ToArray();
             finish = complete;

@@ -31,14 +31,28 @@ internal static class ReplayEncoderChecks
         var profile=new VideoProfile(320,180,30);
         var silent=new ReplaySoundtrack(Array.Empty<RecordObservation>(),new RecordInfo(),0,400,true);
         string partial=Path.Combine(root,"cancelled.mp4");
-        using(var cancel=new Mp4Movie(Path.Combine(tools,"ffmpeg.exe"),partial,profile,12,true))
+        var cancel=new Mp4Movie(Path.Combine(tools,"ffmpeg.exe"),partial,profile,12,true);
+        using(cancel)
         {
             var timer=Stopwatch.StartNew();
             while(!cancel.Ready(silent,0))
                 if(timer.ElapsedMilliseconds>30000)throw new TimeoutException("编码器未就绪。");
-            cancel.Write(new byte[profile.Width*profile.Height*4]);
+            var frame=new byte[profile.Width*profile.Height*4];
+            cancel.Write(frame);
+            bool refused=false;
+            try{cancel.Write(frame);}catch(InvalidOperationException){refused=true;}
+            Checks.Check(refused&&cancel.DeliveredFrames==0&&!cancel.Finished(),"submitted frames cannot count as delivered or permit another in-flight write");
         }
-        Checks.Check(!File.Exists(partial+".wav"),"cancel must release in-flight audio and encoder");
+        cancel.Dispose();
+        Checks.Check(cancel.PipesClosed.Wait(5000)&&!File.Exists(partial+".wav"),"cancel must release in-flight audio and encoder");
+        bool closed=false;
+        try{cancel.Ready(silent,0);}catch(ObjectDisposedException){closed=true;}
+        Checks.Check(closed,"an old tick cannot restart a canceled encoder");
+        if(File.Exists(partial))
+        {
+            using var released=File.Open(partial,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+            Checks.Check(released.CanWrite,"cancellation left the partial video locked");
+        }
         foreach(bool audio in new[]{false,true})
         {
             string path=Path.Combine(root,audio?"sound test.mp4":"video test.mp4");
@@ -51,6 +65,7 @@ internal static class ReplayEncoderChecks
                     if(limit.ElapsedMilliseconds>30000)throw new TimeoutException("MP4 编码未完成。");
                     if(encoder.Ready(silent,0))
                     {
+                        Checks.Check(encoder.DeliveredFrames==index,"progress advances only after the previous write completed");
                         if(index<12){encoder.Write(new byte[profile.Width*profile.Height*4]);index++;}
                         else if(encoder.Finished())break;
                     }

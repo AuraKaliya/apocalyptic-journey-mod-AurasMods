@@ -16,6 +16,12 @@ namespace Aura.Core.Hosting.Modules
         private int active = 1;
         internal ProviderId Provider { get; }
         internal ModuleId Module { get; }
+        internal Result<Unit> CheckContentControl()
+        {
+            var ready=CheckControl();
+            return ready.IsSuccess&&this.IsTool()?
+                Result<Unit>.Failure(CoreErrorCode.NotAuthorized,Provider+"/"+Module+" 不能登记主题内容。"):ready;
+        }
         internal ScopeRef Runtime => scopes.Root;
         internal void ReportCallback(string operation,Exception error) => Diag.For(log, operation)?.Write(("provider", Provider.Value), ("reason", error.GetBaseException()));
         internal bool IsActive => Volatile.Read(ref active) != 0;

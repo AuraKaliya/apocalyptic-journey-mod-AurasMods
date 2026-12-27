@@ -1,9 +1,11 @@
 [CmdletBinding()]
 param(
     [string]$Unity='D:/Unity/6000.0.46f1/Editor/Unity.exe',
-    [ValidateSet('Import','Build','Operations','Verify','Preview','PreviewSpiritBag','PreviewSpiritWarehouse','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle')][string]$Task='Build',
+    [ValidateSet('Import','Build','Operations','Verify','Preview','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewFamiliarHouse','PreviewSolarPreparation','PreviewEndlessAbyss','BuildEndlessAbyss','BuildSolarPreparation','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','BuildFamiliarHouse','SettingsPreview','Components','PreviewComponents','PreviewStudio','PreviewVisuals','VerifyShowcase','OpenSettings','OpenGallery','VerifyComponents','VerifyMedia','PreviewBattle','BuildFieldShader')][string]$Task='Build',
     [ValidateSet('Release','Debug')][string]$Configuration='Release',
     [switch]$HouseMotion,
+    [switch]$WorldMotion,
+    [switch]$FieldMotion,
     [switch]$DesktopSession
 )
 $ErrorActionPreference='Stop'
@@ -11,7 +13,7 @@ $root=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
 $project=(Resolve-Path -LiteralPath "$root/src/resource/UnityProject").Path
 # A running editor owns its Library. Batch checks may use a sibling copy of the editable
 # project with the same relative paths to source, generated bindings and preview exports.
-if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview','PreviewSpiritBag','PreviewSpiritWarehouse','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','Verify'){
+if($env:AURA_GUI_REVIEW -and $Task -in 'Components','PreviewComponents','VerifyComponents','VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase','SettingsPreview','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewFamiliarHouse','PreviewSolarPreparation','PreviewEndlessAbyss','BuildEndlessAbyss','BuildSolarPreparation','BuildHouseArt','PreviewHouse','PreviewRecords','BuildRecords','BuildSpiritBag','BuildSpiritWarehouse','BuildFamiliarHouse','Verify'){
     if($env:AURA_GUI_REVIEW -cnotmatch '^[0-9a-f]{12}$'){throw 'Expected a GUI review snapshot ID'}
     $review=Get-Item -LiteralPath "$root/src/resource/.GuiReview-$env:AURA_GUI_REVIEW" -Force
     if(!$review.PSIsContainer -or ($review.Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Expected an isolated Unity project directory'}
@@ -34,6 +36,7 @@ $method=switch($Task){
     Components {'CoreCommonBuilder.Build'}
     VerifyMedia {'MediaResourceChecks.Verify'}
     PreviewBattle {'MediaResourceChecks.Verify'}
+    BuildFieldShader {'BattlefieldShaderBuilder.Build'}
     VerifyComponents {'CoreCommonBuilder.Verify'}
     PreviewStudio {'CoreCommonBuilder.PreviewStudio'}
     PreviewVisuals {'CoreCommonBuilder.PreviewVisuals'}
@@ -53,6 +56,18 @@ if($Task -eq 'PreviewSpiritWarehouse'){
     & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case spirit-warehouse -Configuration $Configuration
     if($LASTEXITCODE){throw 'Could not export the live warehouse views.'}
 }
+if($Task -eq 'PreviewEndlessAbyss'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case endless-abyss -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export endless abyss views.'}
+}
+if($Task -eq 'PreviewSolarPreparation'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case solar-preparation -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export solar preparation views.'}
+}
+if($Task -eq 'PreviewFamiliarHouse'){
+    & pwsh -NoProfile -File "$root/tools/Test/Test.ps1" -Case familiar-house -Configuration $Configuration
+    if($LASTEXITCODE){throw 'Could not export familiar house views.'}
+}
 if($interactive){
     $required=@('SettingsFields.json','Settings-records.json','Settings-logs.json','Settings-engine.json','Settings-commands.json',
         'Settings-storage.json','Settings-trace.json','Settings-session.json','Settings-form-data.json','Settings-logs-disabled.json',
@@ -65,11 +80,18 @@ if($interactive){
         if($LASTEXITCODE){throw 'Could not prepare Unity preview data. See build/TestReports.'}
     }
 }
-$graphics=if($Task -in 'Preview','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewHouse','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle'){'-force-d3d11'}else{'-nographics'}
-$playCheck=$Task -in 'VerifyShowcase','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewRecords'
+$graphics=if($Task -in 'Preview','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewFamiliarHouse','PreviewSolarPreparation','PreviewEndlessAbyss','PreviewHouse','SettingsPreview','PreviewComponents','PreviewStudio','PreviewVisuals','PreviewBattle','BuildFieldShader'){'-force-d3d11'}else{'-nographics'}
+$playCheck=$Task -in 'VerifyShowcase','PreviewSpiritBag','PreviewSpiritWarehouse','PreviewFamiliarHouse','PreviewRecords','PreviewSolarPreparation','PreviewEndlessAbyss'
 $mode=if($interactive){''}elseif($playCheck){'-batchmode -force-d3d11 '}else{'-batchmode '+$graphics+' -quit '}
 $cmdline=$mode+'-buildTarget Win64 -projectPath "'+$project+'" -executeMethod Aura.Gui.Editor.'+$method+' -logFile "'+$log+'"'
 if($Task -eq 'PreviewBattle'){$cmdline+=' -auraBattlePreview'}
+if(($Task -eq 'PreviewBattle' -and $FieldMotion) -or ($Task -eq 'PreviewVisuals' -and $WorldMotion)){
+        $ffmpeg=Get-Command ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+        if(!$ffmpeg){$ffmpeg=Get-ChildItem D:/ThirdLibrary/ffmpeg -Filter ffmpeg.exe -Recurse -File|Sort-Object FullName -Descending|Select-Object -First 1 -ExpandProperty FullName}
+        if(!$ffmpeg){throw 'FFmpeg is required to export motion.'}
+        $flag=if($Task -eq 'PreviewBattle'){' -auraFieldEncoder '}else{' -auraWorldEncoder '}
+        $cmdline+=$flag+'"'+$ffmpeg+'"'
+}
 if($Task -eq 'PreviewHouse' -and $HouseMotion){$cmdline+=' -auraHouseMotion'}
 if($Task -eq 'PreviewSpiritWarehouse' -and $env:AURA_WISH_FRAMES -eq '1'){$cmdline+=' -auraWishMotion'}
 if($Task -in 'VerifyMedia','PreviewBattle','PreviewStudio','PreviewVisuals','VerifyShowcase'){$cmdline+=' -auraConfiguration '+$Configuration}
@@ -94,6 +116,10 @@ if($DesktopSession){
     do {
         Start-Sleep -Milliseconds 800
         if((Get-Date) -gt $until){throw "Unity did not terminate within six minutes. Inspect $log"}
+        # A rejected editor can append a native stack after the fatal message, pushing it out of the tail.
+        if((Test-Path -LiteralPath $log) -and (Select-String -LiteralPath $log -SimpleMatch 'HandleProjectAlreadyOpenInAnotherInstance' -Quiet)){
+            throw "Unity project is busy. Inspect $log"
+        }
         $tail=if(Test-Path -LiteralPath $log){(Get-Content -LiteralPath $log -Tail 10) -join [Environment]::NewLine}
     } until(($playCheck -and $tail -match 'Cleanup mono|MemoryLeaks') -or $tail -match 'terminate with return code|Exiting batchmode|Aborting batchmode|Scripts have compiler errors|Fatal Error')
 } else {
@@ -126,7 +152,22 @@ if($Task -eq 'PreviewSpiritWarehouse'){
     if(-not ($summary.Line -match '\[LibraryGUI\] SpiritWarehouse PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Spirit warehouse checks failed. Inspect $log"}
     return
 }
+if($Task -eq 'PreviewEndlessAbyss'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] EndlessAbyss PASS') -or $summary.Line -match 'Exception:|Essential Resources are missing|error CS|Aborting batchmode'){throw "Endless abyss checks failed. Inspect $log"}
+    return
+}
+if($Task -eq 'BuildEndlessAbyss' -and -not ($summary.Line -match '\[LibraryGUI\] Built endlessabyss\.bundle')){throw "Missing endless abyss bundle. Inspect $log"}
+if($Task -eq 'BuildSolarPreparation' -and -not ($summary.Line -match '\[LibraryGUI\] Built solarpreparation\.bundle')){throw "Missing solar preparation bundle. Inspect $log"}
+if($Task -eq 'PreviewSolarPreparation'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] SolarPreparation PASS') -or $summary.Line -match 'Exception:|Essential Resources are missing|error CS|Aborting batchmode'){throw "Solar preparation checks failed. Inspect $log"}
+    return
+}
+if($Task -eq 'PreviewFamiliarHouse'){
+    if(-not ($summary.Line -match '\[LibraryGUI\] FamiliarHouse PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Familiar house checks failed. Inspect $log"}
+    return
+}
 if($Task -eq 'BuildSpiritWarehouse' -and -not ($summary.Line -match '\[LibraryGUI\] Built spiritwarehouse\.bundle')){throw "Missing warehouse bundle. Inspect $log"}
+if($Task -eq 'BuildFamiliarHouse' -and -not ($summary.Line -match '\[LibraryGUI\] Built familiarhouse\.bundle')){throw "Missing familiar house bundle. Inspect $log"}
 if($Task -eq 'BuildRecords' -and -not ($summary.Line -match '\[LibraryGUI\] Built battlerecords\.bundle')){throw "Missing records bundle. Inspect $log"}
 if($Task -eq 'PreviewRecords'){
     if(-not ($summary.Line -match '\[LibraryGUI\] BattleRecords PASS') -or $summary.Line -match 'Exception:|error CS|Aborting batchmode'){throw "Battle record preview failed. Inspect $log"}
@@ -138,3 +179,19 @@ if($Task -eq 'PreviewSpiritBag'){
 }
 if($Task -in 'VerifyMedia','PreviewBattle' -and -not ($summary.Line -match "\[CoreMedia\] PASS $Configuration ")){throw "Unity $Task did not validate Core. Inspect $log"}
 if(-not ($summary.Line -match 'Exiting batchmode successfully') -or -not ($summary.Line -match '\[(Library(Art|GUI)|CoreCommon|CoreMedia)\]')){throw "Unity $Task failed. Inspect $log"}
+if($Task -eq 'PreviewBattle' -and $FieldMotion){
+    $films=Join-Path $root 'build/gui/Battlefields/StageD'
+    foreach($scene in 'Canopy','Garden','Moon'){
+        if(-not ($summary.Line -match "\[BattlePresentation\] PASS $scene .* frames=\d+") -or
+            !(Test-Path -LiteralPath (Join-Path $films "$scene.mp4"))){throw "Missing $scene motion. Inspect $log"}
+    }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'BattlefieldReview.html') -Destination (Join-Path $films 'index.html') -Force
+}
+if($Task -eq 'PreviewVisuals' -and $WorldMotion){
+    $folder=Join-Path $root 'build/gui'
+    foreach($clip in 'Gate','Walk','Stride','Mirror','Echo','Sunfall','Quartet','Spring','Counter'){
+        $prefix=Join-Path $folder "Terrius-$clip"
+        & $ffmpeg -nostdin -loglevel error -y -i "$prefix.mp4" -i "$prefix.wav" -map 0:v -map 1:a -c:v copy -c:a aac -b:a 160k -ar 48000 -movflags +faststart "$prefix-Preview.mp4"
+        if($LASTEXITCODE){throw "Failed to mix $clip"}
+    }
+}

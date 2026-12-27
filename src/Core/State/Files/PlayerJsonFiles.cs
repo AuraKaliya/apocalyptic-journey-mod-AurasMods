@@ -42,7 +42,7 @@ internal sealed partial class SystemFileStore
                 if (!current) return;
                 ticket.Dispose();
                 if (!access.CheckWrite(scope).IsSuccess || !access.HasLocalPlayer || !access.LocalPlayer.Equals(owner)) return;
-                var result = path == null ? Result<SelectedJsonFile>.Failure(CoreErrorCode.SourceUnavailable,error ?? "已取消选择。") : Checked(() => ReadSelected(path));
+                var result = path == null ? Result<SelectedJsonFile>.Failure(FileSelection.NoSelection(error)) : Checked(() => ReadSelected(path));
                 try { completed(result); }
                 catch (Exception ex) { access.ReportCallback("files.picker-callback-failed",ex); }
             });

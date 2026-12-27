@@ -110,7 +110,7 @@ namespace Aura.Core.Content.Catalog
             bool wasHistorical = existed && prior!.Value.Fields["PackBelong"] == WorkFormat.HistoryPack;
             var game = native as IGameContentBoundary;
             game?.SetHistorical(id, !admitted);
-            var result = Apply((ContentKind.Card, id), null, next, overrides.Entries.Where(e => e.Value.NativeId == id));
+            var result = Apply((ContentKind.Card, id), null, next, overrides.Entries.Where(e => e.Value.NativeId == id),workshop:true);
             if (!result.IsSuccess) { game?.SetHistorical(id, wasHistorical); return result; }
             workCards[id] = next;
             if (illustration != null) workImages[next.Value.Fields["Icon"]] = (reference,illustration);

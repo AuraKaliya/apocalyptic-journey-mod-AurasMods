@@ -22,7 +22,7 @@ internal sealed partial class FamiliarSelectionService
     private long attackRevision;
     private Result<Revision> SaveAttackRule(SessionAccess owner,FamiliarAttackRule spec,Revision? expected)
     {
-        var allowed=owner.CheckControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
+        var allowed=owner.CheckContentControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||!Key(spec.Version)||
             !Enum.IsDefined(typeof(FamiliarAttackProgram),spec.Program)||spec.DamageType is not ("True" or "Dot")||spec.PerSettlement<0||
             spec.Program==FamiliarAttackProgram.AdditionalSettlements&&spec.PerSettlement==0)return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"攻击结算的原程序、伤害或来源无效。");

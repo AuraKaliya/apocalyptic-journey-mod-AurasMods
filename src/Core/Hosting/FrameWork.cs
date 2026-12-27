@@ -17,6 +17,8 @@ internal sealed class FrameQueue
         internal Func<bool> Step = null!;
         internal Func<bool>? Live;
         internal int Created;
+        internal long Queued;
+        internal FramePriority Priority;
     }
 
     private readonly LinkedList<Ticket>[] lanes={new(),new(),new(),new(),new()};
@@ -26,6 +28,9 @@ internal sealed class FrameQueue
     private readonly Action<string,Exception> failed;
     private readonly Action<string,long>? overrun;
     private int? lastFrame;
+    private bool promotedLast;
+    internal const int PromotionAge=8;
+    internal Action<FramePriority,long,bool>? WaitMeasured;
     internal int Count=>pending.Count;
     internal bool HasWork=>Count!=0;
 
@@ -40,20 +45,38 @@ internal sealed class FrameQueue
     internal bool Add(int frame,string key,Func<bool> step,Func<bool>? live,FramePriority priority=FramePriority.Opening)
     {
         if(pending.ContainsKey(key))return false;
-        var node=lanes[(int)priority].AddLast(new Ticket{Key=key,Step=step,Live=live,Created=frame});
+        var node=lanes[(int)priority].AddLast(new Ticket{Key=key,Step=step,Live=live,Created=frame,Queued=clock(),Priority=priority});
         pending.Add(key,node);
         return true;
     }
 
     internal void Cancel(string key)
     {
-        if(pending.Remove(key,out var node))node.List?.Remove(node);
+        if(!pending.Remove(key,out var node)||node.List==null)return;
+        node.List.Remove(node);
+        WaitMeasured?.Invoke(node.Value.Priority,clock()-node.Value.Queued,true);
     }
 
     internal void Clear()
     {
         foreach(var lane in lanes)lane.Clear();
         pending.Clear();
+        promotedLast=false;
+    }
+
+    // Reserve at most one step on alternate frames for an overdue visible or
+    // opening job. A flood of those jobs must not starve direct interaction.
+    private int DueLane(int frame)
+    {
+        if(promotedLast)return -1;
+        int selected=-1,age=PromotionAge-1;
+        for(int i=(int)FramePriority.Visible;i<=(int)FramePriority.Opening;i++)
+        {
+            if(lanes[i].First is not {} first)continue;
+            int waited=unchecked(frame-first.Value.Created);
+            if(waited>age){selected=i;age=waited;}
+        }
+        return selected;
     }
 
     internal void Advance(int frame)
@@ -61,26 +84,35 @@ internal sealed class FrameQueue
         if(!HasWork||lastFrame==frame)return;
         lastFrame=frame;
         long start=clock(),before=start;
-        foreach(var lane in lanes)
+        int due=DueLane(frame);
+        promotedLast=due>=0;
+        for(int pass=due>=0?-1:0;pass<lanes.Length;pass++)
         {
+            var lane=lanes[pass<0?due:pass];
             // New and yielded tickets go to the tail. They cannot run again in this frame.
             while(lane.First is {} node&&node.Value.Created!=frame)
             {
                 lane.RemoveFirst();
                 var ticket=node.Value;
                 bool done=true;
-                try { done=ticket.Live?.Invoke()==false||ticket.Step(); }
+                try
+                {
+                    bool cancelled=ticket.Live?.Invoke()==false;
+                    WaitMeasured?.Invoke(ticket.Priority,before-ticket.Queued,cancelled);
+                    done=cancelled||ticket.Step();
+                }
                 catch(Exception error){ failed(ticket.Key,error); }
                 // A step may cancel itself and replace its key, or close the whole generation.
                 if(pending.TryGetValue(ticket.Key,out var current)&&ReferenceEquals(current,node))
                 {
                     if(done)pending.Remove(ticket.Key);
-                    else {ticket.Created=frame;lane.AddLast(node);}
+                    else {ticket.Created=frame;ticket.Queued=clock();lane.AddLast(node);}
                 }
                 long now=clock();
                 if(now-before>budget)overrun?.Invoke(ticket.Key,now-before);
                 if(now-start>=budget)return;
                 before=now;
+                if(pass<0)break;
             }
         }
     }
@@ -90,6 +122,7 @@ internal sealed class FrameQueue
 // indivisible Unity operations. Payment and combat ordering stay synchronous.
 internal static class FrameWork
 {
+    private static readonly string[] WaitMetrics={"frame.wait.interaction","frame.wait.visible","frame.wait.opening","frame.wait.prefetch","frame.wait.idle"};
     private static FrameQueue? queue;
     private static Action<string>? log;
     private static CancellationTokenSource? lifetime;
@@ -109,6 +142,9 @@ internal static class FrameWork
                 Diag.Owner(sink)?.Measure("frame.overrun",1,ms);
                 Diag.For(sink,"frame.job-overrun")?.Write(("job",key),("elapsedMs",ms));
             });
+        queue.WaitMeasured=(priority,ticks,cancelled)=>
+            Diag.Owner(sink)?.Measure(cancelled?"frame.cancelled":WaitMetrics[(int)priority],1,
+                Math.Max(0,ticks)*1000d/Stopwatch.Frequency);
     }
     internal static void Stop()
     {

@@ -1,13 +1,17 @@
 ---
 name: aura-produce-gui-art
-description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制作通用组件、书卷主题 GUI 素材和可编辑的 Unity uGUI 组件。用于卡牌 CG 的取景与动态审阅页、从已确认的美术母版拆出透明素材、处理切片与留白、制作嵌套预制体、接入图书馆档案或构建 Windows AssetBundle。适合复用精灵档案检索栏的生产流程。
+description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制作通用组件、书卷主题 GUI 素材和可编辑的 Unity uGUI 组件。用于表现资源设置、候选列表与媒体预览的视觉审查、卡牌 CG 的取景与动态审阅页、从已确认的美术母版拆出透明素材、处理切片与留白、制作嵌套预制体、接入图书馆档案或构建 Windows AssetBundle。适合复用图书馆检索栏的生产流程。
 ---
 
 # 从母版到游戏界面
 
+制作前按[内容归属](../../../docs/总体架构/项目结构与运行架构.md#内容注册与数据归属)选目录。通用控件归 Core，工具操作图标归 AuraTools，随项目发布的主题和工坊案例归 Terrias。审阅稿与生产源件分开。授权接入后核对产品清单、Core 注册、ModsData 受管副本与工具实际预览，禁止直接向缓存投放成品。
+
 从仓库根目录运行命令。先读 [工程约定](../../../AGENTS.md) 和 [开发环境](../../../docs/构建发布/开发环境.md)。如需新增宿主入口，结合 [Core 接口工作流](../aura-design-core-interfaces/SKILL.md) 核实接点。
 
 ## 先区分演出和界面
+
+需要制作或审查可编辑 Live2D 角色、备战场景、冒险待机或剧情角色时，参见[动态立绘](../aura-create-live2d/SKILL.md)。本页负责展示容器和素材适配，先核对用途、首帧、目标尺寸与降级。
 
 角色技能、主题卡牌、美餐和濒危的独立原画、动作与视频修复，转用 [CG 创作与演出制作](../aura-create-cinematics/SKILL.md)。核对技能原图与形态，区分长期立绘和单次构图。只把获准的静帧或影片交给界面。技能 CG 使用统一画面，以角色、视线和手势为主。神选五张牌只显示牌背，无需按观看者切换。
 
@@ -36,16 +40,16 @@ description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制�
 
 - 取得确认过的母版、目标宿主界面、参考分辨率、容器尺寸、组件状态、显示文字和所有者。缺少某张母版时先查资源目录。只有新的美术取舍需要开发者决定时再询问。
 - 延续游戏同类控件的字体、材质和操作位置。优先复用原生显示层。新增红绸按钮应独立创建交互根，避免复制带原生业务脚本的根对象。
-- 用 [图书馆母版](../../../src/resource/Core/GUI/Masters/LibraryBook/Reference.png) 判断绘制精度和材质。用 [制作清单](../../../src/resource/Core/GUI/LibraryBook.json) 核对色板、原稿摘要、提示词、画布、有效图像尺寸和切片边界。[完整双页母版](../../../src/resource/Terrias/GUI/Masters/LibraryBook/SpiritBook.png) 决定双页构图，宿主实测容器决定布局。
-- 例子使用游戏构建 25641160 的图书馆。参考画布为 1920 × 1080。原生左页为 786 × 827，检索栏为 736 × 66。图书馆入口保留两项原生操作。进入精灵档案时在原有书本上切换整套内容，临时隐藏原生建筑书签、左右页、前景人偶和关闭按钮，退出时仅恢复此前可见的对象。换宿主或版本后重新量取。
+- 用[魔女档案](../../../src/resource/UnityProject/Assets/Preview/CharacterArchive.unity)核对书卷构图。[制作清单](../../../src/resource/Core/GUI/LibraryBook.json)记录独立分件的色板、提示词、尺寸、切片与摘要。
+- 例子使用游戏构建 25641160 的图书馆。参考画布为 1920 × 1080。原生左页为 786 × 827，检索栏为 736 × 66。图书馆入口保留两项原生操作。进入魔女档案时在原有书本上切换整套内容，临时隐藏原生建筑书签、左右页、前景人偶和关闭按钮，退出时仅恢复此前可见的对象。换宿主或版本后重新量取。
 
 ## 通用组件和命名
 
 - 按[资源身份和命名](../../../docs/GUI/架构/主题与资源管理.md#资源身份和命名)确定所有者、主题、组件族和稳定英文 ID。新预制体及槽位用 PascalCase，包名用小写连字符。母版、分层原稿、Unity 源件、清单、展示场景和导出包分开。保留原件来源、许可、有效区域、透明边界、九宫格和摘要。
 - 对照[设置与弹窗样式](../../../docs/GUI/业务/GUI美术规范.md)。可直接使用宿主视觉时只借字体、贴图、边界等显示信息，游戏解包件不入库、不入包。先用代表样张确认方向，新增绘制与批量生产分开。
-- 同级页标题用深色九宫格、金框和菱形，分组标题弱化。标签留间隔并逐个描框，当前项使用完整描框与浅填充。键盘和手柄用四角指示焦点，移除通用底边亮条。搜索保留内凹底色，聚焦提亮整框。复选框热区透明，开关分轨道、滑块、宝石，分段选项各有文字。
+- 同级页标题用深色九宫格、金框和菱形，分组标题弱化。按操作层级区分页签、侧栏和目录。主导航页签保留间隔与独立边框。侧栏和下拉列表突出当前项，预留选中标记的位置。密集目录用轻轮廓和文字层级，避免每条都套主按钮金框。键盘和手柄用四角指示焦点，移除通用底边亮条。搜索保留内凹底色，聚焦提亮整框。复选框热区透明，开关分轨道、滑块、宝石，分段选项各有文字。
 - 先核实素材承担的业务。头像、选择图、对话图、立绘与模型首帧分别按用途登记。相同原件复用发布身份，声明多种真实用途。动画拆帧、遮罩、模型依赖和解码备用图保持内部使用。按容器等比适配，再为个别对象校正构图。检查缺图时的降级和列表复用后偏移复位。
-- 对照[完整设置页](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)核对 16 的栏边距、12 的行内边距与 8 的行距。检查标题、图标、页内清空、未勾选、开关两端、长名称与多操作折行。照实际业务顺序排列样例，编辑器和运行时共用样式依据。
+- 普通设置页对照[完整设置页](../../../src/resource/UnityProject/Assets/Preview/Components/CoreSettings.unity)核对 16 的栏边距、12 的行内边距与 8 的行距。复杂配置按[固定视口](../../../docs/GUI/业务/GUI美术规范.md#复杂功能配置)分配两栏留白。检查标题、图标、页内清空、未勾选、开关两端、长名称与多操作折行。照实际业务顺序排列样例，编辑器和运行时共用样式依据。
 - 编辑 [Common](../../../src/resource/UnityProject/Assets/Core/GUI/Common) 的已有源件，保留 `.meta` 和嵌套覆盖。预制体根初始关闭，不携带业务监听。同步[清单](../../../src/resource/Core/GUI/Manifests/Common.json)中的类型槽位，生成件由构建器写入。变更展示内容时核对当前示例与真实业务流程。
 - 执行 `pwsh -NoProfile -File tools/Build/Build-Gui.ps1 -Task Components`，再按[构建与验证顺序](../../../docs/构建发布/开发环境.md#通用界面组件)重读资源。`-Task PreviewComponents` 输出控件、完整设置页、预设库、确认与选择样张。检查原生参考纹理实际可用数、短按钮透明区、长按钮边框、图标、换行与裁切。真实字体和输入留待实机确认。
 
@@ -67,20 +71,33 @@ description: 为《魔女：终末旅途》的 Core、Terrias 或 AuraTools 制�
 ```
 
 - 使用 [工程指定的 Unity 版本](../../../src/resource/UnityProject/ProjectSettings/ProjectVersion.txt)。本例为 6000.0.46f1，目标为 Windows x64。可用 `-Unity` 指定同版编辑器。若封装终端无法解析 Unity 的 AppData 联接点并报 199，可在已登录的 Windows 桌面会话下给 GUI 命令加 `-DesktopSession`。不要抢占已打开工程的编辑器。
-- 编辑 [Unity 工程](../../../src/resource/UnityProject) 中的 [嵌套预制体](../../../src/resource/UnityProject/Assets/Core/GUI/LibraryBook/Prefabs) 和 [左页预览](../../../src/resource/UnityProject/Assets/Preview/ArchiveLayout.unity)。完整精灵档案使用 [Terrias 双页预制体](../../../src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Prefabs) 和 [四书签预览场景](../../../src/resource/UnityProject/Assets/Preview/SpiritArchive.unity)。在场景的 `SpiritBookPreview` 上切换 `Spread`，仓库场景用 `Equipment Shortcut` 切换到指定精灵。使用 Inspector 设置锚点、留白、控件层级、九宫格和文本范围。预览中的系统字体和示例字只用于排版，游戏内由 Core 绑定原生字体与内容。
-- 如需静态样图，执行 `./tools/Build/Build-Gui.ps1 -Task Preview`。它使用编辑器图形设备将场景渲染为 `build/gui/ArchiveLayout.png`。有本机对应版本解包目录时，场景临时引用书页和图鉴头像。缺少时仍可查看底色与占位文字。此外，`build/gui/` 下的 `SpiritCollection.png`、`SpiritTraining.png`、`SpiritInventory.png`、`SpiritFormation.png` 为四个书签，`SpiritChangeEquipment.png` 展示从收藏页携带指定个体进入的仓库。预览用示例数据和静态待机帧，不读取玩家存档。
+- 编辑 [Unity 工程](../../../src/resource/UnityProject)中的[通用书卷预制体](../../../src/resource/UnityProject/Assets/Core/GUI/LibraryBook/Prefabs)和[魔女档案预制体](../../../src/resource/UnityProject/Assets/Terrias/GUI/LibraryBook/Prefabs/Characters)。在[角色场景](../../../src/resource/UnityProject/Assets/Preview/CharacterArchive.unity)的 CharacterBookPreview 上用 Chapter 切换角色、技能和生平。系统字体和示例数据只在编辑器使用。
+- 执行 ./tools/Build/Build-Gui.ps1 -Task Preview，在 build/gui/ 下核对 CharacterProfiles.png、CharacterSkills.png 和 CharacterStory.png。精灵仓库、精灵背包与使魔小屋各自运行 PreviewSpiritWarehouse、PreviewSpiritBag 和 PreviewFamiliarHouse，核对命令日志和相应子目录中的本轮输出。
 - 图标采用 Simple 并保持宽高比，底板采用 Sliced。导入为 Single、200 PPU、Full Rect、sRGB、Clamp、无压缩、无 mipmap。装饰关闭射线检测。保持预制体根默认关闭，完成数据和字体绑定后再显示。
 - [检索栏构建器](../../../src/resource/UnityProject/Assets/Editor/LibrarySearchBuilder.cs) 与 [页面构建器](../../../src/resource/UnityProject/Assets/Editor/LibraryLayout.cs) 只创建缺失的预制体。已有布局以序列化资产和嵌套覆盖为准。修改插槽时同步调整校验和绑定，保留对应的 `.meta`。先构建 GUI，随后编译 MOD，使生成的绑定摘要与资源包一致。
-- [Core 挂载层](../../../src/Core/Presentation/Library/LibraryArchiveHost.cs) 管理宿主、资源、交互与释放。[档案接口](../../../src/Core/Public/Presentation/LibraryArchive.cs) 接收提供者声明。[Terrias 示例](../../../src/Mods/Terrias/Companions/SpiritArchive.cs) 提交查询及专属图片名。[双页构建器](../../../src/resource/UnityProject/Assets/Editor/SpiritBookBuilder.cs) 管理四套独立布局。两个 MOD 独立携带共享包。Terrias 的 `spiritarchive.bundle` 独立打包业务页面及其嵌套依赖，只由自身的 Product.json 声明。档案对象按个体 ID 和装备实物 ID 关联。直接选圣遗物书签应清除换装目标，从收藏页点更换装备时保留目标，点击部位时再附带部位筛选。禁止把原稿、游戏解包素材、系统字体和预览场景打入共享包。
+- [Core 挂载层](../../../src/Core/Presentation/Library/LibraryArchiveHost.cs)管理宿主、资源、交互和释放。[魔女档案](../../../src/Mods/Terrias/Presentation/WitchArchive.cs)通过[档案接口](../../../src/Core/Public/Presentation/LibraryArchive.cs)提交书签、查询与业务动作。两份 MOD 各自携带共享组件，Terrias 的 spiritarchive.bundle 仅公开魔女档案、精灵摘要与操作模板。用[打包与重读](../../../src/resource/UnityProject/Assets/Editor/LibraryPackage.cs)核对入口、依赖和原件。
+- [角色档案构建器](../../../src/resource/UnityProject/Assets/Editor/ProfileBookBuilder.cs)复用检索栏、书签与两列 PortraitGrid。每个书签的 Pages/<章节>/Left 和 Right 独立排版。长文由带有 RectMask2D 的 ScrollRect 单独滚动。按 ArchiveLine.Key 跨页定位个体，动态数据绑定 Value、Art 和 Jump 槽位。核对头像降级、前后切人、长文和返回焦点。
+## 战斗场地分层与动态审稿
 
-## 复用到角色和使魔档案
+- 从玩家当前版本的落脚线、手牌上沿、四人站位、敌方意图和镜头横移范围确定构图。给月轮、圆门等主体留出独立的中央区域。横向空间的差异由两侧景物吸收。桥面和水线应共享纵向定位，检查 4∶3、16∶10、16∶9、21∶9 以及镜头移动后的接缝。
+- 为可运动的枝叶、花蕾和浮石保留透明原件、绘制提示、锚点和朝向。对照[场地母版](../../../src/resource/Terrias/GUI/Masters/Battlefields/README.md)和[图集导出](../../../tools/Build/BattlefieldAtlas.cjs)。每种场地只发布一套。移动强度和减少动态由同一组素材的参数控制。
+- 逐帧比较常态、加层、新增结算和恢复。效果有自己的形状、落点和时长，避开角色与手牌。检查半透明水面、角色倒影和池面花朵的先后关系。用正式着色器导出实帧与无声短片，再叠看 F9 的模拟多人布局。说明回执来源、替代字体和实际未验项目。
 
-- 在 [角色档案](../../../src/resource/UnityProject/Assets/Preview/CharacterArchive.unity) 和 [使魔档案](../../../src/resource/UnityProject/Assets/Preview/FamiliarArchive.unity) 的场景组件上切换 `Chapter`。从 0 开始，角色依次为角色、技能、生平，使魔依次为名录、培养、祝福、重生。批处理导出 `build/gui/Character{Profiles,Skills,Story}.png` 和 `build/gui/Familiar{Roster,Growth,Blessings,Rebirth}.png`。调整后看一次全文占位、短文、图片回退和禁用按钮的样式。
-- [通用档案构建器](../../../src/resource/UnityProject/Assets/Editor/ProfileBookBuilder.cs) 复用检索栏、左侧书签与卡格。四人同屏用两列 `PortraitGrid`，使魔用三列 `BookGrid`。首两行保留完整的 `Cell0` 至 `CellN`，Core 按位置计算列数与行距。每枚书签对应独立的 `Pages/<章节>/Left` 和 `Right`。长文放进单独的纵向 ScrollRect，在正文节点上放 TMP_Text，用 RectMask2D 裁切，仅滚动正文。
-- 按 [角色](../../../src/Mods/Terrias/Presentation/WitchArchive.cs) 和 [使魔](../../../src/Mods/Terrias/Companions/FamiliarArchive.cs) 的例子声明同一提供者包中的根预制体、书签键及顺序。记录用稳定的 `ArchiveLine.Key` 跨书签关联，昵称仅用于显示和检索。`Value.Name`、`Value.Note`、`Value.Count` 由 Core 提供，其余 `Value.<字段>` 取自详情。头像用 `Art.Avatar`，插图用 `Art.0` 等数字索引，跳转按钮用 `Jump.<章节>`。插图缺失时首图回退到头像。使用已登记的图片或原生精灵地址，保持原生资源的所有权。
-- Terrias 的 `spiritarchive.bundle` 兼容原文件名，共用三本档案的嵌套依赖。增加新书时同步维护 [打包与重读](../../../src/resource/UnityProject/Assets/Editor/SpiritBookPackage.cs) 的入口集合和章节结构，保持角色及使魔专属绘画归 Terrias，预览场景和示例数据只留在编辑器。
+## 检查信息层级
+
+- 先读[玩家任务与操作层级](../aura-build-gui/SKILL.md#先确定玩家如何完成任务)。在完整窗口上找出用户第一眼看到的对象、当前结果和主操作。若移除全部文字后只剩同强度的按钮矩阵，先调整列表、预览和命令的层级。保留整行点击范围与手柄焦点。
+- 用实际用途区分媒体外观。音频依靠名称、来源和播放反馈，影片依靠真实静帧和播放入口，姿态与卡面需要足够的比较面积。装饰不应模拟可操作控件，焦点、当前使用、试选和播放状态须能分别辨认。
+- 同一分辨率对照每个入口的首次打开、改选、播放或预览、展开低频操作。核对空态、最长名称、同名不同来源和窄屏。确认主要操作位置稳定，状态变化不制造第二套重复信息。按各入口的实际样张报告覆盖范围。
+
+- 同屏对照空列表、单行、满页、末页和展开后的图。选取行与数据行应保留清晰的名称、区分信息和可见反馈。减弱不可用项时仍要能读清原因。菜单开启前后核对触发框、下方控件和底栏的实际坐标。
+- 缩略图按最终显示尺寸看文字。复杂效果在模板上用可核实的短句，查看详情时保留完整规则。检查同一状态是否同时出现在标题、卡片和按钮。标题表明当前模式，按钮写明切换目的，达到上限时就近说明如何解除限制。
+- 交付前审读一次完整操作。示例包括选中同名对象、切换草稿与导入、取消删除后重试。核对主要动作是否贴近对象、确认信息能否单独读懂、键盘焦点和危险色是否清楚。注明样张里的替代字体、测试外框和实际可操作范围。
 
 ## 检查成组后的外观
+
+- 按[下拉选择与资料目录](../aura-build-gui/SKILL.md#下拉选择与资料目录)对照同一窗口的常态、聚焦和展开图。触发框常态有完整边框和底色。选项共享一块浮层底板，固定高度的长名称单行省略并可查全。带行标题的开关只绘制一次标题。长说明放在标题下，同类开关沿列对齐。窗口标题和分组装饰各绘制一次。
+- 同时看设置目录、详情和工作区的实际渲染。浮层首项、中间项、末项分别检查文字像素、选中态和裁切。用相同分辨率对比开合前后邻行和滚动条。注明替代字体和未加载的业务原件。多选核对同时展示修改数与保留数，选项禁用时保留可以读到的原因和退出方式。
+- 按[战斗对话小窗](../aura-build-gui/SKILL.md#战斗对话小窗)同时看整幅战局和窄窗近图。用长服务名、多字快捷按钮和展开回复核对收起按钮、状态行、输入框及底部操作的间距。常态下操作边界清楚，辅助操作的对比度低于发送。
 
 把同一模板的单开关、单入口、双操作及展开状态放回实宽页面比较。确认图标指向功能本身，摘要可以读完，边框没有重复包裹。用真实主题和文字查看交互态，检查缩放后边线、字面上下间距、点击区域以及图层遮挡。记录复用的原生资源、实际组件和编辑器替代项。
 

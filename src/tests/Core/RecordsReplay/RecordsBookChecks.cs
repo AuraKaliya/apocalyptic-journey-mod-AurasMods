@@ -62,8 +62,8 @@ internal static partial class RecordsReplayChecks
                 Layout=new ReplayPresentationCheckpoint{EventSequence=1}});
             foreach(string battle in new[]{Battle,"two"})
             {
-                Note(RecordObservationKind.BattleMember,Ally,"shared",Ally,"月见",battle);
-                Note(RecordObservationKind.BattleMember,Player,battle==Battle?"shared":"different",Player,"青禾",battle);
+                Note(RecordObservationKind.BattleMember,Ally,"shared",Ally,battle==Battle?"月见":"月影",battle);
+                Note(RecordObservationKind.BattleMember,Player,battle==Battle?"shared":"different",Player,battle==Battle?"":"青禾",battle);
                 Note(RecordObservationKind.BattleEnemy,"enemy","foe",battle:battle);
             }
             Note(RecordObservationKind.AdventureJournal,"journal","",battle:"",entry:new AdventureJournalEntry{
@@ -114,24 +114,43 @@ internal static partial class RecordsReplayChecks
                 if(!Settings().Components[key].Selected)Ok(world.Views.Input(Settings(),key));
             Launch("DamageHistory");
             const string d="Journal/Dpt/",a="Journal/Adventure/";
+            const string solo=d+"Solo/Battles",content=solo+"/Viewport/Content";
+            PanelSheet.Part Viewport()=>Sheet().Parts.Single(p=>p.Type==PanelSheet.Kind.Viewport&&p.Path==solo);
+            void PassiveStats()
+            {
+                Require(!Book().Components.Keys.Any(k=>k is "Peak" or "PersonalPeak"||k.StartsWith("Source")||k.StartsWith("Turn"))&&
+                    !Sheet().Parts.Any(p=>p.Path==d+"Summary/Peak/Jump"||
+                        (p.Path==d+"Detail/Metric2/Value"||p.Path==d+"Detail/Card0/Amount")&&p.Value.Contains("›")),
+                    "statistics exposed a hit popup, replay jump or stale arrow");
+            }
             Require(Text(d+"Summary/Value0")==5d.ToString("F1")&&Text(d+"Summary/Value1")=="15"&&
-                Text(d+"Standings/Row0/Name")=="月见"&&Text(d+"Detail/Hero/Name")=="青禾","single adventure, zero turn, teammate peak and local focus");
-            Capture("Dpt");Press("Adventure");
+                Text(d+"Standings/Row0/Name")=="月影"&&Text(d+"Summary/Peak/Name").StartsWith("月见")&&
+                Text(d+"Detail/Hero/Name")=="青禾","adventure aliases and the original nickname of the teammate's peak");
+            PassiveStats();Capture("Dpt");Press("Adventure");Capture("OneChoice");
             Require(!Book().Components.ContainsKey("Option1"),"one adventure and its seal were duplicated");
             Press("Close");Press("Roles");
             Require(Book().Components.ContainsKey("Rank2")&&Text(d+"Standings/Row0/Total")=="10"&&
                 Text(d+"Standings/Row1/Total")=="3"&&Text(d+"Standings/Row2/Total")=="2","player × career, independent seats and career switch");
             Capture("Roles");Press("Battle0");
-            Require(Text(d+"Summary/Value0")==6.5.ToString("F1"),"battle restriction");
-            Press("Sort");Capture("Sort");Press("Option2");Press("Rank0");Press("Peak");
+            Require(Text(d+"Summary/Value0")==6.5.ToString("F1")&&Text(d+"Standings/Row0/Role")=="月见"&&
+                Text(d+"Detail/Hero/Name")=="本人","battle nickname and fallback must not borrow later names");
+            Press("Battle1");
+            Require(Text(d+"Standings/Row1/Role")=="月影"&&Text(d+"Detail/Hero/Name")=="青禾","second battle roster");
+            Press("Battle0");
+            Press("Sort");Capture("Sort");Press("Option2");Press("Rank0");PassiveStats();
+            Press("Tools");Press("Close");
+            Require(Text(d+"Standings/Sort/Label").Contains("最强一击")&&Text(d+"Detail/Hero/Name")=="月见"&&
+                Text(d+"Standings/Identity")=="角色 / 玩家"&&Text(d+"Summary/Value0")==6.5.ToString("F1"),
+                "management return lost the battle, member or ranking options");
+            Press("Tab2");Press("Peak");
             Require(Book().Root.PanelPlayback?.Perspective==Player,"teammate peak switched perspective");
             Press("Review");Capture("Review");
-            Require(Text("Replay/Review/Move0/Name")=="伤害与破盾"&&!Book().Components.ContainsKey("Move1")&&
+            Require(Text("Replay/Review/Move0/Name")=="伤害与破盾"&&Text("Replay/Review/Move0/Detail").StartsWith("月见")&&!Book().Components.ContainsKey("Move1")&&
                 !Sheet().Parts.Any(p=>p.Value.Contains("secret-card")||p.Value.Contains("元素爆发")),"peer card or future move in round review");
             Press("Collapse");Press("Seek1","10000");Capture("Replay");
-            Press("SelectBattle");Press("Option1");Press("Close");
+            Press("SelectBattle");Capture("ReplayChooser");Press("ReplayRuns");Press("Close");
             Require(Book().Root.PanelPlayback?.Perspective==Player,"cancel adventure picker lost playback");
-            Press("SelectBattle");Press("Option2");
+            Press("SelectBattle");Press("ReplayTools");
             Require(Book().Components.ContainsKey("Back"),"export workspace did not open");
             Press("Back");Require(Book().Root.PanelPlayback?.Perspective==Player,"lost new replay after export workspace");
             Press("Close");Press("Tab1");Capture("History");Press("Filter3");
@@ -151,14 +170,70 @@ internal static partial class RecordsReplayChecks
                 var options=Book().Components.Values.Where(c=>c.Key.StartsWith("Option")).ToArray();
                 Press(options.Single(c=>c.Text.Contains(mode)).Key);
             }
+            Press("Adventure");Press("RunFilter");Press("Option0");Press("Option1");
+            Require(Book().Components["RunFilter"].Text.Contains("筛选"),"Filtering lost the adventure chooser.");
+            Press("RunFilter");Press("Option3");Press("Close");
             Pick("独行冒险");
             Require(Text(d+"Summary/Value1")=="8"&&Text(d+"Summary/Value0")==8d.ToString("F1")&&
                 !Book().Components.ContainsKey("Rank0"),"adventures must have separate totals and solo layout");
-            Capture("Solo");Press("Peak");Press("Close");
+            PassiveStats();Require(!Book().Components.ContainsKey("Fights"),"short list needs no chooser");
+            Capture("Solo");
             Press("Tab1");Press("Filter2");
             Require(Book().Components.ContainsKey("Later"),"log entries beyond the authored slots were clipped");
-            Capture("LongHistory");Press("Later");Press("Earlier");
-            Press("Tab0");Pick("缺段冒险");
+            Capture("LongHistory");Press("Later");
+            Press(Book().Components.ContainsKey("NextRun")?"NextRun":"PreviousRun");
+            var browsed=Text(a+"Pages/Label");Press("Tools");Press("Close");
+            Require(Text(a+"Pages/Label")==browsed&&Book().Components.ContainsKey("Earlier"),
+                "management changed adventure browsing page or history filter");
+            Press("Earlier");Press("Favorites");Press("Tools");Press("Close");
+            Require(Text(a+"Favorites/Label")=="查看全部","management cleared the favorites filter");
+            Press("Favorites");
+            Press("Tab0");Pick("三场冒险");
+            Require(Book().Components.ContainsKey("Battle2")&&!Book().Components.ContainsKey("Fights")&&
+                Sheet().Parts.Any(p=>p.Path==content&&p.Height==446),"three complete battles must fit");
+            Capture("SoloThree");
+            Pick("五场冒险");PassiveStats();
+            Require(Book().Components.ContainsKey("Battle4")&&Text(content+"/Battle4/Value0")=="5"&&
+                Text(d+"Summary/Value1")=="15","direct access to the last battle");
+            var list=Viewport();Capture("SoloFive");
+            Press("Battle4");
+            Require(Text(d+"Summary/Value1")=="5"&&Viewport().Key==list.Key,"selecting a row must preserve scrolling");
+            Capture("SoloLast");Press("Tools");Press("Close");
+            Require(Text(d+"Summary/Value1")=="5"&&Viewport().Key==list.Key&&Text(d+"Solo/Count").Contains("第 5 战"),
+                "management lost solo position");
+            Capture("SoloReturn");Press("All");Press("Fights");Capture("ChooseFight");Press("Option3");
+            Require(Text(d+"Summary/Value1")=="4"&&Viewport().Key!=list.Key&&Viewport().Y==462,"picker did not reveal the chosen battle");
+            Press("Archive");Press("Back");
+            Require(Text(d+"Summary/Value1")=="4","history lost the selected battle");
+            Pick("多人冒险");Press("NextFights");
+            Require(!Book().Components.ContainsKey("Battle0")&&Book().Components.ContainsKey("Battle4")&&
+                Text(d+"Summary/Value1")=="15","paging changed the selected scope");
+            Capture("TeamLast");Press("Battle4");Press("PrevFights");
+            Require(Text(d+"Summary/Value1")=="5"&&Book().Components.ContainsKey("Battle0"),"team battle selection lost on paging");
+            Pick("超长冒险");Press("Fights");Press("ChooserNext");Press("ChooserNext");Press("ChooserNext");Capture("ChooserLast");Press("Option0");
+            Require(Text(d+"Summary/Value1")=="7"&&Book().Components.ContainsKey("Battle24"),
+                "picker lost a battle on the last page");
+            Press("PrevFights");Press("NextFights");Press("Battle24");
+            Require(Text(d+"Summary/Value1")=="7"&&Book().Components.ContainsKey("PrevFights"),"long solo record truncated");
+            Press("Tools");Press("Recordrun-25-False");Press("Scope");
+            string Field(string path)=>Book().Components[path].Text;
+            Require(Field("BattleRow/battle-0/Number")=="战斗 1"&&Field("BattleRow/battle-1/Number")=="战斗 2",
+                "increasing damage reordered the battle picker");
+            Press("Next");
+            Require(Field("BattleRow/battle-18/Number")=="战斗 19"&&Field("BattleRow/battle-19/Number")=="战斗 20",
+                "equal damage across pages changed battle numbers");
+            Press("Battlebattle-19");
+            const string totals="Stats/Team/Players/Totals";
+            Require(Field(totals)=="2 / 0 / 1 轮"&&Field("Scope")=="范围 · 战斗 20","the selected battle ID and number diverged");
+            Press("Group");Press("Group/Battle");
+            Require(Field("Stat.Players|battle-19")=="战斗 20","a filtered battle was renumbered");
+            Press("ScopeCurrent");
+            Require(Field(totals)=="7 / 0 / 1 轮"&&Field("Stat.Players|battle-24")=="战斗 25","current battle scope");
+            Press("ScopeRun");
+            Require(Field("ScopeRun")=="本局累计"&&Field(totals)=="199 / 0 / 25 轮"&&!Book().Components.ContainsKey("ScopeRound"),
+                "the adventure total was mislabeled as a round");
+            Press("Close");
+            Pick("缺段冒险");
             Require(Text(d+"Summary/Value1")=="8"&&Text(d+"Standings/Row0/Rank")=="—"&&
                 Text(d+"Standings/Row0/Metric")=="—"&&Text(d+"Standings/Row0/Share")=="—"&&
                 Text(d+"Detail/Maximum")=="单回合最高 —"&&!Book().Components.ContainsKey("Rank2"),
@@ -176,6 +251,33 @@ internal static partial class RecordsReplayChecks
         store.BeginRecording();
         try
         {
+            foreach(var (name,count,team) in new[]{("三场冒险",3,false),("五场冒险",5,false),("多人冒险",5,true),("超长冒险",25,false)})
+            {
+                var info=Header("run-"+count+"-"+team);info.Mode=name;info.Role="阿米莉娅";
+                var run=store.Open(info,true);
+                for(int i=0;i<count;i++)
+                {
+                    int first=4*i+1;
+                    string battle="battle-"+i;
+                    void Add(RecordFact fact)
+                    {
+                        fact.AdventureId=info.Adventure;fact.BattleId=battle;
+                        run.Put(new ArchivedFact{Fact=fact,Audience=new[]{Player}});
+                    }
+                    Add(Fact(first,RecordEventKind.BattleOpened,"start"));
+                    var round=Fact(first+1,RecordEventKind.RoundOpened,"round","r1");
+                    round.Party=team?new[]{Player,Ally}:new[]{Player};Add(round);
+                    var hit=Hit(first+2,"r1",Enemy(18,0),Enemy(17-i%18,0));hit.Source="strike";Add(hit);
+                    Add(Fact(first+3,RecordEventKind.BattleClosed,"close"));
+                    void Observe(RecordObservationKind kind,string source,string target="",string detail="")=>
+                        run.PutObservation(new RecordObservation{AdventureId=info.Adventure,BattleId=battle,Player=Player,
+                            Id=RecordJson.Key(Player,battle,"sample",kind.ToString(),kind.ToString()),OperationId="sample",StepId=kind.ToString(),
+                            ObservedUtc=RecordJson.Stamp(),AfterSequence=first,Kind=kind,Source=source,Target=target,Detail=detail});
+                    Observe(RecordObservationKind.BattleMember,"shared",Player,"AuraKaliye");
+                    Observe(RecordObservationKind.BattleEnemy,"foe");
+                }
+                run.Fence();
+            }
             foreach(bool gap in new[]{false,true})
             {
                 var header=Header(gap?"unknown":"solo");header.Mode=gap?"缺段冒险":"独行冒险";header.Role="阿黛拉";

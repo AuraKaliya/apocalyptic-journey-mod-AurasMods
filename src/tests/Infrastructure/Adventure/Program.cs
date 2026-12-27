@@ -15,7 +15,10 @@ namespace Aura.Adventure.Tests
                     case "nodes": AdventureMapContractChecks.Run(root); break;
                     case "events": AdventureEventContractChecks.Run(root); break;
                     case "menu": MenuPresentationChecks.Run(); break;
+                    case "world-journey": WorldJourneyChecks.Run(root,args[2]); break;
                     case "modes": AdventureModeContractChecks.Run(root); break;
+                    case "endless-abyss": EndlessAbyssChecks.Run(args[2],args[3],root); break;
+                    case "solar-preparation": SolarPreparationChecks.Run(args[2],args[3]); break;
                     case "shared": SharedInventoryContractChecks.Run(root); break;
                     default: throw new ArgumentException("Unknown scenario: " + args[0]);
                 }

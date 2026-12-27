@@ -257,7 +257,7 @@ internal sealed partial class CareerRuleService
             var slot=FieldSlot(frame.Battle);
             var before=slot.State;
             var disposition=FieldChange(before,trigger.Value.Rule,trigger.Value.Trigger,out var after);
-            slot.State=after;
+            slot.Change(after);
             frame.Field=new FieldApplication(frame.Action,frame.Step,id,before,after,disposition,after.Revision);
             if(!ReferenceEquals(before,after)){fieldDirty.Add(frame.Battle);network.ProjectionsChanged();}
             Dispatch(CareerMoment.FieldResolved);

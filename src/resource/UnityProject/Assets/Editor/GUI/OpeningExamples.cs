@@ -171,7 +171,7 @@ namespace Aura.Gui.Editor
                 return;
             }
             const string prefix="Resources/Media/Cards/Frames/solar/";
-            Sprite Load(string file)=>ExampleSprite(prefix+file,Path.Combine(Application.dataPath,"../../AuraTools",prefix+file+".png"),temporary);
+            Sprite Load(string file)=>ExampleSprite(prefix+file,Path.Combine(Application.dataPath,"../../Terrias",prefix+file+".png"),temporary);
             display.SetFrame(Load("frame"),Load("background"));
         }
         static string NativeIcon(string id)=>id switch

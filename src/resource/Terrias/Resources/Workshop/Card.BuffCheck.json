@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "id": "Card.BuffCheck",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "已有状态条件",
+  "category": "Condition",
+  "order": 7,
+  "combination": true,
+  "previewCard": "Terrias_terrias_ember_tower",
+  "caption": "目标有灼烧时造成12点伤害，否则造成6点。",
+  "blueprint": {
+    "version": 2,
+    "targeted": true,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 364,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "node.If",
+        "version": 2,
+        "x": 728,
+        "y": 0
+      },
+      {
+        "id": "n2",
+        "type": "value.Greater",
+        "version": 2,
+        "x": 364,
+        "y": 268,
+        "numbers": {
+          "b": {
+            "value": 0,
+            "filled": true,
+            "ratio": false,
+            "percent": false
+          }
+        }
+      },
+      {
+        "id": "n3",
+        "type": "value.Read.BuffStacks",
+        "version": 2,
+        "x": 0,
+        "y": 268,
+        "actor": "Target",
+        "status": "buff_burn"
+      },
+      {
+        "id": "n4",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 1092,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 12,
+            "filled": true
+          }
+        }
+      },
+      {
+        "id": "n5",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 1092,
+        "y": 268,
+        "numbers": {
+          "a": {
+            "value": 6,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n3",
+        "to": "n2",
+        "output": "result",
+        "input": "a"
+      },
+      {
+        "from": "n2",
+        "to": "n1",
+        "output": "result",
+        "input": "condition"
+      },
+      {
+        "from": "n1",
+        "to": "n4",
+        "output": "then",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n5",
+        "output": "else",
+        "input": "in"
+      }
+    ]
+  }
+}

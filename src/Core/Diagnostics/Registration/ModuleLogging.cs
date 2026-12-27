@@ -16,6 +16,7 @@ internal sealed partial class RuntimeDiagnostics
         internal readonly HashSet<SessionAccess> Holders = new();
         internal Registration(LogEventSpec spec) => Spec=spec;
         internal bool Equivalent(LogEventSpec other) => Spec.System == other.System && Spec.Level == other.Level &&
+            Spec.SystemAlias == other.SystemAlias &&
             Spec.Category == other.Category && Spec.Visibility == other.Visibility && Spec.Aggregate == other.Aggregate &&
             Spec.Fields.Count == other.Fields.Count && Spec.Fields.All(a => other.Fields.Any(b => a.Name == b.Name &&
                 a.Type == b.Type && a.Values.OrderBy(x=>x,StringComparer.Ordinal).SequenceEqual(b.Values.OrderBy(x=>x,StringComparer.Ordinal))));
@@ -28,6 +29,7 @@ internal sealed partial class RuntimeDiagnostics
         private static Result<Unit> Deny() => Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前模块没有该声明或本机诊断的管理权限。");
         private (string,string) Key(string id) => (access.Provider.Value,id);
         private static bool Valid(LogEventSpec spec) => spec != null && Identifier(spec.Id) && Identifier(spec.System) &&
+            spec.SystemAlias.Length<=64 && !spec.SystemAlias.Any(char.IsControl) &&
             Enum.IsDefined(typeof(LogCategory),spec.Category) && Enum.IsDefined(typeof(Severity),spec.Level) &&
             Enum.IsDefined(typeof(LogVisibility),spec.Visibility) && spec.Fields.Count <= 32 &&
             spec.Fields.All(f=> f!=null && Identifier(f.Name,48) && !Reserved.Contains(f.Name) &&
@@ -79,7 +81,7 @@ internal sealed partial class RuntimeDiagnostics
             if(s.Visibility==LogVisibility.Developer && log.options.Mode!="开发")return false;
             if(s.Category==LogCategory.Performance&&!log.MetricsEnabled)return false;
             if(s.Level>=Severity.Info)return true;
-            var spec=new Definition(s.Category,s.Level,s.System);
+            var spec=new Definition(s.Category,s.Level,s.System,s.Aggregate,s.SystemAlias);
             return log.MayTrace(spec,s.Id)&&log.ProviderMatches(spec,s.Id,access.Provider.Value,access.Module.Value);
         }
         public bool IsEnabled(string id) => access.CheckRead(access.Runtime).IsSuccess && Resolve(id,out var spec) && Allowed(spec);
@@ -108,7 +110,7 @@ internal sealed partial class RuntimeDiagnostics
                 if(!valid)return Invalid("字段类型或枚举值无效。");
                 data[i]=(field.Key,def.Type==LogFieldType.Identifier?Token((string)field.Value):field.Value);
             }
-            try { log.Capture(spec.Id,data,new Definition(spec.Category,spec.Level,spec.System,spec.Aggregate),context,access,spec.Visibility); }
+            try { log.Capture(spec.Id,data,new Definition(spec.Category,spec.Level,spec.System,spec.Aggregate,spec.SystemAlias),context,access,spec.Visibility); }
             catch(Exception ex){log.WriterFault(ex);}
             return Result<Unit>.Success(Unit.Value);
         }
@@ -124,7 +126,7 @@ internal sealed partial class RuntimeDiagnostics
             log.Measure(metric,count,milliseconds,bytes,access.Provider.Value,access.Module.Value,scope.InstanceId);
             return Result<Unit>.Success(Unit.Value);
         }
-        private bool Manage => access.Provider.Value=="AuraTools" && access.HasLocalPlayer;
+        private bool Manage => access.IsTool() && access.HasLocalPlayer;
         public Result<Unit> StartTrace(ScopeRef scope,TraceWindow window,DiagnosticFilter filter)
         {
             var check=access.CheckWrite(scope);if(!check.IsSuccess)return check;

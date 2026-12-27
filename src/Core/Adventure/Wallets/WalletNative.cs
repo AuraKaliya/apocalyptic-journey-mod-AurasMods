@@ -28,11 +28,12 @@ namespace Aura.Core.Adventure.Wallets
             if(save==null||string.IsNullOrWhiteSpace(save.CreatedTime)||!Name(save.Name))throw new InvalidDataException("Original adventure identity is unavailable.");
             // Let the native loader validate and, if needed, recover the primary before reading the receipt.
             var loaded=SaveInfo.Load(save.Name);
-            var result=ReadFile(AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav"));
+            var path=NativeModes.ReceiptPath(save);
+            var result=ReadFile(path);
             if((string?)result.Data["Name"]!=save.Name||(string?)result.Data["CreatedTime"]!=save.CreatedTime)throw new InvalidDataException("Native adventure file has another identity.");
             if(!ValidRoleRows(result.Data["roleTable"]))throw new InvalidDataException("The native adventure lacks the original role and card collections.");
             if(loaded==null||loaded.Name!=save.Name||loaded.CreatedTime!=save.CreatedTime||!ModeChoiceUI.CheckSave(loaded)||
-                AtomicFileStore.Fingerprint(AtomicFileStore.Resolve(SaveInfo.SavePath,save.Name+".sav"))!=result.Fingerprint)
+                AtomicFileStore.Fingerprint(path)!=result.Fingerprint)
                 throw new InvalidDataException("The original adventure failed the game's native save validation or changed during verification.");
             return result;
         }

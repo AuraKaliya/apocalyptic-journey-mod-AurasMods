@@ -52,7 +52,7 @@ internal sealed partial class WorkshopPanel
             GuiControls.CheckBox("WorkBurnout","焚毁",c.Burnout),GuiControls.CheckBox("WorkRetain","保留",c.Retain)));
         DrawDescription(rows,c,copy);
         rows.Add(GuiControls.Section("Flavor","风味文字"));
-        rows.Add(new ViewComponent("WorkNote",ComponentKind.Input,c.Note,accessibleName:"风味文字"));
+        rows.Add(GuiControls.MultilineInput("WorkNote","风味文字",c.Note));
         if(c.Note.Length>4096)rows.Add(Label("FlavorWarning","风味文字最多可填写 4096 个字符。"));
         ViewComponent? aside=null;
         if(!proofCollapsed)
@@ -114,7 +114,7 @@ internal sealed partial class WorkshopPanel
         }
         else if(custom)
         {
-            rows.Add(new ViewComponent("Description",ComponentKind.Input,c.CustomDescription,accessibleName:"自定义说明"));
+            rows.Add(GuiControls.MultilineInput("Description","自定义说明",c.CustomDescription));
             if(string.IsNullOrWhiteSpace(c.Description)||c.Description.Length>2048)
                 rows.Add(Label("CopyWarning","请填写 1 至 2048 个字符的卡牌说明。"));
             rows.Add(GuiControls.TableRow("CopyActions",Command("CompareCopy","对照自动说明",generated.Length>0),Label("ActionSpace",""),

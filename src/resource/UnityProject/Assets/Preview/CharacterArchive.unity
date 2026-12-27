@@ -152,8 +152,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   chapter: 0
   book: {fileID: 1849364931}
-  spread: 0
-  equipmentShortcut: 0
 --- !u!114 &1246014625
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -137,7 +137,6 @@ namespace Aura.Gui.Editor
             var page=CreateLayout(asset);
             ValidatePage(page);
             PreviewScene(asset);
-            LayoutScene(page);
             AssetDatabase.SaveAssets();
             string cache=Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../build/gui/bundles"));
             Directory.CreateDirectory(cache);
@@ -150,7 +149,7 @@ namespace Aura.Gui.Editor
             CheckBundle(bytes);
             Bindings(bytes);
             LibraryArtwork.WriteChanged(Path.Combine(LibraryArtwork.Root,"Bundles",Bundle),bytes);
-            BuildSpiritBook(cache,asset);
+            BuildLibrary(cache,asset);
             Debug.Log($"[LibraryGUI] Built {Bundle} ({bytes.Length} bytes), prefab and preview ready");
         }
         public static void Verify()

@@ -84,7 +84,7 @@ internal sealed partial class RecordsPanel
                 (Loss(f)>0||f.EffectiveHeal>0||f.ShieldGained>0||f.BuffDelta!=0)).ToArray();
             rounds=rows.Where(f=>f.Kind==RecordEventKind.RoundOpened).ToArray();
             var total=ScoresAt(index);
-            strongest=total==null?null:Hits(total).Where(f=>f.Sequence>=target.FirstSequence&&f.Sequence<=target.LastSequence)
+            strongest=total==null?null:total.Hits.Where(f=>f.Sequence>=target.FirstSequence&&f.Sequence<=target.LastSequence)
                 .OrderByDescending(Loss).FirstOrDefault();
             if(!at.HasValue&&target.FirstSequence!=target.LastSequence)Play();
         }
@@ -129,15 +129,13 @@ internal sealed partial class RecordsPanel
                 long duration=span.EndMilliseconds-span.StartMilliseconds;
                 rows.Add(($"第 {index+1} 战　{Enemy(index)}　·　{Clock(duration)}",()=>Start(index,span.FirstSequence)));
             }
-            rows.Add(("切换冒险",ChooseRun));
-            rows.Add(("导出视频与隔离分析",()=>
+            Choose("本局回放",rows,("ReplayRuns","切换冒险",ChooseRun),("ReplayTools","导出视频与隔离分析",()=>
             {
                 var seq=frame!.Sequence;Pause();
                 var error=owner.playback.Open(item!,owner.scopes.LocalPlayer,seq);
                 if(!owner.playback.Visible)Notice(SafeText(error,"无法打开回放工具。"));
                 else Advanced=returnToPlayback=true;
             }));
-            Choose("本局回放",rows);
         }
         private static string Clock(long ms)=>$"{ms/60000:00}:{ms/1000%60:00}";
         private int Relative(long ms,int scale)
@@ -206,7 +204,7 @@ internal sealed partial class RecordsPanel
         private string Actor(RecordFact fact)
         {
             var source=Origin(fact);
-            return source.ExecutorTeam==CombatTeam.Enemies?"敌方":Who(source.OwnerId??"");
+            return source.ExecutorTeam==CombatTeam.Enemies?"敌方":Who(source.OwnerId??"",watching);
         }
         private void DrawReview(ReplayFrame current)
         {

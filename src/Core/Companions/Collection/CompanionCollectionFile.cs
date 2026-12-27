@@ -28,6 +28,7 @@ namespace Aura.Core.Companions.Collection
         private static bool Named(string? value)=>!string.IsNullOrWhiteSpace(value)&&value!.Length<=300&&!value.Any(char.IsControl);
         private static Result<T> Fail<T>(CoreErrorCode code,string reason)=>Result<T>.Failure(code,reason);
         private static Result<Unit> Pass()=>Result<Unit>.Success(Unit.Value);
+        internal const string CapacityField="capture.collection.capacity";
         internal static bool Absent(CoreError error)=>error.Code==CoreErrorCode.SourceUnavailable&&(error.FieldPath=="systemFile.missing"||error.FieldPath=="capture.missing");
         internal static Result<Unit> Register(ISystemFileApi fileApi)=>fileApi.RegisterSystemFile(new SystemFileSchema(FileKind,1,new[]{
             new SystemFileField("collection",FileValueKind.String),new SystemFileField("player",FileValueKind.String),new SystemFileField("attempts",FileValueKind.Object),
@@ -147,7 +148,8 @@ namespace Aura.Core.Companions.Collection
                     if(next!=CaptureFileState.Reserved)return Fail<CaptureFileEvidence>(CoreErrorCode.SourceUnavailable,"No durable reservation exists for this capture.");
                     if(expected?.Value!=doc.Value.Revision)return Fail<CaptureFileEvidence>(CoreErrorCode.StaleRevision,"The collection changed before preflight.");
                     if(individuals.Count+attempts.Properties().Count(p=>(string?)p.Value["state"]==nameof(CaptureFileState.Reserved))>=capacity)
-                        return Fail<CaptureFileEvidence>(CoreErrorCode.Conflict,"收藏已满，尚未掷骰。");
+                        return Result<CaptureFileEvidence>.Failure(new CoreError(CoreErrorCode.Conflict,
+                            "收藏已满，尚未掷骰。",CapacityField,doc.Value.Revision,null));
                     row=new JObject{["target"]=target,["species"]=species,["id"]=individual};attempts.Add(capture,row);
                 }
                 if(!already)

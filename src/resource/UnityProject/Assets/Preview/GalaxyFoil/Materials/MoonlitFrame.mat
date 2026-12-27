@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: MoonlitFrame
+  m_Shader: {fileID: 4800000, guid: 61dcbf12576209e4bb63917105efb784, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _Ornaments:
+        m_Texture: {fileID: 2800000, guid: 435c505d5b714a4096c30c4ed74acaae, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _MainTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _ClaspHeight: 222
+    - _Luster: 1
+    - _Iridescence: 0.92
+    - _Motif: 2
+    m_Colors:
+    - _Mount: {r: 330, g: 36, b: 430, a: 421}
+    - _Emblem: {r: 812, g: 50, b: 396, a: 402}
+    - _Clasp: {r: 26, g: 9, b: 277, a: 1237}
+    - _Guard: {r: 457, g: 468, b: 636, a: 554}
+    - _Finial: {r: 279, g: 1063, b: 920, a: 102}
+    - _Enamel: {r: 0.28235295, g: 0.54509807, b: 0.67058825, a: 1}
+    - _Metal: {r: 0.8235294, g: 0.9137255, b: 1, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

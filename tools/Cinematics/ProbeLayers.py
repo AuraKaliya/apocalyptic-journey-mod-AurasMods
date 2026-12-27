@@ -17,8 +17,8 @@ processor=Sam2Processor.from_pretrained(args.weights,local_files_only=True)
 model=Sam2Model.from_pretrained(args.weights,local_files_only=True).to(device).eval()
 # Foreground hints only. Alpha is withheld from the predictor, used for scoring.
 tests=[
-  ("DivineSelection","AuraTools/Resources/Media/Scenes/Roles/1/skill_cg.png",[[529,489],[512,265],[539,1168],[786,788]]),
-  ("RoyalDecree","AuraTools/Resources/Media/Scenes/Roles/_3/skill_cg.png",[[788,361],[899,831],[156,676],[1347,260]]),
+  ("DivineSelection","Terrias/Resources/Media/Scenes/Roles/1/skill_cg.png",[[529,489],[512,265],[539,1168],[786,788]]),
+  ("RoyalDecree","Terrias/Resources/Media/Scenes/Roles/_3/skill_cg.png",[[788,361],[899,831],[156,676],[1347,260]]),
   ("MorningStar","Terrias/Resources/Media/Scenes/Loneermorningstarprayer.png",[[827,474],[822,721],[683,283],[399,751]])]
 report={"hardware":torch.cuda.get_device_name(0) if device=="cuda" else device,"torch":torch.__version__,"samples":[]}
 with torch.inference_mode():

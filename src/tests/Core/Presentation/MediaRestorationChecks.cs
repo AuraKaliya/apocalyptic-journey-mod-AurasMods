@@ -427,6 +427,17 @@ internal static partial class MediaRestorationChecks
             Check(RemoteCount(PresentationSlot.Voice,"vocal")==1&&RemoteCount(PresentationSlot.CardScene,"card-cg")==1,
                 "FollowDeclaration Voice/CardScene failed to follow per-definition Shareable/Local policy.");
 
+            // Exercise the actual connected guest before the digest-mismatch fixture takes its transport.
+            host.Scopes.Close(hBat);
+            Check(guest.MediaSignals.RemoteRoleSkin(gAdv,"host","HeroA").Length==0,"Closing battle did not clear remote skins.");
+            host.MediaSignals.SyncLocalRoleSkin(hAdv,"HeroA");
+            Check(guest.MediaSignals.RemoteRoleSkin(gBat,"host","HeroA").Length==0,"A chest offer replaced the active battle appearance.");
+            guest.Scopes.Close(gBat);
+            Check(guest.MediaSignals.RemoteRoleSkin(gAdv,"host","HeroA").Length==1&&
+                guest.MediaSignals.RemoteRoleSkin(gBat,"host","HeroA").Length==0,"Only the live chest may receive the authorized costume.");
+            host.MediaSignals.EndChestSkin(hAdv);
+            Check(guest.MediaSignals.RemoteRoleSkin(gAdv,"host","HeroA").Length==0,"Reward dismissal did not retire the chest costume.");
+            hBat=host.Scopes.Open(ScopeKind.Battle,hAdv,OwnerRef.System,"h-next");
             // Unavailable / mismatched SHA on receiver falls back cleanly to native.
             var mismatchGuest=new RoundServices("sync-mismatch",1,Path.Combine(root,"mismatch"),_=>{});
             try
@@ -449,7 +460,6 @@ internal static partial class MediaRestorationChecks
 
             // Scope exit and profile change clean up state cleanly.
             host.Scopes.Close(hBat);
-            guest.Scopes.Close(gBat);
             Check(guest.MediaSignals.RemoteRoleSkin(gAdv,"host","HeroA").Length==0,"Closing battle did not clear remote skins.");
         }
         finally{gMod.Close();hAura.Close();hMod.Close();guest.Close();host.Close();}
@@ -470,6 +480,8 @@ internal static partial class MediaRestorationChecks
                 ("SkinTwo",ResourceKind.Skin,ResourceUse.RoleSkin,"HeroGamma","s2"),
                 ("Score",ResourceKind.Audio,ResourceUse.BattleMusic,"*","music"),
                 ("Sound",ResourceKind.Audio,ResourceUse.CardSound,"*","audio"),
+                ("Voice",ResourceKind.Audio,ResourceUse.Voice,PresentationSubjects.Victory("HeroBeta"),"victory"),
+                ("Dawn",ResourceKind.Image,ResourceUse.CardArtwork,"Sun1","art"),
                 ("CardFilm",ResourceKind.Video,ResourceUse.CardScene,"Sun8","impact"),
                 ("SkillMain",ResourceKind.Video,ResourceUse.SkillScene,"*","skill"),
                 ("SkillSoft",ResourceKind.Video,ResourceUse.SkillScene,"*","soft"),
@@ -484,7 +496,10 @@ internal static partial class MediaRestorationChecks
             careers.CareerImages.Add("HeroBeta","CareerImage/HeroBeta");
             VisualRows(careers);
             world.Content.AttachNative(careers);
-            var media=Ok(aura.GetService<IPresentationApi>());
+            var manager=Ok(aura.GetService<IPresentationApi>());
+            Check(!manager.RegisterPresentation(new PresentationDefinition("NoTheme","不允许登记",PresentationSlot.RoleSkin,"HeroAlpha","TestArt/SkinOne")).IsSuccess,
+                "The tool session was able to publish a theme.");
+            var media=Ok(world.Bind("PaletteLab","Visuals").GetService<IPresentationApi>());
             Ok(media.RegisterPresentation(new PresentationDefinition("SkinA","夏日清凉",PresentationSlot.RoleSkin,"HeroAlpha","TestArt/SkinOne",true)));
             Ok(media.RegisterPresentation(new PresentationDefinition("SkinB","复原色彩",PresentationSlot.RoleSkin,"HeroGamma","TestArt/SkinTwo",true)));
             var summer=VisualPackage(world,root,media);
@@ -496,17 +511,24 @@ internal static partial class MediaRestorationChecks
             Ok(media.RegisterPresentation(new PresentationDefinition("Collapse","王冠破碎",PresentationSlot.CardScene,"Sun8","TestArt/CardFilm",true,30,2)));
             Ok(media.RegisterPresentation(new PresentationDefinition("CardMix","挥牌",PresentationSlot.CardSound,"*","TestArt/Sound",false)));
 
+            Ok(media.RegisterPresentation(new PresentationDefinition("Dawn","晨曦",PresentationSlot.CardArtwork,"Sun1","TestArt/Dawn",false)));
+            Ok(media.RegisterPresentation(new PresentationDefinition("Win","凯旋",PresentationSlot.Voice,PresentationSubjects.Victory("HeroBeta"),"TestArt/Voice",true)));
+            Check(PresentationAssets.TryNativeMusic(PresentationAssets.NativeMusic("BOSSBGM",0),out var album,out int trackNo)&&
+                album=="BOSSBGM"&&trackNo==0&&!PresentationAssets.TryNativeMusic("game:music/BOSSBGM/01",out _,out _)&&
+                !PresentationAssets.TryNativeMusic("game:music/../1",out _,out _),"Native score identification disagrees with loading.");
+            string[] tracks={"晨曦前的长路","燃烧的圣堂","余烬与回声","风暴将至","萤火之夜","月下独行","重逢","残阳"};
+            for(int i=0;i<tracks.Length;i++)
+                Ok(media.RegisterPresentation(new PresentationDefinition("Track"+i,tracks[i],PresentationSlot.BattleMusic,"*","TestArt/Score",i==0)));
+            for(int i=0;i<9;i++)
+                Ok(media.RegisterPresentation(new PresentationDefinition("Hit"+i,"出牌音 "+i,PresentationSlot.CardSound,"Sun"+i,"TestArt/Sound",false)));
+
             using var panel=(IDisposable)Activator.CreateInstance(panelType,BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{aura},null)!;
             var registerMethod=panelType.GetMethod("Register",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic)!;
             Ok((Result<Unit>)registerMethod.Invoke(panel,null)!);
-            // The offline runner has no Unity resource manager. Exercise these same pages
-            // with local fixtures instead of resolving built-in music, sounds and frames.
-            foreach(var id in new[]{"BossScore","MapScore","HouseScore","CardSlide","CardShove",
-                                     "FrameCopper","FrameGold","FramePrismatic"})
-                Ok(media.WithdrawPresentation("AuraTools/"+id));
+            // Native offerings attach with the Unity adapter. Offline tests use the independent fixtures above.
 
             var routes=world.Views.Gui.Routes(GuiArea.Settings).Select(r=>r.Entry.Id).ToArray();
-            foreach(string id in new[]{"Media","Media.Skin","Media.Frame","Media.Sound","Media.CardSound","Media.Voice","Media.Scene","Media.CardScene"})
+            foreach(string id in new[]{"Media","Media.Skin","Media.Frame","Media.Sound","Media.CardSound","Media.Voice","Media.Scene","Media.CardScene","Media.Scenery"})
                 Check(routes.Contains(id),"Missing expected GUI route "+id);
 
             ViewHost.Instance Current()=>Ok(world.Views.Mount(world.Views.Visible(ViewSurface.SettingsDetail).Single(v=>v.Id.LocalId=="MediaSettings"),world.Scopes.Root));
@@ -530,6 +552,122 @@ internal static partial class MediaRestorationChecks
             Check(Current().Root.DetailBackKey=="Back","The media catalogue lost its own parent.");
             Ok(world.Views.Input(Current(),"Back"));
             Check(Current().Components.ContainsKey("SlotRoleSkin"),"Back did not restore the media catalogue.");
+
+            // An empty installation still has its personal controls. Populate it afterwards without a game restart.
+            Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Scenery")));
+            Check(Current().Components.ContainsKey("NoFields")&&Node("Field/Enabled").Selected,"Empty scenery editor");
+            var fields=new[]{("Canopy","灼热天幕"),("Garden","轮回花庭"),("Moon","月之领域")};
+            InstallVisiblePackage(world,root,"FieldSamples",ResourceVisibility.Creator,fields.Select(f=>
+                (f.Item1,ResourceKind.Image,ResourceUse.BattlefieldBackdrop,f.Item1,f.Item1)).ToArray());
+            var source=Ok(world.Bind("FieldSamples","Landscapes").GetService<IPresentationApi>());
+            foreach(var item in fields)
+            {
+                var sample=new PresentationDefinition("Field"+item.Item1,item.Item2,
+                    PresentationSlot.BattlefieldBackdrop,item.Item1,"FieldSamples/"+item.Item1,true);
+                if(item.Item1=="Moon")sample=sample.WithAtmosphere(new BattlefieldAtmosphere(BattlefieldMotif.Stars,"#CFCFDB","#ABCDEF",15));
+                Ok(source.RegisterPresentation(sample));
+            }
+            void OpenFields()=>Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Scenery")));
+            OpenFields();
+            var config=Ok(aura.GetService<ISettingsApi>());
+            string ReadField(string setting)=>Ok(config.GetEffectiveSetting("Core/Media.Scenery."+setting,world.Scopes.Root)).EffectiveJson!;
+            foreach(var item in fields)
+            {
+                Press("FieldTarget/"+item.Item1);
+                Check(Node("FieldPreview").Pose is {} f&&f.Subject==item.Item1&&f.Slot==PresentationSlot.BattlefieldBackdrop&&
+                    !Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("Subject"),"Field preview isolation "+item.Item1);
+                CardStudioChecks.Capture(Current().Root,"FieldSettings"+item.Item1);
+            }
+            foreach(string name in new[]{"Enabled","Background","ReducedMotion"})
+            {
+                var previous=ReadField(name);
+                Press("Field/"+name);
+                Check(ReadField(name)!=previous&&Node("FieldTarget/Moon").Selected,"Setting dropped preview "+name);
+                Press("Field/"+name);
+                Check(ReadField(name)==previous,"Setting did not restore "+name);
+            }
+            bool NeedsScene()=>MediaService.NeedsScenery(world.MediaSignals.SceneryPreferences(world.Scopes.Root));
+            Press("Field/Intensity","0");
+            Check(NeedsScene()&&Node("StrengthValue").Text=="0%","Zero intensity must retain an enabled background");
+            Press("Field/Background");
+            Check(!NeedsScene()&&Node("FieldPreview").Pose?.Subject=="Moon","Badge-only mode acquired artwork or hid the inspector");
+            Press("Field/Intensity","0.42");
+            Check(NeedsScene(),"Ambient-only scene did not resume");
+            Press("Field/Enabled");
+            Check(!NeedsScene()&&Node("FieldPreview").Pose?.Subject=="Moon","Disabled field still needs a combat scene");
+            Press("Field/Background");
+            Check(!NeedsScene(),"Background overrode disabled scenery");
+            Press("Field/Enabled");
+            Check(NeedsScene(),"Field did not resume after re-enabling");
+            Check(ReadField("Intensity")=="0.42"&&Node("StrengthValue").Text=="42%","Field light controls");
+            OpenFields();Check(Node("StrengthValue").Text=="42%","Field intensity did not survive reopening");
+            Press("Field/Intensity","1.2");Check(ReadField("Intensity")=="0.42","Invalid brightness");
+            Press("Field/Restore");Check(ReadField("Intensity")=="0.8","Field intensity restore");
+            Ok(source.RegisterPresentation(new PresentationDefinition("FieldAlternate","另一片月色",PresentationSlot.BattlefieldBackdrop,"Moon","FieldSamples/Moon",false)));
+            OpenFields();Press("FieldTarget/Moon");
+            Press("Pick/FieldSamples/FieldAlternate");
+            Check(Node("FieldPreview").Pose?.Option=="FieldSamples/FieldAlternate","Preview did not use pending choice");
+            Press("Save");Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.BattlefieldBackdrop,"Moon")).Selection=="FieldSamples/FieldAlternate","Field selection not saved");
+            OpenFields();Press("FieldTarget/Moon");
+            Check(Node("FieldPreview").Pose?.Option=="FieldSamples/FieldAlternate","Field choice lost after reopening");
+            var moonChoices=world.MediaSignals.PersonalAssets(world.Scopes.Root,PresentationSlot.BattlefieldBackdrop,"Moon");
+            Check(moonChoices[0].Id=="FieldSamples/FieldAlternate"&&world.MediaSignals.AmbientSource(moonChoices)?.Id=="FieldSamples/FieldMoon",
+                "Plain preferred artwork hid default lighting");
+            var plain=world.MediaSignals.PersonalAssets(world.Scopes.Root,PresentationSlot.BattlefieldBackdrop,"Canopy");
+            Check(plain.Length==1&&world.MediaSignals.AmbientSource(plain)==null,"Plain image created an empty light-only scene");
+            // A prior personal default can coexist with a concrete override. Claiming the same
+            // unwrapped resource later invalidates the old preview, even without a file change.
+            InstallPackage(world,root,"FieldBase",("Base",ResourceKind.Image,ResourceUse.BattlefieldBackdrop,"*","another sky"));
+            const PresentationSlot slotField=PresentationSlot.BattlefieldBackdrop;
+            var general=Ok(media.GetPresentationChoices(world.Scopes.Root,slotField,"*"));
+            var baseOption=general.Options.Single(o=>o.Resource=="FieldBase/Base");
+            var personal=Ok(aura.GetService<IOperationApi>());
+            var transaction=BeginTx(personal,world.Scopes.Root,world.Scopes.LocalPlayer);
+            Ok(manager.SetPreference(transaction,general,baseOption.Id));
+            Check(Ok(personal.Commit(transaction)).Status==OperationStatus.Committed,"Set general field");
+            OpenFields();Press("FieldTarget/Canopy");
+            var inherited=Node("FieldPreview").Pose!;
+            var baseInput=world.MediaSignals.PreviewField(world.Scopes.Root,inherited);
+            var guard=world.MediaSignals.FieldGuard(world.Scopes.Root,inherited,baseInput.Sky,baseInput.Sheet);
+            Check(inherited.Option==baseOption.Id&&guard(),"General field inheritance");
+            Press("FieldTarget/Moon");Press("Field/ClearGlobal");
+            Check(Node("FieldPreview").Pose?.Option=="FieldSamples/FieldAlternate"&&!Current().Components.ContainsKey("Field/ClearGlobal")&&
+                Ok(media.GetPresentationChoices(world.Scopes.Root,slotField,"*")).Selection==null&&ReadField("Intensity")=="0.8",
+                "Removing general field invalidated an individual choice");
+            var published=Ok(world.Bind("FieldBase","Theme").GetService<IPresentationApi>());
+            Ok(published.RegisterPresentation(new PresentationDefinition("Theme","新的通用外观",slotField,"*","FieldBase/Base",false)));
+            Check(!guard(),"Superseded raw field was still presented after declaration");
+            Ok(published.WithdrawPresentation("FieldBase/Theme"));
+            Press("Reset");Check(Node("FieldPreview").Pose?.Option=="FieldSamples/FieldMoon","Field selection not reset");
+            Press("Pick/FieldSamples/FieldAlternate");
+            var oldField=Node("FieldPreview").Pose!;
+            var rendering=world.MediaSignals;
+            var held=rendering.PreviewField(world.Scopes.Root,oldField);
+            var live=rendering.FieldGuard(world.Scopes.Root,oldField,held.Sky,held.Sheet);
+            Check(live(),"Inactive preview");
+            Ok(source.UpdatePresentation("FieldSamples/FieldAlternate",new PresentationDefinition("FieldAlternate","另一片月色",
+                PresentationSlot.BattlefieldBackdrop,"Moon","FieldSamples/Moon",false).WithAtmosphere(
+                    new BattlefieldAtmosphere(BattlefieldMotif.Stars,"#CFCFDB","#ABCDEF",15))));
+            Check(!live(),"Same file, changed field declaration still on screen");
+            Press("Save");
+            Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.BattlefieldBackdrop,"Moon")).Selection==null,
+                "Changed atmosphere applied without a fresh preview");
+            Press("Pick/FieldSamples/FieldAlternate");
+            var nextField=Node("FieldPreview").Pose!;
+            var second=rendering.FieldGuard(world.Scopes.Root,nextField,held.Sky,held.Sheet);
+            Check(second(),"Updated preview missing");
+            Ok(source.WithdrawPresentation("FieldSamples/FieldAlternate"));
+            Check(!second(),"Withdrawal retained source with unchanged base texture");
+            for(int i=0;i<7;i++)Ok(source.RegisterPresentation(new PresentationDefinition("Extra"+i,"月光 "+i,
+                PresentationSlot.BattlefieldBackdrop,"Moon","FieldSamples/Moon")));
+            OpenFields();Press("FieldTarget/Moon");Press("Pick/FieldSamples/Extra0");
+            Check(Node("Save").Enabled,"Selected field did not allow applying.");
+            Press("OptionSearch","absent-347");
+            Check(Current().Components.ContainsKey("HiddenChoice")&&!Current().Components.ContainsKey("Save"),
+                "A field outside the filtered results could be applied.");
+            Press("OptionSearch","");
+            Check(Node("Save").Enabled,"Clearing the field filter discarded the trial.");
+            for(int i=0;i<7;i++)Ok(source.WithdrawPresentation("FieldSamples/Extra"+i));
 
             // Media.Skin: filter subjects + global (*), switch toggle and sync policy toggle.
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Skin")));
@@ -581,23 +719,31 @@ internal static partial class MediaRestorationChecks
                 one.Components["Compare"].Resource.EndsWith("/-62,-38",StringComparison.Ordinal)&&!one.Components.ContainsKey("SubjectSearch")&&
                 Node("MediaTitle").Text.Contains("乌娜")&&Node("OriginalSkin").Kind==ComponentKind.Button&&
                 Node("SkinImage/Original").Resource==Node("PreviewImage").Resource&&Node("SkinSource/Original").Text=="游戏本体"&&
-                !one.Components.ContainsKey("Pick/AuraTools/SkinA")&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United"),
+                !one.Components.ContainsKey("Pick/PaletteLab/SkinA")&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United"),
                 "The role's own editor must keep the larger image and only applicable options.");
-            Ok(world.Views.Input(one,"Pick/AuraTools/Alt"));
+            Ok(world.Views.Input(one,"Pick/PaletteLab/Alt"));
             var chosen=Current();
             CardStudioChecks.Capture(chosen.Root,"RoleSelection");
-            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Current().Components.ContainsKey("ShowOptions")&&
-                Node("SkinImage/AuraTools/Alt").Resource==Node("PreviewImage").Resource&&
-                Node("Candidate/AuraTools/Alt").Resource.Contains("Picked")&&Node("Pick/AuraTools/Alt").Selected&&
-                Node("SkinSource/AuraTools/Alt").Text=="AuraTools"&&Node("Pick/AuraTools/Alt").Text=="夏日清凉"&&
-                Node("SkinStatus/Original").Resource=="detail.current"&&Node("SkinStatus/AuraTools/Alt").Resource=="detail.pending"&&
+            Check(Node("PreviewImage").Resource=="PaletteLab/Alternate"&&!Current().Components.ContainsKey("ShowOptions")&&
+                Node("SkinImage/PaletteLab/Alt").Resource==Node("PreviewImage").Resource&&
+                Node("Candidate/PaletteLab/Alt").Resource.Contains("Picked")&&Node("Pick/PaletteLab/Alt").Selected&&
+                Node("SkinSource/PaletteLab/Alt").Text=="PaletteLab"&&Node("Pick/PaletteLab/Alt").Text=="夏日清凉"&&
+                Node("SkinStatus/Original").Resource=="detail.current"&&Node("SkinStatus/PaletteLab/Alt").Resource=="detail.pending"&&
                 Node("SkinInspector").Children.Single().Key=="SkinChoices"&&Node("SelectionActions").Children.Last().Key=="Save"&&
-                !chosen.Components.Keys.Any(key=>key.StartsWith("Pick/resource:AuraTools/",StringComparison.Ordinal))&&
+                !chosen.Components.Keys.Any(key=>key.StartsWith("Pick/resource:PaletteLab/",StringComparison.Ordinal))&&
                 Node("Save").Enabled&&Ok(media.GetRecent(world.Scopes.Root)).Count==0&&Beta().Selection==null,
                 "Inspecting the still must not start playback or apply the pending choice.");
+            Check(!chosen.Components.ContainsKey("Feature/Battle"),"Support details crowded the initial preview.");
+            Press("Supported");
+            Check(Node("Support/Battle").Text.Contains("类动作"),"Skin support summary is no longer reachable.");
+            Press("Supported");
             Press("SkinTab/动作");
             Check(Node("Motion").Pose is {State:"Idle",Playing:true}&&!Current().Components.ContainsKey("United"),"Motion is private.");
             CardStudioChecks.Capture(Current().Root,"RoleOptions");
+            Check(!Current().Components.ContainsKey("Step")&&!Current().Components.ContainsKey("Move/Attack"),"Advanced controls visible during playback.");
+            Press("MoveList");Press("Move/Attack");
+            Check(Node("Motion").Pose is {State:"Attack"}&&!Current().Components.ContainsKey("Play"),"Static pose should not expose playback.");
+            Press("MoveList");Press("Move/Idle");
             Press("Play");Press("Step");
             Check(Node("Motion").Pose is {Playing:false,Start:1},"Manual motion stepping failed.");
             Press("SkinTab/战斗表现");CardStudioChecks.Capture(Current().Root,"RoleBattle");
@@ -606,35 +752,35 @@ internal static partial class MediaRestorationChecks
             Press("Abandon");
             Check(Node("RoleOverview").Resource=="Registered/HeroBeta"&&Beta().Selection==null&&
                 !world.Views.Input(chosen,"Save").IsSuccess,"Back committed an unconfirmed skin or left a live action.");
-            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Press("Registered/HeroBeta");Press("Pick/PaletteLab/Alt");
             // Replacement before the next render disables both actions and discards the old still.
-            Ok(media.UpdatePresentation("AuraTools/Alt",new PresentationDefinition("Alt","冬雪",PresentationSlot.RoleSkin,"HeroBeta","AuraTools/OtherArt")));
+            Ok(media.UpdatePresentation("PaletteLab/Alt",new PresentationDefinition("Alt","冬雪",PresentationSlot.RoleSkin,"HeroBeta","PaletteLab/OtherArt")));
             Check(!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("PreviewImage")&&
                 !world.Views.Input(Current(),"Save").IsSuccess&&Beta().Selection==null&&Node("ChangedSource").Text.Contains("重新选择")&&
-                Node("SkinImage/AuraTools/Alt").Resource=="AuraTools/OtherArt","A changed source stayed selected on the new page.");
+                Node("SkinImage/PaletteLab/Alt").Resource=="PaletteLab/OtherArt","A changed source stayed selected on the new page.");
             // A live action can also arrive between rendering an available item and publishing new bytes.
-            Press("Pick/AuraTools/Alt");
+            Press("Pick/PaletteLab/Alt");
             var pinned=Current();
-            Check(pinned.Components["Save"].Enabled&&Node("PreviewImage").Resource=="AuraTools/OtherArt",
+            Check(pinned.Components["Save"].Enabled&&Node("PreviewImage").Resource=="PaletteLab/OtherArt",
                 "Re-selecting the updated skin did not arm it.");
-            Ok(media.UpdatePresentation("AuraTools/Alt",summer));
+            Ok(media.UpdatePresentation("PaletteLab/Alt",summer));
             Ok(world.Views.Input(pinned,"Save"));
             Check(!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&Beta().Selection==null&&Node("Notice").Text.Contains("重新选择")&&
-                Node("SkinImage/AuraTools/Alt").Resource==summer.Resource,"A late click silently applied a different source.");
-            Press("Back");Press("Abandon");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+                Node("SkinImage/PaletteLab/Alt").Resource==summer.Resource,"A late click silently applied a different source.");
+            Press("Back");Press("Abandon");Press("Registered/HeroBeta");Press("Pick/PaletteLab/Alt");
             Check(Node("Save").Enabled,"The original release was not selectable after restoring its declaration.");
             Press("Save");
-            Check(Beta().Selection=="AuraTools/Alt"&&!Current().Components.ContainsKey("NowSelected")&&
-                Node("SkinStatus/AuraTools/Alt").Resource=="detail.current"&&!Node("Save").Enabled&&
+            Check(Beta().Selection=="PaletteLab/Alt"&&!Current().Components.ContainsKey("NowSelected")&&
+                Node("SkinStatus/PaletteLab/Alt").Resource=="detail.current"&&!Node("Save").Enabled&&
                 Current().Components.ContainsKey("OriginalSkin")&&Node("Reset").Enabled,
                 "Apply failed to commit the specific subject.");
             CardStudioChecks.Capture(Current().Root,"RoleApplied");
             Ok(world.Views.Input(Current(),"Back"));
             Check(Current().Components["RoleOverview"].Resource=="Registered/HeroBeta"&&
-                Node("SubjectSearch").Text=="乌娜"&&Node("RoleImage/HeroBeta").Resource=="AuraTools/Alternate",
+                Node("SubjectSearch").Text=="乌娜"&&Node("RoleImage/HeroBeta").Resource=="PaletteLab/Alternate",
                 "Returning to the gallery lost the filter or retained the previous skin.");
             Ok(world.Views.Input(Current(),"Subject"));
-            Check(Node("MediaTitle").Text=="角色皮肤 · 通用外观"&&!Current().Components.ContainsKey("Pick/AuraTools/Alt"),
+            Check(Node("MediaTitle").Text=="角色皮肤 · 通用外观"&&!Current().Components.ContainsKey("Pick/PaletteLab/Alt"),
                 "General selection leaked the subject-specific skin.");
             CardStudioChecks.Capture(Current().Root,"RoleGeneral");
             Ok(world.Views.Input(Current(),"Back"));
@@ -643,10 +789,18 @@ internal static partial class MediaRestorationChecks
             Check(Beta().Selection==null&&Node("SkinStatus/Original").Resource=="detail.current",
                 "Removing the override did not restore the original career reference.");
             Press("Back");Press("SubjectSearch","");
-            Ok(media.RegisterPresentation(new PresentationDefinition("Example","试装",PresentationSlot.RoleSkin,"NoPortrait","AuraTools/Sample")));
+            Press("Registered/HeroAlpha");Press("OriginalSkin");
+            Check(!Current().Components.ContainsKey("FilteredSkin")&&Node("Save").Enabled,"Explicit original outfit reported as filtered.");
+            Press("Save");Press("Reset");
+            Check(Node("PreviewImage").Resource=="TestArt/SkinOne"&&Node("Notice").Text.Contains("恢复后使用")&&
+                Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.RoleSkin,"HeroAlpha")).Selection==VisualScope.Original,
+                "Removing an override must preview the inherited skin while preserving the saved original.");
+            Press("Save");Press("Back");
+            Check(Node("RoleImage/HeroAlpha").Resource=="TestArt/SkinOne","Reset applied a skin other than the preview.");
+            Ok(media.RegisterPresentation(new PresentationDefinition("Example","试装",PresentationSlot.RoleSkin,"NoPortrait","PaletteLab/Sample")));
             Press("SubjectSearch","试装");
             Check(Node("RoleSelection/NoPortrait/Title").Text=="当前　原版\n示例　试装"&&
-                Node("RoleImage/NoPortrait").Resource=="AuraTools/Sample"&&Node("RoleSelection/NoPortrait/Hint").Text=="额外皮肤 1 款",
+                Node("RoleImage/NoPortrait").Resource=="PaletteLab/Sample"&&Node("RoleSelection/NoPortrait/Hint").Text=="额外皮肤 1 款",
                 "A preview fallback was mistaken for an active skin or hid the number of alternatives.");
             Press("SubjectSearch","乌娜");
             filtered=Current();
@@ -657,7 +811,7 @@ internal static partial class MediaRestorationChecks
             Ok(world.Views.Input(Current(),"Sync.Local"));
             Check(Ok(((IPresentationSyncApi)media).GetSyncState(world.Scopes.Root,PresentationSlot.RoleSkin)).EffectivePolicy==PresentationSlotSyncPolicy.Local,
                 "UI sync selector did not switch RoleSkin to Local.");
-            Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
+            Press("Registered/HeroBeta");Press("Pick/PaletteLab/Alt");
             Check(!Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("Backup"),"A skin must never start a group performance.");
             world.Scopes.Authority=()=>false;
             Check(!world.Views.Input(Current(),"United").IsSuccess&&!Current().Components.ContainsKey("ShowOptions")&&Node("Save").Enabled&&
@@ -669,23 +823,54 @@ internal static partial class MediaRestorationChecks
                 Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id==id)));
                 var detail=Current();
                 Check(detail.Root.DetailLayout==GuiDetailLayout.Resources&&!detail.Components.ContainsKey("Back")&&
-                    detail.Components.ContainsKey("Objects")&&detail.Components.ContainsKey("Candidates")&&
-                    detail.Components.ContainsKey("PreviewPane"),"Missing independent resource panes in "+id);
+                    detail.Components.ContainsKey("Candidates")&&detail.Components.ContainsKey("PreviewPane")&&
+                    !detail.Components.ContainsKey("United")&&!detail.Components.ContainsKey("SyncPolicy")&&
+                    !detail.Components.ContainsKey("SubjectSearch")&&detail.Components.ContainsKey("ToggleEnabled")&&
+                    Node("Library").Resource=="detail.media-library"&&Node("PreviewPane").Resource=="detail.media-stage",
+                    "Missing independent resource surfaces or exposed room controls in "+id);
+                if(id=="Media.Sound")
+                {
+                    Check(!detail.Components.ContainsKey("Objects")&&Node("Preview").Text=="试听"&&
+                        Node("Candidates").Children.All(x=>x.Resource=="detail.selection/Catalog"),"Music should open at a playable list.");
+                    CardStudioChecks.Capture(detail.Root,"MediaMusic");
+                    Press("Pick/PaletteLab/Track2");
+                    Press("OptionSearch","不存在-081");
+                    Check(Current().Components.ContainsKey("HiddenChoice")&&!Current().Components.ContainsKey("Save")&&
+                        !Current().Components.ContainsKey("Preview")&&Current().Root.DetailBackKey=="OptionSearch","Hidden track actions leaked.");
+                    Press("OptionSearch","");
+                    Check(Node("NowSelected").Text==tracks[2],"Clearing search lost the pending track.");
+                    Press("ShowOptions");
+                    Check(Current().Root.DetailBackKey=="ShowOptions"&&Current().Components.ContainsKey("United"),"Inaccessible host controls.");
+                    CardStudioChecks.Capture(Current().Root,"MediaOptions");
+                    Press("ShowOptions");
+                    Check(Node("NowSelected").Text==tracks[2]&&Current().Root.DetailBackKey==null&&
+                        Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.BattleMusic,"*")).Selection==null,
+                        "Navigating playback preferences changed the selected music.");
+                }
+                if(id=="Media.Voice")
+                {
+                    Check(Node("OnlyTarget").Text=="乌娜 · 胜利"&&Node("NowSelected").Text=="凯旋"&&!detail.Components.ContainsKey("Objects"),"An event-only pack must open at its sole event.");
+                    CardStudioChecks.Capture(detail.Root,"MediaVoice");
+                    Press("ShowOptions");
+                    Check(Current().Components.ContainsKey("AllowedSync"),"No per-clip sync feedback.");
+                    CardStudioChecks.Capture(Current().Root,"MediaVoiceSettings");
+                }
                 if(id=="Media.CardScene")
                 {
-                    Press("Registered/Sun8");
-                    Press("Pick/AuraTools/Collapse");
+                    Check(!detail.Components.ContainsKey("Objects"),"One film target should not need a menu.");
+                    Press("Pick/PaletteLab/Collapse");
                     Check(Node("Preview").Text=="预览"&&!Current().Components.ContainsKey("PreviewImage")&&
                         !Current().Components.ContainsKey("ToggleSkillMotion")&&Ok(media.GetRecent(world.Scopes.Root)).Count==0,
                         "Selecting one card film must not autoplay, create an image or show a skill switch.");
+                    CardStudioChecks.Capture(Current().Root,"MediaCard");
                     Press("ShowOptions");
-                    Check(!Current().Components.ContainsKey("Backup")&&Node("United").Text=="试演已选素材",
+                    Check(!Current().Components.ContainsKey("Backup")&&Node("United").Text=="全员试演",
                         "A single movie must not offer itself as its own backup.");
                     Press("Save");
-                    Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.CardScene,"Sun8")).Selection=="AuraTools/Collapse",
+                    Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.CardScene,"Sun8")).Selection=="PaletteLab/Collapse",
                         "Applying the card CG did not persist the card-specific choice.");
                     Press("ToggleEnabled");
-                    Press("Pick/AuraTools/Collapse");
+                    Press("Pick/PaletteLab/Collapse");
                     Press("Preview");
                     Check(Ok(media.GetRecent(world.Scopes.Root)).Any(p=>p.Slot==PresentationSlot.CardScene&&p.Subject=="Sun8"&&
                         p.Audience==PresentationAudience.Personal&&p.StoryReleased&&p.Reason.Contains("播放设备")),
@@ -694,34 +879,93 @@ internal static partial class MediaRestorationChecks
                 }
                 if(id=="Media.CardSound")
                 {
-                    Ok(world.Views.Input(detail,"Pick/AuraTools/CardMix"));
+                    Ok(world.Views.Input(detail,"Pick/PaletteLab/CardMix"));
                     Check(Current().Components["Preview"].Text=="试听"&&Ok(media.GetRecent(world.Scopes.Root)).Count==0&&
                         !Current().Components.ContainsKey("PreviewImage"),"Choosing a sound should only arm the audition.");
-                    Press("SubjectSearch","卡牌");
-                    Check(Current().Root.DetailBackKey=="SubjectSearch","Escape skipped the visible sound search.");
-                    Press("SubjectSearch","");
-                    Check(Current().Root.DetailBackKey==null,"An empty sound search still consumed Escape.");
+                    CardStudioChecks.Capture(Current().Root,"MediaEffects");
+                    Press("Objects");
+                    CardStudioChecks.Capture(Current().Root,"MediaPicker");
+                    Press("Picker/Objects/Query","unmatched-101");
+                    Check(Current().Components.ContainsKey("Picker/Objects/Empty")&&!Current().Components.ContainsKey("Registered/Sun1")&&
+                        Node("NowSelected").Text=="挥牌","Searching targets changed the current audition.");
+                    Press("Picker/Objects/Query","星火");
+                    Check(Node("Registered/Sun1").Text=="星火"&&!Current().Components.ContainsKey("Registered/Sun2"),"Search by card, not sound.");
+                    Press("Objects");
+                    Check(Current().Root.DetailBackKey==null&&Node("NowSelected").Text=="挥牌","Dismissing the selector lost the pending option.");
+                    Press("Objects");Press("Registered/Sun1");
+                    Check(Node("Objects").Text=="星火"&&!Current().Components.ContainsKey("Picker/Objects/List")&&
+                        Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.CardSound,"Sun1")).Selection==null,
+                        "An explicit target switch did not close the popup or wrote a preference.");
                 }
             }
+            // Mount the accepted unified receipt in the same frame as the selected clip and the personal controls.
+            Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Sound")));
+            Press("Pick/PaletteLab/Track2");Press("ShowOptions");Press("United");
+            Check(Current().Components.ContainsKey("RoomPlayback")&&Node("TrackInfo").Text.Length!=0&&
+                Ok(media.GetRecent(world.Scopes.Root)).Any(p=>p.Audience==PresentationAudience.Unified&&p.Slot==PresentationSlot.BattleMusic),
+                "The room receipt hid the selected track or failed to remount.");
+            if(Current().Components.ContainsKey("Skip"))Press("Skip");
+            Press("ShowOptions");
+            Check(Node("NowSelected").Text==tracks[2]&&Node("Preview").Enabled,"Returning from rehearsal lost the audition.");
+            Press("Save");
+            Press("ToggleEnabled");
+            Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Sound")));
+            Check(Node("NowSelected").Text==tracks[2]&&Node("Effective").Text.Contains(tracks[2])&&!Node("ToggleEnabled").Selected,
+                "Disabling music forgot the saved track or focused an unrelated resource.");
+            Press("ToggleEnabled");
+            Check(Node("Effective").Text.Contains(tracks[2])&&!Node("Save").Enabled,"Re-enabling music did not restore the saved choice.");
+            Press("Reset");
+            for(int i=0;i<8;i++)
+                Ok(media.RegisterPresentation(new PresentationDefinition("Variant"+i,"同名变奏",PresentationSlot.BattleMusic,"*","TestArt/Score",false)));
+            void OpenMusic()=>Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Sound")));
+            OpenMusic();Press("Next");
+            var late=Node("Candidates").Children.Last();
+            Press(late.Key);
+            string caption=Node("NowSelected").Text;
+            Press("Prev");
+            Check(Current().Components.ContainsKey("HiddenChoice")&&!Current().Components.ContainsKey("Save"),"Off-page track could be saved.");
+            Press("Next");Press("Save");OpenMusic();
+            Check(Node(late.Key).Selected&&Node("NowSelected").Text==caption&&!Node("Save").Enabled,"Did not return to the saved track's page.");
+            Press("Reset");Press("OptionSearch","同名变奏");
+            Check(Node("Candidates").Children.Select(c=>c.Text).Distinct().Count()==8,"Indistinguishable variants from a single provider.");
+            Press("Pick/PaletteLab/Variant5");
+            var beforeRemoval=Current();
+            Check(beforeRemoval.Components["Save"].Enabled,"No action bound to the selected variation.");
+            Ok(media.WithdrawPresentation("PaletteLab/Variant5"));
+            var removed=Current();
+            var staleSubmit=world.Views.Input(beforeRemoval,"Save");
+            var afterRemoval=Current();
+            Check(!afterRemoval.Components.ContainsKey("Pick/PaletteLab/Variant5")&&
+                (!staleSubmit.IsSuccess||afterRemoval.Components.ContainsKey("Notice")||!afterRemoval.Components.ContainsKey("Save")),
+                "Withdrawal was not refused or explained. Before: "+string.Join(",",removed.Components.Keys)+" After: "+string.Join(",",afterRemoval.Components.Keys));
+            Check(Ok(media.GetPresentationChoices(world.Scopes.Root,PresentationSlot.BattleMusic,"*")).Selection==null,
+                "A withdrawn track or its replacement was pinned without confirmation.");
             // Media.Frame & Media.Scene sub-tabs.
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Frame")));
             Check(Current().Components.ContainsKey("SubSlot.CardMaterial")&&Current().Components.ContainsKey("SubSlot.CardArtwork"),
                 "Media.Frame did not expose CardMaterial and CardArtwork sub-tabs.");
             CheckCardWindow(world,media,Current,Press);
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Scene")));
-            Check(Current().Components.ContainsKey("ToggleSkillMotion"),"Missing skill motion preference");
-            Ok(world.Views.Input(Current(),"Pick/AuraTools/SkillMovie"));
+            Check(!Current().Components.ContainsKey("ToggleSkillMotion"),"Motion control should be grouped with playback settings.");
+            Ok(world.Views.Input(Current(),"Pick/PaletteLab/SkillMovie"));
             Check(Node("PreviewImage").Resource=="TestArt/SkillStill","missing validated skill poster");
+            CardStudioChecks.Capture(Current().Root,"MediaSkill");
+            Press("ShowOptions");
             bool reduced=Current().Components["ToggleSkillMotion"].Selected;
             Ok(world.Views.Input(Current(),"ToggleSkillMotion"));
-            Check(Current().Components["ToggleSkillMotion"].Selected!=reduced&&Current().Components.ContainsKey("Preview")&&
+            Check(Current().Components["ToggleSkillMotion"].Selected!=reduced,"Motion setting not saved.");
+            Press("ShowOptions");
+            Check(Current().Components.ContainsKey("Preview")&&
                 Node("PreviewImage").Resource=="TestArt/SkillStill"&&!Current().Components.ContainsKey("ChangedSource"),
                 "Skill motion preference did not preserve the selected poster and preview");
-            Ok(world.Views.Input(Current(),"Pick/AuraTools/NoPoster"));
+            Ok(world.Views.Input(Current(),"Pick/PaletteLab/NoPoster"));
+            Press("ShowOptions");
             Ok(world.Views.Input(Current(),"ToggleSkillMotion"));
             Check(Current().Components.ContainsKey("Preview")&&!Current().Components.ContainsKey("ChangedSource")&&
                 !Current().Components.ContainsKey("PreviewImage"),"a missing still prevented switching two valid videos");
             Ok(world.Views.Input(Current(),"SubSlot.LowHealthScene"));
+            CardStudioChecks.Capture(Current().Root,"MediaEmpty");
+            Press("ShowOptions");
             Check(!Current().Components.ContainsKey("ToggleSkillMotion"),"Skill control leaked to low health");
             var lowView=Current();
             Check(lowView.Components.ContainsKey("ToggleEnabled")&&lowView.Components.ContainsKey("ToggleTriggerEnabled"),
@@ -730,7 +974,7 @@ internal static partial class MediaRestorationChecks
                 "A direct CG editor should not grow a category parent or inherit a selection.");
             foreach(string slot in new[]{"LowHealthScene","MealScene","SkillScene"})
             {
-                if(slot!="LowHealthScene")Ok(world.Views.Input(Current(),"SubSlot."+slot));
+                if(slot!="LowHealthScene"){Ok(world.Views.Input(Current(),"SubSlot."+slot));Press("ShowOptions");}
                 var state=Current();
                 var previous=state.Components["ToggleTriggerEnabled"].Selected;
                 var master=state.Components["ToggleEnabled"].Selected;
@@ -747,11 +991,15 @@ internal static partial class MediaRestorationChecks
             Ok(world.Views.Gui.Invoke(world.Views.Gui.Routes(GuiArea.Settings).Single(r=>r.Entry.Id=="Media.Skin")));
             Check(Ok(choices.Read(request)).Status==ChoiceStatus.Suspended&&!Node("ToggleEnabled").Enabled&&
                 !Node("Sync.Shareable").Enabled,"Inspecting skins did not preserve the pending choice or locked policy.");
-            Press("SubjectSearch","乌娜");Press("Registered/HeroBeta");Press("Pick/AuraTools/Alt");
-            Check(Node("PreviewImage").Resource=="AuraTools/Alternate"&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&
+            Press("SubjectSearch","乌娜");Press("Registered/HeroBeta");Press("Pick/PaletteLab/Alt");
+            Check(Node("PreviewImage").Resource=="PaletteLab/Alternate"&&!Node("Save").Enabled&&!Current().Components.ContainsKey("United")&&
                 !Current().Components.ContainsKey("United")&&!Current().Components.ContainsKey("Backup")&&!world.Views.Input(Current(),"Save").IsSuccess&&
                 !world.Views.Input(Current(),"United").IsSuccess&&Beta().Selection==null,
                 "A read-only inspection lost the still or gained personal or shared write access.");
+            OpenMusic();
+            Check(!Node("Save").Enabled&&!Node("Preview").Enabled&&!Node("ToggleEnabled").Enabled&&
+                !Current().Components.ContainsKey("United")&&!world.Views.Input(Current(),"Preview").IsSuccess&&
+                !world.Views.Input(Current(),"Save").IsSuccess,"A read-only music browser could play or persist changes.");
             world.Scopes.CloseOwner(world.Scopes.LocalPlayer);
             // CloseOwner releases owned files, then the host switches the profile.
             world.Scopes.LocalPlayer=new OwnerRef(OwnerKind.Player,"player2");

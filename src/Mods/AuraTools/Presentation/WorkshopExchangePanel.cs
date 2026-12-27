@@ -67,9 +67,11 @@ internal sealed partial class WorkshopPanel
             var graph=draft.Content.Blueprint;
             var node=graph?.Nodes.FirstOrDefault(n=>n.StatusId==r.Id);
             if(node==null||graph==null)return Message("当前蓝图没有使用此状态。");
+            if(!LoadStatusCatalog()||!statusMeta.TryGetValue(r.Id,out var found))return Message("来源已变化，请重新选择状态。");
             page=editorTab=Page.Graph;SelectInDiagram(node.Id);
-            var list=OpenStates();
-            if(!list.IsSuccess||!statusMeta.TryGetValue(r.Id,out var found))return Message("来源已变化，请重新选择状态。");
+            Inspect(GraphPane.States);
+            statePage=statusCandidates.TakeWhile(item=>item.NativeId!=r.Id).Count()/PageSize;
+            visibleSources[r.Id]=current.Value;
             statusChosen=found.Item;
             return StatusAction("Compare",graph);
         }

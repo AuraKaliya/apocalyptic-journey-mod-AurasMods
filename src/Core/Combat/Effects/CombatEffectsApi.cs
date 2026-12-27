@@ -31,7 +31,7 @@ namespace Aura.Core.Combat.Effects
             }
             public Result<CombatDamageType> RegisterDamageType(string nativeResourceId)
             {
-                var permission=access.CheckControl();if(!permission.IsSuccess)return Result<CombatDamageType>.Failure(permission.Error);
+                var permission=access.CheckContentControl();if(!permission.IsSuccess)return Result<CombatDamageType>.Failure(permission.Error);
                 if(string.IsNullOrWhiteSpace(nativeResourceId))return Fail<CombatDamageType>(CoreErrorCode.InvalidInput,"A native damage type identity is required.");
                 var type=world.host.DamageType(nativeResourceId);if(type==null)return Fail<CombatDamageType>(CoreErrorCode.SourceUnavailable,"No matching native damage type asset.");
                 if(!world.publishedTypes.TryGetValue(nativeResourceId,out var holders))world.publishedTypes[nativeResourceId]=holders=new HashSet<SessionAccess>();

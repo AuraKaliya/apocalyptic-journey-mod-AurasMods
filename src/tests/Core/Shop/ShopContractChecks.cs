@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Networking;
+using Aura.Core.Networking.Commands;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 using Aura.Core.Api.Registration;
@@ -33,8 +35,32 @@ namespace Aura.Economy.Tests
                 frozen.RelicPrice==8 && frozen.RefreshPrice==1 && rule.Buyback?.CardGold==20 && rule.Buyback.RelicGold==70,
                 "Buyback registration changed the original market identity or quote.");
         }
+        private static void MarketReceiptIdentity()
+        {
+            NetworkMembership Room(string id,long version,string host="host",string player="me")=>
+                new NetworkMembership(id,version,host,player,new[]{host,player},false);
+            var scope=new ScopeRef(ScopeKind.Adventure,"trip",1,OwnerRef.System);
+            var next=new ScopeRef(ScopeKind.Adventure,"trip",2,OwnerRef.System);
+            var ticket=new PersonalMarketService.MarketReceipt(new NetworkTicket("paid"),Room("one",1),scope,
+                "save","profile","intent",TimeSpan.Zero,false,"paid",0);
+            var current=Room("one",2);
+            Check(ticket.Matches(current,scope,"save","profile","intent")&&
+                !ticket.Matches(Room("two",2),scope,"save","profile","intent")&&
+                !ticket.Matches(Room("one",2,"other"),scope,"save","profile","intent")&&
+                !ticket.Matches(Room("one",2,player:"other"),scope,"save","profile","intent")&&
+                !ticket.Matches(current,next,"save","profile","intent")&&
+                !ticket.Matches(current,scope,"other","profile","intent")&&
+                !ticket.Matches(current,scope,"save","other","intent")&&
+                !ticket.Matches(current,scope,"save","profile","other"),
+                "A market receipt escaped its original adventure, profile, parties or intent.");
+            ticket.Observe("profile","other","Paid",0);ticket.Observe("profile","intent","AwaitingTruth",0);
+            Check(!ticket.Observed,"Another purchase or an old status released the payment projection.");
+            ticket.Observe("profile","intent","Delivered",0);
+            Check(ticket.Observed,"An advanced payment projection did not end recovery.");
+        }
         public static void Run(string root)
         {
+            MarketReceiptIdentity();
             MarketSources();
             MissingSaleSources();
             ObservedMarketItem();
@@ -199,7 +225,16 @@ namespace Aura.Economy.Tests
             Check(select.Status==ShopTradeStatus.AwaitingTarget&&select.Options.Count==2&&wallet==f.Account.Money,"Opening enchant charged early.");
             f.Native.Cancel!();late!("owned/first");
             Check(Take(f.Api.GetTradeReceipt(select.Operation)).Status==ShopTradeStatus.Cancelled&&wallet==f.Account.Money&&f.Native.Enchants==0,"Closed selector modified a card.");
+            var lost=Take(f.Api.Trade(ench,"enchant/moved"));
+            var closed=f.Native.Selection!;
+            f.Native.Targets.Remove("owned/first");closed("owned/first");
+            var expired=Take(f.Api.GetTradeReceipt(lost.Operation));
+            Check(expired.Status==ShopTradeStatus.Cancelled&&expired.ActualAmount==0&&f.Account.Money==wallet&&f.Native.Enchants==0,
+                "Closing a stale enchantment selection charged the player or kept the order open.");
             var next=Take(f.Api.Trade(ench,"enchant/confirm"));
+            closed("owned/second");
+            Check(f.Native.Selection!=closed&&Take(f.Api.GetTradeReceipt(next.Operation)).Status==ShopTradeStatus.AwaitingTarget,
+                "The closed selector blocked or confirmed its successor.");
             Check(!f.Api.ConfirmTrade(next.Operation,"foreign").IsSuccess,"A foreign enchant target was accepted.");
             f.Native.Selection!("owned/second");f.Native.Selection!("owned/second");
             var enchanted=Take(f.Api.GetTradeReceipt(next.Operation));Check(enchanted.TargetCard=="owned/second"&&enchanted.ActualAmount==62&&f.Native.Enchants==1&&wallet-62==f.Account.Money,"Enchantment did not commit once.");

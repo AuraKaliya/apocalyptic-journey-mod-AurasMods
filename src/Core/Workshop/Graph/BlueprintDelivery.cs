@@ -42,7 +42,7 @@ internal sealed partial class BlueprintRuntime
     private readonly Dictionary<string,(string Hash,FightUnit Phase)> writerWindows=new(StringComparer.Ordinal);
     private readonly Dictionary<string,(string Hash,BlueprintReport Reply)> applied=new(StringComparer.Ordinal);
     private string currentWire="";
-    private static long Deadline()=>DateTime.UtcNow.AddSeconds(20).Ticks;
+    private static long Deadline()=>RuntimeClock.AfterSeconds(20).Ticks;
     private static string Signature(BlueprintOrder o)=>AtomicFileStore.Key(JsonConvert.SerializeObject(o));
     private static BlueprintReport Incomplete(string reason)=>new(){Reason=reason};
     private void ConfigureDelivery()
@@ -103,7 +103,7 @@ internal sealed partial class BlueprintRuntime
             return;
         }
         RefreshWire(scope);
-        long now=DateTime.UtcNow.Ticks;
+        long now=RuntimeClock.Elapsed.Ticks;
         foreach(var p in calls.ToArray())
             if(!p.Value.Execution.Active||p.Value.Until<now)FinishSource(p.Key,Incomplete("原阶段已经结束或真实持有者尚未交回原凭据。"));
         if(!Network.CurrentMembership.IsHost)return;
@@ -161,7 +161,7 @@ internal sealed partial class BlueprintRuntime
                 break;
             case "permit" when room.IsHost:
                 if(hostOrders.TryGetValue(msg.Id,out var host)&&host.State=="Challenged"&&host.Order.Source==received.PlayerId&&
-                    host.Challenge==msg.Challenge&&host.Until>=DateTime.UtcNow.Ticks)
+                    host.Challenge==msg.Challenge&&host.Until>=RuntimeClock.Elapsed.Ticks)
                 {
                     if(!HostWindow(scope,host)){FinishHost(host,Incomplete("许可前原阶段或原物已结束。"));return;}
                     host.State="Preparing";
@@ -193,7 +193,7 @@ internal sealed partial class BlueprintRuntime
                     ready.Challenge!=msg.Challenge)return;
                 if(msg.Kind=="decline")
                 {FinishHost(ready,Incomplete("受益端无法核验该卡牌原件或当前战斗阶段。"));return;}
-                if(ready.Until<DateTime.UtcNow.Ticks||!HostWindow(scope,ready))
+                if(ready.Until<RuntimeClock.Elapsed.Ticks||!HostWindow(scope,ready))
                 {FinishHost(ready,Incomplete("受益人或房主已离开原生行动阶段。"));return;}
                 ready.State="Issued";
                 Send(ready.Order.Writer,new Message{Kind="apply",Id=msg.Id,Challenge=msg.Challenge,Order=ready.Order});

@@ -50,6 +50,6 @@ public sealed partial class MorningNotation
         }
         return new NotationLayout(148,326,.61f,6,42,.58f,new[]{
             new NotationSlot(0,146,48,92,46),new NotationSlot(146,80,48,173,45),new NotationSlot(226,100,47,253,45)
-        },hints,Score.PrayerSkill,"指引牌名","当前指引　",.2f,.52f,.18f);
+        },hints,Score.PrayerSkill,Score.GuidanceLabelKey,"当前指引　",.2f,.52f,.18f);
     }
 }

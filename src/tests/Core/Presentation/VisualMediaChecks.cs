@@ -5,6 +5,7 @@ using System.Linq;
 using Aura.Core.Api.Content;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Presentation;
+using Aura.Core.Api.Operations;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Presentation;
@@ -24,6 +25,7 @@ internal static partial class MediaRestorationChecks
             string id="Sun"+i;
             var fields=new Dictionary<string,string>{{"Id",id},{"Name",names[i]},{"Description",i==0?"获得3层日耀\n和2层圣冕显化。\n白曜":"获得 2 层日耀。"},
                 {"PackBelong","Sun"},{"Expend",(i==0?2:i%3).ToString()},{"Rarity",i==0?"3":"2"},{"Type",i==0?"能力牌":"攻击牌"},{"Tag",i==1?"Retain":i==0?"白曜":""},{"Icon","Icon/Card/"+id}};
+            if(i==1)fields.Add("BackIcon","Icon/Card/Back");
             fixture.AdditionalRows.Add(new NativeDefinition(ContentKind.Card,id,ContentSource.Package,"Terrias",fields));fixture.Live[id]=fields;
         }
     }
@@ -33,7 +35,7 @@ internal static partial class MediaRestorationChecks
         var ms=new[]{.04f,.28f,.1f};
         Check(WorkEmojiPresenter.FrameAt(ms,.37f,false)==2&&WorkEmojiPresenter.FrameAt(ms,.5f,true)==1&&
             WorkEmojiPresenter.FrameAt(ms,1.81f,false)==2,"Bubble playback forgot elapsed frame time.");
-        string provider="AuraTools",folder=Path.Combine(root,"VisualLibrary");
+        string provider="PaletteLab",folder=Path.Combine(root,"VisualLibrary");
         var files=new Dictionary<string,PublishedFile>();var entries=new List<ResourceDescriptor>();var v=new Version(1,0,0);
         PublishedResourceRef Part(string name,ResourceKind kind,ResourceUse? use=null,PublishedResourceRef[]? needs=null)
         {
@@ -52,6 +54,7 @@ internal static partial class MediaRestorationChecks
         Part("Solar",ResourceKind.Image,ResourceUse.CardFrame,new[]{paper});Part("Moon",ResourceKind.Image,ResourceUse.CardFrame);
         Part("Star",ResourceKind.Image,ResourceUse.CardFrame);
         var bundle=Part("Bundle",ResourceKind.Other);Part("Foil",ResourceKind.Image,ResourceUse.CardMaterial,new[]{bundle});
+        Part("Light",ResourceKind.Image,ResourceUse.CardMaterial,new[]{bundle});
         world.Content.AddPackage(provider,v,folder,files);
         var session=world.Bind(provider,"Assets");var api=Ok(session.GetService<IResourceApi>());
         foreach(var entry in entries)Ok(api.RegisterResource(entry));
@@ -61,9 +64,10 @@ internal static partial class MediaRestorationChecks
         Ok(media.RegisterPresentation(new PresentationDefinition("Star","晨星",PresentationSlot.CardFrame,"*",provider+"/Star").WithCardFrame(new CardFrameTheme())));
         var args=new[]{new CardMaterialParameter("_TerriasEffectIntensity","效果强度",0,2,.05f),
             new CardMaterialParameter("_TerriasFlowSpeed","流动方向与速度",-4,4,.1f),new CardMaterialParameter("_TerriasRainbowStrength","虹彩强度",0,2,.05f)};
-        Ok(media.RegisterPresentation(new PresentationDefinition("Foil","箔光幻彩",PresentationSlot.CardMaterial,"*",provider+"/Foil")
+        foreach(var id in new[]{"Foil","Light"})
+            Ok(media.RegisterPresentation(new PresentationDefinition(id,id=="Foil"?"箔光幻彩":"碎光",PresentationSlot.CardMaterial,id=="Foil"?"*":"Sun0",provider+"/"+id,isDefault:id=="Light")
             .WithCardMaterial(new CardMaterialStyle(bundle,CardMaterialLayer.Frame,"ui.mat","mesh.mat","_NoiseTex",
-                args.Select((p,i)=>new KeyValuePair<string,float>(p.Property,new[]{1f,-1.5f,.8f}[i])),new Dictionary<string,string>(),args))));
+                args.Select((p,i)=>new KeyValuePair<string,float>(p.Property,new[]{1f,-1.5f,.463f}[i])),new Dictionary<string,string>(),args))));
         return new PresentationDefinition("Alt","夏日清凉",PresentationSlot.RoleSkin,"HeroBeta",provider+"/Alternate")
             .WithRoleAnimations(new[]{"Idle","Attack","Hit","Skill","Special","Special1","Special2","Defend"}
                 .Select(x=>new RoleAnimationTrack(x,.2,x=="Idle",true,x=="Idle"?frames:frames.Take(1))).ToArray());
@@ -94,40 +98,89 @@ internal static partial class MediaRestorationChecks
         void Capture(string name)=>CardStudioChecks.Capture(view().Root,name);
         var scope=world.Scopes.Root;
         PresentationChoices Choice(string id)=>Ok(media.GetPresentationChoices(scope,PresentationSlot.CardFrame,id));
-        Press("SubjectSearch","日耀卡包");Press("Card/Sun0");Press("Pick/AuraTools/Moon");
+        Press("SubjectSearch","不存在的卡101");
+        Check(view().Components.ContainsKey("EmptyCards")&&!view().Components["Save"].Enabled&&!view().Components["Revert"].Enabled&&!view().Components.ContainsKey("Pick/PaletteLab/Moon"),"Empty result edited an invisible card.");
+        Press("SubjectSearch","日耀卡包");
+        Press("Pack");
+        Check(view().Components.Values.Any(c=>c.Resource=="detail.dropdown")&&view().Components.ContainsKey("Card/Sun0"),"Pack selector replaced the gallery.");
+        Capture("VisualPackOpen");Press("Pack");
+        Press("Card/Sun0");Press("Pick/PaletteLab/Moon");
         Check(view().Components["TrialFace"].Card is {Cost:2,Targeted:false}&&Choice("Sun0").Selection==null,"Preview changed the actual card.");
-        Capture("VisualCards");Press("View/场景");Capture("VisualScale");Press("View/对照");Press("SubSlot.CardMaterial");Press("EffectMenu");Press("Pick/AuraTools/Foil");
-        if(view().Components.ContainsKey("Pick/AuraTools/Foil"))Press("EffectMenu");
+        Capture("VisualCards");Press("View/场景");Capture("VisualScale");Press("View/对照");Press("SubSlot.CardMaterial");Press("EffectMenu");Press("Pick/PaletteLab/Foil");
+        Press("SavePreset");Press("Value/_TerriasRainbowStrength","0.9");Press("ReadPreset");
+        Check(view().Components["Value/_TerriasRainbowStrength"].Text=="0.463"&&!view().Components["RestoreNumbers"].Enabled,
+            "Reading a saved preset quantized the original effect.");
         Press("Value/_TerriasEffectIntensity","1.20");Capture("VisualEffects");
+        Press("EffectMenu");Capture("VisualEffectOpen");
+        Check(view().Components.ContainsKey("Value/_TerriasEffectIntensity"),"Picker removed material controls.");
+        Press("Pick/PaletteLab/Foil");
+        Check(view().Components["Value/_TerriasEffectIntensity"].Text=="1.2"&&!view().Components.ContainsKey("Pick/PaletteLab/Foil"),"Reselecting an effect discarded draft values or left the picker open.");
         Check(view().Components["TrialFace"].Card!.Visual!.Layers.Count==2,"Changing layers discarded the frame.");
         Press("Close");Capture("VisualLeave");Press("Close");Press("Save");
-        Check(Choice("Sun0").Selection=="AuraTools/Moon","Card appearance not saved. "+view().Components["Notice"].Text);
-        Check(Math.Abs(Ok(((ICardMaterialApi)media).GetCardMaterialValues(scope,"Sun0","AuraTools/Foil")).Values["_TerriasEffectIntensity"]-1.2)<.001,"Parameter not saved.");
+        Check(Choice("Sun0").Selection=="PaletteLab/Moon","Card appearance not saved. "+view().Components["Notice"].Text);
+        Check(Math.Abs(Ok(((ICardMaterialApi)media).GetCardMaterialValues(scope,"Sun0","PaletteLab/Foil")).Values["_TerriasEffectIntensity"]-1.2)<.001,"Parameter not saved.");
         Press("Area/已应用外观");Capture("VisualApplied");Press("Area/外观编辑");
-        Press("SubSlot.CardFrame");Press("Mode/批量");Press("MarkAll");Press("Pick/AuraTools/Star");Press("Save");Capture("VisualBatch");
-        Press("Confirm");Check(Choice("Sun0").Selection=="AuraTools/Moon"&&Choice("Sun2").Selection=="AuraTools/Star","Batch exception not preserved.");
-        Press("Mode/规则");Press("Pick/AuraTools/Solar");Press("Save");Capture("VisualRule");Press("Confirm");
-        Check(Choice(VisualScope.Pack("Sun")).Selection=="AuraTools/Solar","Pack rule not persisted.");
+        Press("SubSlot.CardFrame");Press("Mode/批量");Press("MarkAll");Press("Pick/PaletteLab/Star");Press("Save");Capture("VisualBatch");
+        Press("ReviewAll");Press("ReviewNext");Check(view().Components["Center/ReviewIndex"].Text.StartsWith("2 /"),"Batch review omitted subsequent cards.");
+        Press("Confirm");Check(Choice("Sun0").Selection=="PaletteLab/Moon"&&Choice("Sun2").Selection=="PaletteLab/Star","Batch exception not preserved.");
+        Press("Mode/规则");Press("Pick/PaletteLab/Solar");Press("Save");Capture("VisualRule");Press("Confirm");
+        Check(Choice(VisualScope.Pack("Sun")).Selection=="PaletteLab/Solar","Pack rule not persisted.");
         Press("Mode/单卡");Press("Card/Sun2");Press("Revert");Press("Save");
-        Check(Choice("Sun2").Inherited&&Choice("Sun2").Selection=="AuraTools/Solar","Retiring a single override did not reveal the rule.");
-        Press("Card/Sun0");Press("SubSlot.CardMaterial");Press("Inherit");Press("Save");
+        Check(Choice("Sun2").Inherited&&Choice("Sun2").Selection=="PaletteLab/Solar","Retiring a single override did not reveal the rule.");
+        Press("Card/Sun0");Press("SubSlot.CardMaterial");Press("StyleOrigin");Press("Recommended");
+        Check(view().Components.ContainsKey("Value/_TerriasEffectIntensity")&&
+            Ok(((ICardMaterialApi)media).GetCardMaterialValues(scope,"Sun0",VisualScope.Recommended)).Presentation=="PaletteLab/Light",
+            "An explicit selection hid the source recommendation in the draft.");
+        Press("Save");
+        Check(view().Components.ContainsKey("Value/_TerriasEffectIntensity"),"Saved recommendation lost its effect fields.");
+        Press("StyleOrigin");Press("Inherit");Press("Save");
         var parameters=(ICardMaterialApi)media;
+        var observed=Ok(parameters.GetCardMaterialValues(scope,"Sun0","PaletteLab/Foil"));
+        var editor=world.Bind("PaletteEditor","View");
+        var writes=Ok(editor.GetService<IOperationApi>());
+        var edits=(ICardMaterialApi)Ok(editor.GetService<IPresentationApi>());
+        world.Content.SetRoomResources(Array.Empty<PublishedResource>());
+        try
+        {
+            var intent=BeginTx(writes,scope,world.Scopes.LocalPlayer);
+            var changed=edits.StageCardMaterialValue(intent,observed,"_TerriasEffectIntensity",1.5f);
+            Ok(writes.Cancel(intent,CancelReason.Requested));
+            Check(!changed.IsSuccess,"Withdrawn material accepted new parameters");
+        }
+        finally{world.Content.SetRoomResources(null);editor.Close();}
         Check(Ok(parameters.ReadCardParameters(scope)).Subjects.Contains("Sun0"),"Changing appearance erased independent effect tuning.");
         Press("Revert");Press("Save");
         Check(!Ok(parameters.ReadCardParameters(scope)).Subjects.Contains("Sun0")&&
-            Math.Abs(Ok(parameters.GetCardMaterialValues(scope,"Sun0","AuraTools/Foil")).Values["_TerriasEffectIntensity"]-1)<.001,
+            Math.Abs(Ok(parameters.GetCardMaterialValues(scope,"Sun0","PaletteLab/Foil")).Values["_TerriasEffectIntensity"]-1)<.001,
             "Restore left stale parameter overrides.");
-        if(!view().Components.ContainsKey("Pick/AuraTools/Foil"))Press("EffectMenu");
-        Press("Pick/AuraTools/Foil");if(view().Components.ContainsKey("Pick/AuraTools/Foil"))Press("EffectMenu");Press("Value/_TerriasEffectIntensity","1.25");Press("Save");
+        Press("EffectMenu");Press("Pick/PaletteLab/Foil");Press("Value/_TerriasEffectIntensity","1.25");Press("Save");
         Press("Card/Sun2");
-        if(!view().Components.ContainsKey("Pick/AuraTools/Foil"))Press("EffectMenu");
-        Press("Pick/AuraTools/Foil");
-        if(view().Components.ContainsKey("Pick/AuraTools/Foil"))Press("EffectMenu");
+        Check(!view().Components.ContainsKey("EffectMenu")&&view().Components.ContainsKey("Pick/PaletteLab/Foil"),
+            "Single available effect was hidden behind a one-item menu.");
+        Press("Pick/PaletteLab/Foil");
         Press("Value/_TerriasEffectIntensity","1.35");Press("Save");
         Check(Ok(parameters.ReadCardParameters(scope)).Subjects.Count==2,"Expected two distinct material parameter rows.");
-        Press("Mode/批量");Press("Card/Sun0");Press("Revert");Press("Save");Press("Include");Press("Confirm");
+        Press("Mode/批量");Press("Card/Sun0");Press("Card/Sun0");
+        Check(view().Components["Value/_TerriasEffectIntensity"].Text=="1.35","Batch focus stayed with the removed card.");
+        Press("ClearMarks");Press("Card/Sun1");Press("Revert");Press("Card/Sun0");
+        if(!view().Components.ContainsKey("Card/Sun2"))Press("Next");
+        Press("Card/Sun2");
+        Press("Save");Press("Include");Press("Confirm");
         Check(Ok(parameters.ReadCardParameters(scope)).Subjects.Count==0,"Batch parameter reset failed: "+view().Components["Notice"].Text);
         Press("Mode/单卡");
         Press("Area/个人素材");Capture("VisualMaterials");Press("Back");
+        Press("Card/Sun1");Press("SubSlot.CardArtwork");Press("FlipFace");
+        Press("Pick/PaletteLab/Dawn");Press("Save");Press("Area/已应用外观");
+        Check(view().Components["Layer/背面卡图"].Text.Contains("晨曦")&&
+            Ok(media.GetPresentationChoices(scope,PresentationSlot.CardArtwork,"Sun1")).Selection==null,
+            "Applied sources for a double-sided card did not match its back.");
+        Press("FlipFace");
+        Check(view().Components.ContainsKey("Layer/卡图")&&!view().Components.ContainsKey("Layer/背面卡图"),
+            "Flipping back retained the back artwork controls.");
+        Press("FlipFace");Press("Mode/批量");
+        Check(!view().Components.ContainsKey("FlipFace")&&!view().Components.ContainsKey("Layer/背面卡图"),
+            "Batch mode retained an individual back-art target.");
+        Press("Mode/规则");
+        Check(!view().Components.ContainsKey("FlipFace"),"Rule mode exposed an individual back-art target.");
     }
 }

@@ -28,9 +28,12 @@ internal sealed partial class GuiCatalog
     {
         internal readonly Item Item;
         internal readonly GuiContext Context;
+        internal readonly ToolboxStage? Stage;
+        internal ViewSurface Host=>Stage?.Host??((GuiFloatingButtonSpec)Entry).Host;
+        internal bool Browsing=>Entry is GuiAdventureReader or GuiMapTool {Browsing:true};
         internal GuiEntry Entry=>Item.Entry!;
         internal string Key=>Item.Handle.Provider+"/"+Item.Handle.Id;
-        internal Route(Item item,GuiContext context){Item=item;Context=context;}
+        internal Route(Item item,GuiContext context,ToolboxStage? stage=null){Item=item;Context=context;Stage=stage;}
     }
     private readonly Dictionary<(string Provider,bool Template,string Id),Item> items=new();
     private readonly HashSet<SessionAccess> bound=new();
@@ -83,6 +86,7 @@ internal sealed partial class GuiCatalog
     }
     private void Release(SessionAccess owner)
     {
+        if(resumeReader?.Reader.Owner==owner)resumeReader=null;
         if(Expanded?.Item.Owner==owner)CollapseFloating();else if(Detail?.Item.Owner==owner)CloseFloatingDetail();
         if(openedTool?.Item.Owner==owner)LeaveTool(true);
         bound.Remove(owner);
@@ -103,9 +107,23 @@ internal sealed partial class GuiCatalog
         {
             var e=item.Entry;
             if(e==null || e.Area!=area || area==GuiArea.ArchiveManagement && e.Group!=source)continue;
-            var candidates=scopes.OfKind(e.Lifetime).Where(s=>s.Owner.Equals(OwnerRef.System)).Take(2).ToArray();
-            if(candidates.Length!=1)continue;
-            var route=new Route(item,new GuiContext(candidates[0],selected,source));
+            bool shared=e is GuiFloatingButtonSpec {IsToolbox:true}||e.Area==GuiArea.Toolbox&&e.Toolbar==GuiEntry.DefaultToolbar;
+            var stage=shared?Toolbox:null;
+            ScopeRef target;
+            if(shared)
+            {
+                if(stage==null)continue;
+                bool runtimeAction=e.Area==GuiArea.Toolbox&&e.Lifetime==ScopeKind.Runtime&&e.DetailView==null;
+                if(!runtimeAction&&e is not (GuiFloatingButtonSpec or GuiAdventureReader)&&e.Lifetime!=stage.Scope.Kind)continue;
+                target=runtimeAction?scopes.Root:stage.Scope;
+            }
+            else
+            {
+                var candidates=scopes.OfKind(e.Lifetime).Where(s=>s.Owner.Equals(OwnerRef.System)).Take(2).ToArray();
+                if(candidates.Length!=1)continue;
+                target=candidates[0];
+            }
+            var route=new Route(item,new GuiContext(target,selected,source),stage);
             if(Allowed(route))result.Add(route);
         }
         return result.OrderBy(r=>r.Entry.Order).ThenBy(r=>r.Key,StringComparer.Ordinal).ToArray();
@@ -113,7 +131,7 @@ internal sealed partial class GuiCatalog
     private bool Allowed(Route route)
     {
         var i=route.Item;
-        if(!i.Owner.CheckRead(route.Context.Scope).IsSuccess)return false;
+        if(route.Stage!=null&&route.Stage!=Toolbox||!i.Owner.CheckRead(route.Context.Scope).IsSuccess)return false;
         try
         {
             using var guard=ExecutionGuard.Restrict(i.Owner);
@@ -147,7 +165,7 @@ internal sealed partial class GuiCatalog
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"入口已更新。");
         var check=item.Owner.CheckWrite(route.Context.Scope);
         if(!check.IsSuccess)return check;
-        if(!Allowed(route))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"当前无法使用此入口。");
+        if(route.Stage!=null&&!ToolboxMode()||!Allowed(route))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"当前无法使用此入口。");
         var state=State(route);
         if(!state.Enabled)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,state.DisabledReason);
         return Result<Unit>.Success(Unit.Value);
@@ -159,6 +177,7 @@ internal sealed partial class GuiCatalog
         using var trace=Diag.Owner(log)?.Correlate(Guid.NewGuid().ToString("N"));
         try
         {
+            using var guard=item.Entry is GuiAdventureReader?ExecutionGuard.Restrict(item.Owner):null;
             var result=item.Open!(route.Context);
             Diag.For(log,"gui.entry.open")?.Write(("provider",item.Owner.Provider),("view",item.Handle.Id),
                 ("scope",route.Context.Scope.InstanceId),("revision",item.Handle.Revision),("result",result.IsSuccess));
@@ -264,7 +283,7 @@ internal sealed partial class GuiCatalog
                 bool same=s!=null ? old.Spec!.Version==s.Version&&old.Spec.Visibility==s.Visibility&&old.Spec.Bundle==s.Bundle&&
                     old.Spec.Prefab==s.Prefab&&old.Spec.Slots.SequenceEqual(s.Slots):
                     FloatingEqual(old.Entry!,e!)&&
-                    (e is not (GuiMapEntry or GuiMapTool)||old.Open==open&&old.Visible==visible&&old.Entry!.LeaveFloating==e.LeaveFloating)&&old.Entry!.Title==e!.Title&&Equals(old.Entry.LocalizedTitle,e.LocalizedTitle)&&old.Entry.Area==e.Area&&old.Entry.Lifetime==e.Lifetime&&old.Entry.Order==e.Order&&
+                    (e is not (GuiMapEntry or GuiMapTool or GuiAdventureReader)||old.Open==open&&old.Visible==visible&&old.Entry!.LeaveFloating==e.LeaveFloating)&&old.Entry!.Title==e!.Title&&Equals(old.Entry.LocalizedTitle,e.LocalizedTitle)&&old.Entry.Area==e.Area&&old.Entry.Lifetime==e.Lifetime&&old.Entry.Order==e.Order&&
                     old.Entry.Group==e.Group&&old.Entry.InlineDetail==e.InlineDetail&&old.Entry.SettingsView==e.SettingsView&&(old.Entry.LeaveSettings==null)==(e.LeaveSettings==null)&&old.Entry.Theme?.Accent==e.Theme?.Accent&&old.Entry.Theme?.Foreground==e.Theme?.Foreground&&
                     old.Entry.Theme?.Background==e.Theme?.Background&&old.Entry.Theme?.FontSize==e.Theme?.FontSize;
                 return same&&old.Owner==owner?Result<GuiRegistration>.Success(old.Handle):

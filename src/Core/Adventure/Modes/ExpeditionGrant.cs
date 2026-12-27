@@ -18,6 +18,7 @@ namespace Aura.Core.Adventure.Modes
         public string Id="",Instance="",Definition="",Rule="",Started="",Actual="";
         public string[] Native=Array.Empty<string>();
         public OpeningOrder? Opening;
+        [JsonProperty(DefaultValueHandling=DefaultValueHandling.Ignore)] public string? OriginSite;
     }
     internal sealed class ExpeditionGrant
     {
@@ -30,6 +31,8 @@ namespace Aura.Core.Adventure.Modes
             .Split(new[]{'|',',','，',' ',';','；'},StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.Ordinal).ToArray();
         internal static DataConfig[] PhysicalCards(RoleTable role)=>role.cardList.Concat(role.UnCardList).Where(c=>c!=null&&!string.IsNullOrEmpty(c.InstanceID))
             .GroupBy(c=>c.InstanceID,StringComparer.Ordinal).Where(g=>g.Count()==1).Select(g=>g.Single()).ToArray();
+        internal static DataConfig[] MainCards(RoleTable role)=>PhysicalCards(role)
+            .Where(card=>role.cardList.Any(main=>ReferenceEquals(main,card))).ToArray();
         private static List<Dictionary<string,string>> Rows(DataType type,bool personal)
         {
             var game=Singleton<GameConfigManager>.Instance??throw new InvalidOperationException("原生内容表尚未就绪。");
@@ -38,22 +41,28 @@ namespace Aura.Core.Adventure.Modes
             return values.Where(x=>!string.IsNullOrWhiteSpace(KindValue(x,"Id"))&&!x["Id"].StartsWith("*",StringComparison.Ordinal)&&
                 KindValue(x,"Rarity")!="7"&&(!personal||Singleton<GameRuntimeData>.Instance?.IsLocked(x["Id"])==false)).ToList();
         }
+        private static IEnumerable<Dictionary<string,string>> Relics(bool personal)=>Rows(DataType.Relic,personal)
+            .Where(r=>KindValue(r,"Rarity") is "1" or "2" or "3");
+        internal static string[] EligibleRelics(bool personal)=>Relics(personal).Select(r=>r["Id"]).Distinct(StringComparer.Ordinal)
+            .OrderBy(id=>id,StringComparer.Ordinal).ToArray();
+        internal static IEnumerable<Dictionary<string,string>> RelicTargets(ExpeditionOffer offer,bool personal)=>Relics(personal)
+            .Where(r=>offer.Relics==null||offer.Relics.Contains(r["Id"],StringComparer.Ordinal))
+            .GroupBy(r=>r["Id"],StringComparer.Ordinal).Select(g=>g.First()).OrderBy(r=>r.Localize("Name"),StringComparer.Ordinal);
         internal static IEnumerable<(string Id,string Name,string Definition)> Targets(ExpeditionOffer offer,RoleTable role,bool personal)
         {
             var terms=offer.Terms.SingleOrDefault(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard);
             if(terms==null)return Array.Empty<(string,string,string)>();
             if(terms.Kind==ExpeditionEffect.ChooseRelic)
-            return Rows(DataType.Relic,personal).Where(r=>new[]{"1","2","3"}.Contains(KindValue(r,"Rarity")))
-                    .Select(r=>(Id:r["Id"],Name:r.Localize("Name"),Definition:r["Id"])).GroupBy(x=>x.Id,StringComparer.Ordinal).Select(x=>x.First()).OrderBy(x=>x.Name,StringComparer.Ordinal).ToArray();
-            return PhysicalCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
+                return RelicTargets(offer,personal).Select(r=>(Id:r["Id"],Name:r.Localize("Name"),Definition:r["Id"])).ToArray();
+            return MainCards(role).Where(c=>terms.Kind==ExpeditionEffect.RemoveCardTag?Tags(c).Contains(terms.Definition):
                 !role.enchasedDict.ContainsKey(c.InstanceID)).Select((c,index)=>{
                     string name=c.data.Localize("Name");
-                    string location=role.cardList.Contains(c)?"牌组":"未装备";
+                    string location="主牌组";
                     string cost=c.Vars.TryGetValue("Expend",out var current)?current:KindValue(c.data,"Expend");
                     string fee=int.TryParse(cost,out int value)&&value>=0?"　"+value+" 费":"";
                     var tags=Tags(c);var marks=tags.Select(DisplayName).Where((s,i)=>!string.IsNullOrWhiteSpace(s)&&s!=tags[i]);
                     string note=string.Join("、",marks);
-                    return (c.InstanceID,(index+1)+"　"+name+fee+"　"+location+(note==""?"":"　"+note),KindValue(c.data,"Id"));
+                    return (c.InstanceID,(role.cardList.IndexOf(c)+1)+"　"+name+fee+"　"+location+(note==""?"":"　"+note),KindValue(c.data,"Id"));
                 }).ToArray();
         }
         internal static string[] FrozenCards(string[] ids,Func<string,bool> exists)=>ids.Where(exists).ToArray();
@@ -63,13 +72,32 @@ namespace Aura.Core.Adventure.Modes
             var row=game.AllowedRow(DataType.Card,id);
             return row!=null&&KindValue(row,"Id")==id&&KindValue(row,"Rarity")!="7"&&!id.StartsWith("*",StringComparison.Ordinal);
         }
-        internal static string[] PackCards(ExpeditionTerm term)=>FrozenCards(term.OfferedCards??Array.Empty<string>(),PublishedCard);
+        internal static string[] PackCards(ExpeditionTerm term,bool personal=false)=>FrozenCards(term.OfferedCards??Array.Empty<string>(),
+            id=>PublishedCard(id)&&(!personal||Singleton<GameRuntimeData>.Instance?.IsLocked(id)==false));
+        internal static bool Identified(RoleTable role)
+        {
+            bool Unique(IEnumerable<DataConfig> originals)
+            {
+                var ids=new HashSet<string>(StringComparer.Ordinal);
+                return originals.All(c=>c!=null&&!string.IsNullOrWhiteSpace(c.InstanceID)&&ids.Add(c.InstanceID)&&
+                    c.data!=null&&c.data.TryGetValue("Id",out var id)&&!string.IsNullOrWhiteSpace(id));
+            }
+            return role.cardList!=null&&role.UnCardList!=null&&role.relicList!=null&&role.WithoutArmedRelicList!=null&&
+                Unique(role.cardList.Concat(role.UnCardList))&&Unique(role.relicList.Concat(role.WithoutArmedRelicList));
+        }
+        internal static string InventoryKey(RoleTable role)=>OpeningOrder.Hash(new object[]{
+            role.cardList.OrderBy(c=>c.InstanceID,StringComparer.Ordinal).Select(c=>new object[]{c.InstanceID,c.data["Id"],Tags(c)}).ToArray(),
+            role.relicList.OrderBy(c=>c.InstanceID,StringComparer.Ordinal).Select(c=>new[]{c.InstanceID,c.data["Id"]}).ToArray()});
+        internal static string SelectionStamp(RoleTable role)=>OpeningOrder.Hash(new object[]{HasRoom(role),
+            MainCards(role).Select(c=>new object[]{c.InstanceID,c.data["Id"],Tags(c),c.Vars.TryGetValue("Expend",out var cost)?cost:"",
+                role.enchasedDict.TryGetValue(c.InstanceID,out var seal)?seal.InstanceID:""}).ToArray()});
+        internal static bool HasRoom(RoleTable role)=>role.cardList.Count<role.CardTopCount||role.UnCardList.Count<role.MaxAlCardCount;
         internal static bool Available(ExpeditionOffer option,RoleTable role,bool personal)
         {
             foreach(var e in option.Terms)
             {
-                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e).Length==0||
-                    role.cardList.Count>=role.CardTopCount&&role.UnCardList.Count>=role.VarsMap["Wisdom"]/2+2))return false;
+                if(e.Kind==ExpeditionEffect.GivePackCard&&(PackCards(e,personal).Length==0||
+                    !HasRoom(role)))return false;
                 if((e.Kind==ExpeditionEffect.ChooseRelic||e.Kind==ExpeditionEffect.RemoveCardTag||e.Kind==ExpeditionEffect.EnchantCard)&&!Targets(option,role,personal).Any())return false;
             }
             return true;
@@ -78,14 +106,20 @@ namespace Aura.Core.Adventure.Modes
             option.Terms.Any(s=>s.Kind==ExpeditionEffect.ChooseRelic||s.Kind==ExpeditionEffect.RemoveCardTag||s.Kind==ExpeditionEffect.EnchantCard)?
                 Targets(option,role,personal).Any(x=>x.Id==target):target.Length==0;
         internal static string DisplayName(string id)=>Singleton<GameConfigManager>.Instance?.GetOneById(id)?.Localize("Name")??id;
-        internal static string Fingerprint(RoleTable role)=>OpeningBaseline.Read(role).NativeState;
+        internal static string Fingerprint(RoleTable role,string? expected=null)=>OpeningBaseline.NativeDigests(role,null,null).Match(expected);
         internal static int MissingFor(RoleTable role,ExpeditionTerm[] terms)=>terms.Sum(e=>
-            e.Kind==ExpeditionEffect.LoseEquippedRelic&&role.relicList.Count==0||e.Kind==ExpeditionEffect.MarkRandomCards&&!PhysicalCards(role).Any(c=>!Tags(c).Contains(e.Definition))?e.MissingPressure:0);
+            e.Kind==ExpeditionEffect.LoseEquippedRelic&&role.relicList.Count==0||e.Kind==ExpeditionEffect.MarkRandomCards&&!MainCards(role).Any(c=>!Tags(c).Contains(e.Definition))?e.MissingPressure:0);
+        private static bool IsCost(ExpeditionEffect kind)=>kind==ExpeditionEffect.LoseEquippedRelic||kind==ExpeditionEffect.MarkRandomCards;
+        // Freeze the eligible originals at confirmation. The same operation seed then selects the same originals on either peer.
+        internal static string CostKey(ExpeditionDecision row,RoleTable role)=>OpeningOrder.Hash(row.Effects().Where(t=>IsCost(t.Kind)).Select(t=>
+            new {t.Kind,t.Definition,Items=(t.Kind==ExpeditionEffect.LoseEquippedRelic?role.relicList.AsEnumerable():
+                MainCards(role).Where(c=>!Tags(c).Contains(t.Definition))).OrderBy(c=>c.InstanceID,StringComparer.Ordinal)
+                .Select(c=>new[]{c.InstanceID,c.data["Id"]}).ToArray()}).ToArray());
         internal static ExpeditionGrant Plan(ExpeditionDecision row,RoleTable role,Func<DataType,string,string> source,IReadOnlyDictionary<string,string>? submittedDraws=null)
         {
             var grant=new ExpeditionGrant{Order=row.Operation(role.Id),Run=row.Run,Player=role.Id,Source=row.Source};
-            var cards=PhysicalCards(role);int count=0;
-            foreach(var term in row.Effects())
+            var cards=MainCards(role);int count=0;
+            foreach(var term in row.Effects().OrderBy(t=>IsCost(t.Kind)?0:1))
             {
                 string seed=grant.Order+"/"+(++count).ToString(CultureInfo.InvariantCulture);
                 if(term.Kind==ExpeditionEffect.EvolveEnemies||term.Kind==ExpeditionEffect.RaisePressure)continue;
@@ -120,7 +154,7 @@ namespace Aura.Core.Adventure.Modes
                     case ExpeditionEffect.GivePackCard:
                     case ExpeditionEffect.GiveBlessing:
                         var pool=term.Kind==ExpeditionEffect.GivePackCard
-                            ?(row.Hazard?NativeModes.CatalogCards(term.Definition,submittedDraws!=null):PackCards(term))
+                            ?(row.Hazard?NativeModes.CatalogCards(term.Definition,submittedDraws!=null):PackCards(term,submittedDraws==null))
                             :Rows(term.Kind==ExpeditionEffect.GiveBlessing?DataType.Bless:DataType.Card,submittedDraws==null)
                             .Where(r=>term.Kind==ExpeditionEffect.GiveBlessing||!string.IsNullOrWhiteSpace(KindValue(r,"PackBelong"))&&
                                 !KindValue(r,"Tag").Split('|',',',' ').Intersect(new[]{"Curse","Unusable"}).Any()).Select(r=>r["Id"]).Distinct().OrderBy(id=>id,StringComparer.Ordinal).ToArray();

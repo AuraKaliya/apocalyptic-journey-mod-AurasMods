@@ -182,8 +182,24 @@ namespace Aura.Core.Networking.Consistency
         private void SendManifest(string target)=>Emit(target,"manifest",ReleaseEvidence.Manifest(manifests[local]));
         private RoomConfiguration Snapshot()=>new RoomConfiguration(room,generation,host,local,members,manifests.Values.OrderBy(x=>x.Member,StringComparer.Ordinal));
         private ConsistencyPlan Plan()=>ConsistencyPlanner.Build(planVersion,Snapshot(),archive.Has);
-        private sealed class Session : IRoomConsistencyApi
+        private SessionAccess? lobbyControl;
+        internal string? LobbyStatusSetting {get;private set;}
+        private sealed class Session : IRoomConsistencyApi, ILobbyStatusControl
         {
+            public Result<Unit> BindLobbyStatus(string localSetting)
+            {
+                var check=access.CheckControl();
+                if(!check.IsSuccess)return check;
+                if(!access.ToolRuntime()||!Aura.Core.Content.Catalog.CatalogRules.Identifier(localSetting))
+                    return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"请绑定工具会话自己的大厅开关。");
+                string key=access.Provider.Value+"/"+localSetting;
+                if(owner.LobbyStatusSetting!=null)
+                    return owner.LobbyStatusSetting==key&&owner.lobbyControl==access?check:
+                        Result<Unit>.Failure(CoreErrorCode.Conflict,"已有大厅入口设置。");
+                owner.LobbyStatusSetting=key;owner.lobbyControl=access;
+                access.OnClose(()=>{owner.LobbyStatusSetting=null;owner.lobbyControl=null;});
+                return check;
+            }
             private readonly ConsistencyService owner;private readonly SessionAccess access;
             private readonly Dictionary<Guid,ScopeRef> plans=new Dictionary<Guid,ScopeRef>();
             internal Session(ConsistencyService owner,SessionAccess access){this.owner=owner;this.access=access;}

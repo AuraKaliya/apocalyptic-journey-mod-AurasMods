@@ -103,6 +103,7 @@ internal sealed partial class SettingsPanel
 
     private Result<Unit> OpenLogForm()
     {
+        openTags="";
         string query=searchText.Trim();
         string? named=LogGroups.FirstOrDefault(g=>LogGroupTitle(g).Equals(query,StringComparison.OrdinalIgnoreCase));
         var target=query.Length==0||named!=null?null:FormItems("system/logs").Where(Matches)
@@ -117,7 +118,7 @@ internal sealed partial class SettingsPanel
     {
         if(detailId!="page:logs"||!LogGroups.Contains(id))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,SourceUnavailable);
         if(id==logGroup)return Result<Unit>.Success(Unit.Value);
-        logGroup=id;logFocus=status="";editGeneration++;
+        openTags="";logGroup=id;logFocus=status="";editGeneration++;
         return Refresh();
     }
 
@@ -127,12 +128,15 @@ internal sealed partial class SettingsPanel
         navigation.AddRange(LogGroups.Select(id=>GuiControls.Category("LogGroup/"+id,LogGroupTitle(id),logGroup==id)));
         string focus=logFocus.Length==0?"":"Row/"+logFocus;
         if(logFocus.StartsWith("tool:",StringComparison.Ordinal))focus="Open/"+logFocus;
+        else if(logFocus is "field:Core/Diagnostics.Categories" or "field:Core/Diagnostics.Providers" or "field:Core/Diagnostics.Systems"
+            or "field:Core/Diagnostics.IncludeCommands" or "field:Core/Diagnostics.ExcludeCommands")
+            focus="Tags/"+logFocus.Substring(logFocus.IndexOf('.')+1);
         else if(logFocus.Length!=0&&menuItems.TryGetValue(logFocus,out var target)&&IsEngineType(target))
             focus=displayedFields.FirstOrDefault(p=>p.Value==target.Field&&p.Key.StartsWith("Toggle/",StringComparison.Ordinal)).Key??"";
         return GuiControls.DetailSplit("Detail/page:logs",
-            GuiControls.List("LogNavigation",new[]{GuiControls.DetailBlock("LogGroupsPanel","detail.navigation",navigation.ToArray())}),
+            GuiControls.List("LogNavigation",new[]{GuiControls.DetailBlock("LogGroupsPanel","detail.preference-nav",navigation.ToArray())}),
             new ViewComponent("LogContents/"+logGroup,ComponentKind.Scroll,resource:focus,
-                children:new[]{GuiControls.DetailBlock("LogSheet/"+logGroup,"detail.sheet",rows.ToArray())}),.223f);
+                children:new[]{GuiControls.DetailBlock("LogSheet/"+logGroup,"detail.preferences",rows.ToArray())}),.225f);
     }
 
     private static bool IsEngineType(MenuItem i)=>i.Field?.Key is "Core/Diagnostics.UnityAssert" or

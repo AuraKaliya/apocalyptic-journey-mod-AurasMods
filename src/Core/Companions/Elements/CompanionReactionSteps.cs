@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Aura.Core.Api.Combat.Careers;
 using Aura.Core.Api.Combat.Effects;
 using Aura.Core.Api.Hosting;
 
@@ -10,7 +11,8 @@ internal sealed partial class CompanionProjectionService
 {
     private sealed class ElementReaction
     {
-        internal ElementBody Victim=null!;internal Attachment? Used,Incoming;internal Reaction? Rule;internal int Count;internal bool Moon;
+        internal ElementBody Victim=null!;internal Attachment? Used,Incoming;internal Reaction? Rule;internal int Count;internal BattleFieldSnapshot? Field;
+        internal bool Moon=>Field!=null;
     }
     private readonly Dictionary<(ScopeRef Scope,string Token,string Rules,string Counter),int> elementCounters=new();
     private static int Scaled(int baseValue,int multiplier,int denominator=1)=>(int)Math.Min(int.MaxValue,Math.Max(0L,(long)baseValue*multiplier)/Math.Max(1,denominator));
@@ -20,8 +22,13 @@ internal sealed partial class CompanionProjectionService
         foreach(var a in g.Rules.Attachments)
         {
             if(!before.Levels.TryGetValue(a.Id,out int count)||count<1||!g.Rules.Pairs.TryGetValue((a.Id,incoming),out var r))continue;
-            plan.Rule=r;plan.Used=a;plan.Count=count;plan.Moon=g.Rules.Field.Length>0&&r.FieldEffect.Length>0&&
-                (g.Career?.Field.Field??CompoundElementBridge?.CompanionElementField(g.Scope))==g.Rules.Field;break;
+            plan.Rule=r;plan.Used=a;plan.Count=count;
+            if(g.Rules.Field.Length>0&&r.FieldEffect.Length>0)
+            {
+                var field=g.Career?.Field??CompoundElementBridge?.CompanionElementField(g.Scope);
+                if(field?.Field==g.Rules.Field)plan.Field=field;
+            }
+            break;
         }
         return plan;
     }
@@ -126,9 +133,11 @@ internal sealed partial class CompanionProjectionService
                 else OpenCrystal(g,victim,r.ClaimPercent,r.ClaimSeconds,r.ClaimLimit);
             }
         }
+        void Confirm()=>CompoundElementBridge?.ConfirmElementField(g.Scope,choice.Field,r.FieldEffect);
         if(g.Reacted!=null)
         {
             g.Reacted(victim,r.FieldEffect,choice.Moon);
+            if(choice.Moon)Confirm();
             yield break;
         }
         if(!choice.Moon)yield break;
@@ -146,13 +155,14 @@ internal sealed partial class CompanionProjectionService
             int value;
             if(r.FieldEffect=="crystal")
             {
-                if(count<3)yield break;
+                if(count<3){Confirm();yield break;}
                 var observation=Move("Source",self);yield return observation;value=observation.Result.Shield;
             }
             else value=Scaled(count,2);
             foreach(var t in g.Plan.Bodies.Where(t=>t.Side!=self.Side))
                 foreach(var part in Hit(g,t,value,r.FieldEffect=="charged"?"True":"Normal"))yield return part;
         }
+        Confirm();
     }
     private void OpenCrystal(ElementRun origin,ElementBody victim,int percent,int seconds,int limit)
     {

@@ -136,6 +136,13 @@ internal sealed partial class WorkshopPanel
     private Result<Unit>? CollectionAction(string key,string value)
     {
         if(popup.Length!=0)return DialogAction(key,value);
+        if(key=="ManageWork"&&page==Page.Library&&shelf==Shelf.Personal&&!bulk)
+        {manageWork=manageWork==focusWork?"":focusWork;return Refresh();}
+        if(manageWork.Length>0)
+        {
+            manageWork="";
+            if(key=="Close")return Refresh();
+        }
         if(key=="Close"&&showGraph&&page is Page.Library or Page.Welcome){showGraph=false;return Message("");}
         if(key=="Close"&&page==Page.Library&&bulk){bulk=false;marked.Clear();return Message("");}
         if(key=="Close"&&page==Page.Library&&shelf!=Shelf.Personal)return Browse(Shelf.Personal);
@@ -145,7 +152,7 @@ internal sealed partial class WorkshopPanel
         if(key=="Close"&&page==Page.Library&&draft==null)return Navigate(Page.Welcome);
         if(key=="Close"&&page==Page.Welcome&&draft!=null)return CloseWorkspace(false);
         if(Index(key,"Category/",categories.Length,out int group)){templateGroup=group;templatePage=0;return Message("");}
-        if(Index(key,"Example/",Templates.Length,out int preset)&&preset>0){featured=preset;return Message("");}
+        if(Index(key,"Example/",TemplateLimit,out int preset)&&preset>0){featured=preset;return Message("");}
         if(Index(key,"Permission/",rights.Length,out var level)){permission=(CardPermission)level;return Message("");}
         if(Index(key,"File/",receipts.Count,out var file)){fileIndex=file;ReloadReceipt(file);return Message("");}
         if(key.StartsWith("Select/",StringComparison.Ordinal)){focusWork=key.Substring(7);return Message("");}
@@ -183,7 +190,7 @@ internal sealed partial class WorkshopPanel
             case "Releases":return Browse(Shelf.Published);
             case "Available":return Browse(Shelf.Available);
             case "ShowGraph":case "HideGraph":showGraph=key=="ShowGraph";return Refresh();
-            case "UseTemplate":showGraph=false;return OpenDocument("Template/"+featured);
+            case "UseTemplate":showGraph=false;return OpenDocument(TemplateKey(featured));
             case "ExamplesPrevious":case "ExamplesNext":templatePage+=key=="ExamplesNext"?1:-1;return Refresh();
             case "Filters":popup=key;originalFilters=(int[])filters.Clone();return Message("");
             case "ClearSearch":Array.Clear(filters,0,filters.Length);librarySearch="";starred=false;libraryPage=0;return Message("");
@@ -216,7 +223,7 @@ internal sealed partial class WorkshopPanel
                 page=editorTab=Page.Graph;return PasteDiagram(part.Fragment,part.Name);
             case "Import" when receipts.Count>0:
                 ReloadReceipts();beforeFiles=page;return Navigate(Page.Files);
-            case "Import":case "FromFile":case "ChooseWorkFile":
+            case "Import":case "ChooseWorkFile":
                 return PickForPanel<IReadOnlyList<WorkImportFile>>(fileSelection.ChooseCards,ReceiveFiles);
             case "SaveOriginal" when SelectedFile is {} original:
                 return Exported(((IWorkshopExchangeApi)workshop).ExportOriginal(original.File));

@@ -20,9 +20,10 @@ internal static class EndlessExpedition
         ("spell_sequence","法术序列","cardpack_18",new[]{"universalcard_1","SpellCard_8","universalcard_20","perceivecard_5"}),
         ("supreme_rituals","超位仪式","cardpack_19",new[]{"ritualcard_3","ritualcard_15","ritualcard_1","card_7"})
     };
+    internal static readonly ExpeditionTheme[] Decks=Themes.Select(t=>new ExpeditionTheme(t.Id,t.Title,t.Pack,BaseDeck.Concat(t.Cards))).ToArray();
     internal static readonly ModeExpedition Cycle=new ModeExpedition(3,7,5,new[]{"enemy_10007","enemy_10015","enemy_10022","enemy_10033","enemy_10020",
         "enemy_10029","enemy_10046","enemy_10047","AbyssPhantom_abyssphantom_abyss_brood_matron","enemy_10061","enemy_10032","enemy_10059"},
-        new[]{"enemy_10048","enemy_10027","enemy_10060","enemy_10055"}).WithThemes(Themes.Select(t=>new ExpeditionTheme(t.Id,t.Title,t.Pack)))
+        new[]{"enemy_10048","enemy_10027","enemy_10060","enemy_10055"}).WithThemes(Decks).WithMinimumOriginCap(50)
             .WithEnemies(EndlessEnemyRules.Rules)
             .WithCombat(new ExpeditionCombat(6,new ExpeditionStatCurve(.14,.007,1.30,.05,80,.25,.025,.50,1.12,1.20,1.30),
                 new ExpeditionStatCurve(.025,.0007,1.12,.02,8,.25,.0075,.15,1.05,1.08,1.12),new[]{
@@ -30,6 +31,5 @@ internal static class EndlessExpedition
                     new ExpeditionVictoryReward(5,false,3,1,new[]{new[]{1,2,3},new[]{1,2,3}}),new ExpeditionVictoryReward(5,true,5,1,new[]{new[]{3,4}}),
                     new ExpeditionVictoryReward(7,false,5,0,new[]{new[]{1,2,3,4},new[]{2,3,4}}),new ExpeditionVictoryReward(7,true,5,1,new[]{new[]{3,4}})}))
             .WithCardRules(new ExpeditionCardRules("Burnout","Crack","Fragmented",3));
-    internal static StartField ThemeDeck()=>new StartField(StartSlot.Deck,Themes.Select(t=>new StartOption(t.Id,BaseDeck.Concat(t.Cards))),
-        defaultOption:"academy_required");
+    internal static readonly OpeningPreparation Opening=new(15,0,new System.Collections.Generic.Dictionary<int,int>());
 }

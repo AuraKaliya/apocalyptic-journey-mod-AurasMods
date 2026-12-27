@@ -22,49 +22,13 @@ namespace Aura.Gui.Preview
             "12 2 21 7 16 13 15 20 12 22 9 20 8 13 3 7 12 2;8 8 12 12 16 8;12 12 12 18",
             "2 12 7 7 12 5 17 7 22 12 17 17 12 19 7 17 2 12;12 8 15 12 12 16 9 12 12 8"
         };
-        protected Sprite PaintIcon(string key,int size,Func<Vector2,Color> pixel)
-        {
-            if(images.TryGetValue(key,out var cached))return cached;
-            var texture=Own(new Texture2D(size,size,TextureFormat.RGBA32,false));
-            var colors=new Color32[size*size];
-            for(int y=0;y<size;y++)for(int x=0;x<size;x++)
-                colors[(size-y-1)*size+x]=pixel(new Vector2(x+.5f,y+.5f)/size);
-            texture.SetPixels32(colors);texture.Apply(false,true);
-            texture.wrapMode=TextureWrapMode.Clamp;
-            return images[key]=Own(Sprite.Create(texture,new Rect(0,0,size,size),Vector2.one*.5f,100,0,SpriteMeshType.FullRect));
-        }
         public Sprite Glyph(int number)
         {
             string key="Symbol"+number;
             if(images.TryGetValue(key,out var cached))return cached;
             return SymbolPath(key,Marks[number],number<Tones.Length?Tones[number]:Gold);
         }
-        protected Sprite SymbolPath(string key,string outline,Color color)
-        {
-            var paths=outline.Split(';').Select(s=>s.Split(' ').Select(int.Parse).ToArray()).ToArray();
-            return PaintIcon(key,96,p=>{
-                float distance=24;
-                foreach(int[] points in paths)for(int i=2;i<points.Length;i+=2)
-                {
-                    var a=new Vector2(points[i-2],points[i-1]);
-                    var line=new Vector2(points[i],points[i+1])-a;
-                    var delta=p*24-a;
-                    distance=Mathf.Min(distance,(delta-line*Mathf.Clamp01(Vector2.Dot(delta,line)/line.sqrMagnitude)).magnitude);
-                }
-                Color c=color;c.a=Mathf.Clamp01((1.2f-distance)*2);return c;
-            });
-        }
-        public Sprite Seal(bool ring=false)
-        {
-            Color dark=Hue("151430"),light=Hue("3E3655"),gold=Hue("FADB89"),edge=Hue("B9996A");
-            return PaintIcon(ring?"GoldRing":"Medallion",192,p=>{
-                float d=(p-Vector2.one*.5f).magnitude*2;
-                if(d>1)return Color.clear;
-                if(ring)return d>.942f?gold:Color.clear;
-                if(d>.963f||d>.823f&&d<.845f)return edge;
-                return Color.Lerp(light,dark,d);
-            });
-        }
+
     }
 }
 #endif

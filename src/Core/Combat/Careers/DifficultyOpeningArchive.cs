@@ -20,7 +20,7 @@ internal sealed partial class CareerRuleService
     private readonly HashSet<string> lossEnds=new(StringComparer.Ordinal);
     private readonly Dictionary<ScopeRef,Dictionary<string,OpeningLossOrder>> lateLossOffers=new();
     private readonly Dictionary<string,(NetworkTicket? Ticket,int Attempt)> lateLossTickets=new(StringComparer.Ordinal);
-    private DateTime nextLateLoss;
+    private TimeSpan nextLateLoss;
 
     private string LossEndPath(OpeningLossOrder o)=>AtomicFileStore.Resolve(cards.RecordDataRoot,
         "hard/end/"+RankHash(o.Save,o.Host).Substring(0,14)+"/"+o.Id.Substring(0,27)+".json");
@@ -86,8 +86,8 @@ internal sealed partial class CareerRuleService
     }
     private void TickLateLoss()
     {
-        if(DateTime.UtcNow<nextLateLoss||!scopes.ProfileReady)return;
-        nextLateLoss=DateTime.UtcNow.AddSeconds(1);
+        if(RuntimeClock.Elapsed<nextLateLoss||!scopes.ProfileReady)return;
+        nextLateLoss=RuntimeClock.AfterSeconds(1);
         var adventures=scopes.OfKind(ScopeKind.Adventure).ToArray();var role=RoleTable.Instance;
         if(adventures.Length!=1||role==null||role.Id!=scopes.LocalPlayer.Id)return;
         try

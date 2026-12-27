@@ -35,7 +35,7 @@ internal sealed partial class FamiliarSelectionService
         internal readonly HashSet<string> Created=new(StringComparer.Ordinal);
         internal (StatusManager Body,object Father)[] OriginalPool=Array.Empty<(StatusManager,object)>();
         internal ProcEvent Event=null!;internal NetworkTicket? Ticket;
-        internal DateTime Retry;internal int Attempt;
+        internal TimeSpan Retry;internal int Attempt;
     }
     private readonly Dictionary<string,LocalProc> localProcs=new(StringComparer.Ordinal);
     private readonly Dictionary<(string Original,string Release),LocalProc> waitingProcGroups=new();
@@ -266,7 +266,7 @@ internal sealed partial class FamiliarSelectionService
                 if(seen.Value.Status==OperationStatus.Committed){localProcs.Remove(e.Id);continue;}
                 w.Ticket=null;w.Attempt++;
             }
-            if(DateTime.UtcNow<w.Retry)continue;w.Retry=DateTime.UtcNow.AddSeconds(1);
+            if(RuntimeClock.Elapsed<w.Retry)continue;w.Retry=RuntimeClock.AfterSeconds(1);
             var sent=commands.SubmitNetworkAction(new NetworkActionRequest<ProcEvent>("Core/FamiliarOriginalBuffEvent",1,w.Scope,"familiar/proc/"+e.Id+"/"+w.Attempt,e));
             if(sent.IsSuccess)w.Ticket=sent.Value;
         }

@@ -24,6 +24,21 @@ internal sealed partial class RuntimeDiagnostics
         }
         catch (Exception ex) { WriterFault(ex); }
     }
+    internal void StartupFailed(Exception error)
+    {
+        try
+        {
+            var cause=error.GetBaseException();
+            // Only expose a Core method name. Native errors can contain private paths or player data.
+            var site=new System.Diagnostics.StackTrace(cause,false).GetFrames()?.Select(f=>f.GetMethod())
+                .FirstOrDefault(m=>m?.DeclaringType?.Assembly==typeof(RuntimeDiagnostics).Assembly &&
+                    Identifier(m.DeclaringType.Name) && Identifier(m.Name));
+            string point=site==null?"":site.DeclaringType!.Name+"."+site.Name;
+            Capture("runtime.failed",new (string,object?)[]{("point",point),("reason",cause)},
+                EventCatalog.Resolve("runtime.failed"),hostReported:true);
+        }
+        catch(Exception ex){WriterFault(ex);}
+    }
     internal void Started(IEnumerable<string> packages, int active,double elapsed)
     {
         foreach (var provider in packages.Distinct(StringComparer.Ordinal).OrderBy(v=>v,StringComparer.Ordinal))

@@ -1,0 +1,43 @@
+{
+  "owner": "Terrias",
+  "family": "Battlefields",
+  "hostBuild": "27493125",
+  "purpose": "Production",
+  "origin": "top-left",
+  "master": "ArtSheet.json",
+  "layout": "../../../../UnityProject/Assets/Terrias/GUI/CanopySheet.cs",
+  "exporter": "../../../../../../tools/Build/BattlefieldAtlas.cjs",
+  "groundRow": 555,
+  "canvas": [
+    1600,
+    900
+  ],
+  "sourceContacts": {
+    "SamsaraGarden/Courtyard.png": 580,
+    "MoonDomain/MirrorLake.png": 590
+  },
+  "additions": [
+    {
+      "path": "SamsaraGarden/Boughs.png",
+      "dimensions": [
+        1671,
+        941
+      ],
+      "sha256": "e2c05c272aec631ca42345899588f6c39dfeb8c7c7f7a4ec79fc1369b577953a",
+      "transparent": true,
+      "tool": "imagegen",
+      "prompt": "Create a NEW production foreground layer for the supplied pixel art garden battlefield, landscape 16:9 RGBA sprite texture. Only a few separate deep near-camera edge silhouettes, matching the finely pixelled palette, backlit jade foliage, coral-pink blossoms and dark emerald ink shadows in the reference. The player needs to see the game through the empty area. Transparent background including ENTIRE MIDDLE 70% of the width from top to bottom. Paint only at the far LEFT and RIGHT EDGES. Four disconnected corner clusters: 1. from top LEFT corner one small gnarled dark flowering twig hanging down with a few rose blossoms and a short wisteria raceme, 2. from top RIGHT corner an elegant overhanging dark branch bearing fine pink blossom clusters, a few hanging lilac wisteria clusters and leaves. Thin and tapering. Top foliage ends before 38% height. 3. tiny near bank with deep leafy water reeds and broad wet lotus leaves, glistening gold dew at bottom LEFT, 4. asymmetrical tiny moss-covered rock and green water grasses with a single pink wild blossom jutting up at bottom RIGHT. Bottom foliage stays below 80% height. Keep each corner small, natural, dark and sparse. True transparent PNG, no center, no shadows on background, no particles, no water, no fog, no floor, no walls, no sky, no scenery, no frame lines, no UI or text. Beautiful 16-bit hand-pixelled RPG environment with exquisite clustered highlights. Hard native pixel edges. Match the source game's style. This isolated foreground will be drawn on top of the supplied game environment."
+    },
+    {
+      "path": "MoonDomain/Spolia.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "62a44e9ecccab82d172cbad9c871488e194b0f54c65a0488b80b7ccc2c63db46",
+      "transparent": true,
+      "tool": "imagegen",
+      "prompt": "Create a NEW production 2 by 2 sprite sheet of levitating fragments for the near foreground of this moonlit pixel art battlefield. Square texture, actual transparent background, clean isolated sprites. Four independent game sprites, centered in four equal square cells, ample 18% transparent padding on every side inside each cell so the sprites never touch or cross the half-way lines. No grid, no labels. Match the supplied picture's 16-bit richly detailed pixel art and exact bright lavender silver, night blue, violet tone. Each individual sprite is a distinct small weightless fragment of a ruined moon temple floating very close to the camera. Top LEFT: an angular wedge-shaped rough broken marble block with a pale silver rim on the upper right edge, its lower part dark indigo, pointed, tiny broken chisel lines. Top RIGHT: short slim shard of a broken fluted Gothic column, chipped cornice, tilted 28 degrees, deep purple shadow, pale lavender pixel rim on left. Bottom LEFT: a little tilted trio of blue-violet moon rocks of graduated size with one pale edge. Bottom RIGHT: a long inverted jagged wedge of fractured lilac stone, pale silver rim, very dark core, dramatic upward side light. Highly legible silhouettes, very few facets, natural chips, sharp true pixel rendering, not painterly or smooth. Brightest part of each sprite must be the thin broken moonlit edge, most of each rock remains in deep shadow. No towers or complete buildings, no sky or lake, no glows or lighting fx, absolutely NO ground, floor, shadows outside objects, scenery, space background, dust, UI, text or frames. Only four separate small stones on transparency."
+    }
+  ]
+}

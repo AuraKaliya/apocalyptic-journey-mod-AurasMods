@@ -40,7 +40,7 @@ internal sealed partial class FamiliarSelectionService
 
     private Result<Revision> RegisterPaidHand(SessionAccess owner, FamiliarPaidHandRule spec, Revision? expected)
     {
-        var permitted = owner.CheckControl();
+        var permitted = owner.CheckContentControl();
         if (!permitted.IsSuccess) return Result<Revision>.Failure(permitted.Error);
         if (spec == null || !PlanId(spec.Plan) || !spec.Plan.StartsWith(owner.Provider.Value + "/", StringComparison.Ordinal) ||
             !Key(spec.Version) || !Key(spec.EffectKind) || !Key(spec.Marker) || !Key(spec.MatchTag) || !Key(spec.GrantedTag) ||

@@ -82,6 +82,7 @@ namespace Aura.Core.Workshop
 
         private Result<IDisposable> Register(SessionAccess access, WorkScheme spec)
         {
+            if (access.IsTool()) return Result<IDisposable>.Failure(CoreErrorCode.NotAuthorized,"制作工具不能登记提供者方案。");
             if (spec == null || !CatalogRules.Identifier(spec.LocalId) || spec.Version == null || spec.Version.Build < 0 ||
                 spec.Effects.Count == 0 || spec.Effects.Count > WorkCompiler.EffectBudget || spec.Effects.Any(n => n == null || !WorkCompiler.BuiltIn(n)))
                 return Result<IDisposable>.Failure(CoreErrorCode.InvalidInput, "具名方案需要稳定的 ID、版本和 1–64 个内置效果。");
@@ -144,7 +145,7 @@ namespace Aura.Core.Workshop
                 return original.IsSuccess ? Result<WorkRelease>.Success(original.Value.Release) : Result<WorkRelease>.Failure(original.Error);
             });
             public Result<IReadOnlyList<PublishedResourceRef>> ListAvailable(WorkKind kind) => Run(false, () =>
-                Result<IReadOnlyList<PublishedResourceRef>>.Success(owner.available.Where(p => p.Value == kind).Select(p => p.Key)
+                Result<IReadOnlyList<PublishedResourceRef>>.Success(owner.available.Where(p => p.Value == kind && (kind!=WorkKind.PixelEmoji || owner.CurrentEmoji(p.Key))).Select(p => p.Key)
                     .OrderBy(p => p.ToString(), StringComparer.Ordinal).ToArray()));
             public Result<IDisposable> ObserveAvailable(Action changed) => Run(false, () =>
             {

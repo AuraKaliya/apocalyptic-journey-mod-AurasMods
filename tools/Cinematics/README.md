@@ -14,11 +14,11 @@
 |[SAM 2.1 Hiera Tiny](https://huggingface.co/facebook/sam2.1-hiera-tiny)、Transformers 5.14.1|静图轮廓评估和逐帧遮罩跟踪|模型卡标明 Apache-2.0。使用本地目录 HieraTiny-de431c。|
 |[ComfyUI v0.49.0](https://github.com/Comfy-Org/ComfyUI/tree/v0.49.0)、[Wan 2.2 TI2V 5B](https://huggingface.co/Comfy-Org/Wan_2.2_ComfyUI_Repackaged)|可选的离线图生视频试验|推理代码 GPL-3.0，模型卡标明 Apache-2.0。Python 3.13.9 独立环境，PyTorch 2.12.0+cu130、torchvision 0.27.0+cu130。|
 
-以上均为开发侧依赖，不随 MOD 发布。创作底图、分层源件、工程、审片和试验产物同样不进入产品包。两张新图的创作说明分别在[神选](../../src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Prompt.txt)和[日蚀](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Prompt.txt)。参考链接只作构图研究。
+以上均为开发侧依赖，不随 MOD 发布。创作底图、分层源件、工程、审片和试验产物同样不进入产品包。两张新图的创作说明分别在[神选](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Prompt.txt)和[日蚀](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Prompt.txt)。参考链接只作构图研究。
 
 ## 原画与动作分镜
 
-【炽冕崩落】沿用[原画与材质](#卡牌原画与冲击对照)，动态版见[卡牌动态审片](#卡牌动态审片)。原分镜入口是 [神选](../../src/resource/AuraTools/GUI/Masters/SkillCinematics/Amilia/Direction/Board.json)、[炽冕崩落](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Board.json)、[晨星祈愿](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Prayer/Direction/Board.json)。同目录的 `Origins.json` 保存底图与修订依据。角色换皮时按形态另选身份与衣饰。保持原画、分镜演示、模型输入与后续游戏合成分离。
+【炽冕崩落】沿用[原画与材质](#卡牌原画与冲击对照)，动态版见[卡牌动态审片](#卡牌动态审片)。原分镜入口是 [神选](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Amilia/Direction/Board.json)、[炽冕崩落](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Crown/Direction/Board.json)、[晨星祈愿](../../src/resource/Terrias/GUI/Masters/SkillCinematics/Prayer/Direction/Board.json)。同目录的 `Origins.json` 保存底图与修订依据。角色换皮时按形态另选身份与衣饰。保持原画、分镜演示、模型输入与后续游戏合成分离。
 
 ```powershell
 $env:TEMP=$env:TMP=[IO.Directory]::CreateDirectory("$PWD/build/.tmp").FullName

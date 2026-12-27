@@ -137,6 +137,20 @@ namespace Aura.Core.Presentation.Media
         internal void AttachNative(GUI.ModeCards modeCards)
         {
             if(player!=null||closed)return;
+            var offerings=new[]{
+                new PresentationDefinition("FrameCopper","原生铜卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/铜卡")),
+                new PresentationDefinition("FrameGold","原生金卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/金卡")),
+                new PresentationDefinition("FramePrismatic","原生彩卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/彩卡")),
+                new PresentationDefinition("CardSlide","金属卡牌滑动",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/NewSounds/新音效/金属卡牌滑动")),
+                new PresentationDefinition("CardShove","原生推牌声",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/Cards/cardShove")),
+                new PresentationDefinition("BossScore","首领战曲 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("BOSSBGM",0)),
+                new PresentationDefinition("MapScore","地图音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("MapBGM",0)),
+                new PresentationDefinition("HouseScore","小屋音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("HouseBGM",0))};
+            foreach (var candidate in offerings)
+            {
+                var saved=Save(owner,candidate,null);
+                if(!saved.IsSuccess) throw new InvalidOperationException(saved.Error.Message);
+            }
             if(content.Pictures!=null)content.Pictures.Changed+=RefreshPictures;
             player=NativeMediaPlayer.Create(Resources,log);signals=new NativeMediaSignals(this,player,cards,effects,careers,events,preferences,owner,scopes,log,modeCards);
         }
@@ -146,6 +160,7 @@ namespace Aura.Core.Presentation.Media
             if(content.Pictures!=null)content.Pictures.Changed-=RefreshPictures;
             settings.Changed-=ForgetSelections;
             settings.Changed-=ResyncRoleSkin;
+            CloseScenes();
             signals?.Dispose();signals=null;
             foreach(var job in jobs.Values.ToArray())Stop(job,"运行时结束。");
             foreach(var watch in watchers.ToArray())watch.Dispose();
@@ -437,6 +452,8 @@ namespace Aura.Core.Presentation.Media
                         var layers=FrameBackground(scope,found.Value);
                         if(!layers.IsSuccess)found=Result<Asset>.Failure(layers.Error);
                     }
+                    if(found.IsSuccess&&d.Spec.Atmosphere?.Layers is {} scenery&&SceneryAtlas(scope,found.Value,scenery)==null)
+                        found=Fail<Asset>(CoreErrorCode.SourceUnavailable,"缺少该场地指定版本的景层图集。");
                     if(found.IsSuccess&&d.Spec.FollowingFrames.Count>0)
                     {
                         var sequence=IconFrames(scope,slot,found.Value);
@@ -468,7 +485,7 @@ namespace Aura.Core.Presentation.Media
                     prepared.Add(new PresentationOption(d.Id,d.Spec.Title,found.IsSuccess?found.Value.Resource:d.Spec.Resource,found.IsSuccess?found.Value.Version:null,
                         found.IsSuccess&&found.Value.Digest.Length>0?found.Value.Digest:null,found.IsSuccess,found.IsSuccess?"":found.Error.Message,
                         d.Spec.SyncPolicy,d.Spec.CardFrame?.Background!=null,tracks,still,filmRevision,d.Spec.CareerPortraitOnly,live,portrait?.Revision,
-                        artwork,artwork==null?null:d.Signature));
+                        artwork,artwork!=null||slot==PresentationSlot.BattlefieldBackdrop?d.Signature:null));
                 }
                 if(slot!=PresentationSlot.CardMaterial&&(!runtimeOnly||selected?.StartsWith(RawPrefix,StringComparison.Ordinal)==true))
                 {

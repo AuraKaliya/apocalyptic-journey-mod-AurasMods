@@ -158,7 +158,7 @@ internal sealed partial class FamiliarSelectionService
         if(job.Reading!="")
         {
             if(!attackHealthRequests.TryGetValue((batch.Fight.Scope,job.Reading),out var query))return;
-            if(!query.Settled&&OriginalAttacker(batch)&&DateTime.UtcNow<query.Until)return;
+            if(!query.Settled&&OriginalAttacker(batch)&&RuntimeClock.Elapsed<query.Until)return;
             job.Health=query.Settled?query.Health:-1;
             Diag.For(log, "familiar.original-attack-health")?.Write(("original", batch.Fact.Id), ("order", job.Reading), ("value", job.Health));
             attackHealthRequests.Remove((batch.Fight.Scope,job.Reading));job.Reading="";network.ProjectionsChanged();

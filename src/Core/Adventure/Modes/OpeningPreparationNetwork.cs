@@ -23,6 +23,9 @@ namespace Aura.Core.Adventure.Modes
         private string lastRoomState="";
         private long groupGeneration=-1;
         private readonly Dictionary<string,string> provenOpenings=new Dictionary<string,string>(StringComparer.Ordinal);
+        private const string OpeningChannel="Adventure.Opening.v1";
+        private long nextOpeningQuery;
+        internal bool CanQueryOpening=>OpeningNow>=nextOpeningQuery;
         private void AttachOpening(NetworkActionService network,INetworkActionApi channel)
         {
             openingActions=channel;
@@ -57,35 +60,47 @@ namespace Aura.Core.Adventure.Modes
             });
             if(!confirmed.IsSuccess)throw new InvalidOperationException(confirmed.Error.Message);
             AttachOpeningStory(channel);
-            openingProjection=network.RegisterMemberProjection("Adventure.Opening.v1",ProjectOpening,ReceiveOpening);
+            openingProjection=network.RegisterMemberProjection(OpeningChannel,ProjectOpening,
+                (scope,fields)=>ReceiveOpening(scope,fields,false),replace:(scope,fields)=>ReceiveOpening(scope,fields,true));
             network.Ticked+=PollOpening;
         }
         private IReadOnlyDictionary<string,string> ProjectOpening(ScopeRef scope,string player)
         {
-            var data=new Dictionary<string,string>(StringComparer.Ordinal);var plan=OpeningMode(scope);
-            if(plan==null||string.IsNullOrEmpty(Save))return data;
+            var data=new Dictionary<string,string>(StringComparer.Ordinal);var plan=StoryPlan(scope);
+            if(string.IsNullOrEmpty(Save))return data;
+            if(plan==null)
+            {
+                if(scope.Equals(ActiveScope)&&scopes.IsLive(scope)&&!Leaving&&host.IsAuthority&&Members().Contains(player))
+                    ProjectCompletedCue(player,data);
+                return data;
+            }
             try
             {
                 bool ready=PreparationReady(true,out _);
-                ProjectOpeningStory(plan,scope,player,data);
+                if(plan.Spec.Preparation==null){ProjectOpeningStory(plan,scope,player,data);return data;}
                 var memberRole=HostRole(player);
                 var order=OriginalOrder(plan.ModeId,player);
                 data["group"]=new JArray(Save,plan.ModeId,player,transport!.CurrentMembership.Generation,ready,memberRole!=null&&NeedsOpening(plan,memberRole),order?.Signature??"").ToString();
-                if(order==null)return data;
-                string payload=Convert.ToBase64String(Encoding.UTF8.GetBytes(OpeningOrder.Encode(order)));
-                int count=(payload.Length+3999)/4000;
-                data["header"]=new JArray(Save,plan.ModeId,player,count,AtomicFileStore.Key(payload)).ToString();
-                for(int i=0;i<count;i++)data["part/"+i]=payload.Substring(i*4000,Math.Min(4000,payload.Length-i*4000));
+                if(order!=null)
+                {
+                    string payload=Convert.ToBase64String(Encoding.UTF8.GetBytes(OpeningOrder.Encode(order)));
+                    int count=(payload.Length+3999)/4000;
+                    data["header"]=new JArray(Save,plan.ModeId,player,count,AtomicFileStore.Key(payload)).ToString();
+                    for(int i=0;i<count;i++)data["part/"+i]=payload.Substring(i*4000,Math.Min(4000,payload.Length-i*4000));
+                }
+                if(ready)ProjectOpeningStory(plan,scope,player,data);
             }
             catch(Exception e){ReportOpening(e.GetBaseException().Message);}
             return data;
         }
-        private void ReceiveOpening(ScopeRef scope,IReadOnlyDictionary<string,string?> fields)
+        private void ReceiveOpening(ScopeRef scope,IReadOnlyDictionary<string,string?> fields,bool replace)
         {
             if(!IsRemote||scope.Kind!=ScopeKind.Adventure||!scope.Equals(ActiveScope)||!scopes.IsLive(scope)||!host.HasLocalPlayer)return;
             if(!openingPartScope.Equals(scope)){openingParts.Clear();openingReplica=null;openingPartScope=scope;}
+            if(replace)openingParts.Clear();
             foreach(var field in fields){if(field.Value==null)openingParts.Remove(field.Key);else openingParts[field.Key]=field.Value;}
-            openingReplica=null;groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;
+            // A partial retransmission cannot revoke a previously verified order.
+            groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;
             ReceiveOpeningStory(scope);
             if(openingParts.TryGetValue("group",out var group))
             {
@@ -93,50 +108,88 @@ namespace Aura.Core.Adventure.Modes
                 if(g.Count==7&&(string?)g[0]==Save&&(string?)g[1]==OpeningMode(scope)?.ModeId&&(string?)g[2]==host.LocalPlayer.Id&&g[6]?.Type==JTokenType.String)
                 {groupReady=(bool)g[4]!;replicaEntitled=(bool)g[5]!;groupGeneration=(long)g[3]!;groupOrder=(string?)g[6];}
             }
-            if(!openingParts.TryGetValue("header",out var header))return;
-            var h=JArray.Parse(header);
-            if(h.Count!=5||(string?)h[2]!=host.LocalPlayer.Id||h[3]?.Type!=JTokenType.Integer)return;
-            int count=(int)h[3]!;if(count<1||count>256)return;
-            var text=new StringBuilder();
-            for(int i=0;i<count;i++){if(!openingParts.TryGetValue("part/"+i,out var part))return;text.Append(part);}
-            string payload=text.ToString();
-            if(AtomicFileStore.Key(payload)!=(string?)h[4])return;
-            openingReplica=OpeningOrder.Decode(AtomicFileStore.ReadUtf8(Convert.FromBase64String(payload)),(string)h[0]!, (string)h[1]!,host.LocalPlayer.Id);
+            if(groupGeneration!=transport?.CurrentMembership.Generation||OpeningIdentity(scope) is not string mode)return;
+            var original=ReadProjectedOrder(openingParts,Save,mode,host.LocalPlayer.Id,groupOrder);
+            if(original==null)return;
+            openingReplica=original;
             draftTicket=null;lastOpeningError="";
+        }
+        internal static OpeningOrder? ReadProjectedOrder(IReadOnlyDictionary<string,string> parts,
+            string save,string mode,string player,string? signature)
+        {
+            if(string.IsNullOrEmpty(signature)||!parts.TryGetValue("header",out var header))return null;
+            var h=JArray.Parse(header);
+            if(h.Count!=5||(string?)h[0]!=save||(string?)h[1]!=mode||
+                (string?)h[2]!=player||h[3]?.Type!=JTokenType.Integer)return null;
+            int count=(int)h[3]!;if(count<1||count>256)return null;
+            var text=new StringBuilder();
+            for(int i=0;i<count;i++){if(!parts.TryGetValue("part/"+i,out var part))return null;text.Append(part);}
+            string payload=text.ToString();
+            if(AtomicFileStore.Key(payload)!=(string?)h[4])return null;
+            var original=OpeningOrder.Decode(AtomicFileStore.ReadUtf8(Convert.FromBase64String(payload)),save,mode,player);
+            return signature==original.Signature?original:null;
+        }
+        // Committed acknowledges admission. Only the authenticated original can unlock native application.
+        internal static CoreError? OpeningRejection(NetworkTicket ticket,bool query,
+            Func<NetworkTicket,Result<NetworkActionReceipt>> read,Func<NetworkTicket,Result<NetworkActionReceipt>> refresh)
+        {
+            var result=query?refresh(ticket):read(ticket);
+            return result.IsSuccess&&result.Value.Ticket.Value==ticket.Value&&result.Value.Status==OperationStatus.Rejected?
+                result.Value.Error??new CoreError(CoreErrorCode.Conflict,"房主拒绝了这次整备。"):null;
+        }
+        private void ReadOpeningReceipt(ScopeRef scope,bool query)
+        {
+            if(!OpeningWaiting||draftTicket==null||openingActions==null)return;
+            var rejection=OpeningRejection(draftTicket,query,openingActions.GetNetworkResult,openingActions.RefreshNetworkResult);
+            if(rejection==null)return;
+            draftTicket=null;
+            ReportOpening(rejection.Message);
+            if(rejection.Code==CoreErrorCode.StaleRevision&&OpeningIdentity(scope) is string mode)
+                NotifyReady(scope,mode,"","");
+        }
+        internal void QueryOpening(ScopeRef scope)
+        {
+            if(!CanQueryOpening||!scope.Equals(ActiveScope)||!ShowPreparation(scope))return;
+            nextOpeningQuery=OpeningAfter(3);
+            if(!IsRemote){foreach(var pending in openingAdmissions.Values)pending.Recheck();requestedCollect=true;return;}
+            ReadOpeningReceipt(scope,true);
+            if(transport?.RequestProjection(OpeningChannel,scope).IsSuccess!=true)
+                ReportOpening("暂时无法向房主查询，原整备已保留。");
         }
         private void ReportOpening(string message)
         {
-            lastOpeningError=message;
+            lastOpeningError=OpeningNotice(message);
             if(lastOpeningMessage==message)return;
             lastOpeningMessage=message;Diag.For(Log, "mode.opening-pending")?.Write(("scope", ActiveScope.InstanceId), ("reason", message));
         }
+        internal static string OpeningNotice(string reason)
+        {
+            // Native exceptions, file paths and internal definition keys belong in diagnostics.
+            if(reason.Contains("blessing_"))return "正在核对本源触发的超凡祝福，请等待角色同步。";
+            return reason.Length>0&&reason.Length<=80&&!reason.Any(c=>char.IsControl(c)||c=='_'||c=='\\'||c<128&&char.IsLetter(c))?
+                reason:"暂时无法核对本局整备，请稍后重新读取状态。";
+        }
         private void PollOpening()
         {
-            if(DateTime.UtcNow<nextOpeningPoll)return;
-            nextOpeningPoll=DateTime.UtcNow.AddMilliseconds(500);
+            if(OpeningNow<nextOpeningPoll)return;
+            nextOpeningPoll=OpeningNow+System.Diagnostics.Stopwatch.Frequency/2;
             try
             {
-                var scope=ActiveScope;var plan=OpeningMode(scope);
+                var scope=ActiveScope;
                 pendingMap=null;
+                native?.RetryBattleRoster();
+                native?.CheckChapterExit();
+                if(eventCue is {} cue){PollCue(scope,cue);return;}
+                var plan=OpeningMode(scope);
                 if(plan==null||!host.HasLocalPlayer||string.IsNullOrEmpty(Save)||!FirstMap)return;
+                RecoverAdmissions(plan);
                 var role=RoleTable.Instance;if(role==null||role.Id!=host.LocalPlayer.Id||!role.IsStarted)return;
-                if(draftTicket!=null&&draftScope==Save&&openingActions!=null)
-                {
-                    var result=openingActions.GetNetworkResult(draftTicket);
-                    if(result.IsSuccess&&result.Value.Status!=OperationStatus.Accepted)
-                    {
-                        draftTicket=null;
-                        if(result.Value.Status!=OperationStatus.Committed)
-                        {
-                            ReportOpening(result.Value.Error?.Message??"主机拒绝了这次整备。");
-                            if(result.Value.Error?.Code==CoreErrorCode.StaleRevision)NotifyReady(scope,plan.ModeId,"","");
-                        }
-                    }
-                }
+                ReadOpeningReceipt(scope,false);
                 var local=OriginalOrder(plan.ModeId,role.Id);
                 if(LocalPreparationPending(scope))pendingMap=scope;
                 if(local==null&&NeedsOpening(plan,role))openingPanel?.Offer(scope,Save,role.Id);
-                openingPanel?.Notice(Save+"/"+role.Id+"/"+local?.Signature+"/"+local?.Committed+"/"+lastOpeningError);
+                openingPanel?.Notice(Save+"/"+role.Id+"/"+local?.Signature+"/"+local?.Committed+"/"+OpeningWaiting+"/"+CanQueryOpening+
+                    "/"+GameConfigManager.ShouldEnableOnlineCardPack()+"/"+GameConfigManager.Instance?.DataConfigCache?.Count+"/"+lastOpeningError);
                 if(local!=null)
                 {
                     bool stamped=role.SpecialVarMap.TryGetValue(OpeningNativeRole.Applied,out string actual)&&actual==local.Signature;
@@ -173,16 +226,17 @@ namespace Aura.Core.Adventure.Modes
                     var verified=OpeningNativeRole.Verify(observed,order);
                     if(!verified.IsSuccess){ReportOpening(verified.Error.Message);continue;}
                     if(OpeningNativeRole.Actual(observed,order)!=proof){requestedCollect=true;continue;}
-                    order.Committed=true;order.Actual=proof;SaveOrder(order,observed);provenOpenings.Remove(order.Signature);
+                    order.Committed=true;order.Actual=proof;CommitOpening(order,observed);provenOpenings.Remove(order.Signature);
                     Diag.For(Log, "mode.opening-committed")?.Write(("mode", plan.ModeId), ("player", member), ("intent", order.Intent));
                     lastOpeningError="";lastOpeningMessage="";transport?.ProjectionsChanged();
                 }
-                string roomState=Save+"/"+transport?.CurrentMembership.Generation+"/"+PreparationReady(true,out _)+"/"+StoryGroupReady(plan);
+                bool ready=PreparationReady(true,out _);
+                string roomState=Save+"/"+transport?.CurrentMembership.Generation+"/"+ready+"/"+(ready&&StoryGroupReady(plan));
                 if(roomState!=lastRoomState){lastRoomState=roomState;transport?.ProjectionsChanged();}
                 var server=GameServer.Instance;
-                if(requestedCollect&&server!=null&&server.IsRoleTableSynced&&DateTime.UtcNow>=nextNativeCollect)
+                if(requestedCollect&&server!=null&&server.IsRoleTableSynced&&OpeningNow>=nextNativeCollect)
                 {
-                    requestedCollect=false;nextNativeCollect=DateTime.UtcNow.AddSeconds(2);
+                    requestedCollect=false;nextNativeCollect=OpeningAfter(2);
                     server.CollectRoleTables(()=>{});
                 }
             }
@@ -203,14 +257,14 @@ namespace Aura.Core.Adventure.Modes
         }
         private void NotifyReady(ScopeRef scope,string mode,string signature,string actual)
         {
-            if(openingActions==null||DateTime.UtcNow<nextNativeCollect)return;
+            if(openingActions==null||OpeningNow<nextNativeCollect)return;
+            nextNativeCollect=OpeningAfter(3);
             if(confirmationTicket!=null)
             {
-                var result=openingActions.GetNetworkResult(confirmationTicket);
-                if(result.IsSuccess&&result.Value.Status==OperationStatus.Accepted)return;
+                var result=openingActions.RefreshNetworkResult(confirmationTicket);
+                if(!result.IsSuccess||result.Value.Status==OperationStatus.Accepted)return;
                 confirmationTicket=null;
             }
-            nextNativeCollect=DateTime.UtcNow.AddSeconds(3);
             var reply=openingActions.SubmitNetworkAction(new NetworkActionRequest<OpeningProof>("Core/"+ConfirmCommand,1,scope,
                 "opening-observed/"+Guid.NewGuid().ToString("N"),new OpeningProof{Save=Save,Mode=mode,Signature=signature,Actual=actual}));
             if(reply.IsSuccess)confirmationTicket=reply.Value;
@@ -229,6 +283,9 @@ namespace Aura.Core.Adventure.Modes
             try
             {
                 var plan=OpeningMode(ActiveScope);if(plan==null||!FirstMap)return true;
+                if(host.IsAuthority&&openingAdmissions.Values.Any(p=>p.Conflict&&p.Order.Save==Save&&p.Order.Mode==plan.ModeId))
+                {reason="整备原单冲突，请房主核对原档后重新读取状态。";return false;}
+                if(OpeningWaiting){reason="已提交整备，正在等待房主回传原单。";return false;}
                 if(all&&IsRemote)
                 {
                     if(!groupReady||transport!.CurrentMembership.Generation!=groupGeneration||groupOrder==null)
@@ -246,10 +303,9 @@ namespace Aura.Core.Adventure.Modes
                 if(!members.Any()){reason="正在核对原生房间的在场成员与联机连接。";return false;}
                 foreach(var member in members)
                 {
+                    if(host.IsAuthority&&PendingAdmission(member)){reason="房主正在核对已提交的整备原单。";return false;}
                     var role=host.IsAuthority?HostRole(member):RoleTable.Instance;
-                    var order=OriginalOrder(plan.ModeId,member);
-                    if(role!=null&&role.IsStarted&&(order?.Committed==true&&OpeningNativeRole.CurrentReceipt(role,order)||
-                        order==null&&!NeedsOpening(plan,role)))continue;
+                    if(OpeningComplete(plan,member,role))continue;
                     reason=member+" 的开局整备尚未完成。"+(lastOpeningError.Length>0?" "+lastOpeningError:"");return false;
                 }
                 return true;
@@ -294,8 +350,10 @@ namespace Aura.Core.Adventure.Modes
         private void ClearOpening()
         {
             ClearOpeningStory();
+            openingAdmissions.Clear();nextOpeningPoll=0;
+            nextOpeningQuery=0;
             pendingMap=null;openingPanel?.Close();openingReplica=null;openingPartScope=null;openingParts.Clear();draftTicket=null;confirmationTicket=null;
-            pendingOpeningRoles.Clear();lastRoomState="";groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;provenOpenings.Clear();draftScope="";requestedCollect=false;lastOpeningError="";lastOpeningMessage="";nextNativeCollect=DateTime.MinValue;
+            pendingOpeningRoles.Clear();lastRoomState="";groupReady=false;replicaEntitled=false;groupGeneration=-1;groupOrder=null;provenOpenings.Clear();draftScope="";requestedCollect=false;lastOpeningError="";lastOpeningMessage="";nextNativeCollect=0;
         }
         private void CloseOpening()
         {

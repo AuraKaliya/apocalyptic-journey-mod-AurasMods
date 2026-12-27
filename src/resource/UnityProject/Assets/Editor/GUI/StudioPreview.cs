@@ -157,6 +157,11 @@ namespace Aura.Gui.Editor
                 }
                 if(data.Kind=="Image")
                 {
+                    if(data.Key=="FieldPreview")
+                    {
+                        size.minHeight=size.preferredHeight=592;
+                        DetailSurface.Picture(go,Theme(library));return rect;
+                    }
                     if(!string.IsNullOrEmpty(data.Pose))
                     {
                         MotionExample(rect,data.Pose,temporary);return rect;
@@ -194,7 +199,12 @@ namespace Aura.Gui.Editor
                         panes.Portrait=data.Children[1].Resource=="detail.inspector";
                         panes.Gap=panes.Portrait?24:go.GetComponentInParent<DetailLayout>(true)?.Log==true?28:16;
                     }
-                    foreach(var child in data.Children)Add(rect,child);
+                    for(int i=0;i<data.Children.Length;i++)
+                    {
+                        var child=data.Children[i];
+                        var cell=Add(rect,child);
+                        if(data.GridColumns>0)DetailSurface.Cell(data.Resource,child.Resource,cell.gameObject,i,child.Selected,child.Role=="Switch");
+                    }
                     return rect;
                 }
                 if(data.Kind=="Progress")
@@ -253,14 +263,15 @@ namespace Aura.Gui.Editor
                     }
                     else if(data.Resource=="settings.caption")group.spacing=3;
                     if(directory||detail)ReviewPanel(data,group,fill,size,directory,Theme(library));
-                    if(detail)DetailSurface.Panel(data.Resource,group,fill,Theme(library));
+                    if(detail||data.Resource is "detail.select" or "detail.dropdown" or "detail.catalog-row")DetailSurface.Panel(data.Resource,group,fill,Theme(library));
+                    if(data.Resource=="detail.dropdown")body=ChoicePopup.Attach(body,Theme(library),nodes[root.Key]);
                     int i=0;
                     foreach(var child in data.Children)
                     {
                         var obj=Add(body,child).gameObject;
                         var cell=obj.GetComponent<LayoutElement>();
                         bool reviewed=(directory||detail)&&ReviewCell(data,child,obj,i);
-                        if(detail)DetailSurface.Cell(data.Resource,child.Resource,obj,i,child.Selected,child.Role=="Switch");
+                        if(detail||child.Resource=="detail.selection/Catalog"||data.Resource is "detail.select" or "detail.dropdown" or "detail.catalog-row")DetailSurface.Cell(data.Resource,child.Resource,obj,i,child.Selected,child.Role=="Switch");
                         if(reviewed){i++;continue;}
                         if(StudioLayout.IsRegion(data.Resource))
                             StudioLayout.Cell(data.Resource,obj,i,child.Kind=="Text",child.Text);
@@ -287,7 +298,7 @@ namespace Aura.Gui.Editor
                     var text=rect.Find(search?"Viewport/Hint":"Viewport/Value").GetComponent<TMP_Text>();
                     text.text=search?data.AccessibleName:data.Text;
                     if(!search)rect.Find("Viewport/Hint").GetComponent<TMP_Text>().text="";
-                    if(search&&(data.Placement!=null||root.Key=="CardStudio"))
+                    if(search&&(data.Placement!=null||root.Key is "CardStudio" or "BooksWorkspace" or "TacticWorkspace"))
                     {
                         bool filled=data.Text!="";
                         rect.Find("Clear").gameObject.SetActive(filled);
@@ -299,6 +310,7 @@ namespace Aura.Gui.Editor
                         }
                     }
                     text.fontSize=20;text.color=new Color32(205,196,211,255);
+                    if(data.Resource=="detail.multiline")DetailSurface.Multiline(field,size);
                     return rect;
                 }
                 var label=go.GetComponentInChildren<TMP_Text>(true);
@@ -388,13 +400,23 @@ namespace Aura.Gui.Editor
 
         public static void PreviewVisuals()=>PreviewStudioCore(true);
         public static void PreviewStudio()=>PreviewStudioCore(false);
-        static void PreviewStudioCore(bool visualsOnly)
+        public static void PreviewTacticalSettings()=>PreviewStudioCore(false,true);
+        static void PreviewStudioCore(bool visualsOnly,bool tacticsOnly=false)
         {
             var library=Read();
             ValidateSources(library);
             var core=StudioRuntime.Core;
             Type Contract(string name)=>StudioRuntime.Api.GetType("Aura.Core.Api.Presentation."+name,true);
+            void TacticalSettings()
+            {
+                foreach(var name in new[]{"TacticalHome","TacticalDaily","TacticalStyleOpen","TacticalProjection","TacticalPlans","TacticalRule","TacticalServices","TacticalModels","TacticalAdvice","TacticalKnowledge","TacticalWorkshop","TacticalEntry","TacticalStudy","TacticalCatalog","TacticalSearch"})
+                    RenderStudio(name);
+            }
+            if(tacticsOnly){TacticalSettings();return;}
             foreach(var sample in MediaExamples)RenderStudio(sample.sample);
+            RenderStudio("VisualPackOpen");RenderStudio("VisualEffectOpen");
+            foreach(var name in new[]{"MediaMusic","MediaEffects","MediaVoice","MediaSkill","MediaCard","MediaPicker","MediaEmpty","MediaOptions","MediaVoiceSettings"})
+                RenderStudio(name);
             if(visualsOnly){ExportShowcases(true);return;}
             foreach(var sample in TrialExamples)RenderStudio(sample.sample);
             foreach(var sample in ShelfExamples.Concat(PublicationExamples))RenderStudio(sample.sample);
@@ -402,6 +424,10 @@ namespace Aura.Gui.Editor
             foreach(var sample in StudioExamples)RenderStudio(sample.sample);
             foreach(var sample in FinishingExamples)RenderStudio(sample.sample);
             RenderStudio("ToolCards");
+            foreach(string sample in new[]{"PresetMenu","EmojiReceive","EmojiExamples","EmojiExampleCopy","DiagnosticSummary","LogCategories","SimulationHand","RoomWorkspace"})
+                RenderStudio(sample);
+            PreviewConversation();
+            TacticalSettings();
             foreach(string sample in new[]{"RoleOverview","MaterialOverview","MaterialPreview",
                 "Settings-records","Settings-logs","Settings-engine","Settings-commands","Settings-storage","Settings-trace","Settings-session"})
                 RenderStudio(sample);
@@ -453,6 +479,13 @@ namespace Aura.Gui.Editor
                     var nodes=new Dictionary<string,RectTransform>();
                     if(author!=null)foreach(var part in map.Values)part.Enabled&=StudioRuntime.Available(part.Key);
                     var screen=DrawModel(library,owner.transform,temporary,filename,root,map,nodes,out var graph,author);
+                    foreach(var layer in screen.GetComponentsInChildren<Image>(true))
+                    {
+                        if(layer.name is not ("StarChart" or "ProofDial" or "VioletBack"))continue;
+                        if(layer.transform.GetSiblingIndex()!=0||StudioLayout.FirstContentIndex(layer.transform.parent)==0||
+                            layer.raycastTarget||!layer.GetComponent<LayoutElement>().ignoreLayout)
+                            throw new InvalidDataException(filename+" misplaced background "+layer.name);
+                    }
                     // Match ScaleWithScreenSize's 1920×1080 design rectangle before binding
                     // the production diagram. Batch camera dimensions change again on ReadPixels.
                     Anchor(screen,.5f,.5f,.5f,.5f,-946,-526,946,526);
@@ -460,15 +493,29 @@ namespace Aura.Gui.Editor
                     Canvas.ForceUpdateCanvases();
                     LayoutRebuilder.ForceRebuildLayoutImmediate(screen);
                     Canvas.ForceUpdateCanvases();
+                    // The editor substitutes a local font. Its TMP caption cannot supply a measured height.
+                    foreach(var part in map.Values)
+                    {
+                        if(part.Resource!="detail.prompt"||!nodes.TryGetValue(part.Key,out var host))continue;
+                        var preview=host.GetComponentInChildren<Text>(true);
+                        if(!preview)continue;
+                        preview.horizontalOverflow=HorizontalWrapMode.Wrap;
+                        var inset=host.GetComponentInChildren<TMP_Text>(true).margin;
+                        host.GetComponent<LayoutElement>().minHeight=Mathf.Ceil(preview.preferredHeight+inset.y+inset.w)+8;
+                        LayoutRebuilder.ForceRebuildLayoutImmediate(screen);
+                        Canvas.ForceUpdateCanvases();
+                    }
                     if(MediaExample(filename))
                     {
-                        Render(camera,canvas,filename);
-                        if(filename=="VisualCards"||filename=="RoleSelection"||filename=="EmojiCanvas")
+                        void CheckMenu(Texture2D image)=>CheckPopupPixels(filename,camera,screen,image);
+                        Render(camera,canvas,filename,verify:CheckMenu);
+                        if(filename is "VisualCards" or "RoleSelection" or "EmojiCanvas" or "VisualBatch" or "VisualRule" or "VisualMaterials" or "VisualPackOpen" or "VisualEffectOpen")
                         {
                             canvas.scaleFactor=2f/3;
-                            Render(camera,canvas,filename+"-Small",1280,720);
+                            Render(camera,canvas,filename+"-Small",1280,720,CheckMenu);
                             canvas.scaleFactor=1;
                         }
+                        if(filename=="RoleSelection")CheckPortraitLayers(camera,canvas,screen,nodes,temporary);
                         return;
                     }
                     if(!OpeningSample(filename)&&root.Key!="CardStudio")ApplyGuide(owner,temporary);

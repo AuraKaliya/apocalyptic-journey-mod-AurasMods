@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>场地画册 · Terrias</title>
+<style>
+@font-face{font-family:Host;src:url("../../../../../../开发参考资料/资源解包/27493125/导出/ExportedProject/Assets/Font/HarmonyOS_Sans_SC_Medium Fallback.ttf")}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#ecd49e;--c:#ffae68;--rim:#383643;--dim:#b1afbd}
+body{margin:0;background:#0e0e16;color:#f2efee;font:15px/1.5 'Microsoft YaHei',sans-serif}
+button,input{font:inherit;color:inherit}
+button{border:none;background:none;color:var(--dim);cursor:pointer;padding:7px 13px;white-space:nowrap}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button:hover{color:white}
+button[aria-pressed=true]{color:var(--gold);background:#302a2a}
+button[hidden],[hidden]{display:none!important}
+main{margin:auto;width:min(96vw, max(860px, calc((100dvh - 178px)*16/9)), 1820px);padding:0 0 4px}
+header,nav,section,footer,.row,.tabs{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{min-height:65px;justify-content:space-between;border-bottom:1px solid var(--rim)}
+h1{margin:0;font-size:20px;letter-spacing:2px;font-weight:500;color:#f5e7c7}
+h1 small{font:12px Georgia;letter-spacing:3px;color:#caaf7e;padding-right:18px}
+nav button{display:inline-flex;gap:10px;align-items:center;padding:6px 14px}
+nav canvas{width:32px;height:32px}
+nav button[aria-pressed=true]{color:var(--c);background:none;box-shadow:inset 0 -2px var(--c)}
+section{min-height:54px;justify-content:space-between;flex-wrap:wrap;padding:7px 0}
+.tabs{gap:1px}
+.tabs button{border-radius:3px;font-size:14px}
+#levels button{min-width:30px;padding:5px 8px;color:#d4cfdb;border:1px solid #33323e}
+#levels button[aria-pressed=true]{color:var(--c);border-color:var(--c);background:#23212a}
+#levelWord{font-size:13px;margin-right:9px;color:var(--dim)}
+#stage{position:relative;aspect-ratio:16/9;isolation:isolate;background:repeating-conic-gradient(#252633 0% 25%,#1c1d28 0% 50%) 50%/32px 32px}
+#stage>canvas,#stage>img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#separator{position:absolute;height:100%;top:0;width:2px;background:var(--gold);box-shadow:0 0 4px #000;pointer-events:none}
+#separator:after{content:'‹  ›';position:absolute;left:0;top:50%;transform:translate(-50%,-50%);border-radius:50%;border:1px solid var(--gold);background:#171524ee;width:40px;line-height:39px;text-align:center;font:20px/38px Georgia;color:var(--gold)}
+#split{margin:0;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:none}
+#stage:has(#split:focus-visible){outline:2px solid var(--gold)}
+#target{position:absolute;left:33.5625%;top:1.89%;height:9.3%;width:4%;padding:0}
+footer{justify-content:space-between;font-size:13px;min-height:48px;color:var(--dim);margin-top:3px}
+#legend{color:#e8d2ad}
+#back{background:#161622;border:1px solid var(--rim);padding:5px 13px;font-size:13px}
+#back:active{color:#fff;border-color:#d8c198}
+#loading{position:absolute;inset:40% 0 auto;text-align:center;color:var(--dim)}
+@media(max-width:1080px){main{width:96vw}header{padding:9px 0}nav,section{gap:4px}button{padding:6px 9px}#levelWord{margin:0 6px}nav button{padding:5px 8px}}
+@media(max-width:750px){h1{font-size:16px}nav button{font-size:13px;gap:3px}nav canvas{width:24px;height:24px}.tabs button{font-size:13px;padding:5px 6px}footer,.row{gap:4px}footer{margin-top:9px}}
+@media(min-width:555px) and (max-width:825px) and (max-height:620px){
+ header{min-height:44px;padding:5px 0}
+ h1 small{display:none}
+ button,#back,.tabs button{font-size:12px;padding:4px 5px}
+ section{min-height:40px;padding:4px 0;gap:3px}
+ #levels button{min-width:22px;padding:4px 5px}
+ #levelWord{font-size:12px;margin:0 2px}
+ footer{margin-top:0;font-size:12px;min-height:32px}
+ #caption{display:none}
+ nav button{padding:4px 7px}
+}
+@media(max-width:554px){h1 small{display:none}nav{order:3;justify-content:space-between;width:100%}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1><small>TERRIAS</small>场地画册</h1>
+<nav id="fields" aria-label="场地"></nav>
+<div class="row"><button id="back" title="按住空格或此按钮查看图 5">按住看图 5</button></div>
+</header>
+<section>
+<div class="tabs" id="modes" aria-label="看稿方式"></div>
+<div class="row"><span id="levelWord">层数</span><div class="tabs" id="levels"></div></div>
+</section>
+<div id="stage">
+<canvas id="stageArt" width="1600" height="900" aria-label="场地合成图"></canvas>
+<canvas id="old" width="1600" height="900" aria-label="图 5 原始实机截图" hidden></canvas>
+<div id="separator" hidden></div>
+<input type="range" id="split" min="0" max="100" value="50" aria-label="图 5 与新稿分界线" hidden>
+<button id="target" hidden aria-label="显示场地规则" aria-pressed="false"></button>
+<div id="loading">正在载入场地原画…</div>
+</div>
+<footer><span id="legend"></span><span id="caption">第五阶段 A　·　静态美术母版</span></footer>
+</main>
+<script src="Artwork.js"></script>
+<script src="Placement.js"></script>
+<script>
+const el=id=>document.getElementById(id);
+const modes={battle:'战斗合成',art:'概念原画',compare:'拖动对照',proof:'天幕分层',emblems:'场地徽章'};
+const layers={proof:'总览',far:'后景',mid:'中景',near:'前景'};
+const ctx=el('stageArt').getContext('2d'), old=el('old'),split=el('split');
+const stageLevel=[9,4,1];
+let current=0,mode='battle',part='proof',info=false,pinned=false,showing=false,haveShot=false,entry=false;
+function options(id,labels,active,fn) {
+  const parent=el(id);parent.replaceChildren();
+  for(const [key,label] of Object.entries(labels)){
+    const b=document.createElement('button');
+    b.setAttribute('aria-pressed',String(key===String(active)));b.textContent=label;
+    if(id==='fields')b.prepend(glyph(Number(key)));
+    b.onclick=()=>{fn(key);draw();el(id).querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};
+    parent.append(b);
+  }
+}
+function setField(i){
+  current=i;info=pinned=entry=false;
+  if(mode==='proof'||mode==='emblems')mode=haveShot?'battle':'art';
+}
+function setMode(s){
+  mode=s;part='proof';info=pinned=entry=false;
+  if(mode==='proof')current=0;
+}
+function wipe(){
+  let on=mode==='compare' && !showing;
+  old.hidden=!haveShot||(!on&&!showing);
+  el('separator').hidden=split.hidden=!on;
+  old.style.clipPath='inset(0 '+(showing?0:100-split.value)+'% 0 0)';
+  el('separator').style.left=split.value+'%';
+}
+function paint(){
+  let n=stageLevel[current],pic=mode==='proof'?part:mode==='compare'?'battle':mode;
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(layout(current,mode==='proof'?9:n,pic,info||pinned|| (entry?'entry':false)),0,0);
+  el('stageArt').setAttribute('aria-label',fields[current].title+'　'+modes[mode]);
+  el('target').setAttribute('aria-pressed',String(pinned));
+  wipe();
+}
+function draw(){
+  document.documentElement.style.setProperty('--c',fields[current].color);
+  options('fields',fields.map(x=>x.title),mode==='emblems'?-1:current,v=>setField(+v));
+  options('modes',modes,mode,setMode);
+  let f=fields[current], n=stageLevel[current];
+  let copy=['九道熔金裂隙从桥心向两侧展开。','每层开放一朵莲花，第五朵在月洞门的倒影里。','月面完整入画，银白桥面与两侧悬石呼应。'][current];
+  if(mode==='proof'){
+    options('levels',layers,part,key=>part=key);el('levelWord').textContent='九层样板';
+    copy='三层沿同一画幅对齐，格纹代表透明区域。';
+  }else if(mode==='emblems'){
+    el('levels').replaceChildren();el('levelWord').textContent='常驻、满层与聚焦';
+    copy='月之领域常驻时省略层数。';
+  }else{
+    const levels={};if(f.limit>1)for(let i=1;i<=f.limit;i++)levels[i]=i;
+    options('levels',levels,n,key=>stageLevel[current]=Number(key));
+    el('levelWord').textContent=f.limit===1?'单层场地':'层数';
+  }
+  el('target').hidden=mode!=='battle';
+  el('target').style.height=current===2?'7.1%':'9.3%';
+  el('caption').textContent='第五阶段 A　·　静态美术母版';
+  if(mode==='battle'){
+    el('caption').textContent='悬停徽章看说明　·　按 N 看入场名称';
+    copy='图 5 同机位合成　·　'+(current===1&&n===5?'花庭满层设计样例':f.title)+'　·　未接入游戏';
+  }
+  if(mode==='compare')copy='左侧为你的图 5 实机截图，右侧为'+f.title+'静态合成。';
+  el('legend').textContent=copy;
+  paint();
+}
+function hold(state){showing=state;wipe()}
+const back=el('back'), hot=el('target');
+back.onpointerdown=e=>{back.setPointerCapture(e.pointerId);hold(true)};
+back.onlostpointercapture=back.onpointerup=back.onpointercancel=()=>hold(false);
+window.addEventListener('blur',()=>hold(false));
+split.oninput=wipe;
+hot.onpointerenter=e=>{if(e.pointerType==='mouse'){info=true;paint()}};
+hot.onpointerleave=()=>{info=false;paint()};
+hot.onfocus=()=>{if(hot.matches(':focus-visible')){info=true;paint()}};
+hot.onblur=()=>{pinned=info=false;paint()};
+hot.onclick=()=>{pinned=!pinned;info=false;paint()};
+function keys(e){
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.code==='Space'&&e.target!==hot&&haveShot){e.preventDefault();hold(e.type==='keydown');return}
+  if(e.type!=='keydown')return;
+  if(e.key==='Escape'){hold(false);info=pinned=entry=false;paint();return}
+  if(e.code==='KeyN'&&mode==='battle'){entry=!entry;info=pinned=false;paint();return}
+  if(e.target===split)return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();setField((current+(e.key==='ArrowRight'?1:2))%3);draw();
+  }
+}
+async function start(){
+  await document.fonts.load('16px Host').catch(()=>{});
+  await loadArt();
+  try{
+    await Promise.all(Object.entries(reference).map(async ([k,s])=>{
+      let im=new Image();im.src='../../../../../../build/gui/Battlefields/'+s;await im.decode();art[k]=im;
+    }));
+    old.getContext('2d').drawImage(art.shot,0,0);
+    haveShot=true;
+  }catch{
+    mode='art';back.hidden=true;delete modes.battle;delete modes.compare;
+  }
+  el('loading').hidden=true;draw();
+  document.addEventListener('keydown',keys);document.addEventListener('keyup',keys);
+}
+start().catch(error=>{console.error(error);el('loading').textContent='请将画册与原画素材保存在同一目录。'});
+</script>
+</body>
+</html>

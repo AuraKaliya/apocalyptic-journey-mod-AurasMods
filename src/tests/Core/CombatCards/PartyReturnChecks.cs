@@ -49,13 +49,43 @@ public static partial class CombatCardContractChecks
 
         CheckTimelockedReturns(root,false);
         CheckTimelockedReturns(root,true);
+        CheckTimedGrantRecovery(root);
+    }
+    private static void CheckTimedGrantRecovery(string root)
+    {
+        var f=new Fixture(Path.Combine(root,"timelock-grant-recovery"));
+        f.Game.Add("held",CardZone.Hand,1,"sample","Instant");
+        f.Game.HoldDelay=true;f.Game.NativeAdventure=true;
+        f.World.CaptureCompanionSource=(_,_,_,_,_)=>(new string('1',64),true);
+        f.World.CaptureCompanionGrant=(_,_,_,step)=>step==1?null:new string('b',64);
+        f.Q("held");f.Game.Play("held",null);
+        var paid=f.Game.Pending!;
+        var slot=NativeCombatCards.BindTimelock(()=>true,()=>
+        {
+            var previous=f.World.StartEffect(paid);
+            f.World.Resolved(paid);f.World.EndEffect(previous);
+            paid.PendingEffects--;f.World.Settle(paid);
+        },()=>f.World.ReplayTimedGrant(paid,()=>{}),()=>throw new InvalidOperationException());
+        slot();
+        Assert(paid.CompanionGrants==null,"A missing original role granted a card.");
+        slot();
+        Assert(paid.PendingEffects==0&&paid.CompanionGrants?.Count==1&&paid.CompanionGrants.ContainsKey(2),
+            "An unavailable first role prevented an independent second grant.");
     }
     private static void CheckTimelockedReturns(string root,bool failLast)
     {
         var f=new Fixture(Path.Combine(root,"timelock-returns-"+failLast));
         f.Game.Add("held",CardZone.Hand,1,"sample","Instant");
         f.Game.Add("witness",CardZone.Hand);
-        f.Game.HoldDelay=true;f.Game.DelayedUses=2;
+        f.Game.HoldDelay=true;f.Game.DelayedUses=2;f.Game.NativeAdventure=true;
+        var grantSteps=new List<int>();
+        string career=new string('a',64);
+        f.World.CaptureCompanionSource=(_,_,_,_,_)=>(new string('1',64),true);
+        f.World.CaptureCompanionGrant=(_,_,play,step)=>
+        {
+            Assert(CombatCardService.CurrentPlayId==play,"Grant escaped its original payment.");
+            grantSteps.Add(step);return career;
+        };
         var api=f.Reg.BindRules(f.A);
         var events=new List<string>();
         f.World.NativeActionResolved+=(_,_,_,_,_,_,_)=>events.Add("resolved");
@@ -79,8 +109,14 @@ public static partial class CombatCardContractChecks
                 Take(f.Api.GetPlay(f.Battle,f.Player,paid.Operation)).Settlement==CardSettlement.Pending,point);
         }
         Assert(paid.PendingEffects==2,"fixture did not retain both original native time-lock entries");
+        Assert(grantSteps.Count==0&&paid.CompanionGrants==null,"The paid card froze the career before a delayed use.");
+        career=new string('b',64);
         var previous=f.World.StartEffect(paid);
+        f.World.Resolved(paid);
         f.World.Resolved(paid);f.World.EndEffect(previous);paid.PendingEffects--;f.World.Settle(paid);
+        var first=Take(f.Api.GetPublishedPlays(f.Battle)).Single(row=>row.PlayId==paid.Play).CompanionGrants;
+        Assert(grantSteps.SequenceEqual(new[]{1})&&first?.Count==1&&first[1]==career,"One delayed return generated duplicate or stale grants.");
+        career=new string('c',64);
         StillWaiting("the first native UseScript released the whole card or its rule");
         Assert(events.SequenceEqual(new[]{"step"}),"the first original step should return independently");
 
@@ -92,6 +128,12 @@ public static partial class CombatCardContractChecks
         paid.Continuations[step]=1;
         var outer=(CombatCardService.CardEffectHold)ctor.Invoke(new object[]{f.World,paid,step,2,executor});
         f.World.Resolved(paid);f.World.EndEffect(previous);
+        var secondPayment=paid.CompanionGrants;
+        Assert(grantSteps.SequenceEqual(new[]{1,2})&&secondPayment?.Count==2&&secondPayment[2]==career&&first!.Count==1&&
+            CombatCardService.ValidGrantSteps(secondPayment,new[]{1,2})&&!CombatCardService.ValidGrantSteps(secondPayment,new[]{1})&&
+            CombatCardService.PreservesGrants(first,secondPayment,new[]{1})&&!CombatCardService.PreservesGrants(first,secondPayment,new[]{1,2})&&
+            !CombatCardService.PreservesGrants(first,new Dictionary<int,string>{{1,career}},new[]{1})&&
+            !CombatCardService.PreservesGrants(first,null,new[]{1}),"A successful step lost or rewrote another step's role receipt.");
         var nested=typeof(CombatCardService).GetMethod("HoldOriginalEffect",BindingFlags.Instance|BindingFlags.NonPublic)!;
         CombatCardService.CardEffectHold? inner=null;
         outer.Run(()=>
@@ -119,6 +161,15 @@ public static partial class CombatCardContractChecks
             Assert(events.SequenceEqual(new[]{"step","step","resolved","settled"})&&State().Consumed==1&&State().Progress==RuleProgress.Committed&&
                 Take(f.Api.GetPlay(f.Battle,f.Player,paid.Operation)).Settlement==CardSettlement.Settled,
                 "the original action and its resolved rule did not complete exactly once after both clocks");
+            int firstSlots=0,replays=0;bool live=true;
+            var replay=NativeCombatCards.BindTimelock(()=>live,()=>firstSlots++,
+                ()=>f.World.ReplayTimedGrant(paid,()=>replays++),()=>throw new InvalidOperationException("Released a settled original twice."));
+            int resolved=events.Count(x=>x=="resolved");
+            replay();replay();live=false;replay();
+            Assert(firstSlots==1&&replays==1&&paid.PendingEffects==0&&grantSteps.SequenceEqual(new[]{1,2,3})&&
+                events.Count(x=>x=="resolved")==resolved&&CombatCardService.CurrentEffectStep==previous.step&&
+                Take(f.Api.GetPublishedPlays(f.Battle)).Single(row=>row.PlayId==paid.Play).CompanionGrants?.Count==3,
+                "An intentional native repeat failed to grant a separate card or settled twice.");
         }
     }
 }

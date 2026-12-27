@@ -57,7 +57,9 @@ namespace Aura.Gui.Editor
                 Expect(Read(d+"Summary/Value0")=="327.0"&&Read(d+"Summary/Value1")=="4,578","Adventure DPT scope");
                 Tap(d+"Standings/Roles");Tap(d+"Standings/Row1");
                 Expect(Read(d+"Detail/Hero/Role")=="阿黛拉","Player and role selection");
-                Tap(d+"Summary/Peak");Tap(p+"Previous");
+                foreach(var slot in new[]{"Summary/Peak","Detail/Metric2","Detail/Card0","Detail/Chart/Turn0"})
+                    Expect(!root.Find(d+slot).GetComponent<Button>(),"Read-only statistic is interactive "+slot);
+                Tap("Journal/Header/Tab2");Tap(p+"Peak");Tap(p+"Previous");
                 Expect(Read(p+"Clock").StartsWith("00:38"),"Previous action");
                 Tap(p+"Next");Tap(p+"Review");
                 Expect(Read("Replay/Review/Result").Contains("844 → 484"),"Hit breakdown");
@@ -77,10 +79,11 @@ namespace Aura.Gui.Editor
                 Expect(Read("Replay/Round")=="战斗胜利","Playback missed end");
                 Tap(p+"Play");Tap(p+"Play");Expect(slider.value==0,"Playback did not restart");
                 Tap("Replay/Menu/Back");
-                Expect(Read(d+"Detail/Hero/Role")=="阿黛拉","Return from peak changed member");
-                Tap(d+"Scope/Battle1");Tap(d+"Summary/Peak");
-                Expect(root.Find("Dialog").gameObject.activeInHierarchy,"Unavailable recording opened player");
-                Tap("Dialog/Panel/Close");Tap(d+"Scope/Archive");
+                Expect(Read(d+"Detail/Hero/Role")=="阿黛拉","Return from replay changed member");
+                Tap(d+"Scope/Battle1");
+                Expect(!root.Find("Dialog").gameObject.activeInHierarchy&&!root.Find("Replay").gameObject.activeInHierarchy,
+                    "Selecting a battle opened a popup or player");
+                Tap(d+"Scope/Archive");
                 const string entry=j+"Events/Viewport/Content/Entry0/";
                 foreach(int filter in new[]{3,2})
                 {
@@ -110,9 +113,9 @@ namespace Aura.Gui.Editor
                 Expect(log.verticalNormalizedPosition<.01f,"Journal scroll position lost");
                 Tap(j+"Run1");Tap("Journal/Header/Tab0");Expect(Read(d+"Summary/Value1")=="372","Another run leaked into solo stats");
                 Tap("Journal/Header/Tab2");Expect(root.Find("Journal/Empty").gameObject.activeInHierarchy,"Missing stats-only view");
-                // Follow a teammate from the ranking into their hit, then seek across the local cast.
+                // Seek in replay through a teammate's hit and the local cast.
                 demo.Draw(BattleRecordsPreview.Sample.PlayerDpt);
-                Tap(d+"Scope/Battle3");Tap(d+"Standings/Row1");Tap(d+"Detail/Metric2");
+                Tap(d+"Scope/Battle3");Tap(d+"Standings/Row1");Tap("Journal/Header/Tab2");slider.value=29;
                 const string hand="Replay/Hand/",review="Replay/Review/";
                 string[] Cards()=>Enumerable.Range(0,6).Select(i=>hand+"Card"+i)
                     .Where(key=>root.Find(key).gameObject.activeInHierarchy).Select(key=>Read(key+"/Name")).ToArray();

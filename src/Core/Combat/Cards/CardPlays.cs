@@ -42,6 +42,8 @@ namespace Aura.Core.Combat.Cards
             internal bool ConfirmedEffects=>PreludeFailure==null&&!DelayedFault&&Successful.Count==Steps.Count&&(!Delayed||Steps.Count!=0);
             internal string[] WalletSources=Array.Empty<string>(),ProgressionSources=Array.Empty<string>();
             internal string? CompanionSource;
+            internal bool GrantsRole;
+            internal Dictionary<int,string>? CompanionGrants;
             internal string[] CaptureSources=Array.Empty<string>();
             internal int CaptureStep;
             internal int CompanionStep;
@@ -56,12 +58,25 @@ namespace Aura.Core.Combat.Cards
         internal Func<PlayAttempt,bool>? HasPaidPrelude;
         internal Func<PlayAttempt,Func<bool>,Action<bool>,bool>? BeginPaidPrelude;
         internal event Action<ScopeRef,OwnerRef,string>? NativePaidActionCancelled;
+        internal event Action<ScopeRef,OwnerRef,CardPlayReceipt,string,string?>? PlayProgress;
+        private void ObserveProgress(PlayAttempt p,bool interrupted=false)
+        {
+            if(PlayProgress==null)return;
+            try
+            {
+                var observation=p.Snapshot();
+                if(interrupted)observation.Settlement=CardSettlement.NeedsReconciliation;
+                PlayProgress(p.Battle.Scope,p.Battle.Owner,observation,p.Definition,p.Target);
+            }
+            catch(Exception e){Diag.For(Log,"combat.progress-failed")?.Write(("play",p.Play),("reason",e.GetBaseException()));}
+        }
         internal void CancelPaidAction(PlayAttempt play,string reason)
         {
             if(play.PreludeFailure!=null)return;
             play.PreludeFailure=reason;play.Reason=reason;
             play.Settlement=CardSettlement.NeedsReconciliation;
             play.Battle.Plays[play.Operation]=play.Snapshot();
+            ObserveProgress(play);
             if(NativePaidActionCancelled!=null)
                 foreach(Action<ScopeRef,OwnerRef,string> observer in NativePaidActionCancelled.GetInvocationList())
                     try{observer(play.Battle.Scope,play.Battle.Owner,play.Play);}
@@ -168,10 +183,12 @@ namespace Aura.Core.Combat.Cards
         {
             if(attempt.Paid)return;
             attempt.Paid=true;attempt.Before=before;attempt.After=after;attempt.Debit=before-after;
+            ObserveProgress(attempt);
             NotifyCareer(attempt,NativeActionPaid);
             if(attempt.NativeAdventure)
             {
-                attempt.CompanionSource=CaptureCompanionSource?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.Cost.InstanceId);
+                if(CaptureCompanionSource!=null)
+                    (attempt.CompanionSource,attempt.GrantsRole)=CaptureCompanionSource(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.Cost.InstanceId);
                 attempt.CaptureSources=CaptureTargetPolicies?.Invoke(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,attempt.Definition,attempt.TargetGeneration)??Array.Empty<string>();
                 attempt.WalletSources=(CaptureWalletSources?.Invoke(attempt.Definition)??Array.Empty<string>())
                     .Concat(PrizeAtPayment?.Invoke(attempt)??Array.Empty<string>())
@@ -202,6 +219,14 @@ namespace Aura.Core.Combat.Cards
             return previous;
         }
         internal void EndEffect((string? play,string? step) previous){executingPlay=previous.play;executingStep=previous.step;}
+        internal void ReplayTimedGrant(PlayAttempt paid,Action replay)
+        {
+            if(!paid.GrantsRole){replay();return;}
+            using var cause=paid.Cause.Enter();
+            var previous=(executingPlay,executingStep);
+            try{StartEffect(paid);replay();Resolved(paid);}
+            finally{EndEffect(previous);}
+        }
         internal void Resolved(PlayAttempt attempt)
         {
             if(executingStep==null || executingPlay!=attempt.Play)return;
@@ -214,6 +239,15 @@ namespace Aura.Core.Combat.Cards
                 catch(Exception e){Diag.For(Log, "card.check-reward-deferred")?.Write(("play", attempt.Play), ("reason", e.GetBaseException()));}
             }
             if(attempt.CompanionSource!=null&&attempt.CompanionStep==0&&position>0)attempt.CompanionStep=position;
+            if(attempt.GrantsRole&&CaptureCompanionGrant!=null)
+            {
+                try
+                {
+                    var proof=CaptureCompanionGrant(attempt.Battle.Scope,attempt.Battle.Owner,attempt.Play,position);
+                    if(proof!=null)(attempt.CompanionGrants??=new Dictionary<int,string>()).Add(position,proof);
+                }
+                catch(Exception ex){Diag.For(Log,"combat.play-observer-failed")?.Write(("play",attempt.Play),("reason",ex.GetBaseException()));}
+            }
             if(attempt.CaptureSources.Length>0&&attempt.CaptureStep==0&&position>0)attempt.CaptureStep=position;
             if(!attempt.Continuations.ContainsKey(executingStep)&&attempt.PreludeFailure==null)ReportEffectReturn(attempt,executingStep);
             if(attempt.Finished)Publish(attempt);
@@ -246,6 +280,7 @@ namespace Aura.Core.Combat.Cards
             if(!attempt.ConfirmedEffects)
             {
                 attempt.Settlement=CardSettlement.NeedsReconciliation;
+                ObserveProgress(attempt);
                 attempt.Reason=attempt.PreludeFailure??"存在未确认返回的效果或延迟归属不明。";
                 attempt.Battle.Plays[attempt.Operation]=attempt.Snapshot();
                 registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Settled,RuleDecision.Uncertain);
@@ -253,12 +288,25 @@ namespace Aura.Core.Combat.Cards
             }
             using var cause=attempt.Cause.Enter();
             attempt.Settlement=CardSettlement.Settled;
+            ObserveProgress(attempt);
             attempt.Battle.Plays[attempt.Operation]=attempt.Snapshot();
             Append(attempt.Battle.Scope,"card/settled/"+attempt.Play,CombatCardPoints.PlaySettled,attempt.Snapshot(),attempt.SettlementFrame);
             registrations.Schedule.Report(attempt.Battle.Scope,attempt.Operation,RuleMilestone.Settled,RuleDecision.Continue);
         }
 
         internal void Finish(PlayAttempt attempt)
+        {
+            try{FinishPlay(attempt);}
+            finally
+            {
+                // A missing or uncommitted transaction cannot produce a later action-return notification.
+                // Release observers without upgrading the native receipt or changing its transaction.
+                if(attempt.Paid&&!attempt.Finished&&attempt.Settlement==CardSettlement.Pending)
+                    ObserveProgress(attempt,interrupted:true);
+            }
+        }
+
+        private void FinishPlay(PlayAttempt attempt)
         {
             using var cause=attempt.Cause.Enter();
             if(!attempt.Paid && attempt.Reason=="")attempt.Reason="Native TryUse did not accept or debit this card.";

@@ -40,7 +40,7 @@ namespace Aura.Core.Companions
                 Room=room,Membership=roomGeneration,ControlOrigin=f.ControlStep,FormOrigin=f.BorrowedStep};
             ObserveAction(f.Unit.Battle,w);
             var key=(f.Unit.Battle,f.ActionId);if(scopes.IsAuthority){reports[key]=w;dirty=true;}
-            else {pendingReports[key]=w;reportExpiry[key]=DateTime.UtcNow.AddSeconds(30).Ticks;}
+            else {pendingReports[key]=w;reportExpiry[key]=ProjectionAfter(30000);}
             Diag.For(log, "companion.action")?.Write(
                 ("action", w.Id), ("unit", w.Native), ("originalOwner", w.Owner),
                 ("controller", w.Controller), ("executor", w.Executor), ("target", w.Target),
@@ -99,9 +99,13 @@ namespace Aura.Core.Companions
             WriteSchoolSurvey(scope,member,values);
             foreach(var pair in roleCompletions.Where(p=>p.Key.Scope.Equals(scope)))values["role-done/"+pair.Value.Key]=JsonConvert.SerializeObject(pair.Value);
             foreach(var item in cardTargets.Where(t=>t.Key.Battle.Equals(scope)))values["target/"+item.Key.Instance]=JsonConvert.SerializeObject(item.Value);
-            foreach(var row in actors.Values.Where(a=>a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
+            foreach(var row in actors.Values.Where(a=>!a.Admitting&&a.Unit.Battle.Equals(scope)).Select(a=>a.Data)
                 .Concat(retiredUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)).Concat(pendingUnits.Where(p=>p.Key.Item1.Equals(scope)).Select(p=>p.Value)))
+            {
+                if(row.RoleMaximum>0&&!row.Retired&&RoleBody(row.Native) is {} body)
+                    row.SeatBuffs=Combat.Careers.NativeCareerStatusImage.SeatDisplay(body);
                 values["unit/"+row.Token]=JsonConvert.SerializeObject(row);
+            }
             foreach(var r in reports.Where(p=>p.Key.Item1.Equals(scope)))values["action/"+r.Key.Item2]=JsonConvert.SerializeObject(r.Value);
             foreach(var w in expectedReports.Where(p=>p.Key.Item1.Equals(scope)&&p.Value.Executor==member&&p.Value.Room==room&&p.Value.Membership==roomGeneration&&!reports.ContainsKey(p.Key)))
                 values["witness/"+w.Key.Item2]=JsonConvert.SerializeObject(w.Value);
@@ -141,6 +145,7 @@ namespace Aura.Core.Companions
                 {
                     var d=JsonConvert.DeserializeObject<WireUnit>(item.Value);
                     if(d==null||!Named(d.Token)||!Named(d.Native)||item.Key!="unit/"+d.Token || d.RoleSkillClock==null ||
+                        d.SeatBuffs!=null&&(d.SeatBuffs.Count>512||d.SeatBuffs.Any(pair=>!Named(pair.Key)||pair.Value<0))||
                         d.RoleSkillClock.Count>512||d.RoleSkillClock.Any(k=>!Named(k.Key)||k.Value<0))continue;
                     var key=(scope,d.Native);var token=(scope,d.Token);
                     if(d.Retired)
@@ -166,7 +171,7 @@ namespace Aura.Core.Companions
                 }
             }
         }
-        private readonly Dictionary<(ScopeRef Scope,string Token),DateTime> replicaRetries=new();
+        private readonly Dictionary<(ScopeRef Scope,string Token),long> replicaRetries=new();
         private void ApplyReplica(ScopeRef scope,WireUnit d)
         {
             if(native is not NativeCompanions n)return;
@@ -187,18 +192,20 @@ namespace Aura.Core.Companions
                 {
                     // One unavailable replica must not abort the other updates in this message.
                     var key=(scope,d.Token);
-                    if(replicaRetries.TryGetValue(key,out var after)&&DateTime.UtcNow<after)return;
+                    if(replicaRetries.TryGetValue(key,out var after)&&ProjectionNow<after)return;
                     try{InstallSeat(scope,d,null);replicaRetries.Remove(key);}
                     catch(Exception error)
                     {
                         if(!replicaRetries.ContainsKey(key))
                             Diag.For(log,"companion.seat-replica-pending")?.Write(("unit",d.Native),("reason",error.GetBaseException()));
-                        replicaRetries[key]=DateTime.UtcNow.AddSeconds(2);
+                        replicaRetries[key]=ProjectionAfter(2000);
                     }
                 }
                 else if(actor!=null&&actor.Data.Token==d.Token&&actor.Data.Sequence<=d.Sequence)
                 {
+                    bool updated=!ReferenceEquals(actor.Data,d);
                     actor.Data=d;
+                    if(updated&&actor.VerifiedReplica&&actor.Seat?.Status is StatusManager status)BindSeatDisplay(status,d);
                     RefreshSeatAppearance(actor);
                 }
                 return;
@@ -208,9 +215,29 @@ namespace Aura.Core.Companions
             if(live==null||actor!=null&&actor.Data.Token==d.Token&&actor.Data.Sequence>d.Sequence)return;
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token!=d.Token&&ReferenceEquals(actor.Model,model)&&Same(live.Unit,actor.Unit))return;
             if(actor!=null&&actor.VerifiedReplica&&actor.Data.Token==d.Token&&(!ReferenceEquals(actor.Model,model)||!Same(live.Unit,actor.Unit)))return;
+            // A carry restore may compare against an earlier placeholder birth.
+            // Advance that snapshot only across our own one-time initialization,
+            // and only when the owner still observes the exact untouched body.
+            bool refreshBirth=false;
+            if(model is Partner placeholder&&d.AttachedToOwner&&n.AwaitingOpening(placeholder))
+            {
+                if(d.Preparing||d.Uncertain)return;
+                if(d.UseCarriedBody&&d.Owner==scopes.LocalPlayer.Id&&carryBirths.TryGetValue(placeholder,out var initial)&&
+                    placeholder.Status is StatusManager existing&&existing.LastStatusDataVersion==0)
+                {
+                    try{refreshBirth=initial.Digest()==ReadCarryBody(placeholder,true,0,0).Digest();}
+                    catch(Exception error){AttachmentIssue(d.Native,error);}
+                }
+            }
             Install(scope,live.Unit,d);actor=actors[(scope,d.Native)];actor.VerifiedReplica=true;
+            if(model is Partner follower&&d.AttachedToOwner&&!d.Uncertain)
+                BindAttachment(n,follower,d,true);
             if(model is Partner declared&&d.CapturedForm&&d.IntentDeckSource.Length!=0&&InstallIntentDeck(declared))
-            {if(d.IntentState!=null)RestoreIntentState(actor,d.IntentState,d.IntentRemaining);RetainDeliveryOrigins(actor);}
+            {
+                if(d.IntentState!=null)RestoreIntentState(actor,d.IntentState,d.IntentRemaining);
+                RetainDeliveryOrigins(actor);
+                if(refreshBirth&&!n.AwaitingOpening(declared))ObserveCarryBirth(declared);
+            }
             if(model is Partner roleBody&&d.RoleCareer.Length!=0&&actor.AppliedRole!=d.RoleSource)
             {n.RoleAppearance(roleBody,d.RoleCareer,d.RoleModel);actor.AppliedRole=d.RoleSource;}
             string form=FormKey(d);
@@ -222,10 +249,12 @@ namespace Aura.Core.Companions
             }
             if(Redirected(d)||d.Intent.Length!=0)ReviewIntent(model);
         }
+        private long ProjectionNow=>network?.MonotonicNow??System.Diagnostics.Stopwatch.GetTimestamp();
+        private long ProjectionAfter(int milliseconds)=>ProjectionNow+System.Diagnostics.Stopwatch.Frequency*milliseconds/1000;
         private void BattleTick()
         {
-            if(closed||network==null||native==null||authority==null||!authority.IsProfileReady||!network.CurrentMembership.Connected||DateTime.UtcNow.Ticks<nextScan)return;
-            nextScan=DateTime.UtcNow.AddMilliseconds(150).Ticks;
+            if(closed||network==null||native==null||authority==null||!authority.IsProfileReady||!network.CurrentMembership.Connected||ProjectionNow<nextScan)return;
+            nextScan=ProjectionAfter(150);
             try{PinAdventureTeams();TickGrowth();}catch(Exception error){GrowthIssue(error);}
             if(Battle is not ScopeRef b)return;
             TickStopRequests(b);
@@ -254,7 +283,7 @@ namespace Aura.Core.Companions
                         var sent=sender!.SubmitNetworkAction(new NetworkActionRequest<ActionWire>(commandPrefix+"CompanionActionFact",1,b,"action/"+p.Key.Item2,p.Value));
                         if(sent.IsSuccess)reportTickets[p.Key]=sent.Value;
                     }
-                    if(reportExpiry.TryGetValue(p.Key,out var until)&&DateTime.UtcNow.Ticks>=until)
+                    if(reportExpiry.TryGetValue(p.Key,out var until)&&ProjectionNow>=until)
                     {Diag.For(log, "companion.action-unconfirmed")?.Write(("action", p.Key.Item2), ("reason", "MissingOriginalHostReceipt"));CloseReport(p.Key);}
                 }
             }

@@ -12,6 +12,7 @@ namespace Aura.Gui.Editor
         // Seed only missing source assets. Edits made in Prefab Mode remain authoritative.
         static partial class Bag
         {
+            static readonly string[] Parts={"花","羽","沙","杯","冠"};
             internal const string Dir="Assets/Terrias/GUI/SpiritBag/";
             internal const string SceneFile="Assets/Preview/SpiritBag.unity";
             const string Core="Assets/Core/GUI/Common/";

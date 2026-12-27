@@ -24,7 +24,7 @@ internal static class WorkshopArtworkChecks
                 ["Name"] = "卡图", ["Type"] = "技能牌", ["Description"] = "预览",
                 ["Icon"] = path, ["Rarity"] = "1", ["Expend"] = "1"
             });
-        using (var editor = new WorkshopContext(root))
+        using (var editor = new WorkshopContext(root,provider:"GalleryMaker"))
         {
             art = (IWorkshopArtworkApi)editor.Api;
             var registration = Take(editor.Content.RegisterContent(Definition(icon)));

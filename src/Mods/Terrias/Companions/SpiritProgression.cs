@@ -4,6 +4,7 @@ using Aura.Core.Api.GUI;
 using System.Collections.Generic;
 using Aura.Core.Api.Companions;
 using Aura.Core.Api.Hosting;
+using Aura.Core.Api.Settings;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Presentation;
 
@@ -27,7 +28,7 @@ internal static partial class SpiritProgression
         if(!runtime.IsSuccess)return Result<Unit>.Failure(runtime.Error);
         var intents=SpiritIntents.Register(session,runtime.Value);if(!intents.IsSuccess)return intents;
         var rules=new[]{
-            new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true).WithGrowth(SpiritGrowthCatalog.Plan()),
+            new CompanionRule("SpiritForm",Collection,"精灵出战",CompanionRuleKind.Deployment,new CompanionAttributes(),species:"*",partnerDefinition:Partner,useCapturedForm:true).WithOwnerAttachment().WithGrowth(SpiritGrowthCatalog.Plan()),
             new CompanionRule("Vitality",Collection,"耐力训练",CompanionRuleKind.Training,new CompanionAttributes(health:2),maximumLevel:50).ForExistingOnly(),
             new CompanionRule("Strength",Collection,"攻击训练",CompanionRuleKind.Training,new CompanionAttributes(attack:1),maximumLevel:50).ForExistingOnly(),
             new CompanionRule("TenacityFlower",Collection,"勋绩之花",CompanionRuleKind.Equipment,new CompanionAttributes(health:8),maximumLevel:5,slot:"flower",set:"Terrias/Tenacity").WithEquipmentMaterial("Terrias/Essence").ForExistingOnly(),
@@ -46,7 +47,13 @@ internal static partial class SpiritProgression
         var carry=session.GetService<ICompanionCarryApi>();if(!carry.IsSuccess)return Result<Unit>.Failure(carry.Error);
         var startup=session.GetService<ICompanionRosterBootstrapApi>();if(!startup.IsSuccess)return Result<Unit>.Failure(startup.Error);
         var training=session.GetService<ICompanionTrainingApi>();if(!training.IsSuccess)return Result<Unit>.Failure(training.Error);
-        var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,"GrantAllSpiritsOnFirstLoad",
+        const string grant="GrantAllSpiritsOnFirstLoad";
+        var settings=session.GetService<ISettingsApi>();
+        if(!settings.IsSuccess)return Result<Unit>.Failure(settings.Error);
+        var declared=settings.Value.RegisterSetting(new SettingSpec(grant,"未领取时首次载入赠送全部精灵（关闭不收回）",
+            SettingValueKind.Boolean,"true"));
+        if(!declared.IsSuccess)return Result<Unit>.Failure(declared.Error);
+        var list=startup.Value.Register(new CompanionRosterBootstrap(Collection,Deployment,1,58,grant,
             (enemy,variant)=>training.Value.GetBirthProfile(Collection,enemy,variant)));
         if(!list.IsSuccess)return list;
         var ranks=session.GetService<ICompanionAscensionApi>();

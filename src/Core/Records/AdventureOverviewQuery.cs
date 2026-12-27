@@ -11,6 +11,28 @@ namespace Aura.Core.Records;
 
 internal sealed partial class AdventureRecordService
 {
+    internal static (IReadOnlyList<AdventureGrowthChange> Changes,bool More) GrowthPage(AdventureJournalEntry[] entries,int skip,int count)
+    {
+        // Skip whole journal entries without allocating view rows. The latest
+        // wallet and duration belong to the resolved snapshot, not this page.
+        var page=new List<AdventureGrowthChange>(count);
+        bool more=false;
+        foreach(var entry in entries)
+        {
+            if(skip>=entry.Changes.Count){skip-=entry.Changes.Count;continue;}
+            for(int i=skip;i<entry.Changes.Count;i++)
+            {
+                if(page.Count==count){more=true;break;}
+                var change=entry.Changes[i];
+                page.Add(new AdventureGrowthChange{TimeUtc=entry.TimeUtc,Event=entry.Event,Title=entry.Title,Container=change.Container,
+                    Definition=change.Definition,Instance=change.Instance,Before=change.Before,After=change.After});
+            }
+            if(more)break;
+            skip=0;
+        }
+        return (page.AsReadOnly(),more);
+    }
+
     private sealed partial class Api : IAdventureOverviewApi,IAdventureEvidenceApi
     {
         public Result<AdventureRunSummary> ReadRunSummary(string recordId)=>Query(owner=>
@@ -40,15 +62,10 @@ internal sealed partial class AdventureRecordService
             var entries=book.Observations.Values
                 .Where(o=>o.Player==owner&&o.Kind==RecordObservationKind.AdventureJournal&&o.Journey!=null&&o.AfterSequence<=head)
                 .Select(o=>o.Journey!).OrderBy(e=>e.Order).ThenBy(e=>e.Session,StringComparer.Ordinal).ToArray();
-            var changes=new List<AdventureGrowthChange>();
-            foreach(var entry in entries)
-                foreach(var change in entry.Changes)
-                    changes.Add(new AdventureGrowthChange{TimeUtc=entry.TimeUtc,Event=entry.Event,Title=entry.Title,Container=change.Container,
-                        Definition=change.Definition,Instance=change.Instance,Before=change.Before,After=change.After});
-            var page=changes.Skip(skip).Take(count+1).ToArray();
+            var (page,more)=GrowthPage(entries,skip,count);
             var latest=entries.LastOrDefault();
             var duration=service.ReadDuration(book,info);
-            return new AdventureGrowth{Changes=Array.AsReadOnly(page.Take(count).ToArray()),HasMore=page.Length>count,
+            return new AdventureGrowth{Changes=page,HasMore=more,
                 PlayedMilliseconds=duration.Milliseconds,PartialDuration=duration.Partial,
                 Wallet=latest?.Wallet,DeckSize=latest?.DeckSize,EquippedRelics=latest?.EquippedRelics};
         });
@@ -66,20 +83,18 @@ internal sealed partial class AdventureRecordService
             long head=info.LastSequence;
             var rows=book.Facts.Values.Select(e=>e.Fact).Where(f=>f.Sequence<=head).ToArray();
             var marks=service.store.Favorites(owner);
-            var byBattle=rows.Where(f=>f.BattleId.Length>0).GroupBy(f=>f.BattleId,StringComparer.Ordinal)
-                .ToDictionary(g=>g.Key,g=>g.ToArray(),StringComparer.Ordinal);
+            // The first visible fact fixes the order even when a guest started recording mid-battle.
+            var byBattle=rows.Where(f=>f.BattleId.Length>0).GroupBy(f=>f.BattleId,StringComparer.Ordinal);
             var local=book.Observations.Values.Where(o=>o.Player==owner&&o.AfterSequence<=head&&
                 o.Kind is RecordObservationKind.BattleMember or RecordObservationKind.BattleEnemy or RecordObservationKind.BattlePresentation)
                 .ToLookup(o=>o.BattleId,StringComparer.Ordinal);
-            result.Battles=rows.Where(f=>f.Kind==RecordEventKind.BattleOpened&&f.BattleId.Length>0)
-                .GroupBy(f=>f.BattleId,StringComparer.Ordinal).Select(g=>g.First())
-                .Select(f=>
+            result.Battles=byBattle.Select(group=>
                 {
-                    byBattle.TryGetValue(f.BattleId,out var facts);
-                    facts??=Array.Empty<RecordFact>();
+                    var facts=group.ToArray();
+                    var opened=facts.FirstOrDefault(row=>row.Kind==RecordEventKind.BattleOpened);
                     var outcome=facts.LastOrDefault(row=>row.Kind==RecordEventKind.BattleResult);
-                    var policy=RecordHistory.Policy(book,f.BattleId,owner,head);
-                    var visible=local[f.BattleId];
+                    var policy=RecordHistory.Policy(book,group.Key,owner,head);
+                    var visible=local[group.Key];
                     var seats=visible.Where(o=>o.Kind==RecordObservationKind.BattleMember&&o.Target.Length!=0)
                         .GroupBy(o=>o.Target).Select(g=>g.First()).ToDictionary(o=>o.Target,o=>new RecordedParticipant(o.Target,o.Detail,o.Source));
                     string enemy=visible.FirstOrDefault(o=>o.Kind==RecordObservationKind.BattleEnemy)?.Source??"";
@@ -102,17 +117,17 @@ internal sealed partial class AdventureRecordService
                             break;
                         }
                     }
-                    return new RecordedBattleLink{Id=f.BattleId,StartedUtc=f.RecordedUtc,Stage=f.Detail,
+                    return new RecordedBattleLink{Id=group.Key,StartedUtc=opened?.RecordedUtc??"",Stage=opened?.Detail??"",
                         Members=Array.AsReadOnly(seats.Values.ToArray()),Enemy=enemy,
-                        Result=outcome?.Detail??"",Detail=policy?.Source??"",Favorite=marks.IsBattleFavorite(info.Id,f.BattleId),
-                        ReplayRetained=RecordHistory.ReplayRetained(book,f.BattleId,owner,head),
+                        Result=outcome?.Detail??"",Detail=policy?.Source??"",Favorite=marks.IsBattleFavorite(info.Id,group.Key),
+                        ReplayRetained=RecordHistory.ReplayRetained(book,group.Key,owner,head),
                         Rounds=facts.Count(row=>row.Kind==RecordEventKind.RoundOpened)};
                 }).ToArray();
             var lastState=book.Observations.Values.Where(o=>o.Player==owner&&o.AfterSequence<=head&&o.Journey?.Wallet!=null)
                 .OrderByDescending(o=>o.Journey!.Order).Select(o=>o.Journey).FirstOrDefault();
             result.StartedUtc=rows.FirstOrDefault(f=>f.Kind==RecordEventKind.AdventureOpened)?.RecordedUtc??"";
             result.Stage=rows.LastOrDefault(f=>f.Kind==RecordEventKind.MapAdvanced)?.Detail??"";
-            result.Status=info.Sealed?"已封存":rows.LastOrDefault()?.Kind==RecordEventKind.AdventureClosed?"已结束":
+            result.Status=info.Sealed?"已封存":Settled(book)?"已结束":
                 ReferenceEquals(service.active,book)&&service.adventure.HasValue?"进行中":"结局未记录";
             var duration=service.ReadDuration(book,info);
             result.DurationMilliseconds=duration.Milliseconds;result.DurationPartial=duration.Partial;

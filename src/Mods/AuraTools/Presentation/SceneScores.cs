@@ -12,7 +12,8 @@ internal sealed partial class RecordsPanel
     private static long Damage(ContributionRow r)=>r.HealthLost+r.ShieldAbsorbed;
     private static string Amount(long n)=>n.ToString("N0",CultureInfo.CurrentCulture);
     private static string Percent(long n,long total)=>total==0?"—":((double)n/total).ToString("0.#%");
-    private string PlayerTitle(RecordInfo info,string id)=>id==lobbyPlayer?.Id?SafeText(info.Role,"本人"):MemberName(id);
+    private string PlayerTitle(RecordInfo info,string id,string? battle)=>id==readerPlayer?.Id
+        ?SafeText(info.Role,"本人"):RecordMember(info.Id,id,battle,info.Temporary);
 
     private Aura.Core.Api.Operations.Result<ContributionSummary> Scores(string id,ContributionRange query,ContributionGroup group=ContributionGroup.Player)=>
         records is IRecordActivityApi live?live.ReadScore(id,query,group):records.QueryContributions(id,query,group);
@@ -20,11 +21,12 @@ internal sealed partial class RecordsPanel
     private SceneSheet ScoreSheet(RecordInfo item,bool combat,bool live)
     {
         bool eventScore=lobbyBattle!="",fight=combat&&!eventScore;
+        bool temp=item.Temporary;
+        if(temp&&range=="Run")range="Fight";
         bool historyScore=!live&&!eventScore;
         bool round=fight&&range=="Round";
         bool runTotal=!eventScore&&(historyScore||range=="Run");
         bool canPin=fight&&range=="Fight";
-        bool temp=item.Temporary;
         string? battleKey=runTotal?null:eventScore?lobbyBattle:item.CurrentBattle;
         string label="";
         if(!eventScore&&!combat&&range=="Latest")
@@ -34,13 +36,14 @@ internal sealed partial class RecordsPanel
             battleKey=last?.Id??"";
             if(last!=null)label=Known(last.Stage)+"   "+BattleResultLabel(last.Result);
         }
-        var tabs=fight?new[]{("Fight","本场"),("Run","本局"),("Round","回合")}:
+        var tabs=temp?new[]{("Fight","本场"),("Round","回合")}:
+            fight?new[]{("Fight","本场"),("Run","本局"),("Round","回合")}:
             new[]{("Run","本局累计"),("Latest","最近战斗")};
-        foreach(var pair in tabs)lobbyActions[pair.Item1]=()=>
+        foreach(var pair in tabs)readerActions[pair.Item1]=()=>
         {
             range=pair.Item1;pinned=false;member="";roundKey="";memberPage=0;
         };
-        lobbyActions["Pin"]=()=>pinned=!pinned;
+        readerActions["Pin"]=()=>pinned=!pinned;
         SceneSheet Empty(string message)
         {
             var blank=new SceneSheet(480,280,"DPT 统计","Dpt",back:eventScore||historyScore);
@@ -52,7 +55,6 @@ internal sealed partial class RecordsPanel
             return blank;
         }
         if(battleKey=="")return Empty(combat?"等待当前战斗记录同步":"本局还没有战斗记录");
-        if(temp&&runTotal)return Empty("临时统计仅覆盖本场，无法提供本局累计。");
         int roundIndex=0,rounds=0;
         string? selectedRound=null;
         if(round)
@@ -65,10 +67,10 @@ internal sealed partial class RecordsPanel
             rounds=ids.Length;
             if(rounds==0)return Empty("尚未记录完整回合起点");
             roundIndex=Array.IndexOf(ids,roundKey==""?item.CurrentRound:roundKey);
-            if(roundIndex<0)roundIndex=rounds-1;
+            if(roundIndex<0){roundKey="";roundIndex=rounds-1;}
             selectedRound=ids[roundIndex];
-            lobbyActions["Earlier"]=()=>{roundKey=ids[Math.Max(0,roundIndex-1)];memberPage=0;};
-            lobbyActions["Later"]=()=>{roundKey=roundIndex+2>=rounds?"":ids[roundIndex+1];memberPage=0;};
+            readerActions["Earlier"]=()=>{roundKey=ids[Math.Max(0,roundIndex-1)];memberPage=0;};
+            readerActions["Later"]=()=>{roundKey=roundIndex+2>=rounds?"":ids[roundIndex+1];memberPage=0;};
         }
         var result=Scores(item.Id,new ContributionRange(battleKey,selectedRound));
         if(!result.IsSuccess)return Empty("当前统计不可读取，请稍后重试。");
@@ -79,10 +81,10 @@ internal sealed partial class RecordsPanel
         string roundLabel=(temp?"已记 ":"第 ")+count+" 回合";
         var people=data.Rows;
         if(member!=""&&people.FirstOrDefault(r=>r.Id==member) is {} detailRow)
-            return ContributionSheet(item,detailRow,total);
+            return ContributionSheet(item,detailRow,total,battleKey);
         if(canPin&&pinned)
         {
-            string list=people.Count<=1?"":string.Join("    ",people.Take(4).Select(p=>PlayerTitle(item,p.Id)+" "+Amount(Damage(p))));
+            string list=people.Count<=1?"":string.Join("    ",people.Take(4).Select(p=>PlayerTitle(item,p.Id,battleKey)+" "+Amount(Damage(p))));
             return SceneSheet.PinnedScore(roundLabel,Amount(total),dpt,list);
         }
         bool solo=canPin&&!temp&&people.Count==1&&!data.Gaps.Any(g=>g.AffectsRoundCount);
@@ -114,8 +116,8 @@ internal sealed partial class RecordsPanel
         {
             long value=Damage(person);
             string key="Member."+person.Id;
-            s.Contribution(y,key,PlayerTitle(item,person.Id),Amount(value),Percent(value,total),total>0?(double)value/total:0,j++%2==1);
-            lobbyActions[key]=()=>member=person.Id;
+            s.Contribution(y,key,PlayerTitle(item,person.Id,battleKey),Amount(value),Percent(value,total),total>0?(double)value/total:0,j++%2==1);
+            readerActions[key]=()=>member=person.Id;
             y+=56;
         }
         if(people.Count==0)s.Label(count==0?"等待首个可核实的回合起点":"本场暂时没有成员数据",23,y,width-46,48,19,SceneInk.Soft,0);
@@ -128,17 +130,17 @@ internal sealed partial class RecordsPanel
             if(people.Count>4)Pages(s,h-55,memberPage,(memberPage+1)*4<people.Count,n=>memberPage=n);
             if(temp)s.Button("StopTemp","停止统计",width-204,h-55,127,38);
             else if(!eventScore&&live)s.Button("History","查看历史",77,h-55,123,38);
-            else if(historyScore&&room?.Kind==ScopeKind.Lobby)s.Button("Details","完整记录",77,h-55,123,38);
+            else if(historyScore&&readerScope?.Kind==ScopeKind.Lobby)s.Button("Details","完整记录",77,h-55,123,38);
             if(!temp&&people.Count<=4)s.Button("Refresh","刷新",width-155,h-55,124,38);
         }
         return s;
     }
 
-    private SceneSheet ContributionSheet(RecordInfo item,ContributionRow row,long total)
+    private SceneSheet ContributionSheet(RecordInfo item,ContributionRow row,long total,string? battle)
     {
         var s=new SceneSheet(492,415,"成员贡献","Dpt",back:true);
         long value=Damage(row);
-        s.Contribution(74,"",PlayerTitle(item,row.Id),Amount(value),Percent(value,total),total>0?(double)value/total:0,false);
+        s.Contribution(74,"",PlayerTitle(item,row.Id,battle),Amount(value),Percent(value,total),total>0?(double)value/total:0,false);
         string peak=row.HighestHit.HasValue?Amount(row.HighestHit.Value):"—";
         int y=136;
         foreach(var (key,text) in new[]{("实扣生命",Amount(row.HealthLost)),("实际破盾",Amount(row.ShieldAbsorbed)),

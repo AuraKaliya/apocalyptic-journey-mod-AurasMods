@@ -43,7 +43,7 @@ internal sealed partial class SettingsPanel
     private IDisposable? choiceLifetime;
     private IReadOnlyList<SettingSnapshot> settingsSnapshot=Array.Empty<SettingSnapshot>();
     private PresetData? requestedField;
-    private bool chooseContext;
+    private readonly GuiPicker fields=new();
     private long editGeneration,searchSession;
     private readonly Dictionary<string,MenuItem> menuItems=new(StringComparer.Ordinal);
     private readonly Dictionary<string,SettingSnapshot> displayedFields=new(StringComparer.Ordinal);
@@ -57,12 +57,13 @@ internal sealed partial class SettingsPanel
     private void ClearDirectory(bool resetCategory)
     {
         searchSession++;
-        if(resetCategory){category=layout.Initial;query="";expanded.Clear();}
+        if(resetCategory){category=layout.Initial;query=sourceOwner="";sourcePage=sourceKind=0;expanded.Clear();}
         LeaveDetail();
-        chooseContext=false;searchText=focusItem=categoryFocus="";searchExpanded.Clear();searchCollapsed.Clear();displayedFields.Clear();menuItems.Clear();
+        fields.Close();searchText=focusItem=categoryFocus="";searchExpanded.Clear();searchCollapsed.Clear();displayedFields.Clear();menuItems.Clear();
     }
     private void LeaveDetail()
     {
+        fields.Close();
         if(fieldChoice.HasValue)
         {
             fieldChoice=null;
@@ -75,8 +76,8 @@ internal sealed partial class SettingsPanel
     private ViewComponent RenderDirectory(ViewContext ctx)
     {
         if(!homeVisible||!open)return new ViewComponent("Hidden",ComponentKind.Hidden);
-        language=ctx.Language;
-        menuItems.Clear();displayedFields.Clear();displayedResources.Clear();
+        fields.BeginFrame();language=ctx.Language;
+        menuItems.Clear();displayedFields.Clear();tagActions.Clear();displayedResources.Clear();
         void Add(MenuItem row)=>menuItems.Add(row.Key,row);
         foreach(var p in detailPages)
             if(p.Key!="page:unavailable"||detailId==p.Key||settingsSnapshot.Any(Orphan))
@@ -106,9 +107,9 @@ internal sealed partial class SettingsPanel
         var activeScopes=SceneScopes();
         if(activeScopes.IsSuccess&&activeScopes.Value.Count>1)
         {
-            right.Add(Row("Header",GuiControls.Heading("PageTitle",title),Button("ShowScopes",ScopeTitle(context.Kind)+"  ▾")));
-            if(chooseContext)right.Add(GuiControls.Segments("ScopeOptions",activeScopes.Value.Select(s=>
-                GuiControls.Choice("Scope/"+s.Kind,ScopeTitle(s.Kind),s.Equals(context),!s.Equals(context))).ToArray()));
+            right.Add(GuiControls.TableRow("Header",GuiControls.Heading("PageTitle",title),
+                fields.Field("ShowScopes",ScopeTitle(context.Kind),()=>activeScopes.Value.Select(s=>
+                    GuiControls.Choice("Scope/"+s.Kind,ScopeTitle(s.Kind),s.Equals(context))),language:language)));
         }
         else right.Add(GuiControls.Heading("PageTitle",title));
         right.Add(GuiControls.Search("DirectorySearch",searchText,T("搜索全部分类","搜尋全部分類","Search all categories","すべてのカテゴリを検索"),searchSession));
@@ -122,7 +123,7 @@ internal sealed partial class SettingsPanel
         if(focusItem==resourceReturnField&&focusItem.StartsWith("field:",StringComparison.Ordinal))
             focus=displayedFields.Keys.FirstOrDefault(k=>k.StartsWith("Select/"+focusItem.Substring(6)+"@",StringComparison.Ordinal))??focus;
         right.Add(new ViewComponent(scrollKey,ComponentKind.Scroll,children:rows,resource:focus));
-        string? back=chooseContext?"ShowScopes":searchText.Length!=0?"DirectorySearch":null;
+        string? back=fields.EndFrame()??(searchText.Length!=0?"DirectorySearch":null);
         right.Add(Label("ReturnHint",status.Length>0?status:"Esc  "+(back!=null?T("返回","返回","Back","戻る"):T("关闭设置","關閉設定","Close settings","設定を閉じる"))));
         return GuiControls.SettingsColumns(new ViewComponent("Rail",ComponentKind.Column,children:rail),
             new ViewComponent("Content",ComponentKind.Column,children:right),back);
@@ -148,6 +149,17 @@ internal sealed partial class SettingsPanel
         var heading=GuiControls.DetailHeader("DetailHeader",caption,close,back);
         ViewComponent header=heading;
         string backKey="Back";
+        bool browser=library&&presetPage is (PresetPage.Library or PresetPage.Selected)&&presets.CanManagePresets&&
+            tools.On(context,"Presets")&&scopes.HasLocalPlayer&&!listError.HasValue;
+        if(browser)
+        {
+            var prompt=T("搜索预设名称","搜尋預設名稱","Search presets","プリセットを検索");
+            var count=GuiDirectory.Filter(presetEntries,presetQuery,item=>item.Document).Length;
+            header=GuiControls.DetailBlock("PresetHeader","detail.header",heading,
+                GuiControls.DetailLine("PresetFilters","detail.filters",GuiControls.Search("PresetQuery",presetQuery,prompt,searchSession),
+                    GuiControls.Label("PresetCount",count+" / "+presetEntries.Count)));
+            if(presetQuery.Length>0)backKey="PresetQuery";
+        }
         if(detailId=="page:sources"&&content.Count>0&&content[0].Kind==ComponentKind.Search)
         {
             var search=content[0];content.RemoveAt(0);
@@ -159,7 +171,7 @@ internal sealed partial class SettingsPanel
         {
             "page:shared" or "page:import"=>GuiDetailLayout.Comparison,
             "page:presets" when presetPage==PresetPage.Preview=>GuiDetailLayout.Comparison,
-            "page:presets" when presetPage==PresetPage.Library=>GuiDetailLayout.Objects,
+            "page:presets" when browser=>GuiDetailLayout.Objects,
             "page:sources"=>GuiDetailLayout.Resources,
             _=>GuiDetailLayout.Form
         };
@@ -167,13 +179,14 @@ internal sealed partial class SettingsPanel
         {
             "page:records"=>GuiControls.List("Detail/page:records",new[]{GuiControls.DetailBlock("RecordSheet","detail.sheet",content.ToArray())}),
             "page:logs"=>LogBody(content),
+            "page:presets" when browser=>PresetBrowser(content),
             _=>new ViewComponent("Detail/"+detailId+(library?"/"+presetPage:""),ComponentKind.Scroll,
                 children:content,resource:library?presetFocus:"")
         };
         if(status.Length>0)commands=new ViewComponent("DetailFooter",ComponentKind.Column,
             children:commands==null?new[]{Label("Notice",status)}:new[]{Label("Notice",status),commands});
-        return GuiControls.Detail("SettingsDetail/"+detailId,layoutKind,header,body,commands,backKey,
-            backKey!="Back"?T("清空搜索","清空搜尋","Clear search","検索をクリア"):
+        return GuiControls.Detail("SettingsDetail/"+detailId,layoutKind,header,body,commands,fields.EndFrame()??backKey,
+            fields.Trigger!=null?T("收起选项","收合選項","Close menu","メニューを閉じる"):backKey!="Back"?T("清空搜索","清空搜尋","Clear search","検索をクリア"):
             nested?null:T("返回妙妙工具","返回妙妙工具","Back to tools","ツールに戻る"));
     }
     private bool Matches(MenuItem i)=>SettingsDirectory.Matches(searchText,MenuText(i.Title),MenuHint(i),MenuText(i.Position.Category.Title),MenuText(i.Position.Group.Title),i.Key,i.Title,i.Hint,i.Position.Item.Terms,
@@ -232,6 +245,7 @@ internal sealed partial class SettingsPanel
             else rows.Add(GuiControls.SettingsRow("Row/"+item.Key,field.PlayerJson==null?new[]{option}:new[]{option,Restore()}));
             return;
         }
+        if(detailId=="page:logs"&&TagField(rows,field,item,label,value,edit,Key,Restore))return;
         var line=new List<ViewComponent>{GuiControls.SettingsLabel("Name/"+item.Key,label)};
         if(mediaSetting)line.Add(Button(Key("Manage"),T("管理","管理","Manage","管理"),edit&&MediaTool()!=null));
         else if(field.Kind==SettingValueKind.Boolean)line.Add(GuiControls.Switch(Key("Toggle"),SettingValue(field.Key,field.EffectiveJson),value=="true",edit));
@@ -239,11 +253,17 @@ internal sealed partial class SettingsPanel
             line.Add(GuiControls.Segments("Options/"+item.Key,field.Choices.Select((choice,index)=>
                 GuiControls.Choice(Key("Option"+index),ChoiceTitle(field,choice),field.SelectedSourceAvailable&&value==choice,edit)).ToArray()));
         else if(field.Choices.Count!=0)
-            line.Add(Button(Key("Select"),ChoiceTitle(field,value)+"  ›",edit));
+            line.Add(fields.Field(Key("Select"),ChoiceTitle(field,value),()=>field.Choices.Select((choice,index)=>
+                GuiControls.Choice(Key("Option"+index),ChoiceTitle(field,choice),field.SelectedSourceAvailable&&value==choice)),edit,language));
         else if(BoundedInteger(field))
             line.Add(NumberField(field,Key,value,edit));
         else line.Add(new ViewComponent(Key("Edit"),ComponentKind.ConfirmedInput,value,enabled:edit,accessibleName:MenuText(item.Title)));
-        if(sheet&&FormAside(field) is {} aside)line.Add(aside);
+        if(sheet&&FormAside(field) is {} aside)
+        {
+            if(field.Kind==SettingValueKind.Boolean)
+                line[0]=GuiControls.DetailBlock("Caption/"+item.Key,"detail.preference",line[0],aside);
+            else line.Add(aside);
+        }
         if(field.PlayerJson!=null)line.Add(Restore());
         rows.Add(GuiControls.SettingsRow("Row/"+item.Key,line.ToArray()));
     }
@@ -264,6 +284,8 @@ internal sealed partial class SettingsPanel
             return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"当前玩家已切换，请重新确认。");
         string key=action.Key;
         if(resourceEditor==null&&detailId!="page:shared")resourceReturnField=null;
+        if(fields.Handle(key,action.Value))return Refresh();
+        if(tagActions.TryGetValue(key,out var tags))return tags(action.Value);
         if(key.StartsWith("Fold/",StringComparison.Ordinal))
         {
             string id=key.Substring(5);
@@ -281,8 +303,7 @@ internal sealed partial class SettingsPanel
             }
             focusItem=key;return Refresh();
         }
-        if(key=="ShowScopes"){chooseContext=!chooseContext;return Refresh();}
-        if(key.StartsWith("Scope/",StringComparison.Ordinal)){searchSession++;chooseContext=false;return Click(ctx,action);}
+        if(key.StartsWith("Scope/",StringComparison.Ordinal)){searchSession++;return Click(ctx,action);}
         if(key.StartsWith("Category/",StringComparison.Ordinal))
         {
             searchSession++;LeaveDetail();category=key.Substring(9);focusItem=searchText=categoryFocus=status="";searchExpanded.Clear();searchCollapsed.Clear();return Refresh();
@@ -333,9 +354,8 @@ internal sealed partial class SettingsPanel
         }
         if(key.StartsWith("Edit/",StringComparison.Ordinal)||key.StartsWith("Toggle/",StringComparison.Ordinal)||
            key.StartsWith("Decrease/",StringComparison.Ordinal)||key.StartsWith("Increase/",StringComparison.Ordinal)||
-           key.StartsWith("Unlimited/",StringComparison.Ordinal)||key.StartsWith("Option2/",StringComparison.Ordinal)||
+           key.StartsWith("Unlimited/",StringComparison.Ordinal)||key.StartsWith("Option",StringComparison.Ordinal)||
            key.StartsWith("Manage/",StringComparison.Ordinal)||
-           key.StartsWith("Option0/",StringComparison.Ordinal)||key.StartsWith("Option1/",StringComparison.Ordinal)||
            key.StartsWith("Select/",StringComparison.Ordinal)||key.StartsWith("Preview/",StringComparison.Ordinal)||key.StartsWith("Reset/",StringComparison.Ordinal))
         {
             if(!displayedFields.TryGetValue(key,out var field))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"设置已更新，请重新确认。");

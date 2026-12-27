@@ -17,9 +17,10 @@ internal static class ReplayShippedCatalog
 {
     private static IResourceLocator? shipped;
 
-    private static IResourceLocator Read()
+    private static IResourceLocator Read(Action<string>? log)
     {
         if(shipped!=null)return shipped;
+        using var cold=Diag.Time(log,"replay.catalog.cold");
         string file=Path.Combine(Application.streamingAssetsPath,"aa","catalog.bin");
         using var pin=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.Read);
         using var sha=SHA256.Create();
@@ -34,14 +35,16 @@ internal static class ReplayShippedCatalog
             ??throw new InvalidDataException("无法读取该游戏构建的出厂资源目录。");
     }
 
-    internal static IList<IResourceLocation> Find<T>(string path) where T:UnityEngine.Object
+    internal static IList<IResourceLocation> Find<T>(string path,Action<string>? log) where T:UnityEngine.Object
     {
-        if(!Read().Locate(path,typeof(T),out var originals)||originals==null||originals.Count==0)return Array.Empty<IResourceLocation>();
+        if(!Read(log).Locate(path,typeof(T),out var originals)||originals==null||originals.Count==0)return Array.Empty<IResourceLocation>();
         // The same name may have been registered by a mod. Check the actual first/single resolution and every LoadAll location.
+        using var locate=Diag.Time(log,"replay.catalog.resolve");
         var query=Addressables.LoadResourceLocationsAsync(path,typeof(T));
         try
         {
-            var active=query.WaitForCompletion();
+            IList<IResourceLocation> active;
+            using(Diag.Time(log,"replay.catalog.wait"))active=query.WaitForCompletion();
             if(active==null||active.Count!=originals.Count||active.Where((item,i)=>!Same(item,originals[i],typeof(T),0)).Any())
                 throw new InvalidDataException("当前资源的提供者、包或实际地址与游戏原目录不同："+path);
             return originals;

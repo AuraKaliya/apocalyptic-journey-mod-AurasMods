@@ -1,7 +1,10 @@
 {
   "ModName": "Terrias",
   "ModAuthor": "Aura",
-  "ModDescription": "Terrias 内容 MOD · 重构开发版",
+  "ModDescription": "《特瑞厄斯》为旅途增添了四位可选角色、六个主题卡包，以及配套的遗物、祝福与火漆。\n\n在【日耀回忆】中跟随乌娜追寻黑日之灾的往事，或在【无尽深渊】中挑战自己的极限。\n\n点击主界面岸边的使魔猫猫，进入【精灵仓库】培养精灵、搭配圣遗物、安排编队。别忘了去【使魔小屋】看看你的使魔！",
+  "IconPath": "Icon.png",
+  "WorkshopVisibility": "Public",
+  "WorkshopTags": ["角色", "卡包"],
   "Enabled": true,
   "Dependencies": [],
   "MustSame": true

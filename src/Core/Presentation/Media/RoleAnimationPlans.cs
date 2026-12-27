@@ -21,6 +21,25 @@ internal sealed partial class MediaService
                 !ResourceId.TryParse(spec.Resource,out var cover)||cover.Provider.Value!=provider||
                 !Owned(art.Status)||!Owned(art.Avatar)||!Owned(art.ChoiceIcon)||
                 spec.RoleAnimations.Any(t=>t==null||!t.Frames.All(Owned)))return false;
+            if(art.BuffAppearance is {} appearance&&(!Id(appearance.Buff)||!Owned(appearance.IdleTransition)||
+                !(appearance.EnterSeconds is >=.025 and <=10&&appearance.ExitSeconds is >=.025 and <=10)||
+                !spec.RoleAnimations.Any(t=>t.State=="Idle"&&t.Loop)||
+                spec.RoleAnimations.SelectMany(t=>t.Frames).Select(f=>f.Sha256).Distinct().Count()!=spec.RoleAnimations.Sum(t=>t.Frames.Count)||
+                !ValidVariant(appearance)))return false;
+
+            bool ValidVariant(RoleBuffAppearance rule)
+            {
+                if(rule.Levels is {} levels)
+                    return levels.Count is >=2 and <=120 && levels.SamplesPerLevel is >=1 and <=60 &&
+                        levels.RefillSamples is >=1 and <=118 && levels.RefillSeconds is >=.025 and <=10 &&
+                        (levels.OpeningSamples==0?levels.OpeningSeconds==0:
+                            levels.OpeningSamples is >=1 and <=117 && levels.OpeningSeconds is >=.025 and <=10) &&
+                        levels.Count*levels.SamplesPerLevel+levels.RefillSamples+levels.OpeningSamples<=120 &&
+                        spec.RoleAnimations.Sum(t=>t.Frames.Count)<=128;
+                return rule.Poses.Count==spec.RoleAnimations.Count-1&&
+                    spec.RoleAnimations.All(t=>t.State=="Idle"||t.Frames.Count==1&&
+                        rule.Poses.TryGetValue(t.State,out var frame)&&Owned(frame));
+            }
         }
         if(spec.CareerPortraitOnly)return spec.Slot==PresentationSlot.RoleSkin&&spec.Subject!="*"&&
             spec.SyncPolicy==PresentationSyncPolicy.Local&&spec.RoleAnimations.Count==0&&
@@ -32,12 +51,64 @@ internal sealed partial class MediaService
             tracks.Select(t=>t.State).Distinct(StringComparer.Ordinal).Count()==tracks.Count&&tracks.Any(t=>t.State=="Idle")&&tracks.Sum(t=>t.Frames.Count)<=512;
     }
     internal bool HasRoleAnimations(Asset option)=>option.Picture?.Actions.Count>0||definitions.TryGetValue(option.Id,out var d)&&d.Spec.RoleAnimations.Count!=0;
+
+    internal sealed class BuffFramePlan
+    {
+        internal RoleBuffAppearance Rule=null!;
+        internal string File="";
+        internal readonly Dictionary<string,Asset> Poses=new(StringComparer.Ordinal);
+    }
+
+    // Called for the already selected local skin only. A partial variant never
+    // removes its normal tracks, or makes its private files wardrobe choices.
+    internal BuffFramePlan? BuffFrames(ScopeRef scope,RoleSet selected,string subject)
+    {
+        var cover=selected.Portrait;
+        if(scope.Kind!=ScopeKind.Battle||!scopes.IsLive(scope)||!owner.HasLocalPlayer||
+            !definitions.TryGetValue(cover.Id,out var decl)||decl.Spec.LocalArtwork?.BuffAppearance is not {} rule||
+            CostumeIdentity(decl,subject)?.Identity!=cover.Identity||!selected.SameTracks(decl.Spec.RoleAnimations))return null;
+        var reference=rule.IdleTransition;
+        var item=content.GetPublishedResource(owner,reference.Id.ToString(),scope);
+        if(item==null||!item.Identity.Equals(reference)||item.Descriptor.Kind!=ResourceKind.Other||
+            !item.Descriptor.Usages.Any(u=>u.Use==ResourceUse.RoleFrameTransition&&u.Subject==subject&&u.Visibility==ResourceVisibility.Internal))return null;
+        var file=content.ResourceStore.PresentationFile(item);
+        if(!file.IsSuccess)return null;
+        var plan=new BuffFramePlan{Rule=rule,File=file.Value};
+        foreach(var pose in rule.Poses)
+        {
+            var asset=LocalImage(scope,cover,subject,ResourceUse.RoleAnimationFrame,pose.Value);
+            if(asset==null)return null;
+            plan.Poses.Add(pose.Key,asset);
+        }
+        return plan;
+    }
+    internal Asset[] BattleRoleAssets(ScopeRef scope,string member,string subject,bool local)
+    {
+        if(!owner.HasLocalPlayer||!scopes.IsLive(scope)||string.IsNullOrEmpty(member)||
+            local!=(member==owner.LocalPlayer.Id))return Array.Empty<Asset>();
+        if(!local)return IsConnectedRoom?RemoteRoleSkin(scope,member,subject):Array.Empty<Asset>();
+        return ResolveOutfit(scope,new CharacterAppearance(subject,ResourceUse.BattlePortrait,AppearanceMotion.Frames)).Choices;
+    }
+
     internal sealed class RoleSet
     {
         internal Asset Portrait=null!;
         internal IReadOnlyList<RoleAnimationTrack> Tracks=null!;
         internal readonly Dictionary<PublishedResourceRef,Asset> Frames=new();
         internal readonly Dictionary<string,Sprite[]> Sprites=new(StringComparer.Ordinal);
+        internal Asset? FirstIdle=>Tracks.FirstOrDefault(t=>t.State=="Idle") is {} idle?Frames[idle.Frames[0]]:null;
+
+        // A failed decoder affects this playback only. Keep the authorized plan intact for handoff.
+        internal IEnumerable<RoleAnimationTrack> Playable(ISet<Asset> missing)=>missing.Count==0?Tracks:
+            Tracks.Where(t=>t.Frames.All(f=>!missing.Contains(Frames[f])));
+
+        // Compare two independently authorized plans. The definition alone cannot tell us
+        // which of its tracks are complete in the new room or scope.
+        internal bool SameFrames(RoleSet other)=>Portrait.Id==other.Portrait.Id&&Portrait.Identity==other.Portrait.Identity&&
+            Frames.Count==other.Frames.Count&&SameTracks(other.Tracks);
+        internal bool SameTracks(IReadOnlyList<RoleAnimationTrack> other)=>Tracks.Count==other.Count&&
+            Tracks.Zip(other,(a,b)=>a.State==b.State&&a.FrameSeconds==b.FrameSeconds&&
+                a.Loop==b.Loop&&a.FacesRight==b.FacesRight&&a.Frames.SequenceEqual(b.Frames)).All(same=>same);
     }
     // Only a complete track may replace that native state. Keep independent states usable on partial installs.
     private Result<RoleSet> LocalRoleFrames(ScopeRef scope,Asset primary,Declaration decl,string? state)

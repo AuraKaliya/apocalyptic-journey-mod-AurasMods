@@ -96,7 +96,8 @@ namespace Aura.Core.Workshop
                     string? version=statusSource?.Invoke(id);
                     var original=content.OriginalReferences?.FirstOrDefault(r=>r!=null&&r.Kind=="PublishedStatus"&&r.Id==id);
                     if(original==null||original.ObservedVersion==version)return version;
-                    result.Reject("blueprint."+id,"状态 "+id+" 原来源已更换或暂不可用。可恢复原版本，或在作品信息中明确采用当前来源。");
+                    result.Diagnostics.Add(new WorkDiagnostic("blueprint."+id,"原状态来源已更换或暂不可用。可恢复原版本，或在作品信息中明确采用当前来源。",
+                        kind:WorkDiagnosticKind.StatusSourceChanged));
                     return null;
                 }
                 var graph = Graph.BlueprintPalette.Compile(content.Blueprint, OriginalSource);

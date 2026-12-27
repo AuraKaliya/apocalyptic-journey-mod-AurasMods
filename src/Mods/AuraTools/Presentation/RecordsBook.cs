@@ -23,7 +23,7 @@ internal sealed partial class RecordsPanel
         private readonly ScopeRef scope;
         private readonly Dictionary<string,Action> inputs=new(StringComparer.Ordinal);
         private readonly Dictionary<string,CharacterAppearance> portraits=new(StringComparer.Ordinal);
-        private readonly Stack<(Page Page,int Battle,int Filter,int LogPage)> previous=new();
+        private readonly Stack<(Page Page,int Battle,int Filter,int LogPage,int Anchor,int Revision)> previous=new();
         private readonly Dictionary<(ContentKind,string),ContentSnapshot?> definitions=new();
         private RecordInfo[] library=Array.Empty<RecordInfo>();
         private RecordInfo? item;
@@ -39,6 +39,7 @@ internal sealed partial class RecordsPanel
         private string dialog="";
         private (string Label,Action? Click)[] choices=Array.Empty<(string,Action?)>();
         private int choicePage;
+        private (string Key,string Label,Action Click)[] choiceTools=Array.Empty<(string,string,Action)>();
         private bool modal;
         internal bool Advanced {get;private set;}
         internal RecordsBook(RecordsPanel owner,ScopeRef scope){this.owner=owner;this.scope=scope;}
@@ -49,7 +50,7 @@ internal sealed partial class RecordsPanel
             Reload();
             if(page==Page.Watch)Latest();
         }
-        private void Reload()
+        private void Reload(bool keepPosition=false)
         {
             var read=owner.records.ListRecords();
             unavailable=!read.IsSuccess?"读取冒险记录失败":!owner.scopes.HasLocalPlayer?"请先选择本人的存档":"";
@@ -58,32 +59,56 @@ internal sealed partial class RecordsPanel
                 .Select(g=>g.OrderBy(r=>r.Sealed).ThenByDescending(r=>r.LastSequence).ThenByDescending(r=>r.UpdatedUtc,StringComparer.Ordinal).First())
                 .OrderByDescending(r=>r.UpdatedUtc,StringComparer.Ordinal).ToArray():Array.Empty<RecordInfo>();
             var selected=library.FirstOrDefault(r=>r.Id==item?.Id)??library.FirstOrDefault();
-            Select(selected);
+            Select(selected,keepPosition);
         }
-        private void Select(RecordInfo? next)
+        private void Select(RecordInfo? next,bool keepPosition=false)
         {
-            Stop();previous.Clear();item=next;summary=null;
-            fight=-1;filter=metric=logPage=rankPage=sourcePage=chartPage=0;byRole=false;
-            subject=Self;career="";entries=null;readFailed=false;cachedScores.Clear();facts=null;people.Clear();aliases.Clear();
+            bool same=keepPosition&&next!=null&&item!=null&&next.Id==item.Id&&next.Perspective==item.Perspective;
+            var before=Battles;
+            Stop();item=next;summary=null;
+            entries=null;readFailed=false;cachedScores.Clear();eventsBySequence.Clear();facts=null;people.Clear();aliases.Clear();
+            if(!same)
+            {
+                previous.Clear();fight=-1;filter=metric=logPage=rankPage=sourcePage=chartPage=scopeAnchor=0;
+                byRole=false;subject=Self;career="";scopeRevision=++nextScopeRevision;
+            }
             if(next==null)return;
             var read=owner.RunSummary(next.Id);
             if(read.IsSuccess)summary=read.Value;
             unavailable=read.IsSuccess?"":"这次冒险的记录暂时无法读取";
-            runPage=Math.Max(0,Array.IndexOf(ShownRuns(),next))/4;
+            if(same&&!before.Select(b=>b.Id).SequenceEqual(Battles.Select(b=>b.Id)))
+            {
+                // A management operation can remove a battle. Never transfer selection by ordinal.
+                previous.Clear();
+                string? selected=fight>=0&&fight<before.Count?before[fight].Id:null;
+                fight=selected==null?-1:Battles.ToList().FindIndex(b=>b.Id==selected);
+                scopeAnchor=Math.Max(0,fight);scopeRevision=++nextScopeRevision;
+                rankPage=sourcePage=chartPage=logPage=0;
+            }
+            var shown=ShownRuns();
+            runPage=same?Math.Min(runPage,Math.Max(0,shown.Length-1)/4):Math.Max(0,Array.IndexOf(shown,next))/4;
             foreach(var member in Battles.SelectMany(b=>b.Members))Remember(member.Player,member.Name);
         }
-        private void Navigate(Page dest,int battle=-1,bool link=false)
+        private void Navigate(Page dest,int battle=-1,bool link=false,bool fromRow=false)
         {
-            if(link&&page!=dest)previous.Push((page,fight,filter,logPage));
+            if(link&&page!=dest)previous.Push((page,fight,filter,logPage,scopeAnchor,scopeRevision));
             if(!link)previous.Clear();
             if(dest==Page.Watch){Latest();return;}
             page=dest;
-            if(dest==Page.Scores){fight=battle;rankPage=sourcePage=chartPage=0;}
+            if(dest==Page.Scores)
+            {
+                fight=battle;rankPage=sourcePage=chartPage=0;
+                if(battle>=0)
+                {
+                    scopeAnchor=battle;
+                    if(!fromRow)scopeRevision=++nextScopeRevision;
+                }
+            }
             else if(link){filter=logPage=0;}
         }
         private void Back()
         {
-            if(dialog.Length>0){dialog="";return;}
+            if(dialog.Length>0){dialog="";CloseRunChooser();return;}
             if(session!=null)
             {
                 if(review){review=false;return;}
@@ -91,13 +116,13 @@ internal sealed partial class RecordsPanel
                 if(page==Page.Watch)page=Page.History;
                 return;
             }
-            if(previous.Count>0){(page,fight,filter,logPage)=previous.Pop();return;}
+            if(previous.Count>0){(page,fight,filter,logPage,scopeAnchor,scopeRevision)=previous.Pop();return;}
             owner.Clear();
         }
         internal void Dispose(){Stop();inputs.Clear();}
         internal void ReturnFromTools()
         {
-            Advanced=false;Reload();
+            Advanced=false;Reload(keepPosition:true);
             if(page==Page.Watch)page=Page.History;
         }
         private void Tools()
@@ -137,16 +162,34 @@ internal sealed partial class RecordsPanel
             Bind(path,name,label,action);
         }
         private static (string Label,Action? Click) Option(string label,Action click)=>(label,click);
-        private void Choose(string title,IEnumerable<(string Label,Action? Click)> rows)
+        private void Choose(string title,IEnumerable<(string Label,Action? Click)> rows,params (string Key,string Label,Action Click)[] tools)
         {
             if(session!=null)Pause();
-            choices=rows.ToArray();dialog=title;choicePage=0;
+            choices=rows.ToArray();dialog=title;choicePage=0;choiceTools=tools;
         }
         private void Notice(string reason)=>Choose("对局记录",new (string,Action?)[]{(reason,null)});
+        private (string Role,string Month,string Result,bool Favorites)? beforeChooser;
+        private void CloseRunChooser()
+        {
+            if(beforeChooser is not {} original)return;
+            (roleFilter,monthFilter,resultFilter,favorites)=original;
+            beforeChooser=null;
+        }
         private void ChooseRun()
         {
-            Choose("切换冒险",library.Select(r=>Option("更新于 "+Stamp(r.UpdatedUtc)+"　"+RoleLabel(r)+"　·　"+Mode(r),
-                (Action?)(()=>{bool watch=session!=null||page==Page.Watch;favorites=false;Select(r);if(watch)Latest();}))));
+            beforeChooser??=(roleFilter,monthFilter,resultFilter,favorites);
+            var runs=ShownRuns();
+            var rows=new List<(string Label,Action? Click)>();
+            var tools=new List<(string,string,Action)>();
+            if(library.Length>1||HasFilters||favorites)
+            {
+                tools.Add(("RunFilter","筛选    "+runs.Length+" / "+library.Length,()=>EditRunFilter(ChooseRun)));
+                tools.Add(("RunStars",favorites?"★  查看全部":"☆  只看收藏",()=>{favorites=!favorites;ChooseRun();}));
+            }
+            if(runs.Length==0)rows.Add(("没有符合条件的冒险",null));
+            foreach(var r in runs)rows.Add(Option(((r.Favorite||r.HasFavorites)?"★ ":"")+Stamp(r.UpdatedUtc)+"　"+RoleLabel(r)+"　·　"+Mode(r),
+                ()=>{bool watch=session!=null||page==Page.Watch;beforeChooser=null;Select(r);if(watch)Latest();}));
+            Choose("切换冒险",rows,tools.ToArray());
         }
         private void DrawDialog()
         {
@@ -155,22 +198,45 @@ internal sealed partial class RecordsPanel
             ui.Text(body+"Heading/Label",dialog);ui.Rect(body+"Heading/Label",width:524);
             ui.Visible(body+"Heading/Rule",false);
             Bind(body+"Close","Close","关闭",Back);
-            string currentTitle=dialog;
-            var show=choices.Skip(choicePage*8).Take(8).ToList();
-            if(choicePage>0)show.Insert(0,("‹  上一页",()=>{choicePage--;dialog=currentTitle;}));
-            if((choicePage+1)*8<choices.Length)show.Add(("下一页  ›",()=>{choicePage++;dialog=currentTitle;}));
-            int height=Math.Max(90,Math.Min(510,show.Count*72));
-            ui.Rect(body.TrimEnd('/'),470,(786-height)/2,660,height+114);
-            ui.Rect(body+"Choices",height:height);ui.Rect(body+"ChoicesTrack",height:height);
-            ui.Rect(rows.TrimEnd('/'),height:show.Count*72);
+            const int size=8;
+            int pages=Math.Max(1,(choices.Length+size-1)/size);
+            choicePage=Math.Clamp(choicePage,0,pages-1);
+            var show=choices.Skip(choicePage*size).Take(size).ToArray();
+            int step=choices.Length>4?58:72;
+            int height=Math.Max(86,(pages>1?size:show.Length)*step);
+            int offset=choiceTools.Length>0?56:0;
+            int total=height+114+offset+(pages>1?54:0);
+            ui.Rect(body.TrimEnd('/'),470,(900-total)/2,660,total);
+            for(int i=0;i<choiceTools.Length;i++)
+            {
+                var command=choiceTools[i];
+                Extra(body,command.Key,34+294*i,82,288,command.Label,()=>{dialog="";command.Click();});
+            }
+            if(pages>1)
+            {
+                int line=height+offset+91;
+                Extra(body,"ChooserPrev",36,line,168,"‹ 上页",choicePage>0?()=>choicePage--:null);
+                Extra(body,"ChooserPage",208,line,244,$"{choicePage+1} / {pages}    ·    共 {choices.Length} 项",null);
+                Extra(body,"ChooserNext",456,line,168,"下页 ›",choicePage+1<pages?()=>choicePage++:null);
+            }
+            ui.Rect(body+"Choices",y:87+offset,height:height);
+            ui.Visible(body+"ChoicesTrack",false);
+            ui.Rect(rows.TrimEnd('/'),height:height);
             ui.Viewport(body+"Choices",dialog+choicePage);
             for(int i=0;i<10;i++)
             {
                 string path=rows+"Row"+i;
-                ui.Visible(path,i<show.Count);
-                if(i>=show.Count)continue;
-                var row=show[i];ui.Text(path+"/Label",row.Label);
-                Selected(path,dialog=="排名依据"&&row.Label==Metrics[metric]);
+                ui.Visible(path,i<show.Length);
+                if(i>=show.Length)continue;
+                var row=show[i];
+                ui.Rect(path,y:i*step,height:step-5);
+                ui.Rect(path+"/Label",height:step-5);
+                ui.Rect(path+"/Rim",height:step-5);
+                ui.Text(path+"/Label",row.Label);
+                bool picked=dialog=="排名依据"&&row.Label==Metrics[metric];
+                Selected(path,picked);
+                ui.Visible(path+"/Rim",picked);
+                if(!picked)ui.Tint(path,i%2==0?"FFFFFF98":"FFFFFF52");
                 Bind(path,"Option"+i,row.Label,row.Click==null?null:()=>{dialog="";row.Click();});
             }
         }
@@ -179,6 +245,7 @@ internal sealed partial class RecordsPanel
             inputs.Clear();portraits.Clear();modal=dialog.Length!=0;
             ui=new PanelSheet("battlerecords.bundle","Assets/AuraTools/GUI/BattleRecords/BattleRecords.prefab","Assets/RecordsPalette.asset");
             ui.Visible("Journal",session==null);ui.Visible("Replay",session!=null);ui.Visible("Dialog",modal);
+            ui.Group("Journal",!modal);ui.Group("Replay",!modal);
             if(session!=null)DrawReplay();
             else DrawJournal();
             if(modal)DrawDialog();

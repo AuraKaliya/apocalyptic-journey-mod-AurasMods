@@ -1,0 +1,136 @@
+{
+  "owner": "Terrias",
+  "theme": "Common",
+  "family": "SolarPreparation",
+  "stage": "DesignReview",
+  "reference": [
+    1920,
+    1080
+  ],
+  "scope": "日耀回忆开局整备的四个步骤、首次进入、筛选卡包、按备战卡包查看和卡牌详情。仅供编辑器预览与设计审阅。",
+  "origin": "八张原图均由 Unity 的同一个场景和嵌套预制体直接渲染。目录位置相对本清单。",
+  "license": "沿用项目现有素材的使用范围。字体和游戏解包原件仅供本地编辑器读取，本目录不分发原件。",
+  "typography": {
+    "families": [
+      "Microsoft YaHei",
+      "SimHei",
+      "Arial"
+    ],
+    "role": "编辑器按可用字体代排，预制体保留 TMP 文本位置。",
+    "mode": 40,
+    "section": 28,
+    "cardTitle": 20,
+    "cardText": 17,
+    "giftText": 21
+  },
+  "layout": {
+    "window": [
+      1896,
+      1056
+    ],
+    "content": [
+      1780,
+      790
+    ],
+    "cardGrid": [
+      5,
+      2
+    ],
+    "giftGrid": [
+      2,
+      4
+    ],
+    "selection": [
+      604,
+      790
+    ],
+    "card": [
+      196,
+      296
+    ],
+    "cardScale": 1.065,
+    "detailScale": 1.78
+  },
+  "unity": {
+    "version": "6000.0.46f1",
+    "menu": "Aura/GUI/日耀回忆整备",
+    "scene": "../../../../UnityProject/Assets/Preview/SolarPreparation.unity",
+    "samples": "../../../../UnityProject/Assets/Preview/SolarPreparation/Samples.json",
+    "directory": "../../../../UnityProject/Assets/Terrias/GUI/SolarPreparation/",
+    "master": "SolarPreparation.prefab",
+    "pieces": [
+      "Attribute.prefab",
+      "Blessings.prefab",
+      "Card.prefab",
+      "Deck.prefab",
+      "Detail.prefab",
+      "Entry.prefab",
+      "Footer.prefab",
+      "Gift.prefab",
+      "Header.prefab",
+      "Origins.prefab",
+      "PackPicker.prefab",
+      "Review.prefab",
+      "SolarPreparation.prefab"
+    ],
+    "editor": "../../../../UnityProject/Assets/Editor/SolarPreparation/",
+    "preview": "../../../../UnityProject/Assets/Preview/SolarPreparation/"
+  },
+  "sources": {
+    "common": "../../../../UnityProject/Assets/Core/GUI/Common/",
+    "cardData": "../../../../Terrias/Data/Card/terrias.csv",
+    "cardText": "../../../../Terrias/Text/Card/terrias.csv",
+    "cardImages": "../../../../Terrias/ModResource/Images/Card/Terrias/{id}.png",
+    "avatar": "../../../../Terrias/Resources/Characters/Wuna/Avatar.png",
+    "portrait": "../../../../Terrias/Resources/Characters/Wuna/CareerPortrait.png",
+    "reviewPortrait": "../../../../Terrias/ModResource/Images/Dialogue/WuNa.png",
+    "blessingImages": "../../../../../../开发参考资料/资源解包/27493125/导出/ExportedProject/Assets/GameResources/Icon/Blessing/{name}.png",
+    "originIcons": "本源行暂用对应首个超凡祝福的图标。",
+    "nativeCards": "../../../../../../开发参考资料/资源解包/27493125/导出/ExportedProject/Assets/GameResources/{icon}.png",
+    "nativeCovers": "../../../../../../开发参考资料/资源解包/27493125/导出/ExportedProject/Assets/Resources/icon/ui_icons/native/战备/战备3.0/战备3.0/卡包封面/{cover}.png",
+    "solarCover": "../../../../Terrias/ModResource/Images/CardPack/cardpack_solar_ember_crown_canopy.png",
+    "nativePackText": "../../../../../../开发参考资料/资源解包/27493125/导出/ExportedProject/Assets/DataConfigs/Text/CardPack/cardpack.csv"
+  },
+  "previews": [
+    {
+      "view": "Empty",
+      "file": "Empty.png",
+      "sha256": "cb3f1bbd0e1f84f63faf47bd728c7dcf814d2ea1762fdb6c0b0ce69141ae4a5a"
+    },
+    {
+      "view": "Deck",
+      "file": "Deck.png",
+      "sha256": "c0ff91c167e1de1c15e0dc396263653be22dd641a69e3d3b3804bfa79a637267"
+    },
+    {
+      "view": "PackPicker",
+      "file": "PackPicker.png",
+      "sha256": "17348c91e6e1a97efb4bde29f791d0bfee4cddc77912a92acc68a827ad4b4a84"
+    },
+    {
+      "view": "PreparedPack",
+      "file": "PreparedPack.png",
+      "sha256": "9a05d30da4b063b94804eb318f6a941679d8f9de97158104c248b62a3e5e32b0"
+    },
+    {
+      "view": "CardDetails",
+      "file": "CardDetails.png",
+      "sha256": "577cb3565f60c809f80c5a487ede1903a231991a3db92c2b2e051d986ba520ef"
+    },
+    {
+      "view": "Origins",
+      "file": "Origins.png",
+      "sha256": "14d22afff4e52808096a5b78b7d7e78c74ee889ec6e99b877dc3269a551b5035"
+    },
+    {
+      "view": "Blessings",
+      "file": "Blessings.png",
+      "sha256": "971f313c7c2dccfd0b8006b4578b30b43bcd9bd07a066e30394901fb8481ac13"
+    },
+    {
+      "view": "Review",
+      "file": "Review.png",
+      "sha256": "a835aa9aab81d5ad242e5586e064660211ce6111cc847a94aa88eadbfbb1cdb1"
+    }
+  ]
+}

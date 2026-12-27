@@ -172,7 +172,14 @@ internal sealed partial class SettingsPanel
         var browser=new List<ViewComponent>{choices.Options};
         if(choices.Pages!=null)browser.Add(choices.Pages);
         var side=new List<ViewComponent>();
-        ResourceActions(side,editor,choices.Name,live,valid);
+        bool hidden=editor.Selection!=null&&!editor.Reset&&valid&&!editor.Visible.Values.Contains(editor.Selection);
+        if(hidden)
+        {
+            if(editor.Selection?.Audio==true)StopMedia();
+            right.Add(Label("FilteredSelection",T("所选资源不在本页，请重新选择或清空搜索。","所選資源不在本頁，請重新選擇或清空搜尋。",
+                "Select a resource on this page or clear the search.","このページで選び直すか検索をクリアしてください。")));
+        }
+        ResourceActions(side,editor,choices.Name,live,valid&&!hidden);
         var footer=side[side.Count-1];side.RemoveAt(side.Count-1);
         if(side.Count==0)side.Add(Label("ResourceName",NoResource));
         var illustration=side.FirstOrDefault(view=>view.Kind==ComponentKind.Image);
@@ -192,7 +199,7 @@ internal sealed partial class SettingsPanel
         var rows=new List<ViewComponent>();
         editor.Visible.Clear();
         ResourceLabels(editor);
-        var matches=editor.Query.Length==0?editor.Labels:editor.Labels.Where(o=>SettingsDirectory.Matches(editor.Query,o.Caption)).ToArray();
+        var matches=GuiDirectory.Filter(editor.Labels,editor.Query,o=>o.Title,o=>ResourceSource(o.Option));
         int size=materialSize??ResourceList.PageSize;
         if(editor.Page<0||editor.Capacity!=size)
         {
@@ -246,7 +253,7 @@ internal sealed partial class SettingsPanel
             if(editor.Selection?.Audio==true)
                 right.Add(GuiControls.SettingsRow("Audition",GuiControls.SettingsLabel("ResourceName",selectedName),Button("ResourceListen",active?StopText:ListenText,ready)));
             else right.Add(Label("ResourceName",selectedName));
-            if(active)right.Add(PreviewComponent(editor.Selection!));
+            if(active&&valid)right.Add(PreviewComponent(editor.Selection!));
         }
         var actions=new List<ViewComponent>{Button("Back",CancelText)};
         if(field.PlayerJson!=null)actions.Add(Button("ResourceReset",ResetText,live&&!editor.Reset));

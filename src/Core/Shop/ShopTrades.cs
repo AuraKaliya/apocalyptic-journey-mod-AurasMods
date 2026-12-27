@@ -213,7 +213,7 @@ namespace Aura.Core.Shop
                 {
                     if(state==ShopTradeStatus.AwaitingConfirmation)
                         order.Window.Backend.AskRelic(()=>Confirm(host,order.Id,"confirm"),()=>Cancel(host,order.Id));
-                    else order.Window.Backend.AskEnchantment(order.Line!,id=>Confirm(host,order.Id,id),()=>Cancel(host,order.Id));
+                    else order.Window.Backend.AskEnchantment(order.Line!,id=>EndEnchantment(order,id),()=>EndEnchantment(order,null));
                 }
                 catch(Exception ex)
                 {
@@ -221,6 +221,29 @@ namespace Aura.Core.Shop
                     ReleasePrompt(order);Log(order.Receipt);
                 }
                 return;
+            }
+        }
+        private void EndEnchantment(Order order,string? selection)
+        {
+            // SelectCardEnd closes the native picker. Only an open API request can retry.
+            if(!ReferenceEquals(activePrompt,order)||order.Settling)return;
+            string failure="选牌窗口已关闭。";
+            try
+            {
+                var result=selection==null?Cancel(host,order.Id):Confirm(host,order.Id,selection);
+                if(!result.IsSuccess)failure=result.Error.Message;
+            }
+            finally
+            {
+                if(ReferenceEquals(activePrompt,order)&&order.Receipt?.Status==ShopTradeStatus.AwaitingTarget&&!order.Settling)
+                {
+                    try
+                    {
+                        order.Receipt=Outcome(order,ShopTradeStatus.Cancelled,failure);
+                        Log(order.Receipt);
+                    }
+                    finally{ReleasePrompt(order);}
+                }
             }
         }
         private void ReleasePrompt(Order order)

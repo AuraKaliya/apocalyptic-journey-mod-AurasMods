@@ -47,6 +47,12 @@ namespace Aura.Gui.Editor
                         return UnityEngine.Rect.MinMaxRect(a.x,-a.y,b.x,-b.y);
                     }
                     var merchant=Bounds(portrait.transform);
+                    var hostImage=portrait.transform.Find("Travel.Olimya");
+                    var hostBounds=Bounds(hostImage);
+                    float leftEdge=host.rect.width<1800?0:Mathf.Min(0,merchant.xMin);
+                    Check(hostImage.gameObject.activeInHierarchy&&!portrait.enabled&&
+                        !hostImage.GetComponent<Image>().raycastTarget&&hostBounds.xMin+hostBounds.width*.11f>=leftEdge,
+                        "merchant coin clipped or interactive");
                     Check(portrait.preserveAspect&&Mathf.Abs(merchant.width/merchant.height-16f/9)<.001f,"distorted merchant");
                     var shelf=Bounds(frame.transform);
                     float scale=shelf.width/frame.sprite.rect.width;

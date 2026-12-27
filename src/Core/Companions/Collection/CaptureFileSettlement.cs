@@ -15,8 +15,8 @@ namespace Aura.Core.Companions.Collection
             {
                 var order=Host?RecheckPending(original):original;
                 string key=order.Id+"/"+order.Work;
-                if(sends.TryGetValue(key,out long next)&&DateTime.UtcNow.Ticks<next)continue;
-                sends[key]=DateTime.UtcNow.AddSeconds(1).Ticks;
+                if(sends.TryGetValue(key,out long next)&&RuntimeClock.Elapsed.Ticks<next)continue;
+                sends[key]=RuntimeClock.AfterSeconds(1).Ticks;
                 var proof=PersonalStep(order);
                 if(proof==null)continue;
                 if(order.Work=="hold")continue;
@@ -25,6 +25,9 @@ namespace Aura.Core.Companions.Collection
                 if(!sent.IsSuccess&&sent.Error.Code!=CoreErrorCode.SourceUnavailable)Diag.For(log, "capture.file-ack-deferred")?.Write(("capture", order.Id), ("reason", sent.Error.Message));
             }
         }
+        internal static bool PermanentCaptureFailure(string work,CoreError error)=>
+            error.Code is CoreErrorCode.StaleRevision or CoreErrorCode.InvalidInput or CoreErrorCode.UnsupportedVersion||
+            work=="reserve"&&error.Code==CoreErrorCode.Conflict&&error.FieldPath==CompanionCollectionFile.CapacityField;
         private Acknowledgment? PersonalStep(CaptureOrder row)
         {
             var actual=documents.GetCaptureEvidence(row.Collection,row.Id);
@@ -66,8 +69,7 @@ namespace Aura.Core.Companions.Collection
             if(change.IsSuccess&&Matches(row,change.Value)&&Satisfies(row.Work,change.Value.State))return Ack(row,change.Value.State.ToString(),change.Value.FileRevision.Value,"");
             if(!change.IsSuccess)
             {
-                retry.Error=change.Error.Message;retry.Permanent=change.Error.Code==CoreErrorCode.StaleRevision||change.Error.Code==CoreErrorCode.InvalidInput||
-                    change.Error.Code==CoreErrorCode.UnsupportedVersion||row.Work=="reserve"&&change.Error.Code==CoreErrorCode.Conflict&&change.Error.Message.StartsWith("收藏已满",StringComparison.Ordinal);
+                retry.Error=change.Error.Message;retry.Permanent=PermanentCaptureFailure(row.Work,change.Error);
             }
             else {retry.Error="The file turned out to be in a different original settlement state.";retry.Permanent=true;}
             ledger.Save(retry);return null;

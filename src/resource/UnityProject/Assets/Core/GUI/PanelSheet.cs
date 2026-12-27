@@ -7,7 +7,7 @@ namespace Aura.Core.Api.GUI
     /// <summary>Bindings for one inactive, provider-owned GUI prefab. No Unity objects or callbacks cross this boundary.</summary>
     public sealed class PanelSheet
     {
-        public enum Kind { Visible, Text, Image, Portrait, Resource, Button, Shortcut, Rect, Chart, Scroll, Repeat, Tint, Slider, Tag, Viewport, Field, Group, Movie, Reveal, Flash }
+        public enum Kind { Visible, Text, Image, Portrait, Resource, Button, Shortcut, Rect, Chart, Scroll, Repeat, Tint, Slider, Tag, Viewport, Field, Group, Movie, Reveal, Flash, Effect, Alternate, Focus, Preview }
         [Serializable]
         public struct Axes
         {
@@ -55,6 +55,8 @@ namespace Aura.Core.Api.GUI
         }
         public void Visible(string path,bool visible)=>Add(Kind.Visible,path,enabled:visible);
         public void Text(string path,string text,string color="")=>Add(Kind.Text,path,text,color);
+        /// <summary>Plain ability text with renderer-owned highlighting for numbers and quoted terms.</summary>
+        public void Effect(string path,string text)=>Add(Kind.Effect,path,text);
         public void Image(string path,string sprite,string tint="",bool pixelBorder=false)=>Add(Kind.Image,path,sprite,tint,enabled:pixelBorder);
         public void Tint(string path,string color)=>Add(Kind.Tint,path,color:color);
         public void Resource(string path,string resource)=>Add(Kind.Resource,path,resource);
@@ -68,6 +70,10 @@ namespace Aura.Core.Api.GUI
             Add(Kind.Portrait,path,key:appearanceKey,w:maxWidth,h:maxHeight,x:cornerWidth,y:cornerHeight);
         }
         public void Button(string path,string key,string label,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled);
+        /// <summary>Secondary action on an enabled button in the same binding.</summary>
+        public void Alternate(string path,string key,string label)=>Add(Kind.Alternate,path,label,key:key);
+        public void Preview(string path,string key,string label)=>Add(Kind.Preview,path,label,key:key);
+        public void Focus(string path)=>Add(Kind.Focus,path);
         public void Reorder(string path,string key,string label,string group,bool enabled=true)=>Add(Kind.Button,path,label,key:key,enabled:enabled,returnPath:group);
         public void Field(string path,string key,string value,string hint,int limit)=>Add(Kind.Field,path,value,key:key,w:Math.Clamp(limit,1,128),returnPath:hint);
         public void Group(string path,bool active)=>Add(Kind.Group,path,enabled:active);
@@ -84,6 +90,8 @@ namespace Aura.Core.Api.GUI
         public void Tag(string path,string labelPath,int left,int width,bool visible,bool centered=false)
             =>Add(Kind.Tag,path,labelPath,x:left,w:width,enabled:visible,jump:centered);
         public void Viewport(string path,string page)=>Add(Kind.Viewport,path,key:page);
+        /// <summary>Start a new page at this offset in template units, retaining subsequent user scrolling.</summary>
+        public void Viewport(string path,string page,int initialTop)=>Add(Kind.Viewport,path,key:page,y:Math.Max(0,initialTop));
         public void Radar(string path,IReadOnlyList<int> actual,IReadOnlyList<int> baseline)
         {
             if(actual.Count!=4||baseline.Count!=4)throw new ArgumentException("Four axes required.");

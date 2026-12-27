@@ -1,0 +1,237 @@
+{
+  "owner": "Terrias",
+  "family": "EndlessAbyss",
+  "pixelsPerUnit": 200,
+  "layouts": [
+    {
+      "id": "Map",
+      "sha256": "4404a494bbb2c58f94b5bf5fd514784844fb1bb450c0f9bbd225d2496cc8af32"
+    },
+    {
+      "id": "Shock",
+      "sha256": "7306e172ffe49ee9b0b4ca40691aac3c2f6d56f7908ce502f4d4703da9c4d5c2"
+    },
+    {
+      "id": "Journey",
+      "sha256": "89a9626d16335e86dc901c979ceac9a1f4f499e49b6a1bd20858582714d67f25"
+    }
+  ],
+  "files": [
+    {
+      "id": "GothicFrame",
+      "width": 800,
+      "height": 1200,
+      "sha256": "4982b35a526d3e5bb030e45062cb7c96bee98b932069916592c1592d626cee19"
+    },
+    {
+      "id": "Gaze",
+      "width": 104,
+      "height": 63,
+      "sha256": "3f5232ed28f6ac80e597b388566aa8d6eebcfa9bcd3058e4a235635388ba7a1f"
+    },
+    {
+      "id": "GazeIllustration",
+      "width": 512,
+      "height": 311,
+      "sha256": "df52aaa1072ac4942b5c912927b72b76d8f73e03473c7fa4c7dd3a9e1a1c9afe"
+    },
+    {
+      "id": "Sacrifice",
+      "width": 512,
+      "height": 512,
+      "sha256": "962553383b55493218433fe8a1fd827108beaea27ebdfbccdfe66a322b517cf2"
+    },
+    {
+      "id": "Crack",
+      "width": 512,
+      "height": 512,
+      "sha256": "486c113c65bbfa6502269dd28202449f5ce20c119c086da7c14d980d077e50da"
+    },
+    {
+      "id": "Evolution",
+      "width": 60,
+      "height": 60,
+      "sha256": "a9ccafb0ea3353280211d012a8319bd607dda0ca8ce748fb15bf26503d174a16"
+    },
+    {
+      "id": "EvolutionIllustration",
+      "width": 512,
+      "height": 512,
+      "sha256": "fb17352c1b7f186230d01f05a12573d795d5933e4b6cac729558fd71b3e6e512"
+    },
+    {
+      "id": "MilestoneFrame",
+      "width": 800,
+      "height": 1200,
+      "sha256": "afbcb5081412718e7813aec2a49747502ea21325a8bbc8ea11341dff982e0cb3"
+    },
+    {
+      "id": "RelicGift",
+      "width": 512,
+      "height": 512,
+      "sha256": "af644203ea52b02052c1e7122977db725364e254eaa9c0b7de1dc311aeec6e15"
+    },
+    {
+      "id": "Visitor",
+      "width": 512,
+      "height": 512,
+      "sha256": "21576625010a1516b528bfa19c768c45c0f9514d05eb7a42d58b15eb614ebfcc"
+    },
+    {
+      "id": "Purify",
+      "width": 512,
+      "height": 512,
+      "sha256": "c0c1fcab2486ab6c7e7b316e963b2505fedc5ea39dbaa2820ad6c75d5a39cb45"
+    },
+    {
+      "id": "Extinction",
+      "width": 512,
+      "height": 512,
+      "sha256": "0a3db73b12601d51596564e38b5296304f0f88cb4ad6475d465e4e98b4603863"
+    },
+    {
+      "id": "Pilgrimage",
+      "width": 1600,
+      "height": 900,
+      "sha256": "b9c8558045289ef75066da37c8315d50bf6abd3f9c247e1ff40fc7d68de0e618"
+    },
+    {
+      "id": "Crown",
+      "width": 1152,
+      "height": 240,
+      "sha256": "4eee9308c43603d3331eb29d78b3fd632b3d6f7535fa4c03096abcdac54b0f68"
+    },
+    {
+      "id": "Task",
+      "width": 440,
+      "height": 160,
+      "sha256": "b2a3e4f85f3f02071e6b83376a92f82c852b968c4bef9041ad62a090f2c35ac0"
+    },
+    {
+      "id": "Veil",
+      "width": 1600,
+      "height": 900,
+      "sha256": "8e294e0b5af16facacc2846e3b02ad485f65ef4d578c41b8e0724c0d73b228e9"
+    },
+    {
+      "id": "Wings",
+      "width": 1590,
+      "height": 150,
+      "sha256": "6065619a0ad055761e2dc3370ed19538583f05d3091337d79f43148998f7d17f"
+    },
+    {
+      "id": "FoldMark",
+      "width": 56,
+      "height": 48,
+      "sha256": "68f2b7d9691e4b54f4aeba561235b43e7c6514388f2012129ab5ef8e69555b76"
+    },
+    {
+      "id": "Orbit",
+      "width": 576,
+      "height": 416,
+      "sha256": "e0383ba4104cc80d642dc5727c4220fa53896f911a79df2bbc7b6832601dbe12"
+    },
+    {
+      "id": "Halo",
+      "width": 476,
+      "height": 800,
+      "sha256": "d585322fb4ed647a5158b6df76b4a759a9c09386ae69755a2b633a75d3141987"
+    },
+    {
+      "id": "Selected",
+      "width": 720,
+      "height": 1128,
+      "sha256": "5ebf24b1b481f4fb751b808eaf217561374f1d1184f7c078049a8bf44834c020"
+    },
+    {
+      "id": "Dividers",
+      "width": 480,
+      "height": 192,
+      "sha256": "afc32c81b724aadb57f9b7f04d3722be22923ed8be67f58b5bfed4a0a19e0777"
+    },
+    {
+      "id": "Refresh",
+      "width": 400,
+      "height": 92,
+      "sha256": "dcb734476af994a4858ca6746a3e8e143e8ce6e408cba094bdefb651e2d7c649"
+    },
+    {
+      "id": "Spent",
+      "width": 400,
+      "height": 92,
+      "sha256": "2e4d9f8fc8835911ab2ae1b73e356810cd0fbfe382c548b6e5015aca52c21e4f"
+    },
+    {
+      "id": "Forecast",
+      "width": 1632,
+      "height": 96,
+      "sha256": "e772908783c83c08317c3f25e48781a9ab542f499e981e9744b1229c94e5b843"
+    },
+    {
+      "id": "Confirm",
+      "width": 800,
+      "height": 192,
+      "sha256": "79ba092241bb363d00ed450dc842b41d653a8cd63744a3a5992b78c128f63df4"
+    },
+    {
+      "id": "Sunset",
+      "width": 1600,
+      "height": 900,
+      "sha256": "cf699e46ec14f87e442390dd7da6045539548dbf948cd44dc51e885bee7ac422"
+    },
+    {
+      "id": "North",
+      "width": 1560,
+      "height": 156,
+      "sha256": "d10270027d437b8ff36dcb0beb807f1ad4137a21f2f656c804cb4e0cc7ee5278"
+    },
+    {
+      "id": "Tablet",
+      "width": 288,
+      "height": 288,
+      "sha256": "eb0b58a275bc3e6b7fe533b067b90590bbd6300b8684685db2389f082250adcf"
+    },
+    {
+      "id": "Gilt",
+      "width": 288,
+      "height": 288,
+      "sha256": "b2d01311c3b0455e57a2e083247592d5b9c21b12e92f0a61a61781a230cdc52d"
+    },
+    {
+      "id": "Ribbon",
+      "width": 116,
+      "height": 144,
+      "sha256": "d3435901de231a76253f3052e39eb1824b5294b612706e6c0ae9dc1381163494"
+    },
+    {
+      "id": "Seal",
+      "width": 160,
+      "height": 160,
+      "sha256": "a5573c2f196b4ce9b983ba1375ce5787b51f25d9293e27a8cd93ae32afbe0dcd"
+    },
+    {
+      "id": "Separator",
+      "width": 532,
+      "height": 48,
+      "sha256": "7a08693d51358fe18c2382d25183cf9360965f8871a8009ea7c885dc39187654"
+    },
+    {
+      "id": "ReadingShade",
+      "width": 920,
+      "height": 368,
+      "sha256": "bf702fe721f85f44f9a40b984485ef06ebfc8a16485e279e15c9fea5c79e8f46"
+    },
+    {
+      "id": "Accord",
+      "width": 800,
+      "height": 192,
+      "sha256": "7dc69b240948784b8df6566415dc0e0585d33e8d4acd294234e18928df3bfdb6"
+    },
+    {
+      "id": "Wash",
+      "width": 1600,
+      "height": 900,
+      "sha256": "523c5491217e07042e4b9a5d8da529debcdde817bed1f93b6b2a6129e3451b97"
+    }
+  ]
+}

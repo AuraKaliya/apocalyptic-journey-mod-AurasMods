@@ -147,21 +147,6 @@ namespace Aura.Gui.Preview
             Choose("本局回放",options);
         }
         int BattleOf(Hit hit)=>Array.FindIndex(RunNow.battles,b=>b.events.Contains(hit));
-        void Locate(Hit hit)
-        {
-            int i=BattleOf(hit);
-            if(RunNow.battles[i].watch)PlayBattle(i,hit.sec);
-            else Choose("命中详情",new (string,Action)[]{
-                ($"{Who(hit.hero)} · {hit.card}　生命伤害 {hit.life}　破盾伤害 {hit.shield}",null),
-                ("本场仅有统计　·　查看本战统计",()=>OpenStats(i))});
-        }
-        void InspectHits(string title,IEnumerable<Hit> hits)
-        {
-            var choices=hits.OrderByDescending(x=>x.Amount).Select(x=>(
-                $"第 {BattleOf(x)+1} 战　·　第 {x.round} 回合　 {x.card}　 {Num(x.Amount)}", (Action)(()=>Locate(x)))).ToList();
-            if(choices.Count==0)choices.Add(("这一回合没有造成伤害",null));
-            Choose(title,choices);
-        }
     }
 }
 #endif

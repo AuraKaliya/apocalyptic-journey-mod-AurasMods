@@ -14,7 +14,8 @@ namespace Aura.Core.Presentation
         public float minWidth=>-1;
         public float preferredWidth=>-1;
         public float flexibleWidth=>-1;
-        public float minHeight=>-1;
+        public float minHeight=>Expand?preferredHeight:-1;
+        internal bool Expand;
         public float preferredHeight{get;private set;}=-1;
         public float flexibleHeight=>-1;
         public void CalculateLayoutInputHorizontal(){}
@@ -108,6 +109,7 @@ namespace Aura.Core.Presentation
         public int ContentLimit;
         public const int FormWidth=1120;
         public bool Sheet,Log,FooterHint;
+        internal bool FixedNavigation;
         public CommonTheme? Art;
 
         // Short values must not drift to the far edge of a full-width form. Columns
@@ -157,6 +159,11 @@ namespace Aura.Core.Presentation
             if(rectChildren[1].TryGetComponent<DetailPicture>(out _))fit=Mathf.Min(810,h);
             SetChildAlongAxis(rectChildren[0],1,padding.top,hh);
             float offset=Log?Mathf.Min(h-fit,Mathf.Max(0,h-604)*.44f):(h-fit)*.44f;
+            if(Log&&FixedNavigation)
+            {
+                // The rail stays put when switching between short forms and scrolling lists.
+                offset=0;fit=h;
+            }
             SetChildAlongAxis(rectChildren[1],1,y+offset,fit);
             if(rectChildren.Count>2)SetChildAlongAxis(rectChildren[2],1,bottom,footer);
             bool hint=rectChildren.Count<3||rectChildren[2].TryGetComponent<DetailFooter>(out _)&&rectTransform.rect.width>=1300;
@@ -188,8 +195,11 @@ namespace Aura.Core.Presentation
             surface.color=new Color32(29,26,60,255);
         }
 
-        public static void MeasureCaption(GameObject owner,TMP_Text label)=>
-            owner.AddComponent<FloatingCaptionLayout>().Caption=label;
+        public static void MeasureCaption(GameObject owner,TMP_Text label,bool expand=false)
+        {
+            var measurement=owner.AddComponent<FloatingCaptionLayout>();
+            measurement.Caption=label;measurement.Expand=expand;
+        }
 
         public static int ImageHeight(RectTransform item,bool roster)
         {
@@ -326,7 +336,12 @@ namespace Aura.Core.Presentation
             vertical=w<840||w*Mathf.Min(Ratio,1-Ratio)<250;
             Place(0,w,!vertical);
         }
-        public override void SetLayoutVertical()=>Place(1,rectTransform.rect.height,vertical);
+        public override void SetLayoutVertical()
+        {
+            Place(1,rectTransform.rect.height,vertical);
+            foreach(var child in rectChildren)
+                if(child.TryGetComponent<PreferenceScroll>(out var indicator))indicator.Measure();
+        }
         void Place(int axis,float available,bool split)
         {
             float limit=Mathf.Max(0,available);

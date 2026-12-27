@@ -25,7 +25,7 @@ namespace Aura.Core.Adventure.Wallets
         }
         private sealed class Outgoing
         {
-            internal string Digest="";internal int Attempt;internal NetworkTicket? Ticket;internal DateTime Retry;
+            internal string Digest="";internal int Attempt;internal NetworkTicket? Ticket;internal TimeSpan Retry;
         }
         private readonly Dictionary<string,Outgoing> reports=new Dictionary<string,Outgoing>(StringComparer.Ordinal);
         private readonly HashSet<string> unsealedJournal=new HashSet<string>(StringComparer.Ordinal);
@@ -85,7 +85,7 @@ namespace Aura.Core.Adventure.Wallets
                 if(v.EvidenceError.Length>0)replicaErrors[o.Id]=v.EvidenceError;else replicaErrors.Remove(o.Id);
                 o.OriginalGoldBaseline=v.GoldBaseline;replica[o.Id]=o;
             }
-            next=DateTime.MinValue;
+            next=TimeSpan.MinValue;
         }
         private Result<Unit> Validate(ScopeRef scope,string sender,Report r)
         {
@@ -170,7 +170,7 @@ namespace Aura.Core.Adventure.Wallets
             {o.ActualTruth=0;o.Status=CardWalletStatus.Completed;Persist(o);}
             else if(r.Kind=="truth"&&o.Status==CardWalletStatus.GoldSealed)
             {o.TruthBefore=r.TruthBefore;o.ActualTruth=r.TruthAfter-r.TruthBefore;o.TruthSeal=r.Seal;o.Status=CardWalletStatus.Completed;Persist(o);}
-            next=DateTime.MinValue;
+            next=TimeSpan.MinValue;
         }
         private void Send(ScopeRef scope,WalletOrder o,Report report)
         {
@@ -179,7 +179,7 @@ namespace Aura.Core.Adventure.Wallets
             {var ok=Validate(scope,host.LocalPlayer.Id,report);if(!ok.IsSuccess)throw new InvalidDataException(ok.Error.Message);Receive(host.LocalPlayer.Id,report);return;}
             string digest=WalletOrder.Hash(new[]{JsonConvert.SerializeObject(report)});
             if(!reports.TryGetValue(o.Id,out var pending)||pending.Digest!=digest)reports[o.Id]=pending=new Outgoing{Digest=digest};
-            if(DateTime.UtcNow<pending.Retry)return;pending.Retry=DateTime.UtcNow.AddSeconds(1);
+            if(RuntimeClock.Elapsed<pending.Retry)return;pending.Retry=RuntimeClock.AfterSeconds(1);
             if(pending.Ticket!=null)
             {
                 var status=actions.GetNetworkResult(pending.Ticket);

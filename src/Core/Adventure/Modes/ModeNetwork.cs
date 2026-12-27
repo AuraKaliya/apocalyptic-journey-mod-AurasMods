@@ -20,6 +20,8 @@ namespace Aura.Core.Adventure.Modes
         private NetworkActionService? transport;
         private SessionAccess? netOwner;
         private IDisposable? projection;
+        private const string ModeChannel="Adventure.Mode";
+        internal void RefreshCardReceipt()=>transport?.RequestProjection(ModeChannel,ActiveScope);
         private sealed class Choice {public long Expected;public StartSlot Slot;public string Option="",Mode="";public string? Pack;}
         internal void AttachNetwork(NetworkActionService network)
         {
@@ -42,7 +44,7 @@ namespace Aura.Core.Adventure.Modes
                 });
                 if(!h.IsSuccess)throw new InvalidOperationException(h.Error.Message);
             }
-            projection=network.RegisterMemberProjection("Adventure.Mode",SnapshotNetwork,ApplyNetwork);
+            projection=network.RegisterMemberProjection(ModeChannel,SnapshotNetwork,ApplyNetwork,replace:ReplaceNetwork);
             AttachOrdinary(channel);
             AttachOpening(network,channel);
             AttachRoleAwards(network,channel);
@@ -75,11 +77,46 @@ namespace Aura.Core.Adventure.Modes
             if(scope.Kind==ScopeKind.Adventure){native?.SnapshotFinale(plan.Value,recipient,rows);native?.SnapshotExpedition(plan.Value,rows);native?.ProjectExpeditionChoices(recipient,rows);native?.ProjectCardReceipt(recipient,rows);}
             return rows;
         }
+        // A replacement contains only current keys. A withdrawal may already have
+        // disappeared from the host's published set before a lost batch is repaired.
+        internal static IReadOnlyDictionary<string,string?> CompleteModeSnapshot(ScopeRef scope,string player,IReadOnlyDictionary<string,string?> snapshot)
+        {
+            if(scope.Kind!=ScopeKind.Lobby&&scope.Kind!=ScopeKind.Adventure)return snapshot;
+            var rows=snapshot.ToDictionary(p=>p.Key,p=>p.Value,StringComparer.Ordinal);
+            rows.TryAdd("mode",null);
+            rows.TryAdd("member."+player,null);
+            if(scope.Kind==ScopeKind.Lobby)rows.TryAdd("ordinary.meta",null);
+            else
+            {
+                rows.TryAdd("ending",null);rows.TryAdd("expedition",null);
+                rows.TryAdd(ExpeditionProjection.Header,null);rows.TryAdd(ExpeditionProjection.Cards,null);
+            }
+            return rows;
+        }
+        internal void ReplaceNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> snapshot)
+        {
+            if(scope.Kind==ScopeKind.Lobby)ordinaryParts.Clear();
+            ApplyNetwork(scope,CompleteModeSnapshot(scope,LocalMember,snapshot));
+        }
+        private void ApplyAdventure(ScopeRef scope,IReadOnlyDictionary<string,string?> rows)
+        {
+            native?.ReceiveFinale(scope,rows);native?.ReceiveExpedition(scope,rows);
+            native?.ReceiveExpeditionChoices(scope,rows);native?.ReceiveCardReceipt(scope,rows);
+        }
         private void ApplyNetwork(ScopeRef scope,IReadOnlyDictionary<string,string?> delta)
         {
             if(scope.Kind==ScopeKind.Battle){native?.ReceiveCardLoss(scope,delta);return;}
-            if(delta.TryGetValue("mode",out string? mapping) && mapping!=null)
+            if(delta.TryGetValue("mode",out string? mapping))
             {
+                if(mapping==null)
+                {
+                    if(scope.Kind==ScopeKind.Adventure)ApplyAdventure(scope,CompleteModeSnapshot(scope,LocalMember,new Dictionary<string,string?>()));
+                    if(scope.Equals(ActiveScope))starts.Remove((Save,LocalMember));
+                    if(replicaLobby.Equals(scope))replicaLobby=null;
+                    if(replicaAdventure.Equals(scope))replicaAdventure=null;
+                    if(!HasRemoteMode)ClearReplica();
+                    return;
+                }
                 var mode=JObject.Parse(mapping);string id=(string)mode["id"]!;
                 var prior=NativeModes.SaveIdentityResult.FromMode(id);
                 var identity=new NativeModes.SaveIdentityResult(id,(bool?)mode["certain"]??true,(bool?)mode["custom"]??prior.Custom);
@@ -87,8 +124,9 @@ namespace Aura.Core.Adventure.Modes
                 native?.ScopeOpened();
             }
             if(!HasRemoteMode)return;
+            if(scope.Equals(ActiveScope)&&delta.TryGetValue("member."+LocalMember,out var mine)&&mine==null&&starts.Remove((Save,LocalMember)))EndPanelWait();
             ReceiveOrdinary(scope,delta);
-            if(scope.Kind==ScopeKind.Adventure){native?.ReceiveFinale(scope,delta);native?.ReceiveExpedition(scope,delta);native?.ReceiveExpeditionChoices(scope,delta);native?.ReceiveCardReceipt(scope,delta);}
+            if(scope.Kind==ScopeKind.Adventure)ApplyAdventure(scope,delta);
             foreach(var item in delta.Where(x=>x.Key.StartsWith("member.",StringComparison.Ordinal)&&x.Value!=null))
             {
                 var row=JObject.Parse(item.Value!);string id=(string)row["owner"]!;

@@ -13,7 +13,6 @@ namespace Aura.Core.Settings
 {
     internal sealed partial class SettingsService
     {
-        private const string DefaultOverrideManagerProvider = "AuraTools";
 
         private sealed class DefaultOverrideEntry
         {
@@ -39,7 +38,7 @@ namespace Aura.Core.Settings
         private event Action? DefaultOverridesChanged;
 
         private static bool IsDefaultOverrideManager(SessionAccess access) =>
-            string.Equals(access.Provider.Value, DefaultOverrideManagerProvider, StringComparison.Ordinal);
+            access.IsTool();
 
         private void NotifyDefaultOverridesChanged()
         {

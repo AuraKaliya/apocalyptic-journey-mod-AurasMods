@@ -16,6 +16,15 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyDictionary<int,int> BlessingsPerTier { get; }
         public IReadOnlyList<string> ExcludedCardMarkers { get; }
         public IReadOnlyList<string> ExcludedBlessings { get; }
+        /// <summary>Additional eligible sources for opening cards only. Never modifies lobby or reward packs.</summary>
+        public IReadOnlyList<string> AdditionalCardPacks { get; private set; }=Array.Empty<string>();
+        public bool ShouldSerializeAdditionalCardPacks()=>AdditionalCardPacks.Count!=0;
+        public OpeningPreparation WithCardPacks(params string[] packs)
+        {
+            var copy=(OpeningPreparation)MemberwiseClone();
+            copy.AdditionalCardPacks=Array.AsReadOnly(packs.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x=>x,StringComparer.Ordinal).ToArray());
+            return copy;
+        }
         public OpeningStory? Story { get; private set; }
         public bool ShouldSerializeStory() => Story != null;
         public OpeningPreparation WithStory(OpeningStory story)
@@ -31,12 +40,12 @@ namespace Aura.Core.Api.Adventure.Modes
 
         [RegistrationConstructor]
         private OpeningPreparation(int deckSize,int originPoints,IReadOnlyDictionary<int,int> blessingsPerTier,
-            IEnumerable<string>? excludedCardMarkers,IEnumerable<string>? excludedBlessings,OpeningStory? story)
+            IEnumerable<string>? excludedCardMarkers,IEnumerable<string>? excludedBlessings,OpeningStory? story,IReadOnlyList<string>? additionalCardPacks)
             : this(deckSize,originPoints,blessingsPerTier,excludedCardMarkers,excludedBlessings)
-        {Story=story;}
+        {Story=story;AdditionalCardPacks=Array.AsReadOnly(additionalCardPacks?.ToArray()??Array.Empty<string>());}
     }
 
-    /// <summary>Numbered native dialogue pages shown after every present member has completed preparation.</summary>
+    /// <summary>Numbered native pages bound to preparation or to a fixed event's entry or continuation.</summary>
     public sealed class OpeningStory
     {
         public RouteDialogue Pages { get; }
@@ -99,13 +108,21 @@ namespace Aura.Core.Api.Adventure.Modes
         public IReadOnlyList<OpeningCandidate> Cards { get; }
         public IReadOnlyList<OpeningCandidate> Blessings { get; }
         public IReadOnlyList<OpeningOrigin> Origins { get; }
+        public string Career { get; }
+        public string CareerName { get; }
+        public IReadOnlyList<string> ChosenOrigins { get; }
+        public IReadOnlyDictionary<string,IReadOnlyList<OpeningCandidate>> Milestones { get; }
+        public OpeningSelection? Accepted { get; }
         public int AvailablePoints=>ChooseOrigins?(int)Math.Min(Rules.OriginPoints,Origins.Sum(o=>(long)o.Room)):0;
         internal OpeningForm(string mode,string save,string player,string revision,string? intent,string detail,OpeningPreparation rules,
-            OpeningState state,bool deck,bool origin,bool bless,IEnumerable<string> packs,IEnumerable<OpeningCandidate> cards,IEnumerable<OpeningCandidate> blessings,IEnumerable<OpeningOrigin> origins)
+            OpeningState state,bool deck,bool origin,bool bless,IEnumerable<string> packs,IEnumerable<OpeningCandidate> cards,IEnumerable<OpeningCandidate> blessings,IEnumerable<OpeningOrigin> origins,
+            string career,string careerName,IEnumerable<string> chosen,IDictionary<string,IReadOnlyList<OpeningCandidate>> milestones,OpeningSelection? accepted)
         {
             Mode=mode;Save=save;Player=player;Revision=revision;Intent=intent;Detail=detail;Rules=rules;State=state;
             ChooseDeck=deck;ChooseOrigins=origin;ChooseBlessings=bless;Packs=Array.AsReadOnly(packs.ToArray());Cards=Array.AsReadOnly(cards.ToArray());
             Blessings=Array.AsReadOnly(blessings.ToArray());Origins=Array.AsReadOnly(origins.ToArray());
+            Career=career;CareerName=careerName;ChosenOrigins=Array.AsReadOnly(chosen.ToArray());
+            Milestones=new ReadOnlyDictionary<string,IReadOnlyList<OpeningCandidate>>(milestones);Accepted=accepted;
         }
     }
     public sealed class OpeningSelection
@@ -119,6 +136,7 @@ namespace Aura.Core.Api.Adventure.Modes
     }
     public interface IOpeningPreparationApi
     {
+        Result<Unit> RegisterPanel(string localMode,IOpeningPanel panel);
         Result<OpeningForm> GetOpening(ScopeRef adventure);
         /// <summary>Submits the local player's complete draft. GetOpening reports the host's durable outcome for this intent.</summary>
         Result<Unit> SubmitOpening(ScopeRef adventure,string originalRevision,OpeningSelection selection,string intent);

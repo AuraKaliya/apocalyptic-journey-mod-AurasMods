@@ -19,8 +19,8 @@ namespace Aura.Core.Adventure.Modes
         public static void Encounter(object executor,string point)=>NativeModes.EncounterAction(executor as ScriptExecutor,point);
         public static void DeckIntent(object executor)=>NativeModes.RunDeckIntent(executor as ScriptExecutor);
         public static void Curse(object executor,bool drew)=>NativeModes.RunCurse(executor as ScriptExecutor,drew);
-        public static void FinishDialogue(object executor)=>NativeModes.FinishDialogue(executor as ScriptExecutor);
-        public static void FinishOpening(object executor)=>NativeModes.FinishOpeningStory(executor as ScriptExecutor);
+        public static void FinishDialogue(object executor)=>NativeModes.FinishDialogue(executor as IScriptExecutor);
+        public static void FinishOpening(object executor)=>NativeModes.FinishOpeningStory(executor as IScriptExecutor);
     }
 
     internal sealed partial class NativeModes
@@ -34,45 +34,101 @@ namespace Aura.Core.Adventure.Modes
             internal EncounterLease(FightManager fight,ScopeRef? battle){Fight=fight;Level=fight.level;Battle=battle;}
         }
         private readonly Dictionary<(IStatusManager Actor,string Trait),EncounterLease> encounterListeners=new Dictionary<(IStatusManager,string),EncounterLease>();
-        private sealed class StoryBinding
+        internal sealed class StoryBinding
         {
             internal readonly AdventureModeService.ModeLifetime Lifetime;
-            internal readonly object Execution;
+            internal readonly ScriptExecutor Execution;
             internal Presentation.Media.MediaService.RoutePlayback? Media;
-            internal StoryBinding(AdventureModeService.ModeLifetime lifetime,object execution){Lifetime=lifetime;Execution=execution;}
+            internal bool Waiting,ExitReady;
+            private bool continuing;
+            internal bool CanChoose=>!Waiting&&!continuing;
+            internal bool Choose(string action)
+            {
+                if(!CanChoose)return false;
+                if(action=="Deck")return true;
+                if(action!="Continue")return false;
+                continuing=true;return true;
+            }
+            internal StoryBinding(AdventureModeService.ModeLifetime lifetime,ScriptExecutor execution){Lifetime=lifetime;Execution=execution;}
         }
         private ConditionalWeakTable<EventUI,StoryBinding> storyWindows=new ConditionalWeakTable<EventUI,StoryBinding>();
-
+        private static bool CanChooseStory(EventUI __instance)
+        {
+            return current is not {} h||!h.storyWindows.TryGetValue(__instance,out var page)||
+                !ReferenceEquals(EventConfig.GetValue(__instance),page.Execution.dataConfig)||!h.World.Owns(page.Lifetime)||
+                page.CanChoose;
+        }
+        private bool OriginalEvent(EventUI ui,StoryBinding page)=>ui!=null&&World.Owns(page.Lifetime)&&
+            storyWindows.TryGetValue(ui,out var shown)&&ReferenceEquals(shown,page)&&
+            ReferenceEquals(UIManager.Instance?.GetUI<EventUI>("EventUI"),ui)&&
+            ReferenceEquals(EventConfig.GetValue(ui),page.Execution.dataConfig);
+        // Only the current real Menu executor can own these navigation buttons.
+        // Viewing the deck and reading the page have no one-shot branch cost.
+        internal static bool OwnsStoryWindow(EventUI ui)=>current is {} h&&h.storyWindows.TryGetValue(ui,out var page)&&
+            h.OriginalEvent(ui,page)&&ReferenceEquals(page.Execution.dataConfig.scriptExecutor,page.Execution);
+        internal static bool CanExitStory(EventUI ui)=>current is {} h&&h.storyWindows.TryGetValue(ui,out var page)&&
+            page.ExitReady&&!page.Waiting&&h.OriginalEvent(ui,page);
+        private void Cue(EventUI ui,StoryBinding page,FixedRouteNode node,bool after,Action resume)
+        {
+            if(!OriginalEvent(ui,page))return;
+            var story=after?node.AfterDialogue:node.BeforeDialogue;
+            if(story==null){resume();return;}
+            World.CancelCue();
+            var body=ui.transform.Find("Windows/Map0")??ui.transform;
+            var group=body.GetComponent<UnityEngine.CanvasGroup>()??body.gameObject.AddComponent<UnityEngine.CanvasGroup>();
+            float alpha=group.alpha;bool interactable=group.interactable,blocks=group.blocksRaycasts;
+            group.alpha=0;group.interactable=false;group.blocksRaycasts=false;
+            page.Waiting=true;
+            void Restore()
+            {
+                page.Waiting=false;
+                if(group==null)return;
+                if(group.alpha==0)group.alpha=alpha;
+                if(!group.interactable)group.interactable=interactable;
+                if(!group.blocksRaycasts)group.blocksRaycasts=blocks;
+            }
+            World.BeginCue(installedPlan!,node,after,story,()=>OriginalEvent(ui,page),resume,Restore);
+        }
         internal static void StoryAction(ScriptExecutor? e,string action)
         {
             if(e==null||CurrentRoute(out var h) is not ModeRoute route||route.Nodes.FirstOrDefault(n=>n.Kind==RouteNodeKind.Story&&n.Content==e.Id) is not FixedRouteNode node)return;
             var ui=UIManager.Instance?.GetUI<EventUI>("EventUI");
-            if(ui==null||!ReferenceEquals(EventConfig.GetValue(ui),e.dataConfig))return;
+            if(ui==null||!ReferenceEquals(EventConfig.GetValue(ui),e.dataConfig)||!ReferenceEquals(e.dataConfig.scriptExecutor,e))return;
             if(action=="Menu")
             {
-                if(!h!.storyWindows.TryGetValue(ui,out var old)||!ReferenceEquals(old.Execution,e)||!h.World.Owns(old.Lifetime))
+                e.Vars["Choice1"]="1";e.Vars["Choice2"]="1";
+                if(h!.storyWindows.TryGetValue(ui,out var old)&&ReferenceEquals(old.Execution,e)&&h.World.Owns(old.Lifetime))return;
+                h.World.CancelCue();
+                h.storyWindows.Remove(ui);var page=new StoryBinding(h.lifetime!,e);h.storyWindows.Add(ui,page);
+                var plan=h.installedPlan!;
+                h.Cue(ui,page,node,false,()=>
                 {
-                    h.storyWindows.Remove(ui);var page=new StoryBinding(h.lifetime!,e);h.storyWindows.Add(ui,page);
-                    var plan=h.installedPlan!;if(page.Lifetime.Adventure is ScopeRef scope)
-                        page.Media=h.World.RouteMedia?.EnterRouteStory(scope,plan.Provider,plan.Spec.LocalId,e.Id,()=>h.World.CurrentSave,node.Chapter,node.Position,
-                            ()=>ui!=null&&h.World.Owns(page.Lifetime)&&h.storyWindows.TryGetValue(ui,out var visible)&&ReferenceEquals(visible,page)&&
-                                ReferenceEquals(UIManager.Instance?.GetUI<EventUI>("EventUI"),ui)&&ReferenceEquals(EventConfig.GetValue(ui),e.dataConfig));
-                }
+                    if(page.Lifetime.Adventure is ScopeRef scope&&h.OriginalEvent(ui,page))
+                        page.Media=h.World.RouteMedia?.EnterRouteStory(scope,plan.Provider,plan.Spec.LocalId,e.Id,()=>h.World.CurrentSave,
+                            node.Chapter,node.Position,()=>h.OriginalEvent(ui,page));
+                });
             }
-            else if(!h!.storyWindows.TryGetValue(ui,out var binding)||!ReferenceEquals(binding.Execution,e)||!h.World.Owns(binding.Lifetime))return;
-            switch(action)
+            else
             {
-                case "Menu": e.Vars["Choice1"]="1";e.Vars["Choice2"]="1";break;
-                case "Continue":
-                    if(h!.storyWindows.TryGetValue(ui,out var page)&&page.Media!=null)page.Media.Continue(ui.EndEvent);
-                    else ui.EndEvent();
-                    break;
-                case "Deck":
+                if(!h!.storyWindows.TryGetValue(ui,out var page)||!ReferenceEquals(page.Execution,e)||!h.OriginalEvent(ui,page)||
+                    !page.Choose(action))return;
+                if(action=="Continue")
+                {
+                    void Exit()=>h.Cue(ui,page,node,true,()=>
+                    {
+                        if(!h.OriginalEvent(ui,page)||page.ExitReady)return;
+                        ui.EndEvent();
+                        page.ExitReady=true;
+                    });
+                    if(page.Media!=null)page.Media.Continue(Exit);else Exit();
+                }
+                else if(action=="Deck")
+                {
                     if(RoleTable.Instance!=null)UIManager.Instance?.ShowUI<OutDeckUI>("OutDeckUI",true)?.SetRole(new OutDeckUIData(RoleTable.Instance));
-                    break;
-                default:return;
+                }
+                else return;
             }
-            Diag.For(h!.World.Log, "mode.story")?.Write(("mode", h.installedPlan!.ModeId), ("story", e.Id), ("action", action));
+            Diag.For(h!.World.Log,"mode.story")?.Write(("mode",h.installedPlan!.ModeId),("story",e.Id),("action",action));
         }
         internal static void EncounterAction(ScriptExecutor? e,string point)
         {

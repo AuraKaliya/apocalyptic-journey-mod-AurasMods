@@ -12,39 +12,67 @@ namespace Terrias.Roles;
 internal sealed partial class LoneerMorning
 {
     private const string Notes="SUTC";
+    // Existing board keys and wire values stay stable across player and party views.
+    private const string ScoreKey="星谱", HistoryKey="谱句", PreludeKey="伏谱", ClockKey="时钟";
+    private readonly struct ScoreProgress
+    {
+        internal readonly string Pending;
+        internal ScoreProgress(string pending)
+        {
+            if(pending.Length>2||pending.Any(c=>Notes.IndexOf(c)<0))throw new FormatException("星谱进度无效。");
+            Pending=pending;
+        }
+        internal ScoreProgress Add(char note,out string completed)
+        {
+            string pattern=Pending+note;
+            completed=pattern.Length==3?pattern:"";
+            return new ScoreProgress(completed.Length==0?pattern:note.ToString());
+        }
+        internal string Rewrite()=>Pending.Length==0?"":Pending.Substring(0,Pending.Length-1)+
+            Notes[(Notes.IndexOf(Pending[Pending.Length-1])+1)%Notes.Length];
+    }
+    private static string[] ReadPhrases(ICareerBoardTurn turn)
+    {
+        var phrases=turn.ReadText(HistoryKey).Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
+        if(phrases.Any(p=>p.Length!=3||p.Any(n=>Notes.IndexOf(n)<0)))throw new FormatException("星谱历史无效。");
+        return phrases;
+    }
     private static string NoteCard(char note)=>Row+Overtures[Notes.IndexOf(note)];
     private static CareerPartyResult PartyScore(CareerPartyCard action)
     {
         var old=action.Previous.Split('|');
-        string notes=old[0];int last=-1,total=0,draw=0;
+        string notes=new ScoreProgress(old[0]).Pending;int last=-1,total=0,draw=0;
         if(old.Length!=1&&old.Length!=4)throw new FormatException("星谱记录不完整。");
-        if(old.Length==4){last=int.Parse(old[1]);total=int.Parse(old[2]);}
+        var culture=System.Globalization.CultureInfo.InvariantCulture;
+        if(old.Length==4){last=int.Parse(old[1],culture);total=int.Parse(old[2],culture);}
         string history=old.Length==4?old[3]:"";
+        if(history.Any(c=>c<'0'||c>'9')||last!=(history.Length==0?-1:history[history.Length-1]-'0')||
+            total!=history.Sum(c=>c-'0'))throw new FormatException("星谱记录不一致。");
         IReadOnlyList<int>? ordered=null;
         string id=Short(action.Definition);int ix=Array.IndexOf(Overtures,id);
         if(ix>=0)
         {
-            notes+=Notes[ix];
-            if(notes.Length==3)
+            notes=new ScoreProgress(notes).Add(Notes[ix],out var phrase).Pending;
+            if(phrase.Length!=0)
             {
-                last=draw=PartyDrawCount(notes);total=checked(total+draw);
-                history+=(char)('0'+draw);notes=Notes[ix].ToString();
+                last=draw=PartyDrawCount(phrase);total=checked(total+draw);
+                history+=(char)('0'+draw);
             }
         }
         else switch(id)
         {
             case "blank_star_score":case "star_orbit_transpose":case "rest_mark":notes="";break;
-            case "meter_rewrite":if(notes.Length>0)notes=notes.Substring(0,notes.Length-1)+Notes[(Notes.IndexOf(notes[notes.Length-1])+1)%4];break;
+            case "meter_rewrite":notes=new ScoreProgress(notes).Rewrite();break;
             case "witch_star_score":
                 ordered=history.Select(c=>c-'0').ToArray();break;
             case "star_score_echo":ordered=last<0?Array.Empty<int>():new[]{last};break;
         }
-        string suffix="|"+last+"|"+total+"|"+history;
+        string suffix="|"+last.ToString(culture)+"|"+total.ToString(culture)+"|"+history;
         return new CareerPartyResult(notes+suffix,draw,suffix,ordered,null);
     }
     private static string ClearNotes(ICareerBoardTurn t)
     {
-        string notes=t.ReadText("星谱");t.WriteText("星谱","");t.SetBuffLevel(Score,0,true);return notes;
+        string notes=new ScoreProgress(t.ReadText(ScoreKey)).Pending;t.WriteText(ScoreKey,"");t.SetBuffLevel(Score,0,true);return notes;
     }
     private void Play(ICareerBoardTurn t,bool seat=false)
     {
@@ -71,13 +99,13 @@ internal sealed partial class LoneerMorning
                 break;
             case "blank_star_score":ClearNotes(t);t.AddBuff(Bless,1);t.Draw(1);break;
             case "meter_rewrite":
-                string current=t.ReadText("星谱");
-                if(current.Length>0)t.WriteText("星谱",current.Substring(0,current.Length-1)+Notes[(Notes.IndexOf(current[current.Length-1])+1)%Notes.Length]);
+                var current=new ScoreProgress(t.ReadText(ScoreKey));
+                if(current.Pending.Length>0)t.WriteText(ScoreKey,current.Rewrite());
                 break;
             case "prewritten_measure":
-                var pending=new HashSet<char>(t.ReadText("伏谱")){'U'};
+                var pending=new HashSet<char>(t.ReadText(PreludeKey)){'U'};
                 if(t.ReadBattleValue("OneCost")>=2)pending.Add('T');
-                t.WriteText("伏谱",new string(Notes.Where(pending.Contains).ToArray()));break;
+                t.WriteText(PreludeKey,new string(Notes.Where(pending.Contains).ToArray()));break;
             case "star_orbit_transpose":foreach(char c in ClearNotes(t))t.Give(NoteCard(c));break;
             case "rest_mark":
                 int count=ClearNotes(t).Length;if(count>0){t.AddBuff(Resonance,count);t.Draw(count);}break;
@@ -87,10 +115,9 @@ internal sealed partial class LoneerMorning
             default:CurseCard(t,id);break;
         }
     }
-    private static string[] History(ICareerBoardTurn t)=>t.ReadText("谱句").Split(new[]{','},StringSplitOptions.RemoveEmptyEntries);
     private static void Replay(ICareerBoardTurn t,bool latest)
     {
-        var history=History(t);
+        var history=ReadPhrases(t);
         var phrases=latest&&history.Length>0?new[]{history[history.Length-1]}:history;
         ((ICareerPartySequenceTurn)t).RunPartySequence(phrases.Select(PartyDrawCount).ToArray(),
             (turn,index)=>Cadence(turn,phrases[index]),turn=>
@@ -107,18 +134,17 @@ internal sealed partial class LoneerMorning
     }
     private void Record(ICareerBoardTurn t,char note,bool seat)
     {
-        string pattern=t.ReadText("星谱")+note;
-        int position=pattern.Length-1;
-        string completed=pattern.Length==3?pattern:"";
-        if(pattern.Length==3)
+        var before=new ScoreProgress(t.ReadText(ScoreKey));
+        int position=before.Pending.Length;
+        string pattern=before.Add(note,out var completed).Pending;
+        if(completed.Length!=0)
         {
-            var history=t.ReadText("谱句");t.WriteText("谱句",history.Length==0?pattern:history+","+pattern);
-            Cadence(t,pattern);
-            if(seat)((ICareerPartySequenceTurn)t).RunPartySequence(new[]{PartyDrawCount(pattern)},(_,_)=>{});
+            var history=t.ReadText(HistoryKey);t.WriteText(HistoryKey,history.Length==0?completed:history+","+completed);
+            Cadence(t,completed);
+            if(seat)((ICareerPartySequenceTurn)t).RunPartySequence(new[]{PartyDrawCount(completed)},(_,_)=>{});
             else CompleteFamiliarCadence(t);
-            pattern=note.ToString();
         }
-        t.WriteText("星谱",pattern);Exact(t,Score,pattern.Length);
+        t.WriteText(ScoreKey,pattern);Exact(t,Score,pattern.Length);
         if(diagnostics?.IsEnabled("score.progress")==true)
             diagnostics.Emit("score.progress",new Aura.Core.Api.Diagnostics.LogContext(t.Battle),
                 ("position",position),("progress",pattern.Length),("completed",completed.Length!=0),("play",t.PlayId??""));

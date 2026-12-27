@@ -90,10 +90,9 @@ namespace Aura.Core.Presentation
         static void Backdrop(Transform frame,Func<string,Sprite> art)
         {
             if(frame.Find("ProofDial"))return;
-            var dial=StudioLayout.Decor(frame,"ProofDial",art("AstralDial"));
+            var dial=StudioLayout.Decor(frame,"ProofDial",art("AstralDial"),background:true);
             dial.color=new Color(1,.84f,.66f,.27f);
             dial.preserveAspect=true;
-            dial.rectTransform.SetAsFirstSibling();
         }
 
         static void Reading(TMP_Text text,LayoutElement size,int minimum,int columns)

@@ -7,18 +7,47 @@ using Aura.Core.Hosting.Modules;
 
 namespace Aura.Core.Combat.Careers;
 
+// The combat service owns the state. Eligibility does not consult the current hand or a replacement actor.
+[Flags]
+internal enum PaidSignals { None=0,Payment=1,Accepted=2,Committed=4,Resolved=8 }
+internal static class PaidActionPolicy
+{
+    internal static PaidSignals Next(PaidSignals seen,CareerMoment moment,string original,string physical)
+    {
+        if(original!=physical||(seen&PaidSignals.Resolved)!=0)return PaidSignals.None;
+        var signal=moment switch
+        {
+            CareerMoment.PaymentConfirmed=>PaidSignals.Payment,
+            CareerMoment.CardUseAccepted=>PaidSignals.Accepted,
+            CareerMoment.ActionCommitted=>PaidSignals.Committed,
+            CareerMoment.ActionResolved=>PaidSignals.Resolved,
+            _=>PaidSignals.None
+        };
+        return signal&~seen;
+    }
+
+    internal static bool Handles(PaidSignals signal,bool payment,bool accepted)=>signal switch
+    {
+        PaidSignals.Payment=>payment,
+        PaidSignals.Accepted=>accepted,
+        PaidSignals.Committed or PaidSignals.Resolved=>true,
+        _=>false
+    };
+}
+
 internal sealed partial class CareerRuleService
 {
     private sealed class PaidActor
     {
         internal Active Rule=null!;internal ScriptExecutor Executor=null!;internal SessionAccess Source=null!;
-        internal Action<ICareerTurn> Run=null!;internal bool OriginalCareer,HandlesPrelude,HandlesPayment;
+        internal Action<ICareerTurn> Run=null!;internal bool OriginalCareer,HandlesPrelude,HandlesPayment,HandlesAccepted;
     }
     private sealed class PaidAction
     {
         internal string Physical="",Definition="";internal int Debit;internal IReadOnlyCollection<string> Tags=Array.Empty<string>();
         internal RoleTable Role=null!;internal IStatusManager Body=null!;internal FightManager Fight=null!;
         internal long PlayerTurn;internal bool WaitingForEffects;
+        internal PaidSignals Sent;
         internal readonly List<PaidActor> Actors=new();
     }
     private readonly Dictionary<(ScopeRef Scope,string Player,string Play),PaidAction> paidActions=new();
@@ -36,7 +65,8 @@ internal sealed partial class CareerRuleService
             if(rule.Battle.HasValue&&!rule.Battle.Value.Equals(scope)||!Live(rule)||!ReferenceEquals(rule.Unit,body))continue;
             var handler=rule.Rule.Handlers.FirstOrDefault(v=>v.Key.IsActive);
             if(handler.Value!=null)action.Actors.Add(new PaidActor{Rule=rule,Executor=rule.Executor,Source=handler.Key,Run=handler.Value,
-                OriginalCareer=rule.OwnCareer,HandlesPayment=rule.Rule.Spec.HandlesPaymentConfirmed,HandlesPrelude=rule.Rule.Spec.HandlesBeforeCardEffects&&
+                OriginalCareer=rule.OwnCareer,HandlesPayment=rule.Rule.Spec.HandlesPaymentConfirmed,
+                HandlesAccepted=rule.Rule.Spec.HandlesCardUseAccepted,HandlesPrelude=rule.Rule.Spec.HandlesBeforeCardEffects&&
                     (rule.Rule.Spec.BeforeCardEffectsBuffs.Count==0||rule.Rule.Spec.BeforeCardEffectsBuffs.Any(id=>body.GetBuff(id)?.buffConfig!=null))});
         }
         if(action.Actors.Count>0||action.PlayerTurn>0)paidActions.Add(key,action);
@@ -52,7 +82,7 @@ internal sealed partial class CareerRuleService
         =>DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionCommitted);
     private void ResolvePaidActions(ScopeRef scope,OwnerRef player,string play,string physical)
     {
-        if(!paidActions.TryGetValue((scope,player.Id,play),out var action))return;
+        if(!paidActions.TryGetValue((scope,player.Id,play),out var action)||action.Physical!=physical)return;
         if(HasPendingEffects(scope,player.Id,play)){action.WaitingForEffects=true;return;}
         DispatchPaidAction(scope,player,play,physical,CareerMoment.ActionResolved);
     }
@@ -73,6 +103,9 @@ internal sealed partial class CareerRuleService
     {
         var key=(scope,player.Id,play);
         if(!paidActions.TryGetValue(key,out var action))return;
+        var signal=PaidActionPolicy.Next(action.Sent,moment,action.Physical,physical);
+        if(signal==PaidSignals.None)return;
+        action.Sent|=signal;
         if(moment==CareerMoment.ActionResolved)paidActions.Remove(key);
         bool SameBody()=>scopes.IsLive(scope)&&scopes.LocalPlayer.Equals(player)&&ReferenceEquals(action.Role,RoleTable.Instance)&&
             ReferenceEquals(action.Body,FightPlayer.Instance?.Status)&&ReferenceEquals(action.Fight,FightManager.Instance)&&action.Physical==physical;
@@ -80,8 +113,7 @@ internal sealed partial class CareerRuleService
         if(moment==CareerMoment.ActionCommitted&&action.Actors.Count==0)paidActions.Remove(key);
         foreach(var actor in action.Actors)
         {
-            if(moment==CareerMoment.PaymentConfirmed&&!actor.HandlesPayment)continue;
-            if(moment==CareerMoment.CardUseAccepted&&!actor.Rule.Rule.Spec.HandlesCardUseAccepted)continue;
+            if(!PaidActionPolicy.Handles(signal,actor.HandlesPayment,actor.HandlesAccepted))continue;
             bool Open()=>SameBody()&&actor.Source.IsActive&&ReferenceEquals(actor.Executor.Self,action.Body)&&ReferenceEquals(actor.Executor.dataConfig,action.Role.Career);
             if(!Open()){Diag.For(log, "career.paid-action-cancelled")?.Write(
                 ("player", player.Id), ("play", play), ("provider", actor.Rule.Rule.Provider),

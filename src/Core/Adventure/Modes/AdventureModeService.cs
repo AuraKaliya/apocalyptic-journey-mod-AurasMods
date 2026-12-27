@@ -71,6 +71,7 @@ namespace Aura.Core.Adventure.Modes
         {
             foreach(string key in new[]{nameof(ModeSpec.MenuOrder),nameof(ModeSpec.MenuTitle),nameof(ModeSpec.MenuDescription),nameof(ModeSpec.MapFeatures),nameof(ModeSpec.EvacuationIcon)})
                 shape.Remove(key);
+            if(shape[nameof(ModeSpec.Route)] is Newtonsoft.Json.Linq.JObject route)route.Remove(nameof(ModeRoute.ChapterNames));
             return shape;
         }
         private static long Version(object data)
@@ -95,12 +96,15 @@ namespace Aura.Core.Adventure.Modes
                 m.EvacuationIcon.Length!=0&&!m.EvacuationIcon.StartsWith(provider+"/",StringComparison.Ordinal))
                 return No(CoreErrorCode.InvalidInput,"地图功能须声明来源，撤离图标须归模式提供者。");
             var opening=m.Preparation;
-            if(opening?.Story is OpeningStory story && (EndingDefinition.Pages(story.Pages) is not string[] pages ||
-                pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal))))
-                return No(CoreErrorCode.InvalidInput,"整备剧情须指向本提供者的连续原生页。");
+            var stories=(m.Route?.Nodes??Array.Empty<FixedRouteNode>()).SelectMany(n=>new[]{n?.BeforeDialogue,n?.AfterDialogue}).Append(opening?.Story);
+            foreach(var story in stories)
+                if(story!=null&&(story.Pages==null||EndingDefinition.Pages(story.Pages) is not string[] pages ||
+                    pages.Any(id=>!Id(id)||!id.StartsWith(provider+"_",StringComparison.Ordinal))))
+                    return No(CoreErrorCode.InvalidInput,"整备或事件对白须指向本提供者的连续原生页。");
             if(opening!=null&&(opening.DeckSize<0||opening.DeckSize>128||opening.OriginPoints<0||opening.OriginPoints>10000||
                 opening.BlessingsPerTier.Any(p=>p.Key<0||p.Key>99||p.Value<1||p.Value>128)||opening.BlessingsPerTier.Values.Sum(v=>(long)v)>128||
                 opening.DeckSize>0&&m.StartFields.Any(f=>f?.Slot==StartSlot.Deck)||
+                opening.AdditionalCardPacks.Count>64||opening.AdditionalCardPacks.Any(id=>!Id(id)||id==Workshop.WorkFormat.HistoryPack)||
                 opening.ExcludedCardMarkers.Concat(opening.ExcludedBlessings).Any(s=>string.IsNullOrWhiteSpace(s)||s.Length>200)))
                 return No(CoreErrorCode.InvalidInput,"整备配额、筛选标记或开局卡组所有权不一致。");
             foreach(var section in m.Sections)
@@ -149,6 +153,13 @@ namespace Aura.Core.Adventure.Modes
                 }
             }
             return Result<ModePlan>.Success(new ModePlan(mode,"Game",new ModeSpec(mode,mode,mode,Array.Empty<ModeSectionSpec>()),new Revision(1),identity.External));
+        }
+        // Selection menus can default to Normal. A live launcher needs a confirmed save
+        // or the current host's projection, including the distinction from a custom Normal base.
+        internal bool InWorldSimulation()
+        {
+            if(IsRemote)return HasRemoteMode&&replicaIdentity.FitsSlot("Normal");
+            return native==null?SelectedIdentity().FitsSlot("Normal"):!Leaving&&native.SelectedMode()?.FitsSlot("Normal")==true;
         }
         private NativeModes.SaveIdentityResult SelectedIdentity()
         {
@@ -258,6 +269,8 @@ namespace Aura.Core.Adventure.Modes
             internal Bound(AdventureModeService w,SessionAccess a,IRegistrationApi r){world=w;access=a;registry=r;}
             private Result<RegistrationHandle> Save(ScopeRef scope,ModeSpec spec,RegistrationHandle? old,Revision expected)
             {
+                var permission=access.CheckContentControl();
+                if(!permission.IsSuccess)return Result<RegistrationHandle>.Failure(permission.Error);
                 var valid=ValidateSpec(spec,access.Provider.Value);if(!valid.IsSuccess)return Result<RegistrationHandle>.Failure(valid.Error);
                 if(spec.Route!=null&&world.native!=null)
                 {var resources=NativeModes.ValidateRouteFiles(spec.Route);if(!resources.IsSuccess)return Result<RegistrationHandle>.Failure(resources.Error);}

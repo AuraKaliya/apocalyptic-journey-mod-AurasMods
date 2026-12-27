@@ -16,8 +16,13 @@ namespace Aura.Core.Api.Adventure.Modes
         public int Amount {get;}
         public string? Definition {get;}
         public int PressureIfNoTarget {get;}
+        public bool IndependentPack {get;}
+        public bool ShouldSerializeIndependentPack()=>IndependentPack;
         public ExpeditionChoiceEffect(ExpeditionEffect kind,int amount=1,string? definition=null,int pressureIfNoTarget=0)
         {Kind=kind;Amount=amount;Definition=definition;PressureIfNoTarget=pressureIfNoTarget;}
+        [RegistrationConstructor]
+        public ExpeditionChoiceEffect(ExpeditionEffect kind,int amount,string? definition,int pressureIfNoTarget,bool independentPack)
+            :this(kind,amount,definition,pressureIfNoTarget){IndependentPack=independentPack;}
     }
     public sealed class ExpeditionOption
     {

@@ -40,7 +40,8 @@ namespace Aura.Hosting.Tests
                     case "host-reject": HostRejection(host); break;
                     case "versions": VersionChoice(host); break;
                     case "incompatible": Incompatible(host); break;
-                    case "generation": CurrentGeneration(host); break;
+                    case "generation": CurrentGeneration(host, "Terrias", "AuraTools"); break;
+                    case "generation-reverse": CurrentGeneration(host, "AuraTools", "Terrias"); break;
                     case "restart": Restart(host); break;
                     case "subset-after-update": case "subset-higher-changed": case "subset-native-dependent":
                     case "subset-module-dependent": case "subset-tampered": case "subset-strict-existing": case "subset-native-table-changed":
@@ -169,21 +170,28 @@ namespace Aura.Hosting.Tests
             host.ExpectResidentCore(host.Higher);
         }
 
-        private static void CurrentGeneration(LoadFixture host)
+        private static void CurrentGeneration(LoadFixture host, string retired, string current)
         {
-            host.EditManifest("Terrias", json =>
-            {
-                // A permissive version range must not bridge the incompatible diagram constructors.
-                const string beforeDiagramChange="0.1.173";
-                json["apiVersion"]=beforeDiagramChange;
-                json["coreVersion"]=beforeDiagramChange;
-                json["requiredApi"]!["minInclusive"]=beforeDiagramChange;
-            });
-            host.NormalRound("Terrias","AuraTools");
+            // The default fixture advertises an old API. A real prior package can also exercise
+            // the previous Entry winning the handshake, leaving the final check to the current Core.
+            const string previousApi = "0.1.223";
+            var entry = Path.Combine(host.Native(retired).DirectoryName, "Scripts", "Entry.dll");
+            bool previousEntry = AssemblyName.GetAssemblyName(entry).Version!.ToString(3) == previousApi;
+            if (!previousEntry)
+                host.EditManifest(retired, json =>
+                {
+                    json["apiVersion"] = previousApi;
+                    json["coreVersion"] = previousApi;
+                    json["requiredApi"]!["minInclusive"] = previousApi;
+                });
+            host.NormalRound(retired,current);
             host.Choice()();
-            host.Count(1,"event=package.rejected","provider=Terrias","reason=incompatible-api");
-            host.Count(0,"event=module.activated provider=Terrias");
-            host.ExpectActive(1,"AuraTools");
+            if (previousEntry)
+                host.Count(1,"event=package.rejected",retired,"UnsupportedVersion",previousApi);
+            else
+                host.Count(1,"event=package.rejected","provider="+retired,"reason=incompatible-api");
+            host.Count(0,"event=module.activated provider="+retired);
+            host.ExpectActive(1,current);
         }
 
         private static void Incompatible(LoadFixture host)

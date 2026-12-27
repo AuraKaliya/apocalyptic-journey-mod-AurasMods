@@ -225,6 +225,7 @@ namespace Aura.Core.Presentation.Media
             if(item.Output!=null&&AudioManager.Instance!=null)RouteAudio(item.Output,NativeSource(item.Slot,item.Subject),
                 item.Slot==PresentationSlot.BattleMusic,item.Slot==PresentationSlot.Voice);
         }
+        internal static void RouteEffect(AudioSource player)=>RouteAudio(player,null,false,false);
         internal static void RoutePreview(AudioSource player)=>RouteAudio(player,null,false,true);
         private static void RouteAudio(AudioSource? source,AudioSource? native,bool music,bool voice)
         {

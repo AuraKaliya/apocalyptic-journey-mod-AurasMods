@@ -20,7 +20,7 @@ internal sealed partial class FamiliarSelectionService
     private long recoveryRevision;
     private Result<Revision> SaveRecovery(SessionAccess owner,FamiliarRecoveryRule rule,Revision? expected)
     {
-        var allowed=owner.CheckControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
+        var allowed=owner.CheckContentControl();if(!allowed.IsSuccess)return Result<Revision>.Failure(allowed.Error);
         if(rule==null||!PlanId(rule.Plan)||!rule.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(rule.EffectKind)||
             !Key(rule.Version)||!Enum.IsDefined(typeof(FamiliarRecoveryKind),rule.Kind)||rule.ProtectedStatuses.Count>512||rule.ProtectedStatuses.Any(s=>!Key(s))||
             (rule.Kind==FamiliarRecoveryKind.UnusedAtOpening?(!Key(rule.SourceStatus)||!Key(rule.ConsumedField)||!Key(rule.ConsumedValue)||!Key(rule.SourceBlessing)||

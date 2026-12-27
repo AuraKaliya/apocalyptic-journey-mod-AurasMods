@@ -90,10 +90,12 @@ namespace Aura.Core.Adventure.Modes
         private EndingPayment? paying;
         private const string Claimed="__SettlementRewardClaimed";
         private static readonly System.Reflection.FieldInfo ExitClosed=AccessTools.Field(typeof(GameExitUI),"hasClosed");
+        private bool ReadyToSettle()=>World.IsRemote||GameSaveManager.GetNowSave() is not {} save||CanSaveOriginal(save);
         private static bool BeforeReturn(GameExitUI __instance)
         {
             var h=current;
             if(h==null)return true;
+            if(!h.ReadyToSettle())return false;
             if(ReferenceEquals(__instance,h.payingScreen)&&h.paying?.Status=="Completed")return false;
             if(!h.exitPages.TryGetValue(__instance,out var original))
             {
@@ -211,6 +213,7 @@ namespace Aura.Core.Adventure.Modes
         private static bool ProtectUnfinishedEnding(GameServer __instance)
         {
             var h=current;var screen=h?.closingScreen??h?.payingScreen;
+            if(h!=null&&ReferenceEquals(__instance,GameServer.Instance)&&!h.ReadyToSettle())return false;
             if(h==null||ReferenceEquals(screen,null)||!h.exitPages.TryGetValue(screen!,out var page)||
                 !ReferenceEquals(__instance,page.Server)||page.Run!=SaveKey())return true;
             try{return h.World.FindPayment(h.World.LocalMember,page.Operation)?.Status=="Completed";}

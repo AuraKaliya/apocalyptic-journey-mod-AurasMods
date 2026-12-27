@@ -20,8 +20,7 @@ internal sealed partial class RuntimeDiagnostics
     private string[] providers = Array.Empty<string>(), categories = Array.Empty<string>(), systems = Array.Empty<string>();
     internal bool MetricsEnabled => options.Metrics;
     internal void SetRole(string value) => role = value;
-    private static string[] Tags(string list) => list.Split(new[]{ ',', '，', '|' },StringSplitOptions.RemoveEmptyEntries)
-        .Select(x=>x.Trim()).Where(x=>x.Length>0).Take(64).ToArray();
+    private static string[] Tags(string list)=>TraceFilters.Parse(list).Take(TraceFilters.Capacity).ToArray();
     private static bool Has(string value, string part) => value.IndexOf(part,StringComparison.OrdinalIgnoreCase)>=0;
 
     private void ResetTracking()
@@ -105,7 +104,7 @@ internal sealed partial class RuntimeDiagnostics
     private bool ProviderMatches(Definition spec,string name,string provider,string module)
     {
         bool SystemMatches(string x) => Has(spec.System,x)||Has(name,x)||Has(module,x)||
-            x=="洛奈尔"&&Has(spec.System,"Loneer");
+            Has(spec.SystemAlias,x);
         if(oneOff!=null)return (string.IsNullOrEmpty(oneOff.Provider)||oneOff.Provider==provider)
             && (string.IsNullOrEmpty(oneOff.System)||SystemMatches(oneOff.System));
         return (providers.Length==0||providers.Contains(provider,StringComparer.OrdinalIgnoreCase))&&
@@ -130,11 +129,11 @@ internal sealed partial class RuntimeDiagnostics
     }
     private static bool Matches(DiagnosticEntry row, DiagnosticFilter? f) => f == null ||
         (f.Minimum == null || row.Level >= f.Minimum) && (f.Category == null || row.Category == f.Category)
-        && (string.IsNullOrEmpty(f.Provider) || f.Provider == row.Provider) && (string.IsNullOrEmpty(f.System) || Has(row.System,f.System))
+        && (string.IsNullOrEmpty(f.Provider) || f.Provider == row.Provider) && (string.IsNullOrEmpty(f.System) || Has(row.System,f.System)||Has(row.SystemAlias,f.System))
         && (string.IsNullOrEmpty(f.Event) || f.Event == row.Event) && (string.IsNullOrEmpty(f.Trace) || f.Trace == row.Trace)
         && (string.IsNullOrEmpty(f.Operation) || f.Operation == row.Operation);
 
-    private readonly Dictionary<(string Provider,string Module,string Metric,string Scope),(long Count,double Ms,long Bytes)> metrics = new();
+    private readonly Dictionary<(string Provider,string Module,string Metric,string Scope),(long Count,double Ms,long Bytes,double MaxMs)> metrics = new();
     private long nextMetrics;
     internal void Measure(string metric,long count,double ms,long bytes=0,string provider="Core",string module="",string? scope=null)
     {
@@ -143,14 +142,14 @@ internal sealed partial class RuntimeDiagnostics
         if (metrics.Count >= 512 && !metrics.ContainsKey(key)) return;
         if (metrics.Count == 0) nextMetrics = Stopwatch.GetTimestamp()+Stopwatch.Frequency*30L;
         metrics.TryGetValue(key,out var prev);
-        metrics[key] = (prev.Count+count,prev.Ms+ms,prev.Bytes+bytes);
+        metrics[key] = (prev.Count+count,prev.Ms+ms,prev.Bytes+bytes,Math.Max(prev.MaxMs,ms));
     }
     private void EndMetrics()
     {
         foreach (var pair in metrics)
             Diag.For(Write,"diagnostics.metric")?.Write(("provider",pair.Key.Provider),("module",pair.Key.Module),
                 ("metric",pair.Key.Metric),("scope",pair.Key.Scope),("count",pair.Value.Count),
-                ("ms",pair.Value.Ms),("bytes",pair.Value.Bytes));
+                ("ms",pair.Value.Ms),("maxSampleMs",pair.Value.MaxMs),("bytes",pair.Value.Bytes));
         metrics.Clear();
     }
 }

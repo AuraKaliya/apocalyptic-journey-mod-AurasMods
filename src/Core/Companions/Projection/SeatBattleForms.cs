@@ -94,13 +94,7 @@ internal sealed partial class CompanionProjectionService
         try
         {
             if(first)SeatMoment(frame,CareerMoment.Initialized,id);
-            if(rule!=null&&forms.SkillRound==deck.Round&&forms.SkillCareer!=id)
-                foreach(var skill in rule.Skills)
-                    if(deck.SkillTime.TryGetValue(skill,out int remaining)&&remaining==0)
-                    {
-                        deck.SkillTime[skill]=1;
-                        forms.Linked.Add(skill);
-                    }
+            if(rule!=null)CareerRuleService.LinkFormCooldown(forms.SkillRound,deck.Round,forms.SkillCareer,id,rule.Skills,deck.SkillTime,forms.Linked);
             SeatMoment(frame,first?CareerMoment.FormFirstEntered:CareerMoment.FormResumed,id);
         }
         finally
@@ -127,6 +121,7 @@ internal sealed partial class CompanionProjectionService
         {
             row.career=new DataConfig(actor.Data.RoleCareer,DataType.Career);
             body.ResetAnimator(false);
+            Aura.Core.Presentation.Media.NativeMediaSignals.FormChanged(body,row.career,false,true);
         }
         catch(Exception error)
         {

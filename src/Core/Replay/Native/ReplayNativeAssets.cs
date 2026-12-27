@@ -12,6 +12,8 @@ internal sealed class ReplayNativeAssets:IDisposable
     [ThreadStatic] private static ReplayNativeAssets? current;
     private readonly Dictionary<(Type Type,string Key,bool All),UnityEngine.Object[]> assets=new();
     private readonly List<AsyncOperationHandle> handles=new();
+    private readonly Action<string>? log;
+    internal ReplayNativeAssets(Action<string>? log){this.log=log;}
 
     private sealed class Scope:IDisposable
     {
@@ -26,8 +28,13 @@ internal sealed class ReplayNativeAssets:IDisposable
     private T[] Read<T>(string key,bool all) where T:UnityEngine.Object
     {
         var id=(typeof(T),key,all);
-        if(assets.TryGetValue(id,out var held))return (T[])held;
-        var original=ReplayShippedCatalog.Find<T>(key);
+        if(assets.TryGetValue(id,out var held))
+        {
+            Diag.Owner(log)?.Measure("replay.asset.hit",1,0);
+            return (T[])held;
+        }
+        using var cold=Diag.Time(log,"replay.asset.miss");
+        var original=ReplayShippedCatalog.Find<T>(key,log);
         int count=all?original.Count:Math.Min(original.Count,1);
         var result=new T[count];
         int mark=handles.Count;
@@ -38,7 +45,7 @@ internal sealed class ReplayNativeAssets:IDisposable
                 // Resolve the catalog's exact location, outside ResourceLoader's shared name cache.
                 var operation=Addressables.ResourceManager.ProvideResource<T>(original[i]);
                 handles.Add(operation);
-                result[i]=operation.WaitForCompletion();
+                using(Diag.Time(log,"replay.asset.wait"))result[i]=operation.WaitForCompletion();
                 if(operation.Status!=AsyncOperationStatus.Succeeded||result[i]==null)
                     throw new InvalidOperationException("原资源未能读取 "+key,operation.OperationException);
             }

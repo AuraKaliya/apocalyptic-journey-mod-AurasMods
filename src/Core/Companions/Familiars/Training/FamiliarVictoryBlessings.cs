@@ -75,7 +75,7 @@ internal sealed partial class FamiliarSelectionService
         r.ConsumedField,r.ConsumedValue,r.Rarity,r.Excluded.Select(s=>s.ToUpperInvariant()).ToArray());
     private Result<Revision> RegisterBox(SessionAccess owner,FamiliarVictoryBlessingRule spec,Revision? expected)
     {
-        var permitted=owner.CheckControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
+        var permitted=owner.CheckContentControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||!Key(spec.Version)||
             !Key(spec.ConsumedField)||!Key(spec.ConsumedValue)||spec.Rarity is <1 or >4||spec.Excluded.Count>256||spec.Excluded.Any(x=>!Key(x)))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"胜利祝福的声明无效。");

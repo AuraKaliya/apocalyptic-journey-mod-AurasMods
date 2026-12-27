@@ -71,8 +71,11 @@ internal sealed partial class WorkshopPanel
         if(key is "CopySaved" or "AcceptFile" or "CopyEdition" or "RestoreEdition" or "DuplicateSelected" or "EditSelected")
             return BeginCollectionEdit(key);
         if(key=="StudioNew"||key=="Blank")return NewBlueprint(0);
-        if(key.StartsWith("Template/",StringComparison.Ordinal)&&int.TryParse(key.Substring(9),out int index))
-            return NewBlueprint(index);
+        if(key.StartsWith("Template/",StringComparison.Ordinal))
+        {
+            int index=Enumerable.Range(1,CatalogTemplates.Length).FirstOrDefault(i=>TemplateKey(i)==key);
+            return index==0?Message("模板已变化，请重新选择。"):NewBlueprint(index);
+        }
         var next=workshop.OpenDraft(WorkKind.Card,key.Substring(5));
         return next.IsSuccess?FinishOpen(ActivateDraft(next.Value)):Fault(next.Error);
     }
@@ -80,6 +83,9 @@ internal sealed partial class WorkshopPanel
     private Result<Unit> CompleteSwitch(bool save)
     {
         if(editing==null||workshop is not IWorkshopEditHistoryApi historyApi)return Message("无法切换当前作品。");
+        if(pendingSwitch.StartsWith("Template/",StringComparison.Ordinal) &&
+            !Enumerable.Range(1,CatalogTemplates.Length).Any(i=>TemplateKey(i)==pendingSwitch))
+        {pendingSwitch="";return Message("模板已撤回，已保留当前编辑内容。");}
         if(save)
         {
             var result=historyApi.SaveEditor(editing,CaptureWorkView());
@@ -156,9 +162,9 @@ internal sealed partial class WorkshopPanel
         if(key=="ShelfNext"||key=="ShelfPrevious"){libraryPage+=key=="ShelfNext"?1:-1;return Refresh();}
         if(page==Page.Welcome)
         {
-            if(key=="UseTemplate")return OpenDocument("Template/"+featured);
+            if(key=="UseTemplate")return OpenDocument(TemplateKey(featured));
             if(key.StartsWith("Example/",StringComparison.Ordinal)&&int.TryParse(key.Substring(8),out int example)
-                &&example>0&&example<Templates.Length)
+                &&example>0&&example<TemplateLimit)
             {featured=example;return Refresh();}
         }
         if(Enum.TryParse<Page>(key,out var tab))return Navigate(tab);

@@ -126,9 +126,7 @@ internal sealed partial class AdventureModeService
             if(order.PartnerPool!=null)order.RandomFamiliar=familiar;
             order.Digest=order.Identity();
             var save=GameSaveManager.GetNowSave();string key=OrdinaryKey(player);
-            var prior=save.GameVars[key];
-            save.GameVars[key]=JsonConvert.SerializeObject(order);
-            try{NativeAdventureSave.Write(save);}catch{save.GameVars[key]=prior;throw;}
+            NativeWriteReceipt.StoreField(save,key,JsonConvert.SerializeObject(order));
             transport?.ProjectionsChanged();
             return true;
         }

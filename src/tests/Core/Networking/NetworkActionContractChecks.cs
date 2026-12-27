@@ -9,6 +9,7 @@ using Aura.Core.Api.Settings;
 using Aura.Core.Api.State;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Networking.Commands;
+using Aura.Core.Shop;
 using Aura.Core.Settings;
 using Aura.Core.State.Files;
 using Aura.Core.State.Transactions;
@@ -17,7 +18,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Aura.Networking.Tests
 {
-    public static class NetworkActionContractChecks
+    public static partial class NetworkActionContractChecks
     {
         private static Result<Unit> Ok() => Result<Unit>.Success(Unit.Value);
         private static T Value<T>(Result<T> result) => result.IsSuccess ? result.Value : throw new InvalidOperationException(result.Error.Code + ": " + result.Error.Message);
@@ -34,12 +35,12 @@ namespace Aura.Networking.Tests
             internal readonly SessionAccess Module;
             internal readonly INetworkActionApi Api;
             internal ScopeRef Lobby;
-            internal Peer(string root,string name,bool host,int generation,Action<OperationId,int>? interrupt=null)
+            internal Peer(string root,string name,bool host,int generation,Action<OperationId,int>? interrupt=null,Func<long>? projectionClock=null)
             {
                 Scopes = new ScopeCatalog("runtime-"+name,generation,Console.WriteLine) {
                     Authority=()=>host,LocalPlayer=new OwnerRef(OwnerKind.Player,name) };
                 Operations=new OperationCoordinator(Path.Combine(root,name),Console.WriteLine,interrupt);
-                Service=new NetworkActionService(Scopes,Operations,Console.WriteLine);
+                Service=new NetworkActionService(Scopes,Operations,Console.WriteLine,projectionClock);
                 Module=new SessionAccess(Scopes,"AtlasA","First",Console.WriteLine);
                 Api=Service.Bind(Module); Lobby=OpenLobby();
             }
@@ -50,8 +51,10 @@ namespace Aura.Networking.Tests
         private sealed class Link
         {
             private readonly Peer host,peer;
-            internal bool Live=true,HoldCommand,DropReceipt;
+            internal bool Live=true,HoldCommand,DropReceipt,HoldProjection;
+            internal int Refreshes,ThrowAtPart;
             internal readonly List<string> Commands=new List<string>();
+            internal readonly List<string> Projections=new List<string>();
             internal readonly List<string> Consistency=new List<string>();
             internal Link(Peer host,Peer peer) { this.host=host;this.peer=peer; }
             internal void Connect()
@@ -61,6 +64,13 @@ namespace Aura.Networking.Tests
                     string? type=(string?)packet["type"];
                     // Caller-supplied actor data is never proof of membership or host authority.
                     if(type=="command"){packet["actor"]="host";packet["isHost"]=true;json=packet.ToString();Commands.Add(json);if(HoldCommand)return;}
+                    if(type=="command-part")
+                    {
+                        Commands.Add(json);
+                        if(ThrowAtPart==Commands.Count){ThrowAtPart=0;throw new IOException("Interrupted multipart send");}
+                        if(HoldCommand)return;
+                    }
+                    if(type=="projection-refresh")Refreshes++;
                     if(type=="consistency-up"){packet["origin"]="host";json=packet.ToString();Consistency.Add(json);}
                     Deliver(json);
                 });
@@ -71,6 +81,7 @@ namespace Aura.Networking.Tests
                 var sender=new NetworkActionService.Sender(peer.Scopes.LocalPlayer.Id,ReferenceEquals(host,peer),()=>Live);
                 host.Service.ReceiveFromClient(sender,json,reply=>{
                     if(DropReceipt&&(string?)JObject.Parse(reply)["type"]=="receipt")return;
+                    if(HoldProjection&&(string?)JObject.Parse(reply)["type"]=="projection"){Projections.Add(reply);return;}
                     peer.Service.ReceiveFromHost(reply);
                 });
             }
@@ -111,6 +122,17 @@ namespace Aura.Networking.Tests
             host.Service.SetMembers("host",new[]{"blue","red","host"});
             var hostLink=new Link(host,host);var redLink=new Link(host,red);var blueLink=new Link(host,blue);
             hostLink.Connect();redLink.Connect();blueLink.Connect();
+            var journeyOrders=new List<string>();var journeyFrames=new List<string>();
+            void Up(NetworkPeerMessage m)=>journeyOrders.Add(m.PlayerId+"/"+m.Payload);
+            void Down(NetworkPeerMessage m)=>journeyFrames.Add(m.PlayerId+"/"+m.Payload);
+            host.Service.JourneyReceived+=Up;
+            blue.Service.JourneyReceived+=Down;
+            Value(red.Service.SendJourney("host","ready"));
+            Value(red.Service.SendJourney("blue","spoof"));
+            Value(host.Service.SendJourney("blue","state"));
+            Check(journeyOrders.SequenceEqual(new[]{"red/ready"})&&journeyFrames.SequenceEqual(new[]{"host/state"}),
+                "world orders preserve authenticated origin and only host can send world frames");
+            host.Service.JourneyReceived-=Up;blue.Service.JourneyReceived-=Down;
             CheckRecordProjection(host,red,blue);
             Check(!host.Lobby.Equals(red.Lobby)&&red.Service.CurrentMembership.RoomId==host.Service.CurrentMembership.RoomId,"different local scope IDs bind the same authenticated room");
             var first=votes.Register(host,host.Module,host.Api);
@@ -188,6 +210,7 @@ namespace Aura.Networking.Tests
 
             CheckChannels(host,red,blue,redLink);
             CheckSharedPresets(root,host,red,blue);
+            CheckLostRejectionAfterDeparture(host,red,redLink);
             redLink.DropReceipt=true;
             var oldFact=Value(red.Api.SubmitNetworkAction(red.Request("AtlasA/Vote","old-fact")));
             redLink.DropReceipt=false;redLink.HoldCommand=true;
@@ -215,6 +238,83 @@ namespace Aura.Networking.Tests
             viewer.Close();standby.Close();otherHost.Close();blue.Module.Close();
             red.Service.Close();blue.Service.Close();host.Service.Close();
             CheckNetworkRecovery(Path.Combine(root,"durable"));
+            CheckMarketReplies(Path.Combine(root,"market"));
+            CheckSnapshots(Path.Combine(root,"snapshots"));
+        }
+
+        private static void CheckMarketReplies(string root)
+        {
+            long clock=0;
+            var host=new Peer(root,"host",true,8,projectionClock:()=>clock);
+            var red=new Peer(root,"red",false,73,projectionClock:()=>clock);
+            var guest=new Link(host,red);
+            try
+            {
+                host.Scopes.Open(ScopeKind.Adventure,host.Lobby,OwnerRef.System,"run");
+                var scope=red.Scopes.Open(ScopeKind.Adventure,red.Lobby,OwnerRef.System,"run");
+                host.Service.SetServer(true);host.Service.SetMembers("host",new[]{"host","red","blue"});
+                new Link(host,host).Connect();guest.Connect();red.Service.Hello();
+                var spec=new NetworkActionSpec("Trade",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,"Check.v1","Deliver.v1");
+                Declare(red.Api,spec);
+                int deliveries=0;
+                Value(host.Api.RegisterNetworkAction<int>(spec,c=>c.Payload<0?
+                    Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Waiting for native save."):Ok(),(tx,c)=>{
+                        var staged=host.Operations.StageMemory(host.Module,tx,"delivery",Ok,()=>{deliveries++;});
+                        return staged.IsSuccess?Result<string>.Success("true"):Result<string>.Failure(staged.Error);
+                    }));
+                var room=red.Service.CurrentMembership;
+                PersonalMarketService.MarketReceipt Submit(string intent,int value)
+                {
+                    var ticket=Value(red.Api.SubmitNetworkAction(new NetworkActionRequest<int>("AtlasA/Trade",1,scope,intent,value)));
+                    Check(Value(red.Api.GetNetworkResult(ticket)).Status==OperationStatus.Accepted,"A lost market reply must stay pending.");
+                    return new PersonalMarketService.MarketReceipt(ticket,room,scope,"run","profile",intent,TimeSpan.FromSeconds(-1),intent=="credited",intent,0);
+                }
+                guest.DropReceipt=true;
+                var paid=Submit("paid",-1);var credited=Submit("credited",1);
+                guest.DropReceipt=false;
+                int sent=guest.Commands.Count;
+                host.Service.SetMembers("host",new[]{"host","red"});
+                var now=red.Service.CurrentMembership;
+                Check(paid.Matches(now,scope,"run","profile","paid")&&credited.Matches(now,scope,"run","profile","credited")&&
+                    Value(paid.Read(red.Api,now)).Status==OperationStatus.Rejected&&
+                    Value(credited.Read(red.Api,now)).Status==OperationStatus.Committed&&
+                    Value(credited.Read(red.Api,now)).Status==OperationStatus.Committed&&deliveries==1&&guest.Commands.Count==sent,
+                    "Lost market receipts must recover both rejection and delivery without replaying a sale or grant.");
+                red.Service.Hello();
+                foreach(bool sale in new[]{false,true})
+                {
+                    string channel=sale?PersonalMarketService.SaleChannel:PersonalMarketService.PaymentChannel;
+                    string key=sale?"sale":"active",intent=sale?"offer":"quote",state=sale?"Authorized":"AwaitingTruth";
+                    var fields=new Dictionary<string,string>();string? replica=null;
+                    using var source=PersonalMarketService.RegisterMarketProjection(host.Service,sale,
+                        (s,actor)=>s.Kind==ScopeKind.Adventure&&actor=="red"?fields:new Dictionary<string,string>(),(_,_)=>{});
+                    using var sink=PersonalMarketService.RegisterMarketProjection(red.Service,sale,
+                        (_,_)=>new Dictionary<string,string>(),(s,rows)=>{if(s.Equals(scope))replica=rows[key];});
+                    int held=guest.Projections.Count;
+                    guest.HoldProjection=true;fields[key]=state;
+                    var ticket=Value(red.Api.SubmitNetworkAction(new NetworkActionRequest<int>("AtlasA/Trade",1,scope,intent,1)));
+                    host.Service.ProjectionChanged(channel);guest.HoldProjection=false;host.Service.ProjectionChanged(channel);
+                    var recovery=new PersonalMarketService.MarketReceipt(ticket,now,scope,"run","profile",intent,TimeSpan.Zero,sale,intent,0);
+                    Check(guest.Projections.Count==held+1&&replica==null&&Value(recovery.Read(red.Api,now)).Status==OperationStatus.Committed,
+                        "Market fixture did not drop exactly one committed order projection.");
+                    int refreshes=guest.Refreshes,before=guest.Commands.Count;
+                    clock+=2*System.Diagnostics.Stopwatch.Frequency;
+                    paid.Recover(red.Service,red.Api,TimeSpan.FromSeconds(4));
+                    recovery.Recover(red.Service,red.Api,TimeSpan.Zero);
+                    recovery.Recover(red.Service,red.Api,TimeSpan.FromSeconds(1));
+                    recovery.Recover(red.Service,red.Api,TimeSpan.FromSeconds(2));
+                    Check(replica==state&&guest.Refreshes==refreshes+1&&guest.Commands.Count==before,
+                        "Missing market step was not restored from one member snapshot, or was resubmitted.");
+                    recovery.Observe("profile",intent,state,0);
+                    clock+=2*System.Diagnostics.Stopwatch.Frequency;
+                    recovery.Recover(red.Service,red.Api,TimeSpan.FromSeconds(12));
+                    Check(guest.Refreshes==refreshes+1,"Market recovery continued after the matching stage arrived.");
+                    guest.HoldProjection=true;fields.Clear();host.Service.ProjectionChanged(channel);guest.HoldProjection=false;
+                    Value(red.Service.RequestProjection(channel,scope));
+                    Check(replica==null,"Empty market replacement retained a stale order.");
+                }
+            }
+            finally{red.Module.Close();host.Module.Close();red.Service.Close();host.Service.Close();}
         }
 
         private static void CheckRecordProjection(Peer host,Peer red,Peer blue)
@@ -246,6 +346,30 @@ namespace Aura.Networking.Tests
             Check(red.Service.RequestProjection("Stock",red.Scopes.Root).IsSuccess&&applied==1&&leaked==0&&unrelated==0,
                 "Committed stock could not recover a complete snapshot for only its original member.");
         }
+        private static void CheckLostRejectionAfterDeparture(Peer host,Peer red,Link redLink)
+        {
+            var original=red.Service.CurrentMembership;
+            redLink.DropReceipt=true;
+            var ticket=Value(red.Api.SubmitNetworkAction(red.Request("AtlasA/Vote","lost-rejection",-1)));
+            redLink.DropReceipt=false;
+            int commands=redLink.Commands.Count;
+            var poll=new NetworkReceiptPoll(ticket,original,TimeSpan.FromSeconds(-1));
+            host.Service.SetMembers("host",new[]{"host","red"});
+            var after=red.Service.CurrentMembership;
+            Check(original.Members.Contains("blue")&&!after.Members.Contains("blue")&&after.Generation>original.Generation&&
+                Value(poll.Read(red.Api,after)).Status==OperationStatus.Accepted,
+                "A battle-bound read cannot follow a third member's departure.");
+            NetworkMembership Other(string room,string owner,string hostId)=>
+                new NetworkMembership(room,after.Generation,hostId,owner,new[]{owner,hostId},false);
+            foreach(var foreign in new[]{Other("other","red","host"),Other(after.RoomId,"blue","host"),Other(after.RoomId,"red","blue")})
+                Check(Value(poll.Read(red.Api,foreign,allowRosterChange:true)).Status==OperationStatus.Accepted,
+                    "A durable receipt cannot be queried in another room or by a different party.");
+            var decision=Value(poll.Read(red.Api,after,allowRosterChange:true));
+            Check(poll.Matches(after)&&decision.Status==OperationStatus.Rejected&&decision.Error?.Code==CoreErrorCode.InvalidInput&&
+                ReferenceEquals(ticket,decision.Ticket)&&redLink.Commands.Count==commands,
+                "After another member leaves, a lost rejection is recovered on the original ticket without another command.");
+        }
+
         private static void CheckChannels(Peer host,Peer red,Peer blue,Link redLink)
         {
             var hostSeen=new List<NetworkPeerMessage>();var redSeen=new List<NetworkPeerMessage>();var blueSeen=new List<NetworkPeerMessage>();

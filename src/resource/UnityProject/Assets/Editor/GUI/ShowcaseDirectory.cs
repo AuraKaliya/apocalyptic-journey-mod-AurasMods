@@ -85,9 +85,15 @@ namespace Aura.Gui.Editor
                     sample.Add(hint.Key,hint);
                 }
                 PrepareExamples(file,sample,illustration);
+                if(sample.ContainsKey("FieldPreview"))
+                {
+                    sample["Field/Intensity"].Fraction=fieldStrength;
+                    sample["FieldChoices"].Text=!FieldFlag("Enabled")?"场地预览 · 战斗中已关闭场地表现":
+                        !FieldFlag("Background")?"场地预览 · 战斗中保留原背景":"场地预览";
+                }
                 if(file=="RoleOverview"&&!currentOriginal)
                 {
-                    sample["RoleImage/HeroBeta"].Example=PortraitPath("AuraTools/Alternate");
+                    sample["RoleImage/HeroBeta"].Example=PortraitPath("PaletteLab/Alternate");
                     sample["RoleSelection/HeroBeta/Title"].Text="当前　夏日清凉";
                 }
                 if(file=="SettingsFields")AttachSearchFields();
@@ -329,6 +335,9 @@ namespace Aura.Gui.Editor
             }
             void RefreshNumbers()
             {
+                Caption("ModuleTitle/media/scenery/Hint",!FieldFlag("Enabled")?"仅显示场地徽章":
+                    fieldStrength==0?(FieldFlag("Background")?"场地背景 · 光效关闭":"仅显示场地徽章"):
+                    (FieldFlag("Background")?"场地背景":"仅环境光效")+(FieldFlag("ReducedMotion")?" · 减少动态":""));
                 const string key="ModuleTitle/gameplay/start/Hint";
                 if(nodes.TryGetValue(key,out var status))
                 {

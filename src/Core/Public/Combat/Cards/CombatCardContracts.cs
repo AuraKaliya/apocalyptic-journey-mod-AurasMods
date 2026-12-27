@@ -208,6 +208,7 @@ namespace Aura.Core.Api.Combat.Cards
         public CombatCardView Card { get; }
         public CardCostQuote Cost { get; }
         public bool CanPlay { get; }
+        internal bool EligibleIgnoringEnergy { get; set; }
         public bool NeedsTarget { get; }
         public string Reason { get; }
         public IReadOnlyList<string> VisibleTargets { get; }
@@ -275,6 +276,7 @@ namespace Aura.Core.Api.Combat.Cards
         internal int CaptureStep {get;}
         internal string? CompanionSource {get;}
         internal int CompanionStep {get;}
+        internal IReadOnlyDictionary<int,string>? CompanionGrants {get;set;}
         internal PublicCardPlay(OwnerRef player,string play,string definition,int debit,int effects,bool delayed,string? targetInstance=null,string? targetGeneration=null,bool originalHandCondition=false,bool nativeAdventure=false,int[]? successful=null,string[]? walletSources=null,string[]? progressionSources=null,string? companionSource=null,int companionStep=0,string[]? captureSources=null,int captureStep=0,string? originalFormTarget=null)
         {Player=player;PlayId=play;Definition=definition;Paid=debit;ExecutedEffects=effects;Delayed=delayed;TargetInstance=targetInstance;TargetGeneration=targetGeneration;OriginalHandCondition=originalHandCondition;NativeAdventure=nativeAdventure;
             SuccessfulEffectSteps=Array.AsReadOnly((successful??Array.Empty<int>()).ToArray());WalletSources=Array.AsReadOnly((walletSources??Array.Empty<string>()).ToArray());

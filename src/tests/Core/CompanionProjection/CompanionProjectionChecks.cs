@@ -26,6 +26,25 @@ namespace Aura.Companions.Tests
         internal static void Run(string root)
         {
             SeatCardChecks.Run();
+            Check(CompanionProjectionService.ReceiptPlan(OperationStatus.Accepted,false,29100,30000,29100)==CompanionProjectionService.ReceiptStep.Refresh&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Accepted,false,29200,30000,30100)==CompanionProjectionService.ReceiptStep.Wait&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Committed,false,29300,30000,30100)==CompanionProjectionService.ReceiptStep.Consume&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Committed,true,30000,30000,30100)==CompanionProjectionService.ReceiptStep.Consume&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Accepted,false,30000,30000,30100)==CompanionProjectionService.ReceiptStep.Expire&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Accepted,true,30200,30000,30100)==CompanionProjectionService.ReceiptStep.Wait&&
+                CompanionProjectionService.ReceiptPlan(OperationStatus.Committed,true,30300,30000,30100)==CompanionProjectionService.ReceiptStep.Consume,
+                "payment backoff never delays a local terminal result; expiry stops sending but preserves local settlement");
+            Check(CompanionIntentScoring.Urgency(20)==60&&CompanionIntentScoring.Urgency(21)==30&&
+                CompanionIntentScoring.Urgency(35)==30&&CompanionIntentScoring.Urgency(36)==0,"recovery urgency boundaries");
+            Check(!CompanionIntentScoring.ResourcesAllow("full-magic-and-no-overflow",4,4,1)&&
+                CompanionIntentScoring.ResourcesAllow("full-magic-and-no-overflow",4,4,0)&&
+                !CompanionIntentScoring.ResourcesAllow("missing-magic-at-least-2",3,4,0)&&
+                CompanionIntentScoring.ResourcesAllow("missing-magic-at-least-2",2,4,0),"intent resource eligibility");
+            Check(CompanionIntentScoring.Priority(10,"Attack","execute_low_hp",2,160,true,20,30,0,20,false)==56&&
+                CompanionIntentScoring.Priority(10,"Attack","execute_low_hp",2,160,true,20,30,0,19,false)==31&&
+                CompanionIntentScoring.Priority(10,"Defense","low_hp_or_no_block",2,0,false,20,35,0,0,false)==75&&
+                CompanionIntentScoring.Priority(1,"Support","",2,0,false,20,35,12,0,true)==1,
+                "intent scoring uses actual hit total, pressure, shield and clamped status penalty");
             var scopes=new ScopeCatalog("projection",1,Console.WriteLine);
             var parent=scopes.Open(ScopeKind.Adventure,scopes.Root,OwnerRef.System,"run");
             var battle=scopes.Open(ScopeKind.Battle,parent,OwnerRef.System,"fight");

@@ -94,7 +94,12 @@ internal sealed partial class NativeInventoryHost
                 else reason=host.CheckRow(window,row,withdraw,discard);
             }
         }
-        catch(Exception e){reason=e.GetBaseException().Message;}
+        catch(Exception e)
+        {
+            Diag.For(host.log,"inventory.item")?.Write(("action",discard?"discard":withdraw?"withdraw":"deposit"),
+                ("status","blocked"),("reason",e.GetBaseException()));
+            reason="暂时无法核对物品位置，请重新打开保险箱。";
+        }
         if(reason.Length==0)return true;
         if(direct)host.transferRefusal=reason;
         else UIManager.Instance?.ShowTip(reason);
@@ -220,7 +225,12 @@ internal sealed partial class NativeInventoryHost
             RestoreRows(opened);
             return Result<Unit>.Success(Unit.Value);
         }
-        catch(Exception e){CloseMapVault(adventure);return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,e.GetBaseException().Message);}
+        catch(Exception e)
+        {
+            Diag.For(log,"inventory.item")?.Write(("action","open-vault"),("status","blocked"),("reason",e.GetBaseException()));
+            CloseMapVault(adventure);
+            return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"暂时无法打开保险箱，请回到地图后重试。");
+        }
     }
     private void ForgetMapVault()
     {

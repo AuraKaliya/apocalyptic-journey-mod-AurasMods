@@ -337,8 +337,8 @@ namespace Aura.Gui.Editor
                 Click(content.Find("Open"));
                 Click(nodes["Registered/HeroBeta"],nodes["RoleImage/HeroBeta"]);
                 Click(nodes["Registered/HeroBeta"]);
-                Click(nodes["Candidate/AuraTools/Alt"],nodes["SkinImage/AuraTools/Alt"]);
-                Click(nodes["Pick/AuraTools/Alt"]);
+                Click(nodes["Candidate/PaletteLab/Alt"],nodes["SkinImage/PaletteLab/Alt"]);
+                Click(nodes["Pick/PaletteLab/Alt"]);
                 Click(nodes["Back"]);
                 Click(nodes["Close"]);
                 Click(content.Find("Sample-4"));
@@ -473,16 +473,50 @@ namespace Aura.Gui.Editor
                 Click(nodes["Close"]);
                 if(category!="gameplay"||gallery||detail.Length!=0)throw new InvalidOperationException("Return to opening gear");
                 Click(nodes["Category/media"]);
+                Click(nodes["Open/tool:AuraTools/Media.Scenery"]);
+                Click(nodes["FieldTarget/Canopy"]);Click(nodes["Field/ReducedMotion"]);
+                if(!FieldFlag("ReducedMotion")||fields.Count!=1||!sample["FieldTarget/Canopy"].Selected)throw new InvalidOperationException("Scenery state");
+                Click(nodes["Field/ReducedMotion"]);Back();
                 Click(nodes["Open/tool:AuraTools/Media.Skin"]);
                 Back();
                 Click(nodes["Open/tool:AuraTools/Media.Frame"]);
                 Click(nodes["SubSlot.CardMaterial"]);Click(nodes["Area/已应用外观"]);Back();
+                foreach(string route in new[]{"Sound","CardSound","Voice","Scene","CardScene"})
+                {
+                    Click(nodes["Open/tool:AuraTools/Media."+route]);
+                    if(!nodes.ContainsKey("Transport"))throw new InvalidOperationException("Missing playback surface "+route);
+                    if(route is "Sound" or "Voice")
+                    {
+                        Click(nodes["ShowOptions"]);
+                        if(!nodes.ContainsKey("PlaybackSettings"))throw new InvalidOperationException("Missing playback settings "+route);
+                        Click(nodes["ShowOptions"]);
+                    }
+                    if(route=="CardSound")
+                    {
+                        Click(nodes["Objects"]);
+                        if(!nodes.ContainsKey("Picker/Objects/List"))throw new InvalidOperationException("Missing card picker");
+                        Back();
+                    }
+                    Back();
+                }
+                // Creation tools follow the eight sound and appearance entries. Use the actual scroll receiver
+                // to reveal the last row before testing its centre through the EventSystem.
+                Canvas.ForceUpdateCanvases();
+                var directoryList=nodes["CategoryItems/all"].GetComponent<ScrollRect>();
+                var wheel=new PointerEventData(system){scrollDelta=Vector2.down*5};
+                for(int i=0;i<40&&directoryList.verticalNormalizedPosition>.001f;i++)
+                    ExecuteEvents.Execute(directoryList.gameObject,wheel,ExecuteEvents.scrollHandler);
                 Click(nodes["Open/tool:AuraTools/PixelEmoji"]);
                 Click(nodes["ResumeEmoji"]);Click(nodes["Play"]);Click(nodes["SaveFavorite"]);
                 Click(nodes["ReplaceFavorite"]);Back();
                 if(category!="media"||gallery||detail.Length!=0)throw new InvalidOperationException("Return to settings");
                 ShowGame(0);
-                Click(content.Find("PreviewTools/查看原版"));
+                Click(content.Find("PreviewTools/战斗场地"));
+                Click(content.Find("FieldTools/月之领域"));Click(content.Find("FieldTools/月结晶"));
+                if(!content.GetComponentInChildren<BattlefieldBadge>().Single||fields.Count!=1)throw new InvalidOperationException("Field replacement");
+                Click(content.Find("FieldTools/密林原景"));
+                if(content.GetComponentInChildren<BattlefieldBadge>()||fields.Count!=0)throw new InvalidOperationException("Field exit");
+                ShowGame(0);Click(content.Find("PreviewTools/查看原版"));
                 if(gameApplied)throw new InvalidOperationException("Game reference comparison did not change");
                 Click(content.Find("PreviewTools/备战换装"));
                 Click(content.Find("Dress/Scene/Apply"));
@@ -491,6 +525,7 @@ namespace Aura.Gui.Editor
                 Click(content.Find("Dress/Scene/Cancel"));
                 if(!gameApplied||drawerOpen)throw new InvalidOperationException("Outfit cancellation changed worn selection");
                 Click(content.Find("PreviewTools/备战大厅"));
+                CheckToolboxGestures();
                 Click(content.Find("Reader/Scene/Detail"));Click(content.Find("Reader/Scene/Back"));
                 Click(content.Find("PreviewTools/冒险地图"));Click(content.Find("Reader/Scene/Event"));
                 Click(content.Find("Reader/Scene/Back"));

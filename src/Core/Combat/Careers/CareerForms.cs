@@ -46,6 +46,15 @@ internal sealed partial class CareerRuleService
     private bool changingForm;
     private static readonly FieldInfo FormEvents=AccessTools.Field(typeof(EventCenter),"objEventDict");
     private static readonly FieldInfo NativeSkillItems=AccessTools.Field(typeof(FightUI),"skillItems");
+    // Use the same active slots that FightUI.UpdateSkill refreshes after a form change.
+    internal static IEnumerable<SkillItem> CurrentSkills(string actor)
+    {
+        var ui=Witch.UI.UIManager.Instance?.GetUI<FightUI>("FightUI");
+        if(ui==null||NativeSkillItems?.GetValue(ui) is not IList slots)yield break;
+        foreach(var slot in slots)
+            if(slot is SkillItem skill&&skill!=null&&skill.isActiveAndEnabled&&skill.status?.InstanceId==actor&&
+                skill.dataConfig?.data!=null&&skill.Vars!=null)yield return skill;
+    }
     private static string FormField(IDictionary<string,string> fields,string name)=>fields.TryGetValue(name,out var s)?s:"";
     private static string CareerId(DataConfig d)=>FormField(d.data,"Id");
     private static string[] SkillIds(DataConfig d)=>new[]{FormField(d.data,"Skill1"),FormField(d.data,"Skill2")}.Select(HostContentAccess.SkillId).Where(s=>s.Length!=0).Distinct().ToArray();
@@ -68,16 +77,29 @@ internal sealed partial class CareerRuleService
         public void GiveFormCard(string template,string form)
         {
             Check();OriginalRecordRole();
-            var option=FormDefinition(form)??throw new InvalidOperationException("The selected career is no longer available.");
-            if(!active.Rule.Spec.Cards.Contains(template)||host.cards.Source is not NativeCombatCards deck||!deck.CanGenerate(template))
-                throw new InvalidOperationException("The original form template is unavailable.");
-            string physical=deck.Generate(template);var data=deck.PrepareFormCard(physical,template,option.Name,option.Portrait);
+            DataConfig data;
+            NativeCombatCards deck;
+            try
+            {
+                var option=FormDefinition(form)??throw new InvalidOperationException("所选职业已失效。");
+                if(active.Rule.Spec.FormTemplate!=template||host.cards.Source is not NativeCombatCards source||!source.CanGenerate(template))
+                    throw new InvalidOperationException("化身牌模板不可用。");
+                deck=source;
+                data=deck.PrepareFormCard(template,form,option.Name,option.Portrait);
+            }
+            catch(Exception ex)
+            {
+                throw new Presentation.ChoiceRouter.RetrySelection("未能生成化身牌，请重新选择角色或取消。",ex);
+            }
+            string physical=deck.Identity(data);
             host.roleCards[data]=new FormCard{Battle=Battle,Player=Player.Id,Provider=active.Rule.Provider,Role=form,Template=template,Physical=physical,Declaration=active.Rule.Spec.Career,
                 Data=data,Body=(StatusManager)executor.Self};
             var zone=AvailableHandSlots>0?CardZone.Hand:CardZone.Discard;
             GiveNative(physical,zone,null);
-            if(zone==CardZone.Discard&&Cards().Any(c=>c.InstanceId==physical&&c.Zone==zone))
-                host.cards.ReceivedInPile(physical,template);
+            var placed=deck.Read(Player).Find(physical);
+            if(placed?.Definition!=template||placed.Zone is not (CardZone.Hand or CardZone.QueuedHand or CardZone.Discard))
+                throw new InvalidOperationException("化身牌未到达预期牌区。");
+            if(placed.Zone==CardZone.Discard)host.cards.ReceivedInPile(physical,template);
         }
         public bool HasFormCard(string template)
         {
@@ -141,12 +163,14 @@ internal sealed partial class CareerRuleService
         var f=personalForm;
         if(!f.Owner.Provider.Equals(owner.Provider)||f.Carrier!=carrier)throw new InvalidOperationException("Another form provider owns the active carrier.");
         changingForm=true;
-        f.Play=play;f.Step=step;f.Template=proof.Template;f.OriginalForm=proof.Role;f.Declaration=proof.Declaration;
         try
         {
             if(f.Body.GetBuff(carrier)==null&&f.Body.AddBuff(carrier,1)==null)throw new InvalidOperationException("Native form carrier could not be applied.");
             if(f.ActiveId!=proof.Role)
             {
+                // A repeated choice of the same career leaves the existing
+                // visible form and its authenticated origin in place.
+                f.Play=play;f.Step=step;f.Template=proof.Template;f.OriginalForm=proof.Role;f.Declaration=proof.Declaration;
                 SuspendFace(f);if(!f.Faces.TryGetValue(proof.Role,out var next))
                     f.Faces[proof.Role]=next=new FormFace{Config=new DataConfig(proof.Role,DataType.Career),Times=new Dictionary<string,int>(StringComparer.Ordinal)};
                 DisplayFace(f,proof.Role,next,true);
@@ -194,14 +218,18 @@ internal sealed partial class CareerRuleService
         if(FightPlayer.Instance!=null&&ReferenceEquals(FightPlayer.Instance.Status,f.Body))
         {
             FightPlayer.Instance.ResetId(id);f.Body.ResetAnimator(false);RebuildFormSkills();
+            Presentation.Media.NativeMediaSignals.FormChanged(f.Body,face.Config,id!=f.OriginalId);
             PublishForm(f,id);
         }
     }
-    private void LinkFormCooldown(FormSession f,string id,FormFace face)
+    private void LinkFormCooldown(FormSession f,string id,FormFace face)=>
+        LinkFormCooldown(f.UsedRound,TurnNumber(f.Battle),f.UsedForm,id,SkillIds(face.Config),face.Times,face.Synthetic);
+    internal static void LinkFormCooldown(int usedRound,int round,string usedForm,string id,IEnumerable<string> skills,
+        IDictionary<string,int> times,ISet<string> linked)
     {
-        if(f.UsedRound!=TurnNumber(f.Battle)||f.UsedForm==id)return;
-        foreach(string skill in SkillIds(face.Config))
-            if(face.Times.TryGetValue(skill,out int remaining)&&remaining==0){face.Times[skill]=1;face.Synthetic.Add(skill);}
+        if(usedRound!=round||usedForm.Length==0||usedForm==id)return;
+        foreach(string skill in skills)
+            if(times.TryGetValue(skill,out int remaining)&&remaining==0){times[skill]=1;linked.Add(skill);}
     }
     private static void RebuildFormSkills()
     {
@@ -230,7 +258,10 @@ internal sealed partial class CareerRuleService
                     {
                         f.Role.Career=original.Config;f.Role.SkillTime=original.Times;f.ActiveId=f.OriginalId;
                         if(ReferenceEquals(RoleTable.Instance,f.Role)&&ReferenceEquals(FightPlayer.Instance?.Status,f.Body))
-                        {FightPlayer.Instance.ResetId(f.OriginalId);f.Body.ResetAnimator(false);}
+                        {
+                            FightPlayer.Instance.ResetId(f.OriginalId);f.Body.ResetAnimator(false);
+                            Presentation.Media.NativeMediaSignals.FormChanged(f.Body,original.Config,false);
+                        }
                     }
                 }
                 else if(!ReferenceEquals(f.Role.Career,f.Faces[f.ActiveId].Config))DetachFormListeners(f,f.Faces[f.ActiveId]);

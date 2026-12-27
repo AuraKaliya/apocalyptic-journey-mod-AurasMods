@@ -14,6 +14,8 @@ using Aura.Core.Api.Settings;
 using Aura.Core.Hosting.Modules;
 using Aura.Core.Content.Catalog;
 using Aura.Core.Presentation.Media;
+using NativeModes=Aura.Core.Adventure.Modes.NativeModes;
+using ToolboxLayout=Aura.Core.GUI.ToolboxLayout;
 using Feedback=Aura.Core.Presentation.ControlFeedbackState;
 using FeedbackKind=Aura.Core.Presentation.FeedbackKind;
 using FeedbackTint=Aura.Core.Presentation.FeedbackTint;
@@ -228,6 +230,9 @@ internal static class GuiContractChecks
     }
     internal static void Run(string root)
     {
+        CheckToolboxLayout();
+        ToolboxRoutingChecks.Run(Path.Combine(root,"toolbox-routing"));
+        CheckRemoteToolbox(Path.Combine(root,"remote-toolbox"));
         CheckWorkspace();
         GuiResourceChecks.Run();
         CheckControlFeedback();
@@ -315,6 +320,8 @@ internal static class GuiContractChecks
             Ok(w.Views.Gui.ToggleTool(w.Views.Gui.Routes(GuiArea.Toolbox).Single(r=>r.Item.Handle==quick)));
             Expect(clicks==3&&w.Views.Gui.Expanded==null,"Map action failed to release its toolbar");
             bool busy=false;int released=0;
+            Ok(Ok(t.GetService<IViewApi>()).RegisterView(new ViewDefinition("TransientDetail","1",ScopeKind.Adventure,
+                new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),_=>GuiControls.Label("Name","临时")));
             var transient=Ok(gui.Register(new GuiMapTool("Transient","短暂打开",12,"Terrias/Icon","TransientDetail",()=>released++,
                 _=>new GuiEntryState(disabledReason:busy?"暂不可用":"")),_=>{busy=true;return Result<Unit>.Success(Unit.Value);}));
             Ok(w.Views.Gui.ToggleButton(mapBox));
@@ -326,9 +333,12 @@ internal static class GuiContractChecks
             Expect(!w.Views.Gui.Invoke(mapRoute).IsSuccess&&!w.Views.Gui.ToggleButton(mapBox).IsSuccess,"Retired map controls remained actionable");
             Expect(!w.Views.Gui.Invoke(stale).IsSuccess,"Closed adventure accepted a click");
             var room=w.Scopes.Open(ScopeKind.Lobby,w.Scopes.Root,OwnerRef.System,"room");
+            CheckSharedReader(w,reader,views,room);
             int opened=0,closed=0;
             var bar=new GuiFloatingButtonSpec("Rail","工具栏","toolbox",GuiDockEdge.Left);
             var launch=Ok(gui.Register(bar,_=>Result<Unit>.Success(Unit.Value)));
+            Ok(views.RegisterView(new ViewDefinition("Report","1",ScopeKind.Lobby,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
+                _=>GuiControls.Label("Name","记录")));
             var detail=new GuiEntry("Read","记录",20,"damage-statistics","Report",()=>closed++,"Terrias/Rail");
             var read=Ok(reader.Register(detail,_=>{opened++;return Result<Unit>.Success(Unit.Value);}));
             var wide=detail.WithWideDetail();
@@ -345,6 +355,8 @@ internal static class GuiContractChecks
             Ok(w.Views.Gui.ToggleTool(tool));Expect(opened==1&&w.Views.Gui.Detail?.Item==tool.Item,"Cross-provider detail missing");
             Ok(reader.Unregister(read));Expect(closed==1&&w.Views.Gui.Detail==null&&!w.Views.Gui.ToggleTool(tool).IsSuccess,"Removed tool still accepts input");
             var otherLauncher=Ok(gui.Register(new GuiFloatingButtonSpec("Second","其他工具","toolbox"),_=>Result<Unit>.Success(Unit.Value)));
+            Ok(views.RegisterView(new ViewDefinition("OtherView","1",ScopeKind.Lobby,new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),
+                _=>GuiControls.Label("Name","其他")));
             Ok(reader.Register(new GuiEntry("Other","其他",1,"toolbox","OtherView",()=>{},"Terrias/Second"),_=>Result<Unit>.Success(Unit.Value)));
             var reentrant=Ok(reader.Register(new GuiEntry("Switch","切换",1,"toolbox","Report",()=>Ok(gui.Unregister(otherLauncher)),"Terrias/Rail"),_=>Result<Unit>.Success(Unit.Value)));
             Ok(w.Views.Gui.ToggleTool(w.Views.Gui.Routes(GuiArea.Toolbox).Single(r=>r.Item.Handle==reentrant)));
@@ -393,6 +405,158 @@ internal static class GuiContractChecks
             Console.WriteLine("R3 GUI contracts passed: "+count);
         }
         finally{t.Close();local.Close();a.Close();w.Close();}
+    }
+    private static void CheckSharedReader(RoundServices world,IGuiApi gui,IViewApi views,ScopeRef lobby)
+    {
+        var catalog=world.Views.Gui;
+        int reads=0,closed=0,writes=0;
+        string selected="";
+        var view=Ok(views.RegisterView(new ViewDefinition("SharedReader","1",ScopeKind.Runtime,
+            new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),_=>GuiControls.Action("Read",selected),
+            (_,__)=>{writes++;return Result<Unit>.Success(Unit.Value);}));
+        GuiRegistration Register(string id)=>Ok(gui.Register(new GuiAdventureReader(id,id,1,"Book","SharedReader",()=>
+        {
+            var invalid=views.Unregister(view);
+            if(invalid.IsSuccess||invalid.Error.Code!=CoreErrorCode.NotAuthorized)writes++;
+            closed++;
+        }),c=>{
+            reads++;selected=id;
+            var invalid=gui.Register(new GuiEntry("Unexpected","写入",GuiArea.Settings),_=>Result<Unit>.Success(Unit.Value));
+            if(invalid.IsSuccess||invalid.Error.Code!=CoreErrorCode.NotAuthorized)writes++;
+            return Result<Unit>.Success(Unit.Value);
+        }));
+        var one=Register("ReaderOne");var two=Register("ReaderTwo");
+        var shared=world.Views.Visible(ViewSurface.FloatingDetail).Single(v=>v.Id.LocalId=="SharedReader");
+        Ok(catalog.ToggleButton(catalog.Routes(GuiArea.FloatingButton).Single()));
+        Ok(catalog.ToggleTool(catalog.Routes(GuiArea.Toolbox).Single(t=>t.Item.Handle==one)));
+        var first=Ok(world.Views.Mount(shared,lobby));
+        Ok(catalog.ToggleTool(catalog.Routes(GuiArea.Toolbox).Single(t=>t.Item.Handle==two)));
+        var next=Ok(world.Views.Mount(shared,lobby));
+        Expect(first!=next&&next.Root.Text=="ReaderTwo"&&!world.Views.Input(first,"Read").IsSuccess&&writes==0,
+            "Two readers sharing a view reused an expired click or obtained write permission on open.");
+        var run=world.Scopes.Open(ScopeKind.Adventure,world.Scopes.Root,OwnerRef.System,"reader");
+        var host=catalog.Routes(GuiArea.FloatingButton).Single();
+        catalog.ResumeReader(host,catalog.Routes(GuiArea.Toolbox).ToArray());
+        Expect(reads==3&&closed==2&&writes==0&&catalog.Detail?.Item.Handle==two,"Automatic resume was writable or dropped a reader.");
+        var battle=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,"reader-test");
+        Ok(gui.Unregister(two));
+        catalog.ResumeReader(catalog.Routes(GuiArea.FloatingButton).Single(),catalog.Routes(GuiArea.Toolbox).ToArray());
+        Expect(reads==3&&closed==3&&catalog.Detail==null,"Withdrawn provider reopened after a battle transition.");
+        Ok(gui.Unregister(one));Ok(views.Unregister(view));
+        world.Scopes.Close(battle);world.Scopes.Close(run);
+        Expect(catalog.HasFloatingHost(ViewSurface.Lobby)&&catalog.Toolbox==null,"Cannot discover another preparation on a live connection.");
+        catalog.SyncToolbox();
+        Expect(catalog.Toolbox?.Scope.Equals(lobby)==true,"Lobby was not recreated.");
+        var lobbyButton=catalog.Routes(GuiArea.FloatingButton).Single();
+        var current=world.Modes.CurrentMode;
+        foreach(var identity in new[]{NativeModes.SaveIdentityResult.FromMode("Slot"),NativeModes.SaveIdentityResult.FromMode("Sublimation"),
+            NativeModes.SaveIdentityResult.FromMode("Teach"),NativeModes.SaveIdentityResult.FromMode("Story"),
+            new NativeModes.SaveIdentityResult("Normal",false,false),new NativeModes.SaveIdentityResult("Normal",true,true),
+            NativeModes.SaveIdentityResult.FromMode("AuraMode.Terrias.Expedition")})
+        {
+            world.Modes.CurrentMode=()=>identity;catalog.RefreshToolboxMode();
+            Expect(catalog.Toolbox==null&&!catalog.Routes(GuiArea.FloatingButton).Any()&&!catalog.ToggleButton(lobbyButton).IsSuccess,
+                "Another or uncertain mode retained the preparation toolbox.");
+        }
+        run=world.Scopes.Open(ScopeKind.Adventure,world.Scopes.Root,OwnerRef.System,"custom");
+        Expect(catalog.Toolbox==null,"Custom Normal-base adventure inherited the built-in toolbox.");
+        battle=world.Scopes.Open(ScopeKind.Battle,run,OwnerRef.System,"custom-fight");
+        Expect(catalog.Toolbox==null,"Battle recreated the toolbox in another mode.");
+        world.Modes.CurrentMode=()=>NativeModes.SaveIdentityResult.FromMode("Normal");
+        Expect(catalog.RefreshToolboxMode()&&catalog.Toolbox?.Scope.Equals(battle)==true&&
+            catalog.Toolbox.Session!=lobbyButton.Stage!.Session,"Late mode confirmation did not start a fresh toolbox.");
+        world.Modes.CurrentMode=()=>NativeModes.SaveIdentityResult.FromMode("Slot");
+        Expect(catalog.RefreshToolboxMode()&&catalog.Toolbox==null,"Mode change retained the old battle toolbox.");
+        world.Scopes.Close(battle);world.Scopes.Close(run);
+        world.Modes.CurrentMode=current;catalog.RefreshToolboxMode();
+    }
+
+    private static void CheckRemoteToolbox(string root)
+    {
+        var host=new RoundServices("toolbox-host",1,Path.Combine(root,"host"),_=>{});
+        var guest=new RoundServices("toolbox-guest",1,Path.Combine(root,"guest"),_=>{});
+        try
+        {
+            guest.Scopes.LocalPlayer=new OwnerRef(OwnerKind.Player,"guest");guest.Scopes.Authority=()=>false;
+            var server=host.NetworkActions;var client=guest.NetworkActions;
+            server.SetServer(true);server.SetMembers(host.Scopes.LocalPlayer.Id,new[]{host.Scopes.LocalPlayer.Id,"guest"});
+            var sender=new Aura.Core.Networking.Commands.NetworkActionService.Sender("guest",false,()=>true);
+            client.SetClient(frame=>server.ReceiveFromClient(sender,frame,client.ReceiveFromHost));client.Hello();
+            var catalog=guest.Views.Gui;
+            host.Scopes.Open(ScopeKind.Lobby,host.Scopes.Root,OwnerRef.System,"room");
+            var room=guest.Scopes.Open(ScopeKind.Lobby,guest.Scopes.Root,OwnerRef.System,"room");
+            client.Hello();client.Hello();
+            Expect(catalog.Toolbox==null,"Guest used the default mode before the host chose a save.");
+            void Select(string save,string mode)
+            {
+                host.Modes.SaveIdentity=()=>save;
+                host.Modes.CurrentMode=()=>NativeModes.SaveIdentityResult.FromMode(mode);
+                server.ProjectionChanged("Adventure.Mode");
+                catalog.RefreshToolboxMode();
+            }
+            Select("slot","Slot");
+            Expect(catalog.Toolbox==null,"Guest opened a toolbox in a different native mode.");
+            Select("normal","Normal");
+            Expect(catalog.Toolbox?.Scope.Equals(room)==true,"Guest missed the selected world simulation.");
+            Select("","Normal");
+            Expect(catalog.Toolbox==null,"Guest retained a withdrawn mode identity.");
+        }
+        finally{guest.Close();host.Close();}
+    }
+    private static void CheckToolboxLayout()
+    {
+        foreach(var (w,h) in new[]{(1920,1080),(1600,900),(1440,1080),(2520,1080),(1280,720),(640,360)})
+        foreach(bool lobby in new[]{true,false})
+        foreach(bool right in new[]{true,false})
+        foreach(float? drag in new float?[]{null,w*(right?.95f:.45f)})
+        foreach(float fraction in new[]{0f,.18f,.345f,.5f,.52f,.74f,1f})
+        {
+            var clear=lobby?ToolboxLayout.Clearance.Lobby(w,h):ToolboxLayout.Clearance.Battle(w,h);
+            int tools=lobby?4:2;
+            var bar=ToolboxLayout.Dock(w,h,right,fraction,drag,lobby?.13f:.275f,clear,tools);
+            void Safe(float end,float low,float high)
+            {
+                Expect(low>=clear.Floor(end,0)-.01f&&high<=clear.Ceiling(end,h)+.01f,
+                    $"Native action covered at {w}x{h}, lobby={lobby}, height={fraction}, right={right}.");
+            }
+            Safe(bar.X+bar.Size+(right?0:14+tools*bar.Step),bar.Y-3,bar.Y+bar.Size+3);
+            foreach(var (pw,ph) in new[]{(594,460),(510,410),(510,526),(384,150),(700,435),(1240,640)})
+            {
+                var view=ToolboxLayout.Place(w,h,bar.X,bar.Y,bar.Size,bar.Step,right,pw,ph,ph==150,clear);
+                Safe(view.X+pw*view.Scale,view.Y,view.Y+ph*view.Scale);
+                Expect(view.Scale>0&&view.X>=0&&view.X+pw*view.Scale<=w&&
+                    (view.Y>=bar.Y+bar.Size+3||view.Y+ph*view.Scale<=bar.Y-3||ph==150),
+                    "Avoiding a native action lost the reader or covered the rail.");
+            }
+        }
+        // Bounds from the preparation screen in its native 1920 x 1080 canvas.
+        var dock=Aura.Core.GUI.ToolboxLayout.Dock(1920,1080,true,Aura.Core.GUI.ToolboxLayout.DefaultHeight);
+        var history=Aura.Core.GUI.ToolboxLayout.Place(1920,1080,dock.X,dock.Y,dock.Size,dock.Step,true,594,460);
+        Expect(history.Y+460*history.Scale<=1080-196&&dock.Y-(dock.Step-dock.Size)/2>=1080-747,
+            "Default history reader covers the lobby exit or the player invitations.");
+        foreach(var (width,height) in new[]{(1600,900),(1280,720),(900,500),(640,360)})
+        foreach(var (pw,ph) in new[]{(510,410),(496,476),(594,460),(700,435),(510,526),(536,210),(432,350)})
+        foreach(bool right in new[]{true,false})
+        foreach(float fraction in new[]{.13f,.37f,.5f,.61f,.87f})
+        {
+            var (x,y,size,step)=Aura.Core.GUI.ToolboxLayout.Dock(width,height,right,fraction);
+            var sheet=Aura.Core.GUI.ToolboxLayout.Place(width,height,x,y,size,step,right,pw,ph);
+            float maxX=sheet.X+pw*sheet.Scale,maxY=sheet.Y+ph*sheet.Scale;
+            Expect(sheet.Scale>0&&sheet.Scale<=1&&sheet.X>=9.99f&&maxX<=width-9.99f&&
+                sheet.Y>=height*.12f-.01f&&maxY<=height*.88f+.01f,"toolbox panel escaped the safe area");
+            Expect(Math.Abs((right?maxX:sheet.X)-(right?x+size:x))<.01f&&
+                (Math.Abs(sheet.Y-(y+size+11))<.01f||Math.Abs(maxY-(y-11))<.01f),"toolbox panel separated from the strip");
+            float dragX=Aura.Core.GUI.ToolboxLayout.Dock(width,height,right,fraction,width*(right?.61f:.39f)).X;
+            var moved=Aura.Core.GUI.ToolboxLayout.Place(width,height,dragX,y,size,step,right,pw,ph);
+            Expect((right?moved.X<sheet.X:moved.X>sheet.X)&&sheet.Y==moved.Y,"toolbox panel did not follow the drag horizontally");
+            foreach(int pinHeight in new[]{117,150})
+            {
+                var pin=Aura.Core.GUI.ToolboxLayout.Place(width,height,x,y,size,step,right,384,pinHeight,true);
+                Expect(pin.X>=0&&pin.Y>=0&&pin.X+384*pin.Scale<=width&&pin.Y+pinHeight*pin.Scale<=height&&
+                    (pin.X>=x+size||pin.Y>=y+size||pin.X+384*pin.Scale<=x||pin.Y+pinHeight*pin.Scale<=y),
+                    "A pinned summary covered the movable toolbox.");
+            }
+        }
     }
     private static void CheckWorkspace()
     {

@@ -176,7 +176,7 @@ namespace Aura.Core.Companions
         }
         private Result<Revision> SaveBattle(SessionAccess owner,FamiliarBattleRule spec,Revision? expected)
         {
-            var ok=owner.CheckControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
+            var ok=owner.CheckContentControl();if(!ok.IsSuccess)return Result<Revision>.Failure(ok.Error);
             if(spec==null||!Key(spec.Id)||!Key(spec.Version)||!Key(spec.Species)||!Key(spec.Marker)||
                 !declarations.TryGetValue(owner.Provider.Value+"/"+spec.Species,out var species)||
                 !spec.Marker.StartsWith(owner.Provider.Value+"_",StringComparison.Ordinal)||spec.Effects.Count>64||

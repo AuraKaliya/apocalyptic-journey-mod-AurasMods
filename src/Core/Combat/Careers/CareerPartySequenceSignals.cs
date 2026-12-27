@@ -23,7 +23,7 @@ internal sealed partial class CareerRuleService
     private sealed class PartySubmission
     {
         internal PartySignal Signal=null!;
-        internal DateTime Poll;
+        internal TimeSpan Poll;
         internal NetworkTicket? Ticket;
         internal readonly SequenceWait Wait=new();
     }
@@ -132,8 +132,8 @@ internal sealed partial class CareerRuleService
                 if(ownerSequences.TryGetValue((key.Scope,signal.Sequence),out var original))original.Failure="原队伍抽牌回执逾期，停止后续效果。";
                 continue;
             }
-            if(row.Poll>DateTime.UtcNow)continue;
-            row.Poll=DateTime.UtcNow.AddSeconds(1);
+            if(row.Poll>RuntimeClock.Elapsed)continue;
+            row.Poll=RuntimeClock.AfterSeconds(1);
             string? failure=null;
             if(row.Ticket==null)
             {

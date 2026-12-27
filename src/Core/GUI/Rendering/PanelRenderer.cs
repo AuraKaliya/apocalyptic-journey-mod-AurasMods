@@ -28,6 +28,7 @@ internal sealed partial class UnityViewHost
             Diag.For(log,"gui.panel.unavailable")?.Write(("provider",frame.Instance.Owner.Provider),
                 ("view",frame.Definition.Id),("reason",error.GetBaseException()));
             frame.Panel?.Dispose();frame.Panel=null;
+            frame.Instance.Root.PanelUnavailable?.Invoke();
             foreach(Transform child in frame.Root.transform)child.gameObject.SetActive(false);
             var button=Node("Close",frame.Root.transform);
             Rect(button,new ViewRect(.21f,.42f,.79f,.58f));
@@ -39,7 +40,7 @@ internal sealed partial class UnityViewHost
         }
     }
 
-    private bool PanelInteractive(Mounted item)=>item.Definition.WindowKind==GuiWindowKind.MapWindow?
+    private bool PanelInteractive(Mounted item)=>item.Definition.WindowKind==GuiWindowKind.MapWindow||item.Definition.Mount.Surface==ViewSurface.Map?
         MapInteractive(item.Instance):item.Root==overlayFocus&&overlayOwnsInput&&modal==null&&views.IsCurrent(item.Instance);
 
     private void PanelKeys()
@@ -50,6 +51,8 @@ internal sealed partial class UnityViewHost
         top.Panel.ShowFrame();
         if(!modalArmed||backFrame==Time.frameCount||
            Keyboard.current is not {} keys||SelectedObject?.GetComponentInParent<TMP_InputField>()?.isFocused==true)return;
+        if(keys.iKey.wasPressedThisFrame&&SelectedObject?.GetComponent<PanelPress>() is {} press&&press.Alternate!=null)
+        {press.Alternate();return;}
         string? key=keys.leftArrowKey.wasPressedThisFrame?"PrevMember":keys.rightArrowKey.wasPressedThisFrame?"NextMember":
             keys.qKey.wasPressedThisFrame?"PrevPage":keys.eKey.wasPressedThisFrame?"NextPage":null;
         int delta=keys.homeKey.wasPressedThisFrame?-2:keys.endKey.wasPressedThisFrame?2:
@@ -81,6 +84,7 @@ internal sealed partial class UnityViewHost
         internal readonly PanelSurface Surface;
         internal float Activity=Time.unscaledTime;
         private RawImage? screen;
+        private GameObject? hiddenMapTitle;
         private TMP_Text? notice;
         private string stream="";
         internal void ShowFrame()
@@ -128,8 +132,11 @@ internal sealed partial class UnityViewHost
                 host.nativeSlots.SettingsPage?.GetComponentInChildren<TMP_Text>(true)?.font??TMP_Settings.defaultFontAsset;
             var panel=Instantiate(assets.Prefab,frame.Root.transform,false);
             Surface=panel.AddComponent<PanelSurface>();
+            if(frame.PanelScroll is {} saved&&saved.Bundle==original.Bundle&&saved.Prefab==original.Prefab)
+                Surface.ViewportOffsets=saved.Positions;
+            frame.PanelScroll=(original.Bundle,original.Prefab,Surface.ViewportOffsets);
             Surface.Initialize(font,b=>ControlFeedback.Mount(b,log:host.log).Refresh(),assets.Placements,
-                frame.Definition.Mount.Surface==ViewSurface.Overlay,ReportPortrait);
+                frame.Definition.Mount.Surface is ViewSurface.Overlay or ViewSurface.Map,ReportPortrait);
             foreach(var scroll in panel.GetComponentsInChildren<ScrollRect>(true))AdaptiveSettingsRow.TrackFocus(scroll);
         }
         internal bool Matches(PanelSheet other)=>Surface!=null&&other.Bundle==original.Bundle&&
@@ -143,10 +150,14 @@ internal sealed partial class UnityViewHost
             {
                 try
                 {
+                    if(source.Root.PanelArtwork?.TryGetValue(key,out var art)==true)
+                        return icons.Get("catalog/"+art.Kind+"/"+art.Definition+"/"+art.UseTableIcon+"/"+art.CreatorResource,
+                            _=>host.AcquireArtwork(source.Owner,source.Context.Scope,art));
                     if(key.StartsWith("Icon/ActionIcon/",StringComparison.Ordinal))
                         return NativeMediaSource.Sprite(key)??palette.GetValueOrDefault("Glyph8");
                     if((key.StartsWith("Icon/Card/",StringComparison.Ordinal)&&host.appearances.Resources.AllowsProofImage(key)||
-                        key.StartsWith("Icon/Relic/",StringComparison.Ordinal)||key.StartsWith("Icon/Buff/",StringComparison.Ordinal))&&
+                        key.StartsWith("Icon/Relic/",StringComparison.Ordinal)||key.StartsWith("Icon/Buff/",StringComparison.Ordinal)||
+                        key.StartsWith("Icon/Blessing/",StringComparison.Ordinal))&&
                         NativeMediaSource.Canonical(key))
                         return icons.Get(key,host.appearances.Resources.TableSprite);
                     var path=host.CurrentFile(source,key);
@@ -179,11 +190,13 @@ internal sealed partial class UnityViewHost
                 if(!view.IsSuccess)return default;
                 if(view.Value.Image is string image)
                 {
+                    PanelPose Still(Sprite sprite)=>request.Use==ResourceUse.FamiliarPortrait?
+                        PanelPose.Illustration(image,sprite):new PanelPose(new[]{sprite});
                     if(GameMedia.TryResolveAddress(image,out _,out var name)&&NativeMediaSource.Canonical(name))
                     {
-                        if(icons.Get(image,host.appearances.Resources.Sprite) is Sprite native)return new PanelPose(new[]{native});
+                        if(icons.Get(image,host.appearances.Resources.Sprite) is Sprite native)return Still(native);
                     }
-                    else if(Resource(image) is Sprite still)return new PanelPose(new[]{still});
+                    else if(Resource(image) is Sprite still)return Still(still);
                 }
                 foreach(string folder in view.Value.FrameFolders)
                 {
@@ -223,9 +236,34 @@ internal sealed partial class UnityViewHost
                 if(!host.views.IsCurrent(source))return true;
                 if(!host.PanelInteractive(frame))return false;
                 host.Result(host.views.Input(source,key));return true;
+            },key=>{
+                if(host.modalArmed&&host.views.IsCurrent(source)&&host.PanelInteractive(frame))
+                    host.Result(host.views.Input(source,key));
             }));
+            // Keep the native title as the fallback until the replacement has bound.
+            // Its background artwork lives in a separate sibling and remains visible.
+            if(source.Root.ReplacesMapTitle&&frame.Map!=null)
+            {
+                var label=frame.Map.Find("Title/Text");
+                if(label!=null&&label.gameObject.activeSelf)
+                {
+                    hiddenMapTitle=label.gameObject;
+                    hiddenMapTitle.SetActive(false);
+                }
+            }
+            else RestoreMapTitle();
             ShowFrame();
         }
-        public void Dispose(){if(Surface!=null)Surface.ReleasePlayback();icons.Dispose();}
+        private void RestoreMapTitle()
+        {
+            if(hiddenMapTitle!=null)hiddenMapTitle.SetActive(true);
+            hiddenMapTitle=null;
+        }
+        public void Dispose()
+        {
+            RestoreMapTitle();
+            if(Surface!=null){Surface.RememberViewports();Surface.ReleasePlayback();}
+            icons.Dispose();
+        }
     }
 }

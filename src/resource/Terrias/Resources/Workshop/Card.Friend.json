@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "id": "Card.Friend",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "从友方集合随机给予护盾",
+  "category": "Sequence",
+  "order": 12,
+  "combination": true,
+  "previewCard": "Terrias_terrias_morning_star_stage",
+  "caption": "随机使一名友方获得 6 点护盾。",
+  "blueprint": {
+    "version": 2,
+    "targeted": false,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "node.PickFromSet",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "variable": "本次选中的友方"
+      },
+      {
+        "id": "n2",
+        "type": "object.Friends",
+        "version": 2,
+        "x": 0,
+        "y": 268
+      },
+      {
+        "id": "n3",
+        "type": "effect.Shield",
+        "version": 2,
+        "x": 728,
+        "y": 0,
+        "actor": "Self",
+        "numbers": {
+          "a": {
+            "value": 6,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      },
+      {
+        "from": "n2",
+        "to": "n1",
+        "output": "result",
+        "input": "object"
+      },
+      {
+        "from": "n1",
+        "to": "n3",
+        "output": "then",
+        "input": "in"
+      },
+      {
+        "from": "n1",
+        "to": "n3",
+        "output": "result",
+        "input": "object"
+      }
+    ]
+  }
+}

@@ -35,9 +35,9 @@
 <image id="ImgTitleFillet" width="324" height="20" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Decorations/TitleFillet.png"/>
 <image id="ImgCloseFrame" width="64" height="64" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Buttons/CloseFrame.png"/>
 <image id="ImgClose" width="36" height="36" preserveAspectRatio="xMidYMid meet" xlink:href="../../Sources/Common/Icons/Close.png"/>
-<image id="ArtAmelia" width="1552" height="1013" xlink:href="../../../../AuraTools/Resources/Media/Skins/career_1/summer_cool/Character.png"/>
+<image id="ArtAmelia" width="1552" height="1013" xlink:href="../../../../Terrias/Resources/Media/Skins/career_1/summer_cool/Character.png"/>
 <image id="ArtCareer" width="1024" height="924" xlink:href="../../../../Terrias/Resources/Characters/Wuna/CareerPortrait.png"/>
-<image id="ArtCol" width="940" height="998" xlink:href="../../../../AuraTools/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png"/>
+<image id="ArtCol" width="940" height="998" xlink:href="../../../../Terrias/Resources/Media/Skins/Terrias_columbina_columbina/DoByHand/Columbina.png"/>
 <clipPath id="Area1"><rect x="0" y="0" width="12" height="52" fill="#fff"/></clipPath>
 <clipPath id="Area2"><rect x="12" y="0" width="496" height="52" fill="#fff"/></clipPath>
 <clipPath id="Area3"><rect x="508" y="0" width="12" height="52" fill="#fff"/></clipPath>

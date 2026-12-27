@@ -18,7 +18,7 @@ internal sealed partial class MediaService
         {
             // A missing poster cannot be worn again. The current wearer may still inspect surviving tracks.
             var saved=PersonalAssets(scope,pose.Slot,pose.Subject,roleParts:true).FirstOrDefault();
-            if(saved?.Id!=pose.Option||!definitions.TryGetValue(saved.Id,out var d)||d.Signature!=pose.Source.CostumeRevision)
+            if(saved?.Id!=pose.Option||!definitions.TryGetValue(saved.Id,out var d)||d.Signature!=pose.Source.DeclarationRevision)
                 throw new InvalidOperationException("当前皮肤已更换。");
             return PreviewTrack(scope,saved,pose.State);
         }

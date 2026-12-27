@@ -38,7 +38,7 @@ internal sealed partial class RuntimeDiagnostics
     }
     private string DetailFile(JournalOptions policy)
     {
-        string name = policy.Name.Trim().Replace("{date}", startedAt).Replace("{mod}", "AuraTools");
+        string name = policy.Name.Trim().Replace("{date}", startedAt).Replace("{mod}", diagnosticOwner?.Provider.Value ?? "Core");
         if (name.Length < 1 || name.Length > 80 || name != Path.GetFileName(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
             name.EndsWith(".", StringComparison.Ordinal) || name.EndsWith(" ", StringComparison.Ordinal) ||
             new[] { "CON", "AUX", "PRN", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",

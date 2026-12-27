@@ -39,16 +39,11 @@ namespace AuraTools.Presentation
             var preset=settings.RegisterSetting(new SettingSpec("Tools.VisualPreset","个人材质预设",SettingValueKind.Text,"\"\""));
             if(!preset.IsSuccess)return Result<Unit>.Failure(preset.Error);
             presetField=preset.Value;
-            var offerings=new[]{
-                new PresentationDefinition("FrameCopper","原生铜卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/铜卡")),
-                new PresentationDefinition("FrameGold","原生金卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/金卡")),
-                new PresentationDefinition("FramePrismatic","原生彩卡框",PresentationSlot.CardFrame,"*",GameMedia.Sprite("Icon/CardTemplate/NewTemplate/彩卡")),
-                new PresentationDefinition("CardSlide","金属卡牌滑动",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/NewSounds/新音效/金属卡牌滑动")),
-                new PresentationDefinition("CardShove","原生推牌声",PresentationSlot.CardSound,"*",GameMedia.Audio("Sounds/Cards/cardShove")),
-                new PresentationDefinition("BossScore","首领战曲 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("BOSSBGM",0)),
-                new PresentationDefinition("MapScore","地图音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("MapBGM",0)),
-                new PresentationDefinition("HouseScore","小屋音乐 · 第一首",PresentationSlot.BattleMusic,"*",PresentationAssets.NativeMusic("HouseBGM",0))};
-            foreach(var offering in offerings){var add=media.RegisterPresentation(offering);if(!add.IsSuccess)return Result<Unit>.Failure(add.Error);}
+            if(media is ICardMaterialPresetBinding binding)
+            {
+                var bound=binding.BindMaterialPreset(presetField);
+                if(!bound.IsSuccess)return bound;
+            }
             var window=views.RegisterView(new ViewDefinition("MediaSettings","1",ScopeKind.Runtime,
                 new MountSpec(ViewSurface.SettingsDetail,ViewRect.Fill),GuiControls.SettingsTheme,GuiWindowKind.Native),ctx=>panel==settingsPanel?Render(ctx):new ViewComponent("Hidden",ComponentKind.Hidden),Click);
             if(!window.IsSuccess)return Result<Unit>.Failure(window.Error);settingsPanel=panel=window.Value;registrations.Add(panel);
@@ -75,6 +70,7 @@ namespace AuraTools.Presentation
                 ("Media","全部音画资源",null),
                 ("Media.Skin","角色皮肤",PresentationSlot.RoleSkin),
                 ("Media.Frame","卡牌视觉",PresentationSlot.CardFrame),
+                ("Media.Scenery","战斗场地",PresentationSlot.BattlefieldBackdrop),
                 ("Media.Sound","战斗背景音乐",PresentationSlot.BattleMusic),
                 ("Media.CardSound","出牌音效",PresentationSlot.CardSound),
                 ("Media.Voice","角色语音",PresentationSlot.Voice),
@@ -148,8 +144,15 @@ namespace AuraTools.Presentation
                 new[]{PresentationSlot.SkillScene,PresentationSlot.MealScene,PresentationSlot.LowHealthScene},
             _=>Array.Empty<PresentationSlot>()
         };
-        private static string Status(PresentationStatus value)=>value switch{PresentationStatus.Checking=>"核对参与端",PresentationStatus.Loading=>"载入",PresentationStatus.Playing=>"播放中",
-            PresentationStatus.Completed=>"已完成",PresentationStatus.Skipped=>"已跳过",_=>"已中断"};
+        private string Status(PresentationStatus value)=>value switch
+        {
+            PresentationStatus.Checking=>T("核对参与端","核對參與端","Checking participants","参加者を確認中"),
+            PresentationStatus.Loading=>T("载入中","載入中","Loading","読み込み中"),
+            PresentationStatus.Playing=>T("播放中","播放中","Playing","再生中"),
+            PresentationStatus.Completed=>T("已完成","已完成","Completed","完了"),
+            PresentationStatus.Skipped=>T("已跳过","已跳過","Skipped","スキップ済み"),
+            _=>T("已中断","已中斷","Interrupted","中断")
+        };
         private bool allMedia,skinEditor,showOptions;
         private int optionGeneration;
         private string optionQuery="";
@@ -174,7 +177,8 @@ namespace AuraTools.Presentation
         private void ResetPending()
         {
             StopAudition();
-            optionGeneration++;page=0;optionQuery=message="";
+            selectors.Close();skinSource="";skinQuery="";skinPage=0;
+            optionGeneration++;page=0;locateMedia=true;optionQuery=message="";
             pendingOption=backupOption=null;showOptions=false;
         }
 
@@ -219,6 +223,7 @@ namespace AuraTools.Presentation
 
         private string ModuleTitle(PresentationSlot value)=>MasterSwitchSlot(value) switch
         {
+            PresentationSlot.BattlefieldBackdrop=>T("战斗场地","戰鬥場地","Battlefield","戦闘背景"),
             PresentationSlot.CardFrame=>T("卡牌视觉","卡牌視覺","Card visuals","カードの外観"),
             PresentationSlot.SkillScene=>T("角色 CG","角色 CG","Character CG","キャラクター CG"),
             PresentationSlot.CardScene=>T("卡牌 CG","卡牌 CG","Card CG","カード CG"),
@@ -232,9 +237,16 @@ namespace AuraTools.Presentation
         private ViewComponent Render(ViewContext ctx)
         {
             if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))return new ViewComponent("Hidden",ComponentKind.Hidden);
+            selectors.BeginFrame();
+            try{return RenderCurrent(ctx,open.Value);}
+            finally{selectors.EndFrame();}
+        }
+        private ViewComponent RenderCurrent(ViewContext ctx,ScopeRef scope)
+        {
             actions.Clear();preferences.Clear(); language=ctx.Language;
-            var scope=open.Value;
             if(slot is PresentationSlot.CardFrame or PresentationSlot.CardArtwork or PresentationSlot.CardMaterial)return CardWindow(scope);
+            if(slot==PresentationSlot.BattlefieldBackdrop)return FieldWindow(scope);
+            if(slot is {} channel&&IsPlaybackPage(channel))return PlaybackWindow(scope,channel);
             if(slot==PresentationSlot.RoleSkin&&skinEditor&&subject!="*")return SkinWindow(scope);
             var header=new List<ViewComponent>();
             var footer=new List<ViewComponent>();
@@ -291,7 +303,7 @@ namespace AuraTools.Presentation
                 footer.Count==0?null:footer.Count==1?footer[0]:Stack("MediaActions",footer),backKey,hint);
         }
 
-        private void Playback(List<ViewComponent> footer)
+        private void Playback(List<ViewComponent> footer,bool localControls=false)
         {
             bool InProgress(PresentationStatus status)=>status is PresentationStatus.Checking or PresentationStatus.Loading or PresentationStatus.Playing;
             if(active.Length>0&&media.GetPlayback(active) is {IsSuccess:true} result)
@@ -299,10 +311,11 @@ namespace AuraTools.Presentation
                 var a=result.Value;
                 var state=Status(a.Status);
                 if(a.Audience==PresentationAudience.Unified)
-                    state+=a.StoryReleased?"　剧情已放行":"　等待演出结束";
+                    state=T("全员试演　","全員試演　","Group playback · ","全員で再生　")+state+
+                        (a.StoryReleased?"":T("　等待演出结束","　等待演出結束"," · Waiting for playback","　再生終了を待機中"));
                 if(a.Reason.Length>0)state+="　"+a.Reason;
-                var label=GuiControls.Label("Playback",state);
-                footer.Add(!InProgress(a.Status)?label:GuiControls.Toolbar("Playing",label,
+                var label=GuiControls.Label(a.Audience==PresentationAudience.Unified?"RoomPlayback":"Playback",state);
+                if(!localControls||a.Audience==PresentationAudience.Unified)footer.Add(!InProgress(a.Status)?label:GuiControls.Toolbar("Playing",label,
                     Button("Skip",a.Audience==PresentationAudience.Unified?"跳过本机演出":
                         IsSound(a.Slot)?"停止试听":"停止预览",StopAudition,CanEdit)));
             }
@@ -329,7 +342,7 @@ namespace AuraTools.Presentation
             var rows=new List<ViewComponent>();
             var sync=new List<ViewComponent>();
             void Label(string text)=>sync.Add(GuiControls.Label("SyncInfo"+sync.Count,text));
-            if(group.Length>1)
+            if(group.Length>1&&!IsPlaybackPage(section))
             {
                 header.Add(GuiControls.Segments("SubSlots",group.Select(sub=>
                 {
@@ -346,10 +359,16 @@ namespace AuraTools.Presentation
                 string enableLabel=masterSlot==PresentationSlot.RoleSkin?T("启用角色皮肤","啟用角色皮膚","Enable character skins","スキンを有効化"):
                     masterSlot==PresentationSlot.CardFrame?T("启用个人卡牌视觉","啟用個人卡牌視覺","Enable card visuals","カード見た目を切替"):
                     masterSlot==PresentationSlot.SkillScene?T("启用角色 CG","啟用角色 CG","Enable role CG","キャラCGを有効化"):
-                    T("启用"+Name(masterSlot),"啟用"+Name(masterSlot),"Enable "+Name(masterSlot),Name(masterSlot)+"を有効化");
+                    T("启用"+ModuleTitle(masterSlot),"啟用"+ModuleTitle(masterSlot),"Enable "+ModuleTitle(masterSlot),ModuleTitle(masterSlot)+"を有効化");
                 rows.Add(GuiControls.SettingsRow("EnableRow",GuiControls.SettingsLabel("EnableLabel",enableLabel),
                     GuiControls.Switch("ToggleEnabled",enabled?T("开启","開啟","On","オン"):T("关闭","關閉","Off","オフ"),enabled,canToggle)));
                 if(canToggle)preferences["ToggleEnabled"]=(masterSetting.Value,enabled?"false":"true");
+            }
+            if(IsPlaybackPage(section))
+            {
+                header.AddRange(rows);
+                if(!showOptions)return;
+                rows.Clear();
             }
             if(section is PresentationSlot.SkillScene or PresentationSlot.MealScene or PresentationSlot.LowHealthScene)
             {
@@ -378,7 +397,7 @@ namespace AuraTools.Presentation
             var syncSetting=settings.GetEffectiveSetting("Core/Media."+masterSlot+".Sync",scope);
             var subSyncSetting=section!=masterSlot&&(section is PresentationSlot.MealScene or PresentationSlot.LowHealthScene)
                 ?settings.GetEffectiveSetting("Core/Media."+section+".Sync",scope):syncSetting;
-            if(subSyncSetting.IsSuccess)
+            if(subSyncSetting.IsSuccess&&(!IsPlaybackPage(section)||subSyncSetting.Value.Choices.Count>1))
             {
                 var syncField=subSyncSetting.Value;
                 bool canSync=Writable(syncField);
@@ -398,23 +417,37 @@ namespace AuraTools.Presentation
                     Label(T("联机同步　仅本地","連線同步　僅本機","Sync policy · Local only","マルチ同期　ローカルのみ"));
                 else
                 {
-                    sync.Add(GuiControls.Label("SyncLabel",section==PresentationSlot.SkillScene?
+                    var label=GuiControls.SettingsLabel("SyncLabel",section==PresentationSlot.SkillScene?
                         T("角色 CG 联机同步","角色 CG 連線同步","Role scene sync","キャラCG同期"):
-                        T("联机同步","連線同步","Sync policy","マルチ同期")));
-                    sync.Add(GuiControls.Segments("SyncPolicy",syncField.Choices.Select(choice=>
+                        T("联机同步","連線同步","Sync policy","マルチ同期"));
+                    var choices=GuiControls.Segments("SyncPolicy",syncField.Choices.Select(choice=>
                     {
                         string key="Sync."+choice;
                         if(canSync&&currentSync!=choice)preferences[key]=(syncField, "\""+choice+"\"");
                         return GuiControls.Choice(key,SyncLabel(choice),currentSync==choice,canSync&&currentSync!=choice);
-                    }).ToArray()));
+                    }).ToArray());
+                    if(IsPlaybackPage(section))
+                    {
+                        var fields=new List<ViewComponent>{label,choices};
+                        if(syncField.PlayerJson!=null)fields.Add(GuiControls.ToolRestore(Reset("ResetSync",
+                            T("恢复默认同步","恢復預設同步","Reset sync policy","同期設定をリセット"),syncField)));
+                        sync.Add(GuiControls.SettingsRow("Sharing",fields.ToArray()));
+                    }
+                    else{sync.Add(label);sync.Add(choices);}
                 }
-                if(syncField.PlayerJson!=null)
+                if(syncField.PlayerJson!=null&&!IsPlaybackPage(section))
                 {
                     var reset=Reset("ResetSync",T("恢复默认同步","恢復預設同步","Reset sync policy","同期設定をリセット"),syncField);
-                    sync.Add(section==PresentationSlot.RoleSkin?GuiControls.ToolRestore(reset):reset);
+                    sync.Add(section==PresentationSlot.RoleSkin||IsPlaybackPage(section)?GuiControls.ToolRestore(reset):reset);
                 }
             }
 
+            if(IsPlaybackPage(section))
+            {
+                header.AddRange(rows);
+                header.AddRange(sync);
+                return;
+            }
             bool skin=section==PresentationSlot.RoleSkin;
             if(sync.Count!=0)rows.Add(skin?GuiControls.DetailLine("Sharing","detail.sync",sync.ToArray()):Stack("Sharing",sync));
             if(rows.Count!=0)header.Add(skin?GuiControls.DetailLine("MediaPreferences","detail.policy",rows.ToArray()):
@@ -430,7 +463,7 @@ namespace AuraTools.Presentation
             var done=ops.Commit(tx);
             if(!done.IsSuccess){message=done.Error.Message;return;}
             if(done.Value.Status!=OperationStatus.Committed){message=done.Value.Reason;return;}
-            StopAudition();pendingOption=null;showOptions=false;
+            StopAudition();pendingOption=null;showOptions=false;locateMedia=true;
             message=T("个人音画设置已保存。","個人音畫設定已儲存。","Preferences saved.","設定を保存しました。");
         }
         private void AdjustMaterial(ICardMaterialApi api,CardMaterialValues original,string property,float? value)
@@ -459,6 +492,7 @@ namespace AuraTools.Presentation
         {
             if(!open.HasValue||!scopes.HasLocalPlayer||!viewer.Equals(scopes.LocalPlayer))
                 return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原音画页面已关闭或更换。");
+            if(selectors.Handle(action.Key,action.Value))return views.Refresh(panel!);
             if(preferences.TryGetValue(action.Key,out var preference))
             {
                 if(!CanEdit)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"当前只能查看设置。");
@@ -475,13 +509,13 @@ namespace AuraTools.Presentation
                         backupOption=RefreshTake(backupOption);
                     }
                 }
-                message=saved.IsSuccess?"音画开关与同步设置已保存。":saved.Error.Message;
+                message=saved.IsSuccess?"":saved.Error.Message;
                 var updated=views.Refresh(panel!);
                 return saved.IsSuccess?updated:saved;
             }
             if(!actions.TryGetValue(action.Key,out var run))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"原音画页面已关闭或更换。");
             if(action.Key=="United"&&!scopes.IsAuthority||
-                !CanEdit&&action.Key is "Save" or "Reset" or "Preview" or "United" or "Wait" or "Backup" or "ClearBackup" or "Skip")
+                !CanEdit&&action.Key is "Save" or "Reset" or "Field/ClearGlobal" or "Preview" or "United" or "Wait" or "Backup" or "ClearBackup" or "Skip")
             {
                 views.Refresh(panel!);
                 return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,action.Key=="United"&&!scopes.IsAuthority?

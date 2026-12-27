@@ -47,17 +47,37 @@ namespace Aura.Gui.Preview
             Write(high,"Name",Who(peak.hero)+"  ·  "+peak.card);
             Write(high,"Value",Num(peak.Amount));
             Write(high,"Position",$"第 {pos+1} 战　 第 {peak.round} 回合");
-            Write(high,"Jump",all[pos].watch?"▶":"›");
             Show(high,"Card",Asset("Icon/Card/"+peak.card));
-            Click(d,"Summary/Peak",()=>Locate(peak));
             Visible(d,"Standings",!solo);Visible(d,"Scope",!solo);Visible(d,"Solo",solo);
             var area=Find(d,solo?"Solo":"Scope");
-            Write(area,solo?"Count":"All/Count",solo?$"单人冒险　·　{all.Length} 场战斗":$"全部 {all.Length} 战");
-            if(!solo)Selected(area,"All",scope<0);
+            string range=scope<0?$"单人 · {all.Length} 场战斗":$"第 {scope+1} 战 · 共 {all.Length} 战";
+            Write(area,solo?"Count":"All/Count",solo?range:$"全部 {all.Length} 战");
+            Selected(area,"All",scope<0);
+            if(solo)
+            {
+                var section=area;
+                Visible(area,"Fights",all.Length>3);
+                Click(area,"Fights",()=>Choose("战斗范围",all.Select((b,i)=>($"第 {i+1} 战　{b.foe}　·　{b.Turns} 回合",
+                    (Action)(()=>{OpenStats(i);Find(section,"Battles").GetComponent<ScrollRect>().verticalNormalizedPosition=
+                        1-Mathf.Clamp01(i/(float)Math.Max(1,all.Length-3));})))));
+            }
             Click(area,"All",()=>OpenStats(-1));Click(area,"Archive",OpenJournal);
-            for(int j=0;j<(solo?2:4);j++)
+            if(solo)
+            {
+                area=Find(area,"Battles/Viewport/Content");
+                area.sizeDelta=new Vector2(0,all.Length*154-16);
+                foreach(Transform row in area)row.gameObject.SetActive(false);
+            }
+            for(int j=0;j<(solo?all.Length:4);j++)
             {
                 int i=j;string key="Battle"+i;
+                if(solo&&!area.Find(key))
+                {
+                    var copy=Instantiate(Find(area,"Template"),area,false);
+                    copy.name=key;Move(copy,0,154*i);
+                    foreach(var text in copy.GetComponentsInChildren<TMP_Text>(true))
+                        labels[text.transform]=text.transform.Find("PreviewText").GetComponent<Text>();
+                }
                 Visible(area,key,i<all.Length);
                 if(i>=all.Length)continue;
                 var b=all[i];var tile=Find(area,key);
@@ -128,8 +148,7 @@ namespace Aura.Gui.Preview
             var strongest=mine.OrderByDescending(x=>x.Amount).FirstOrDefault();
             Write(detail,"Metric0/Value",Num(mine.Sum(t=>t.life)));
             Write(detail,"Metric1/Value",Num(mine.Sum(t=>t.shield)));
-            Write(detail,"Metric2/Value",strongest==null?"—":Num(strongest.Amount)+"  ›");
-            Click(detail,"Metric2",strongest==null?null:()=>Locate(strongest));
+            Write(detail,"Metric2/Value",strongest==null?"—":Num(strongest.Amount));
             var cards=mine.GroupBy(x=>x.card).OrderByDescending(g=>g.Sum(x=>x.Amount)).ToArray();
             Write(detail,"Count",$"共 {cards.Length} 种");
             for(int i=0;i<4;i++)
@@ -138,10 +157,9 @@ namespace Aura.Gui.Preview
                 if(i>=cards.Length)continue;
                 var card=cards[i];var row=Find(detail,key);
                 int damage=card.Sum(x=>x.Amount);float ratio=damage/(float)Amount(hero);
-                Write(row,"Name",card.Key);Write(row,"Share",$"{100*ratio:F1}%");Write(row,"Amount",Num(damage)+"  ›");
+                Write(row,"Name",card.Key);Write(row,"Share",$"{100*ratio:F1}%");Write(row,"Amount",Num(damage));
                 Show(row,"Icon",Asset("Icon/Card/"+card.Key));
                 Width(Show(row,"Fill",MaskArt("Bar")).rectTransform,141*ratio);
-                Click(detail,key,()=>InspectHits(card.Key,card));
             }
             var chart=Find(detail,"Chart");
             int max=rounds.Max(t=>InTurn(hero,t.battle,t.number));
@@ -158,7 +176,6 @@ namespace Aura.Gui.Preview
                 float w=Mathf.Min(step*.57f,32);Move(bar,(step-w)/2,76-h);Size(bar,w,h);
                 bar.GetComponent<Image>().color=Tint(v==max?Gold:"A796D0");
                 Move(Find(rect,"Mark"),step/2-6,68-h);Visible(rect,"Mark",v==max&&v!=0);
-                Click(chart,key,()=>InspectHits($"第 {index+1} 战　·　第 {t} 回合",b.events.Where(x=>x.hero==hero&&x.round==t)));
                 if(scope<0&&t!=1)continue;
                 string caption="Caption"+(scope<0?index:i);Visible(chart,caption,true);
                 var c=Find(chart,caption);Write(chart,caption,scope<0?$"第 {index+1} 战":$"第 {t} 回合");

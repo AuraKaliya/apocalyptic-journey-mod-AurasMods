@@ -17,7 +17,7 @@ internal sealed partial class OpeningDirectorCanvas:MonoBehaviour
         private readonly StatusManager body;
         private readonly object physical;
         private readonly string id;
-        private bool acquired;
+        private SpriteRenderer? renderer;
         internal Sprite? Sprite;
         internal bool FlipX,FlipY;
         internal readonly bool Friendly;
@@ -27,9 +27,12 @@ internal sealed partial class OpeningDirectorCanvas:MonoBehaviour
         {
             if(body==null||body.CurHp<=0||!fight.statuses.TryGetValue(id,out var now)||!ReferenceEquals(now,body)||
                 !ReferenceEquals(body.fatherObject,physical))return false;
-            if(acquired)return true;
-            acquired=true;var renderer=body.transform.Find("body")?.GetComponent<SpriteRenderer>();
-            if(renderer!=null){Sprite=renderer.sprite;var scale=renderer.transform.lossyScale;FlipX=renderer.flipX^(scale.x<0);FlipY=renderer.flipY^(scale.y<0);}
+            // Borrow the live body, never a snapshot taken before the selected idle was bound.
+            if(renderer==null)renderer=body.transform.Find("body")?.GetComponent<SpriteRenderer>();
+            Sprite=renderer!=null?renderer.sprite:null;
+            if(renderer==null){FlipX=FlipY=false;return true;}
+            var scale=renderer.transform.lossyScale;
+            FlipX=renderer.flipX^(scale.x<0);FlipY=renderer.flipY^(scale.y<0);
             return true;
         }
     }
@@ -124,6 +127,7 @@ internal sealed partial class OpeningDirectorCanvas:MonoBehaviour
     {
         try
         {
+            if(portrait!=null)portrait.sprite=null;
             if(eventSystem!=null&&ReferenceEquals(eventSystem,EventSystem.current)&&ReferenceEquals(eventSystem.currentSelectedGameObject,blockerFocus))
                 eventSystem.SetSelectedGameObject(previousFocus!=null&&previousFocus.activeInHierarchy?previousFocus:null);
         }

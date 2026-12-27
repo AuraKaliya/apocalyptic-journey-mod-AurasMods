@@ -17,7 +17,7 @@ namespace Aura.Core.Api.Presentation
         public SelectionArtwork(Content.ContentKind kind,string definition,bool useTableIcon=false,
             Content.PublishedResourceRef? creatorResource=null)
         {
-            if(kind is not (Content.ContentKind.Card or Content.ContentKind.Relic or Content.ContentKind.Blessing or
+            if(kind is not (Content.ContentKind.Card or Content.ContentKind.CardPack or Content.ContentKind.Relic or Content.ContentKind.Blessing or
                 Content.ContentKind.Career or Content.ContentKind.Partner)||string.IsNullOrWhiteSpace(definition))
                 throw new ArgumentException("A supported content definition is required.");
             if(creatorResource.HasValue&&(kind!=Content.ContentKind.Card||!useTableIcon))

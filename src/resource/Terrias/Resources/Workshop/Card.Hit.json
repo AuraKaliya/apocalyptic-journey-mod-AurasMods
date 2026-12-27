@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "id": "Card.Hit",
+  "provider": "Terrias",
+  "version": "1.0.0",
+  "copy": true,
+  "name": "直接伤害",
+  "category": "Basic",
+  "order": 1,
+  "combination": false,
+  "previewCard": "Terrias_terrias_spark",
+  "caption": "",
+  "blueprint": {
+    "version": 2,
+    "targeted": true,
+    "nodes": [
+      {
+        "id": "n0",
+        "type": "entry.Use",
+        "version": 2,
+        "x": 0,
+        "y": 0
+      },
+      {
+        "id": "n1",
+        "type": "effect.Damage",
+        "version": 2,
+        "x": 364,
+        "y": 0,
+        "numbers": {
+          "a": {
+            "value": 6,
+            "filled": true
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "n0",
+        "to": "n1",
+        "output": "next",
+        "input": "in"
+      }
+    ]
+  }
+}

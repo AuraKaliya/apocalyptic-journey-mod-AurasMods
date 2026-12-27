@@ -57,7 +57,7 @@ namespace Aura.Core.Workshop
                         {
                             var check = validate();
                             if (!check.IsSuccess) return Result<T>.Failure(check.Error);
-                            return path == null ? Result<T>.Failure(CoreErrorCode.SourceUnavailable, error ?? "已取消选择。") : read(path);
+                            return path == null ? Result<T>.Failure(Aura.Core.Api.State.FileSelection.NoSelection(error)) : read(path);
                         });
                         try { completed(result); }
                         catch (Exception ex)

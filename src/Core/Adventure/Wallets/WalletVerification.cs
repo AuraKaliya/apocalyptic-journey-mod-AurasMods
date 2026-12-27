@@ -11,7 +11,7 @@ namespace Aura.Core.Adventure.Wallets
     {
         private readonly Dictionary<string,string> completedGoldErrors=new Dictionary<string,string>(StringComparer.Ordinal);
         private readonly Dictionary<string,string> replicaErrors=new Dictionary<string,string>(StringComparer.Ordinal);
-        private DateTime nextAudit;
+        private TimeSpan nextAudit;
         private void RequireSavedGold(WalletOrder o,WalletNativeFile disk)
         {
             RequireVictoryOrigin(disk,o);
@@ -50,7 +50,7 @@ namespace Aura.Core.Adventure.Wallets
         }
         private void PollCompleted(SaveInfo save)
         {
-            if(DateTime.UtcNow<nextAudit)return;nextAudit=DateTime.UtcNow.AddSeconds(3);
+            if(RuntimeClock.Elapsed<nextAudit)return;nextAudit=RuntimeClock.AfterSeconds(3);
             var complete=orders.Values.Where(r=>r.Status==CardWalletStatus.Completed||r.Status==CardWalletStatus.GoldSealed).ToArray();
             if(complete.Length==0)return;
             WalletNativeFile? disk=null;string? failure=null;

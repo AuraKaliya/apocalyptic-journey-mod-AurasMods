@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Api.GUI;
+using Aura.Core.GUI;
 using Aura.Core.Presentation;
 using TMPro;
 using UnityEngine;
@@ -73,7 +74,7 @@ namespace Aura.Gui.Editor
                 }
                 readonly List<(TMP_Text data,Text label)> labels=new();
                 Text metric;
-                public void Adapt(MarketSurface view)
+                public void Adapt(UnityEngine.Component view)
                 {
                     // A disabled TMP component still runs Awake when its parent opens.
                     // Keep the data node inactive and mirror its layout under the same mask.
@@ -306,8 +307,13 @@ namespace Aura.Gui.Editor
                 parent.gameObject.SetActive(false);
                 var skin=new ShopSkin(this);
                 market=MarketSurface.Create(parent,skin,()=>true,MarketAction,()=>{});
+                var counter=market.ToolHost.Find("Merchant");
+                counter.GetComponent<Image>().enabled=false;
+                var host=TravelPoster(counter,"Olimya",465,805);
+                TravelSurface.FitMerchant((RectTransform)counter,host);
                 skin.Adapt(market);parent.gameObject.SetActive(true);
                 market.Bind(d);
+                TravelSurface.FitMerchant((RectTransform)counter,host);
                 if(game)MarketTools();
                 if(step==0)return;
                 var target=step switch{2=>d.Sections[3][0],4=>d.Backpack[1],5=>d.Sections[0].First(x=>x.Card=="solar_coronation"),_=>d.Backpack[2]};
@@ -322,21 +328,23 @@ namespace Aura.Gui.Editor
                 var old=host.Find("RecordTools");
                 if(old)UnityEngine.Object.DestroyImmediate(old.gameObject);
                 var stage=Place(host,"RecordTools",0,0,host.rect.width,host.rect.height);
-                int y=Mathf.RoundToInt(host.rect.height*.92f)-80;
-                SceneIcon("toolbox",50,y,70,sceneRail,()=>{
+                var dock=ToolboxLayout.Dock(host.rect.width,host.rect.height,false,.135f,bottom:.08f);
+                int x=Mathf.RoundToInt(dock.X),y=Mathf.RoundToInt(host.rect.height-dock.Y-dock.Size);
+                SceneIcon("toolbox",x,y,70,sceneRail,()=>{
                     sceneRail=!sceneRail;sceneOpen=false;MarketTools();
                 },stage);
                 if(!sceneRail)return;
-                SceneSurface.Frame(Place(stage,"Rail",126,y-3,160,76),SceneFrame.Kind.Panel,true);
+                SceneSurface.Frame(Place(stage,"Rail",x+76,y-3,160,76),SceneFrame.Kind.Panel,true);
                 foreach(var key in new[]{"Dpt","Book"})
-                    SceneIcon(key,key=="Dpt"?133:209,y+3,64,sceneOpen&&sceneTool==key,()=>{
+                    SceneIcon(key,x+(key=="Dpt"?83:159),y+3,64,sceneOpen&&sceneTool==key,()=>{
                         sceneOpen=sceneTool!=key||!sceneOpen;sceneSample=0;sceneTool=key;MarketTools();
                     },stage);
                 if(!sceneOpen)return;
                 var sheet=SceneExample(false,true);
-                var reader=Place(stage,"Reader",12,y-20-sheet.Height*.8f,sheet.Width,sheet.Height);
-                reader.pivot=new Vector2(0,1);reader.anchoredPosition=new Vector2(12,20+sheet.Height*.8f-y);
-                reader.localScale=Vector3.one*.8f;reader.gameObject.SetActive(false);
+                var panel=ToolboxLayout.Place(host.rect.width,host.rect.height,dock.X,dock.Y,dock.Size,dock.Step,false,sheet.Width,sheet.Height);
+                var reader=Place(stage,"Reader",0,0,sheet.Width,sheet.Height);
+                SceneSurface.Place(reader,panel.X,host.rect.height-panel.Y-sheet.Height*panel.Scale,sheet.Width,sheet.Height);
+                reader.localScale=Vector3.one*panel.Scale;reader.gameObject.SetActive(false);
                 SceneSurface.Create(reader,null,SceneAct).Bind(sheet);
                 PreviewText(reader.gameObject,pageAssets,font,library);
                 reader.gameObject.SetActive(true);

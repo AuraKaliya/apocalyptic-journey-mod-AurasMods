@@ -17,7 +17,7 @@ namespace Aura.Core.Adventure.Modes
         private sealed class ExpeditionSeen {public string Token="";public bool Interrupted;}
         private NetworkTicket? expeditionReceipt;
         private string receiptToken="";
-        private DateTime retryObservation;
+        private TimeSpan retryObservation;
         private void AttachExpeditionDelivery(NetworkActionService network,INetworkActionApi channel)
         {
             var spec=new NetworkActionSpec("ObserveExpeditionNode",1,ScopeKind.Adventure,NetworkInitiator.RoomMember,"VerifyExpeditionNode.v1","ObserveExpeditionNode.v1");
@@ -39,19 +39,19 @@ namespace Aura.Core.Adventure.Modes
         {
             if(!IsRemote||finaleChannel==null||transport?.CurrentMembership.Connected!=true)return false;
             var identity=token+(interrupted?"/stopped":"/seen");
-            if(receiptToken!=identity){receiptToken=identity;expeditionReceipt=null;retryObservation=DateTime.MinValue;}
+            if(receiptToken!=identity){receiptToken=identity;expeditionReceipt=null;retryObservation=TimeSpan.MinValue;}
             if(expeditionReceipt!=null)
             {
                 var receipt=finaleChannel.GetNetworkResult(expeditionReceipt);
                 if(receipt.IsSuccess&&receipt.Value.Status==OperationStatus.Committed)return true;
                 if(receipt.IsSuccess&&receipt.Value.Status==OperationStatus.Accepted)return false;
-                expeditionReceipt=null;retryObservation=DateTime.UtcNow.AddSeconds(2);
+                expeditionReceipt=null;retryObservation=RuntimeClock.AfterSeconds(2);
             }
-            if(DateTime.UtcNow<retryObservation)return false;
+            if(RuntimeClock.Elapsed<retryObservation)return false;
             var r=finaleChannel.SubmitNetworkAction(new NetworkActionRequest<ExpeditionSeen>("Core/ObserveExpeditionNode",1,ActiveScope,
                 "expedition."+token+"."+Guid.NewGuid().ToString("N"),new ExpeditionSeen{Token=token,Interrupted=interrupted}));
             if(r.IsSuccess)expeditionReceipt=r.Value;
-            retryObservation=DateTime.UtcNow.AddSeconds(2);
+            retryObservation=RuntimeClock.AfterSeconds(2);
             return false;
         }
     }

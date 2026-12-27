@@ -36,7 +36,7 @@ internal static partial class SpiritProgression
 
         private void Attributes(CompanionLoadout current,CompanionLoadout basis)
         {
-            var values=EquipmentBook.Compare(basis,current).ToArray();
+            var values=SpiritArchive.Compare(basis,current).ToArray();
             var now=Origins(current);var plain=Origins(basis);
             string Sum(int i)=>plain[i]+"  "+Signed(now[i]-plain[i])+"  =  "+now[i];
             for(int i=0;i<5;i++)

@@ -31,6 +31,8 @@ namespace Aura.Core.Presentation
         private RoomPackageDetails? packages;
         private string? job;
         private string? packageJob;
+        private string comparisonQuery="";
+        private bool differencesOnly;
         private string? expandedKey;
         private readonly HashSet<string> selected=new HashSet<string>(StringComparer.Ordinal);
         private readonly Dictionary<string,(int Slot,string Name)> seats=new(StringComparer.Ordinal);
@@ -106,7 +108,7 @@ namespace Aura.Core.Presentation
         }
         private Result<Unit> Compare(ScopeRef lobby,string? notice=null)
         {
-            summaryPage=0;summaryDetail=false;
+            comparisonQuery="";differencesOnly=false;summaryPage=0;summaryDetail=false;
             var plan=service.CompareSessionConfiguration(lobby);
             preview=plan.IsSuccess?plan.Value:null;
             packages=preview==null?null:new RoomPackageDetails(preview);
@@ -125,7 +127,7 @@ namespace Aura.Core.Presentation
             confirm=false;
             expandedKey=null;
             environment=resourceEvidence=false;memberPage=0;
-            status=!plan.IsSuccess?plan.Error.Message:(notice??"");
+            status=plan.IsSuccess?notice??"":plan.Error.Code==CoreErrorCode.ScopeClosed?"尚未连接到房间，加入后可重新核对。":plan.Error.Message;
             ReadProgress(true);
             return views.Refresh(panel);
         }
@@ -162,14 +164,26 @@ namespace Aura.Core.Presentation
                 return index<0?"未记录":("成员 "+(index+1));
             }
             string Member(string id)=>Name(id)+(id==room?.Host?"（房主）":"")+(id==room?.Local?"（本机）":"");
-            var header=new List<ViewComponent>{GuiControls.Heading("Title","版本与资源检查")};
+            var header=new List<ViewComponent>{GuiControls.DetailHeader("RoomHeader",GuiControls.Heading("Title",inline?"联机检查":"版本与资源检查"),
+                GuiControls.Action("Close","关闭"))};
             if(room!=null)
             {
                 string identity=string.Join("　",pinned.Select(Member));
                 header.Add(GuiControls.Label("Members",identity));
             }
-            header.Add(GuiControls.Segments("Tabs",
+            if(!confirm)header.Add(inline?RoomTabs():GuiControls.Segments("Tabs",
                 GuiControls.Choice("Packages","发布包",!resources),GuiControls.Choice("Resources","受管资源",resources)));
+            bool narrowed=!confirm&&(comparisonQuery.Length!=0||differencesOnly);
+            bool hiddenSelection=false;
+            void Filters(int count,int total)
+            {
+                if(confirm)return;
+                header.Add(GuiControls.TableRow("ComparisonFilters",
+                    GuiControls.Search("FindDifference",comparisonQuery,resources?"搜索资源、用途或来源":"搜索发布包或版本",resources?2:1),
+                    GuiControls.CheckBox("OnlyDifferences","只看差异",differencesOnly),
+                    narrowed?GuiControls.Action("ClearComparison","清空筛选  "+count+" / "+total):GuiControls.Label("ResultCount",count+" / "+total)));
+                if(count==0&&total!=0)header.Add(GuiControls.Label("NoMatch","没有符合条件的项目。请清空搜索或取消筛选。"));
+            }
             var body=new List<ViewComponent>();
             var footer=new List<ViewComponent>();
             if(preview!=null)
@@ -195,7 +209,13 @@ namespace Aura.Core.Presentation
                     header.Add(GuiControls.TableRow("PkgHead",headCells.ToArray()));
                     if(comparison.Rows.Count==0)
                         body.Add(GuiControls.Label("NoPkg","当前成员清单中没有已上报的发布包"));
-                    foreach(var row in comparison.Rows)
+                    var matches=GuiDirectory.Filter(comparison.Rows.Where(x=>!differencesOnly||RoomComparison.HasDifference(x)),
+                        comparisonQuery,x=>x.Name,x=>string.Join(" ",x.Cells.Select(c=>c.Caption)))
+                        .OrderByDescending(RoomComparison.HasDifference).ToArray();
+                    Filters(matches.Length,comparison.Rows.Count);
+                    hiddenSelection=selected.Except(matches.Select(x=>x.Key)).Any();
+                    if(hiddenSelection)body.Add(GuiControls.Action("RevealSelected","有已选发布包未显示，清空筛选后核对"));
+                    foreach(var row in matches)
                     {
                         var cells=new List<ViewComponent>();
                         if(row.Entry.CanSelect)
@@ -242,7 +262,13 @@ namespace Aura.Core.Presentation
                         var captions=preview.Resources.Select(r=>GuiControls.ResourceTitle(r.Release,ctx.Language)).ToArray();
                         var duplicates=captions.GroupBy(c=>c,StringComparer.Ordinal).Where(group=>group.Count()>1)
                             .Select(group=>group.Key).ToHashSet(StringComparer.Ordinal);
-                        for(int r=0;r<preview.Resources.Count;r++)
+                        var found=GuiDirectory.Filter(Enumerable.Range(0,preview.Resources.Count).Where(i=>
+                            confirm||!differencesOnly||preview.Resources[i].State!=ResourceTransferState.Verified),
+                            confirm?"":comparisonQuery,i=>captions[i],i=>preview.Resources[i].Release.Identity.Id.Provider.Value+" "+
+                            Purpose(preview.Resources[i].Release.Descriptor)+" "+ResourceState(preview.Resources[i].State))
+                            .OrderBy(i=>preview.Resources[i].State==ResourceTransferState.Verified).ToArray();
+                        Filters(found.Length,preview.Resources.Count);
+                        foreach(int r in found)
                         {
                             var item=preview.Resources[r];var release=item.Release;var identity=release.Identity;
                             string key="ResourceCell/"+r;
@@ -284,31 +310,32 @@ namespace Aura.Core.Presentation
             bool receiving=currentResourceJob?.State==SyncJobState.Receiving;
             bool installing=currentPackageJob?.State==PackageSyncState.Running;
             if(!resources && packages!=null && packages.HasSelectable)
-                actions.Add(GuiControls.Primary("Install","确认同步所选发布包（已选 "+selected.Count+" 项）",!installing&&selected.Count>0));
+                actions.Add(GuiControls.Primary("Install","确认同步所选发布包（已选 "+selected.Count+" 项）",!installing&&selected.Count>0&&!hiddenSelection));
             if(resources && preview!=null && preview.Resources.Count!=0)
             {
-                actions.Add(GuiControls.Action("ResourceEvidence",resourceEvidence?"收起依据":"查看依据"));
+                body.Insert(0,GuiControls.DetailDisclosure("ResourceEvidence","资源来源与依据",resourceEvidence));
                 if(confirm)
                 {
                     actions.Add(GuiControls.Action("Back","返回资源清单"));
                     actions.Add(GuiControls.Primary("Sync","确认同步已登记资源",!receiving));
                 }
-                else actions.Add(GuiControls.Action("Preview",receiving?"接收中":"查看同步范围",!receiving));
+                else actions.Add(GuiControls.Primary("Preview",receiving?"接收中":"查看同步范围",!receiving));
             }
             if(!resources && currentPackageJob!=null && currentPackageJob.State==PackageSyncState.NeedsAttention &&
                 currentPackageJob.Items.Any(item=>item.State==PackageItemState.Failed || item.State==PackageItemState.ManualInstallation))
-                actions.Add(GuiControls.Action("RetryPackages","重试上次提交中失败或需手动处理的包"));
+                body.Add(GuiControls.ContextBar("RetryBundle",GuiControls.Label("FailedPackages","部分发布包失败或需手动安装"),GuiControls.Action("RetryPackages","重试这些包")));
             if(resources && currentResourceJob!=null && currentResourceJob.State==SyncJobState.Interrupted)
-                actions.Add(GuiControls.Action("RetryResources","继续接收剩余资源"));
-            actions.Add(GuiControls.Action("Recheck","重新核对"));
+                body.Add(GuiControls.ContextBar("Resume",GuiControls.Label("FailedResources","资源接收已中断"),GuiControls.Action("RetryResources","继续接收")));
+            if(!confirm)actions.Add(GuiControls.Action("Recheck","重新核对"));
             if(!inline&&!confirm)actions.Add(GuiControls.Action("Back","返回概览"));
-            actions.Add(GuiControls.Action("Close","关闭"));
-            footer.Add(GuiControls.Row("Buttons",actions.ToArray()));
-            if(status.Length!=0)body.Insert(0,GuiControls.Label("Status",status));
+            footer.Add(actions.Count==1?GuiControls.ContextBar("Buttons",GuiControls.Label("ProgressHint",
+                installing?"正在安装发布包":receiving?"正在接收资源":""),actions[0]):GuiControls.Row("Buttons",actions.ToArray()));
+            if(status.Length!=0)body.Insert(0,preview==null?GuiControls.ResultPanel("Status","暂时无法核对",status):GuiControls.Label("Status",status));
             return GuiControls.Detail("Room",GuiDetailLayout.Comparison,
                 new ViewComponent("Header",ComponentKind.Column,children:header),
                 GuiControls.List("Results",body),
-                new ViewComponent("Footer",ComponentKind.Column,children:footer));
+                new ViewComponent("Footer",ComponentKind.Column,children:footer),narrowed?"ClearComparison":confirm?"Back":null,
+                narrowed?"清空筛选":confirm?"返回资源清单":null);
         }
         private static string ResourceState(ResourceTransferState state)=>state switch{ResourceTransferState.Verified=>"已核对",ResourceTransferState.Needed=>"待接收",ResourceTransferState.Conflict=>"冲突",ResourceTransferState.MissingDependency=>"缺少依赖",_=>"待核实"};
         private static string ResourceJobStateText(SyncJobState state)=>state switch{SyncJobState.Receiving=>"接收中",SyncJobState.Completed=>"已完成",SyncJobState.Interrupted=>"已中断",SyncJobState.Cancelled=>"已取消",SyncJobState.RoomChanged=>"房间已变更",_=>state.ToString()};
@@ -353,8 +380,26 @@ namespace Aura.Core.Presentation
                         summaryPage=0;return views.Refresh(panel);
                 }
             }
-            if(mode!="RoomComparison")return ToolInput(ctx.Scope,action.Key);
-            if(action.Key=="Packages"||action.Key=="Resources"){resources=action.Key=="Resources";confirm=false;if(preview!=null)status="";return views.Refresh(panel);}
+            if(inline&&!confirm&&action.Key is "ToLobby" or "ToSwitches" or "Packages" or "Resources")
+            {
+                string next=action.Key switch{"ToLobby"=>"LobbyStatus","ToSwitches"=>"ModSync",_=>"RoomComparison"};
+                if(mode!=next)
+                {
+                    bool pending=selected.Count>0;
+                    mode=next;resources=action.Key=="Resources";syncQuery="";
+                    return Compare(ctx.Scope,pending?"已切换检查范围，原选择已清除。":null);
+                }
+                if(next!="RoomComparison")return Result<Unit>.Success(Unit.Value);
+            }
+            if(mode!="RoomComparison")return ToolInput(ctx.Scope,action.Key,action.Value);
+            if(action.Key is "FindDifference" or "OnlyDifferences" or "RevealSelected" or "ClearComparison")
+            {
+                if(action.Key=="FindDifference")comparisonQuery=action.Value??"";
+                else if(action.Key=="OnlyDifferences")differencesOnly=!differencesOnly;
+                else{differencesOnly=false;comparisonQuery="";}
+                expandedKey=null;return views.Refresh(panel);
+            }
+            if(action.Key=="Packages"||action.Key=="Resources"){comparisonQuery="";differencesOnly=false;resources=action.Key=="Resources";confirm=false;if(preview!=null)status="";return views.Refresh(panel);}
             if(action.Key=="Recheck")
             {
                 bool hadPending=selected.Count>0||confirm;

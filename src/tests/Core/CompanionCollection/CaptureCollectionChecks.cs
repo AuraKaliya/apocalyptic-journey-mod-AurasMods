@@ -29,7 +29,14 @@ namespace Aura.Companions.Tests
             Check(!ca.GetCollection(book).IsSuccess,"declarations can load before an identified player while private data waits for its owner");scopes.ProfileReady=true;var issued=Take(ca.GetCollection(book));
             var reserve=Take(service.Reserve(a.LocalPlayer,book,"op-1","first-room/e0/1","AtlasA/Fox",issued.Revision));Check(reserve.State==CaptureFileState.Reserved&&reserve.FileRevision.Value>0,"capacity preflight creates a verifiable on-disk reservation");
             var full=Take(cb.GetCollection(book));Check(full.ReservedSlots==1&&full.Individuals.Count==0,"reserved slots are not reported as owned individuals");
-            Check(!service.Reserve(a.LocalPlayer,book,"op-2","first-room/e1/1","AtlasA/Fox",full.Revision).IsSuccess,"full collection refuses a different capture before RNG admission");
+            var refused=service.Reserve(a.LocalPlayer,book,"op-2","first-room/e1/1","AtlasA/Fox",full.Revision);
+            Check(!refused.IsSuccess&&CompanionCaptureService.PermanentCaptureFailure("reserve",refused.Error),
+                "full collection refuses a different capture before RNG admission");
+            var translated=new CoreError(refused.Error.Code,"No free slot",refused.Error.FieldPath,null,null);
+            Check(CompanionCaptureService.PermanentCaptureFailure("reserve",translated)&&
+                !CompanionCaptureService.PermanentCaptureFailure("settle",translated)&&
+                !CompanionCaptureService.PermanentCaptureFailure("reserve",new CoreError(CoreErrorCode.Conflict,"收藏已满，尚未掷骰。")),
+                "capacity classification depends on stage and field, never translated presentation");
             var alias=service.Reserve(a.LocalPlayer,book,"op-1","first-room/e9/4","AtlasA/Fox",full.Revision);Check(!alias.IsSuccess&&alias.Error.Code==CoreErrorCode.Conflict,"a retransmitted intent cannot change the target generation");
             var cancelled=Take(service.ApplyDecision(a.LocalPlayer,book,"op-1","first-room/e0/1","AtlasA/Fox",false));Check(cancelled.State==CaptureFileState.Released,"failed host roll releases the original slot");
             var next=Take(service.Reserve(a.LocalPlayer,book,"op-2","first-room/e1/1","AtlasA/Fox",Take(cb.GetCollection(book)).Revision));

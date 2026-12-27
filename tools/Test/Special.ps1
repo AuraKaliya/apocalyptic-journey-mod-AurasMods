@@ -3,7 +3,23 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 Set-Location -LiteralPath $root
 switch ($Name) {
+    'knowledge' {
+        $python='D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe'
+        if(!(Test-Path -LiteralPath $python)){$python='python'}
+        & $python -B -X utf8 tools/Verification/Test-Knowledge.py $Sandbox
+        if($LASTEXITCODE){throw 'Knowledge generation check failed'}
+    }
+    'tactical-agent' {
+        & ./tools/Build/Build-TacticalAgent.ps1
+        & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-TacticalAgent.py $Sandbox $Configuration
+        if($LASTEXITCODE){throw 'Tactical agent check failed'}
+    }
+    'tables' {& ./src/tests/Terrias/Content/Check-Tables.ps1 -Sandbox $Sandbox}
     'dependencies' {& ./src/tests/Architecture/Dependencies.ps1}
+    'content-ownership' {
+        & ./tools/Verification/Test-ContentOwnership.ps1
+        & ./src/tests/Architecture/ContentOwnership.ps1 -Sandbox $Sandbox
+    }
     'runner' {& ./src/tests/Infrastructure/Runner/Checks.ps1 $Sandbox}
     'release' {
         foreach($p in 'Terrias','AuraTools'){Copy-Item -LiteralPath "dist/$p" -Destination $Sandbox -Recurse}
@@ -11,10 +27,28 @@ switch ($Name) {
         & ./src/tests/Packaging/Test-HostingPackages.ps1 -FixtureRoot $Sandbox -GameManagedDir $GameManagedDir -DotNet $DotNet
     }
     'experience' {& ./tools/Verification/Test-ExperiencePackage.ps1 -InstalledMods $InstalledMods}
+    'mod-info' {& ./src/tests/Packaging/Test-ModInfo.ps1 -Sandbox $Sandbox}
+    'live2d-review' {
+        $python=$env:AURA_LIVE2D_PYTHON
+        if(!$python){
+            $bundled=Join-Path $HOME '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'
+            $python=if(Test-Path -LiteralPath $bundled){$bundled}else{'python'}
+        }
+        & $python -B -X utf8 tools/Verification/Test-Live2DReview.py -v
+        if($LASTEXITCODE){throw 'Live2D authoring checks failed. Use AURA_LIVE2D_PYTHON for Python 3.11+ with NumPy.'}
+    }
     'live2d' {
         $core=Join-Path (Split-Path $GameManagedDir -Parent) 'Plugins/x86_64/Live2DCubismCore.dll'
+        & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-TravelPortraits.py --core $core --root "$root/dist/Terrias/Resources/Travel"
+        if($LASTEXITCODE){throw 'Travel portrait check failed'}
         & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-WunaPortrait.py --core $core
         if($LASTEXITCODE){throw 'Portrait check failed'}
+        & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-WunaPortrait.py --core $core --starlake --root "$root/dist/Terrias/Resources/Characters/Loneer/Skins/Starlake/Live2D"
+        if($LASTEXITCODE){throw 'Starlake portrait check failed'}
+        & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-WunaPortrait.py --core $core --invitation --root "$root/dist/Terrias/Resources/Characters/Olimya/Skins/Invitation/Live2D"
+        if($LASTEXITCODE){throw 'Invitation portrait check failed'}
+        & 'D:/ThirdLibrary/Python/cpython-3.11.14-windows-x86_64-none/python.exe' -B tools/Verification/Test-WunaPortrait.py --core $core --moon-tide --root "$root/dist/Terrias/Resources/Characters/Columbina/Skins/MoonTide/Live2D"
+        if($LASTEXITCODE){throw 'MoonTide portrait check failed'}
     }
     'components' {& ./src/tests/Core/Presentation/ComponentPackage.ps1}
     'host-reference' {
@@ -47,6 +81,9 @@ switch ($Name) {
     }
     'unity-components' {& ./tools/Build/Build-Gui.ps1 -Task VerifyComponents -DesktopSession:$DesktopSession}
     'unity-spirit-warehouse' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSpiritWarehouse -DesktopSession:$DesktopSession}
+    'unity-familiar-house' {& ./tools/Build/Build-Gui.ps1 -Task PreviewFamiliarHouse -DesktopSession:$DesktopSession}
+    'unity-solar-preparation' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSolarPreparation -DesktopSession:$DesktopSession}
+    'unity-endless-abyss' {& ./tools/Build/Build-Gui.ps1 -Task PreviewEndlessAbyss -DesktopSession:$DesktopSession}
     'unity-spirit-bag' {& ./tools/Build/Build-Gui.ps1 -Task PreviewSpiritBag -DesktopSession:$DesktopSession}
     'unity-house' {& ./tools/Build/Build-Gui.ps1 -Task PreviewHouse -DesktopSession:$DesktopSession}
     'unity-records' {& ./tools/Build/Build-Gui.ps1 -Task PreviewRecords -Configuration $Configuration -DesktopSession:$DesktopSession}

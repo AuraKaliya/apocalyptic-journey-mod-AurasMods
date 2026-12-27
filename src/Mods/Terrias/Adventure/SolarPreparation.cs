@@ -13,6 +13,5 @@ internal static class SolarPreparation
         new Dictionary<int,int>{{4,2},{3,3},{2,5},{1,5}},
         new[]{"solar_memory_event","SolarMemoryEvent","_event_","card_event","EventCard","事件牌","事件卡"},
         TechnicalBlessings.SelectMany(id=>new[]{id,"Terrias_terrias_"+id}))
-        .WithStory(new OpeningStory(new RouteDialogue("Terrias_terrias_solar_memory_opening_1","Terrias_terrias_solar_memory_opening_4"),
-            continueIfUnavailable:true));
+        .WithCardPacks("Terrias_terrias_cardpack_solar_ember_crown_canopy");
 }

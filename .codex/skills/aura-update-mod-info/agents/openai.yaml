@@ -1,0 +1,4 @@
+interface:
+  display_name: "MOD 信息更新"
+  short_description: "按实际发布区间整理特瑞厄斯和妙妙工具的工坊页面、更新公告与游戏内概要"
+  default_prompt: "使用 $aura-update-mod-info 为 Terrias 和 AuraTools 分别准备下次发布文案，核对内容清单与工坊字节数，暂不登记发布。"

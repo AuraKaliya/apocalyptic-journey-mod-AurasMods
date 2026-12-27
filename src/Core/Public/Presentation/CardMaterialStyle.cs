@@ -55,6 +55,12 @@ public sealed class CardMaterialValues
     public string Subject {get;}
     public string Presentation {get;}
     public string DeclarationVersion {get;}
+    internal PresentationOption? PreviewedSource {get;set;}
+    public bool MatchesSource(CardMaterialValues previous)=>previous?.PreviewedSource?.Available==true&&
+        PreviewedSource?.MatchesSource(previous.PreviewedSource)==true;
+    public string PresetPrefix=>PresetIdentity(Presentation,DeclarationVersion);
+    internal static string PresetIdentity(string presentation,string version)=>
+        Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(presentation+"|"+version))+"|";
     public Revision Revision {get;}
     public IReadOnlyList<CardMaterialParameter> Parameters {get;}
     public IReadOnlyDictionary<string,float> Values {get;}
@@ -90,6 +96,14 @@ public interface ICardMaterialApi
 {
     Result<CardParameterOverrides> ReadCardParameters(ScopeRef scope);
     Result<StepId> ClearCardParameters(IStagingContext transaction,CardParameterOverrides original,string subject);
+    /// <summary>VisualScope.Recommended resolves the same effect as a preview of that choice.
+    /// The result always identifies the concrete material and its declaration version.</summary>
     Result<CardMaterialValues> GetCardMaterialValues(ScopeRef scope,string subject,string presentation);
     Result<StepId> StageCardMaterialValue(IStagingContext transaction,CardMaterialValues original,string property,float? value);
+}
+
+/// <summary>Bind the tools' personal preset for verified changes of publisher. Values follow the parameter order, separated by |.</summary>
+public interface ICardMaterialPresetBinding
+{
+    Result<Unit> BindMaterialPreset(string settingKey);
 }

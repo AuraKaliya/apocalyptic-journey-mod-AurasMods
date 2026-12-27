@@ -12,6 +12,11 @@ namespace Aura.Core.Presentation
 {
     internal sealed partial class ChoiceRouter
     {
+        // Only a consumer that has not published any write may keep its choice open.
+        internal sealed class RetrySelection : Exception
+        {
+            internal RetrySelection(string message,Exception cause):base(message,cause){}
+        }
         internal sealed class Entry
         {
             internal readonly SessionAccess Owner;
@@ -169,6 +174,7 @@ namespace Aura.Core.Presentation
                 using var trace=Diag.Owner(router.log)?.ResumeTrace(entry.Trace);
                 entry.Submitting=true;
                 try {applied=entry.Submit!(selectedId)??Result<Unit>.Failure(CoreErrorCode.InvalidInput,"Missing choice result.");}
+                catch(RetrySelection retry){return Result<ChoiceState>.Failure(CoreErrorCode.SourceUnavailable,retry.Message);}
                 catch(Exception ex){applied=Result<Unit>.Failure(CoreErrorCode.InvalidInput,ex.GetBaseException().Message);}
                 finally{entry.Submitting=false;}
                 if(!applied.IsSuccess)

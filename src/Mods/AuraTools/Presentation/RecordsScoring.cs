@@ -15,7 +15,19 @@ internal sealed partial class RecordsPanel
 {
     private sealed partial class RecordsBook
     {
-        private readonly Dictionary<int,ContributionSummary?> cachedScores=new();
+        private sealed class ScoreSlice
+        {
+            internal readonly ContributionSummary Summary;
+            internal readonly RecordFact[] Hits;
+            internal readonly RecordFact? Peak;
+            internal ScoreSlice(ContributionSummary summary,RecordFact[] hits)
+            {
+                Summary=summary;Hits=hits;
+                Peak=hits.OrderByDescending(Loss).FirstOrDefault();
+            }
+        }
+        private readonly Dictionary<int,ScoreSlice?> cachedScores=new();
+        private readonly Dictionary<long,RecordFact> eventsBySequence=new();
         private readonly Dictionary<string,string> aliases=new(StringComparer.Ordinal);
         private readonly List<string> people=new();
         private readonly Dictionary<long,RecordFact> origins=new();
@@ -35,14 +47,20 @@ internal sealed partial class RecordsPanel
             if(!people.Contains(player))people.Add(player);
             if(!string.IsNullOrWhiteSpace(name)&&name!=player)aliases[player]=name;
         }
-        private bool SelfBadge(string player)=>player==Self&&aliases.ContainsKey(player)&&Who(player)!="本人";
-        private string Who(string player)
+        private bool SelfBadge(string player,int index=-1)=>player==Self&&Who(player,index)!="本人";
+        private string Who(string player,int index=-1)
         {
             if(player=="Unattributed"||player=="")return "归属未知";
-            if(aliases.TryGetValue(player,out string? name))return name;
+            if(index>=0)
+            {
+                // Missing names in a battle use the local seat alias, never a later nickname.
+                var name=Battles[index].Members.FirstOrDefault(m=>m.Player==player)?.Name;
+                if(!string.IsNullOrWhiteSpace(name)&&name!=player)return name!;
+            }
+            else if(aliases.TryGetValue(player,out var nickname))return nickname;
             if(player==Self)return "本人";
-            int index=people.Where(p=>p!=Self).ToList().IndexOf(player);
-            return index<0?"队友":"队友 "+(index+1);
+            int seat=people.Where(p=>p!=Self).ToList().IndexOf(player);
+            return seat<0?"队友":"队友 "+(seat+1);
         }
         private Dictionary<string,string>? knownCareers;
         private string OwnCareer(RecordInfo record)
@@ -118,6 +136,7 @@ internal sealed partial class RecordsPanel
                 cursor=slice.Value.Last().Sequence;
             }
             facts=rows.ToArray();origins.Clear();turns.Clear();indexes.Clear();
+            foreach(var fact in facts)eventsBySequence[fact.Sequence]=fact;
             for(int i=0;i<Battles.Count;i++)indexes[Battles[i].Id]=i;
             foreach(var group in facts.Where(f=>f.Kind==RecordEventKind.AttributionResolved&&f.AttributionSourceSequence.HasValue)
                 .GroupBy(f=>f.AttributionSourceSequence!.Value).Where(g=>g.Count()==1))origins.Add(group.Key,group.Single());
@@ -136,16 +155,21 @@ internal sealed partial class RecordsPanel
         private int Turn(RecordFact f)=>turns.TryGetValue((f.BattleId,Origin(f).RoundId??""),out var n)?n:0;
         private string Position(RecordFact f)=>(BattleOf(f)<0?"":$"第 {BattleOf(f)+1} 战　")+
             (Turn(f)>0?$"第 {Turn(f)} 回合":Origin(f).Opening?"开场":"回合未记录");
-        private ContributionSummary? ScoresAt(int index)
+        private ScoreSlice? ScoresAt(int index)
         {
             if(cachedScores.TryGetValue(index,out var cached))return cached;
             if(readFailed||item!.LastSequence<1)return null;
             var read=owner.Scores(id,new ContributionRange(index<0?null:Battles[index].Id,throughSequence:item.LastSequence));
             if(read.IsSuccess)
             {
-                var received=new HashSet<long>(facts!.Select(f=>f.Sequence));
-                if(read.Value.Team.Sequences.Concat(read.Value.Opening.Sequences).All(received.Contains))
-                    return cachedScores[index]=read.Value;
+                var keys=read.Value.Team.Sequences.Union(read.Value.Opening.Sequences);
+                var hits=new List<RecordFact>();
+                foreach(long key in keys)
+                {
+                    if(!eventsBySequence.TryGetValue(key,out var row))return cachedScores[index]=null;
+                    if(Loss(row)>0)hits.Add(row);
+                }
+                return cachedScores[index]=new ScoreSlice(read.Value,hits.OrderBy(f=>f.Sequence).ToArray());
             }
             return cachedScores[index]=null;
         }
@@ -158,11 +182,6 @@ internal sealed partial class RecordsPanel
             internal RecordFact[] Hits=Array.Empty<RecordFact>();
             internal RecordFact? Peak;
             internal long Value(int sort)=>sort switch{2=>Peak==null?0:Loss(Peak),3=>BestRound,4=>Life,5=>Shield,_=>Total};
-        }
-        private RecordFact[] Hits(ContributionSummary score)
-        {
-            var exact=new HashSet<long>(score.Team.Sequences.Concat(score.Opening.Sequences));
-            return facts!.Where(f=>exact.Contains(f.Sequence)&&Loss(f)>0).ToArray();
         }
         private Standing[] Rank(ContributionSummary score,RecordFact[] hits)
         {

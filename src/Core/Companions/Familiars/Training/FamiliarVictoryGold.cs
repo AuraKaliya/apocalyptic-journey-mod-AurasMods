@@ -59,7 +59,7 @@ internal sealed partial class FamiliarSelectionService
     }
     private Result<Revision> BindVictoryGold(SessionAccess owner,FamiliarVictoryGoldRule spec,Revision? expected)
     {
-        var permitted=owner.CheckControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
+        var permitted=owner.CheckContentControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||
             !TrainingCatalog.Name(spec.EffectKind)||!TrainingCatalog.Name(spec.Version))
             return TrainingFail<Revision>(CoreErrorCode.InvalidInput,"胜利收益必须来自本提供者的具名培养表。");

@@ -8,6 +8,7 @@ using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Networking;
 using Aura.Core.Api.Operations;
 using Aura.Core.Hosting.Modules;
+using Aura.Core.Networking.Commands;
 using Newtonsoft.Json;
 
 namespace Aura.Core.Companions
@@ -25,8 +26,10 @@ namespace Aura.Core.Companions
             public TrainingOffer? School;
             public long Revision;public List<Contribution> Contributions=new List<Contribution>();
         }
-        private sealed class EffectRequest
+        private sealed class EffectRequest : IFragmentedCommand
         {
+            bool IFragmentedCommand.AllowFragments=>Role?.State!=null;
+            bool IFragmentedCommand.RetryDelivery=>Role!=null;
             public string Card="",Play="",Signature="",Target="";
             public int Step;
             public DeployRequest? Deployment;
@@ -83,7 +86,8 @@ namespace Aura.Core.Companions
             if(actors.Values.Any(x=>x.Unit.Battle.Equals(battle)&&!x.Data.Retired&&x.Data.Owner==player.Id&&x.Data.Collection==p.Collection&&x.Data.Individual==p.Individual))
                 return Fail<WireUnit>(CoreErrorCode.Conflict,"This original individual is already deployed.");
             var spec=declaration.Value.Rule;var data=new WireUnit{Owner=player.Id,Controller=player.Id,Team=CombatTeam.Players,Side=CombatTeam.Players,Definition=spec.PartnerDefinition!,
-                Collection=p.Collection,DeploymentRule=p.Rule,Species=p.Species,Individual=p.Individual,Revision=p.Revision,Fingerprint=p.Fingerprint,CapturedForm=spec.UseCapturedForm,Play=p.Play};
+                Collection=p.Collection,DeploymentRule=p.Rule,Species=p.Species,Individual=p.Individual,Revision=p.Revision,Fingerprint=p.Fingerprint,
+                CapturedForm=spec.UseCapturedForm,AttachedToOwner=spec.AttachedToOwner,Play=p.Play};
             var slots=new HashSet<string>(StringComparer.Ordinal);var tracks=new HashSet<string>(StringComparer.Ordinal);var sets=new Dictionary<string,int>(StringComparer.Ordinal);
             long hp=0,atk=0,def=0,actions=0;
             var components=new List<string>{Hash(p.Rule,p.RuleSignature,"1")};
@@ -135,12 +139,21 @@ namespace Aura.Core.Companions
             if(hp>1000000||atk>100000||def>100000||actions>20)return Fail<WireUnit>(CoreErrorCode.InvalidInput,"The submitted attributes exceed the supported battle range.");
             data.Health=(int)hp;data.Attack=(int)atk;data.Defense=(int)def;data.Actions=(int)actions;
             if(native==null)return Fail<WireUnit>(CoreErrorCode.SourceUnavailable,"No native partner surface.");
-            if(requireSeat){var capacity=native.CanAdd(player,data.Definition);if(!capacity.IsSuccess)return Result<WireUnit>.Failure(capacity.Error);}
+            if(requireSeat){var capacity=CheckFormation(battle,player,data);if(!capacity.IsSuccess)return Result<WireUnit>.Failure(capacity.Error);}
             var shape=(native as NativeCompanions)?.CheckSpawn(data.Definition,data.CapturedForm?data.Species:null,data.Actions);
             if(shape!=null&&!shape.IsSuccess)return Result<WireUnit>.Failure(shape.Error);
             return Result<WireUnit>.Success(data);
         }
         private static bool Digest(string? x)=>x!=null&&x.Length==64&&x.All(Uri.IsHexDigit);
+        private Result<Unit> CheckFormation(ScopeRef battle,OwnerRef player,WireUnit data)
+        {
+            if(!data.AttachedToOwner)return native!.CanAdd(player,data.Definition);
+            if(actors.Values.Any(a=>a.Unit.Battle.Equals(battle)&&a.Data.Owner==player.Id&&a.Data.AttachedToOwner&&!a.Data.Retired)||
+                pendingUnits.Any(p=>p.Key.Item1.Equals(battle)&&p.Value.Owner==player.Id&&p.Value.AttachedToOwner))
+                return Fail<Unit>(CoreErrorCode.Conflict,"本人已有随行伙伴出战。");
+            return native is NativeCompanions n?n.CanAttach(player,data.Definition):
+                Fail<Unit>(CoreErrorCode.SourceUnavailable,"The native attachment host is unavailable.");
+        }
         private Result<Unit> CheckDeploy(NetworkActionContext<DeployRequest> c)
         {
             if(!scopes.IsAuthority||c.Payload==null||c.Payload.Play.Length!=0)return Fail<Unit>(CoreErrorCode.NotAuthorized,"A direct deployment cannot claim a card effect.");
@@ -157,6 +170,7 @@ namespace Aura.Core.Companions
         {
             var source=native??throw new InvalidOperationException("The native party is not available.");
             if(source is not NativeCompanions n)throw new InvalidOperationException("A projection-capable host is required.");
+            if(d.AttachedToOwner)Require(CheckFormation(battle,player,d));
             d.Token=operation.Value;d.Native=n.NextId();if(d.Individual.Length!=0)
             {
                 if(previousDeployment.TryGetValue((battle,player.Id,d.Individual),out string previous))d.Previous=previous;
@@ -167,7 +181,7 @@ namespace Aura.Core.Companions
             try
             {
                 var writer=d.RoleCareer.Length==0?player:new OwnerRef(OwnerKind.Player,d.RoleWriter);
-                string id=d.RoleCareer.Length==0?source.Add(player,d.Definition):n.AddRole(writer,d.Definition);
+                string id=d.RoleCareer.Length==0&&!d.AttachedToOwner?source.Add(player,d.Definition):n.AddOutsideFormation(writer,d.Definition);
                 if(id!=d.Native)throw new InvalidOperationException("Native partner allocation disagreed with its reserved generation.");
                 var roster=Require(snapshot(battle));var live=roster.Units.SingleOrDefault(u=>u.InstanceId==id)??throw new InvalidOperationException("The native projection did not materialize.");
                 if(!n.TryUnit(id,out var model)||model is not Partner partner||!FightManager.Instance.patternManager.PatternList.Contains(partner)||

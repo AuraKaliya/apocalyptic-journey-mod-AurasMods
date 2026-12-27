@@ -1,0 +1,12 @@
+{
+  "Version": 3,
+  "FileReferences": {
+    "Moc": "Olimya.moc3",
+    "Textures": ["Textures/Texture00.png"],
+    "DisplayInfo": "Olimya.cdi3.json",
+    "Motions": {
+      "Idle": [{"File": "Motions/GoldenLetterIdle.motion3.json"}]
+    }
+  },
+  "Groups": []
+}

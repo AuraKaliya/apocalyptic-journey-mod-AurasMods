@@ -167,6 +167,19 @@ namespace Aura.Hosting.Tests
                 Program.ExpectCallbacks("open", 5, toolKeys);
                 Require(Has(log, "event=package.rejected", "UnsupportedVersion", "Terrias", "9.0.0", "running="), "API range error reports expected and actual versions");
                 Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "compatible sibling still available");
+                RuntimeHost.Deactivate(Runtime, 5, log.Add);
+
+                // A previous entry assembly can win the handshake and pass both roots to the current Core.
+                var previous = JObject.Parse(System.Text.Encoding.UTF8.GetString(originalTerrias).TrimStart('\uFEFF'));
+                previous["apiVersion"] = previous["coreVersion"] = "0.1.213";
+                previous["requiredApi"]!["minInclusive"] = "0.1.213";
+                WriteManifest(packagePath, previous);
+                log.Clear();
+                RuntimeHost.Activate(Runtime, 6, roots, log.Add);
+                Program.ExpectCallbacks("open", 6, toolKeys);
+                Require(Has(log, "event=package.rejected", "UnsupportedVersion", "Terrias", "0.1.213", "predates") &&
+                    !Has(log, "event=module.activated provider=Terrias"), "Old entry bypassed Core's API generation check.");
+                Require(Has(log, "event=module.activated provider=AuraTools module=Runtime"), "Rejected generation hid the compatible sibling.");
             }
             catch (Exception ex)
             {
@@ -174,7 +187,7 @@ namespace Aura.Hosting.Tests
             }
             finally
             {
-                RuntimeHost.Deactivate(Runtime, 5, log.Add);
+                RuntimeHost.Deactivate(Runtime, 6, log.Add);
                 AppDomain.CurrentDomain.SetData(CapturingModule.SessionsKey, null);
                 AppDomain.CurrentDomain.SetData(CapturingModule.StopsKey, null);
                 File.WriteAllBytes(packagePath, originalTerrias);

@@ -78,7 +78,7 @@ public static class SkillPlayerCheck
     }
     static void Begin()
     {
-        var folder=Package?Path.Combine(Root,Crown?"dist/Terrias/Runtime":"dist/AuraTools/Runtime"):
+        var folder=Package?Path.Combine(Root,"dist/Terrias/Runtime"):
             Path.Combine(Root,"build/bin/Aura.Core/Release/netstandard2.1");
         Assembly Load(string name)=>Assembly.Load(File.ReadAllBytes(Path.Combine(folder,name+".dll")));
         Load("Aura.Foundation");Load("Aura.Core.Api");
@@ -98,7 +98,7 @@ public static class SkillPlayerCheck
         var suffix=Job.EndsWith("-Soft")?"-Soft.mp4":Job.EndsWith("-Still")?"-Still.png":".mp4";
         if(Crown)return Path.Combine(Root,Package?"dist/Terrias":"src/resource/Terrias","Resources/Media/Scenes/BlazingCrown.mp4");
         return Package
-            ?Path.Combine(Root,"dist",Selected?"AuraTools":"Terrias","Resources/Media/Scenes",(Selected?"AmiliaSelection":"MorningPrayer")+suffix)
+            ?Path.Combine(Root,"dist","Terrias","Resources/Media/Scenes",(Selected?"AmiliaSelection":"MorningPrayer")+suffix)
             :Path.Combine(Root,"build/gui/SkillCinematics/ReleaseSkills",(Selected?"Amilia":"Prayer")+suffix);
     }
     static void Next()

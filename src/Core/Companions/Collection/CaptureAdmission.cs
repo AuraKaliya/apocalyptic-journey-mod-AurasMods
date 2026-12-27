@@ -24,7 +24,7 @@ namespace Aura.Core.Companions.Collection
             public Result<string> UpdatePolicy(CapturePolicy original,CapturePolicy current)=>original==null?Fail<string>(CoreErrorCode.InvalidInput,"缺少待更新的原捕获声明。"):SavePolicy(current,original);
             private Result<string> SavePolicy(CapturePolicy policy,CapturePolicy? previous)
             {
-                var health=access.CheckControl();if(!health.IsSuccess)return Result<string>.Failure(health.Error);
+                var health=access.CheckContentControl();if(!health.IsSuccess)return Result<string>.Failure(health.Error);
                 if(policy==null||!LocalId(policy.LocalId)||!Named(policy.Collection,260)||!Named(policy.Enemy)||!Named(policy.Variant)||
                     policy.BaseChance<0||policy.BaseChance>10000||policy.MissingHpBonus<0||policy.MissingHpBonus>10000-policy.BaseChance||
                     policy.AttemptPoints<0||policy.SuccessCost<0||policy.FailureCost<0||Math.Max(policy.SuccessCost,policy.FailureCost)>policy.AttemptPoints||

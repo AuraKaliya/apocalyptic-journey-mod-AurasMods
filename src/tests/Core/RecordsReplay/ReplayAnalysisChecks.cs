@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Aura.Core.Replay.Contract;
+using Aura.Core.Api.Diagnostics;
 using Aura.Core.Api.Hosting;
 using Aura.Core.Api.Operations;
 using Aura.Core.Api.Records;
@@ -79,6 +80,9 @@ internal static partial class RecordsReplayChecks
 
         var session = Ok(replay.RequestReplay(complete, Local));
         var segment = session.Segments.Single();
+        var reviews=(IReplayReviewApi)replay;
+        Require(!reviews.Review(partial,6).IsSuccess&&Ok(reviews.Review(session,4)).Missing>0&&
+            Ok(reviews.Review(session,4)).Decisions.Count==0,"missing rules and non-contiguous replay cannot manufacture a comparison");
         var earlierVisual = partial.Gaps.Single(g => g.Kind == RecordGapKind.Visual);
         var missingBattle = Ok(records.GetCoverage(Adventure)).Gaps.Single(g => g.Kind == RecordGapKind.Visual && g.FromSequence == 10);
         Require(earlierVisual.FromSequence == 1 && earlierVisual.ThroughSequence == 9 &&
@@ -121,12 +125,23 @@ internal static partial class RecordsReplayChecks
         var plan = Ok(replay.PlanVideo(session, 1, 9, new VideoProfile(640, 360, 15)));
         Require(plan.TotalFrames == 13 && plan.MissingMedia.Any(x => x.Contains("audio-without-original")) &&
             replay.ExportVideo(session, plan, "missing", false).Error.Code == CoreErrorCode.Conflict, "inclusive end frame and explicit fallback");
+        var diagnostics=world.Bind("AuraTools","ReplayDiagnostics");
+        var settings=Ok(diagnostics.GetService<IDiagnosticSettingsApi>());
+        var query=Ok(diagnostics.GetService<IDiagnosticQueryApi>());
+        Ok(settings.StartTrace(world.Scopes.Root,TraceWindow.Manual,new DiagnosticFilter {System="Core.Replay",Minimum=LogLevel.Debug}));
         var job = Ok(replay.ExportVideo(session, plan, "canceled", true));
-        Ok(replay.CancelExport(job));
+        int notices=0;
+        using(Ok(replay.ObserveExport(job,_=>notices++)))
+        {
+            Ok(replay.CancelExport(job));
+            Ok(replay.CancelExport(job));
+        }
+        Require(notices==1,"duplicate cancellation must not notify listeners twice");
         Require(job.State == ExportState.Canceled && job.FramesWritten == 0 && job.OutputPath == null, "cancel before renderer starts");
         var sibling = Ok(world.Bind("Archive", "ReaderB").GetService<IReplayApi>());
         Require(!sibling.GetPosition(session).IsSuccess, "different module cannot control this player");
         Ok(replay.CloseReplay(partial));
+        Require(!((IReplayReviewApi)sibling).Review(session,4).IsSuccess,"another module cannot read a personal review");
         Require(!sibling.CloseReplay(session).IsSuccess,"another module cannot dispose a personal replay");
         var queued=Ok(replay.ExportVideo(session,plan,"lifetime",true));
         var window=Ok(scopes.OpenInteraction(world.Scopes.Root,Local,"ReplayWindow"));
@@ -138,7 +153,13 @@ internal static partial class RecordsReplayChecks
             closed=replay.CloseReplay(session).IsSuccess;
         })))Ok(scopes.CloseInteraction(window));
         Require(closed&&controlDenied&&queued.State==ExportState.Canceled,"window exit must release playback without allowing commands");
-        Require(!replay.ReadFrame(session, 2).IsSuccess, "closed replay cannot be reused");
+        Require(!reviews.Review(session,4).IsSuccess&&!replay.ReadFrame(session, 2).IsSuccess, "closed replay cannot be reused");
+        var starts=Ok(query.Query(world.Scopes.Root,new DiagnosticFilter {Event="replay.export-start"})).Entries;
+        var ends=Ok(query.Query(world.Scopes.Root,new DiagnosticFilter {Event="replay.export-end"})).Entries;
+        Require(starts.Count==2&&ends.Count==2&&starts.Select(row=>row.Operation).Distinct().Count()==2&&
+            starts.All(row=>row.Operation.Length>0&&ends.Count(end=>end.Operation==row.Operation&&end.Result==nameof(OperationStatus.Cancelled))==1),
+            "user cancel and session close each end their own traced export exactly once");
+        Ok(settings.StopTrace());
     }
 
     private static void CheckAnalysis(RecordBook cold, RoundServices world, ISimulationApi api)
@@ -152,6 +173,7 @@ internal static partial class RecordsReplayChecks
         var timeline = new ReplayTimeline(cold.Info(null), cold.Facts.Values.Select(x => x.Fact).ToArray(), frames,
             ContributionStatistics.Coverage(cold, cold.Head));
         CheckSameTimeEndpoints(cold, frames);
+        CheckDecisions(cold,frames,timeline);
         var point = Ok(timeline.Analysis(6, cold.Observations.Values.ToArray()));
         var play = point.OriginalPlay!;
         Require(play.PhysicalCard == "physical-1" && play.Gap == null && play.Settlements.Single().Sequence == 6 &&
@@ -175,6 +197,44 @@ internal static partial class RecordsReplayChecks
                 Ok(api.CompareStep(play.ClosingCheckpoint!.Simulation!, actual.Snapshot)).Count == 0, "replayed action matches independently recorded hand, power, HP and discard");
         }
         finally { Ok(api.CloseSimulation(sim)); }
+    }
+
+    private static void CheckDecisions(RecordBook book,Dictionary<long,RecordCheckpoint> frames,ReplayTimeline random)
+    {
+        var observations=book.Observations.Values.ToArray();
+        Require(Ok(random.Review(4,observations)).Decisions.Count==0,"known future draw was reused during review");
+        var state=frames[4].Simulation!;
+        var hand=new[]{new VisibleHandCard("physical-1","strike","原牌",2,1,true,SimulationTarget.Selected),
+            new VisibleHandCard("physical-2","guard","护身",1,1,true,SimulationTarget.Self)};
+        var empty=new Dictionary<string,float>();
+        var rules=new BattleRules(new object(),0,0,1,hand.ToDictionary(c=>c.InstanceId,c=>CardRule.Read(
+            c.DefinitionId=="strike"?"Damage(\"3\");":"ChangeDefence(\"6\");",c.Target,false,1,null)),
+            state.Units.ToDictionary(u=>u.InstanceId,u=>new UnitRule(u.Side==VisibleSide.LocalPlayer,empty,empty,null)));
+        var start=new BattleSnapshot(state.Battle,state.Player,state.Revision,state.ActorUnitId,true,3,5,2,hand,state.Units,rules);
+        var sim=new IsolatedBattle(start);
+        var end=Ok(sim.Step(sim.Candidates().First(x=>x.CardInstance=="physical-1"&&x.TargetInstance=="enemy"),Array.Empty<string>())).Snapshot;
+        var copy=new Dictionary<long,RecordCheckpoint>(frames);
+        void Attach(long seq,BattleSnapshot snapshot)
+        {
+            var cp=frames[seq];
+            copy[seq]=new RecordCheckpoint(cp.RecordId,cp.BattleId,seq,cp.PresentationMilliseconds,cp.Digest,cp.Units,snapshot,cp.Gaps);
+        }
+        Attach(4,start);Attach(7,end);
+        var facts=book.Facts.Values.Select(x=>x.Fact).ToArray();
+        var timeline=new ReplayTimeline(book.Info(null),facts,copy,ContributionStatistics.Coverage(book,book.Head));
+        var result=Ok(timeline.Review(4,observations));
+        Require(result.Decisions.Count==1&&result.Decisions[0].Played.Contains("实付 1")&&result.Decisions[0].Observed.Contains("3")&&
+            result.Decisions[0].Alternative.Contains("护身")&&result.Decisions[0].Alternative.Contains("6")&&
+            Ok(timeline.Review(4,observations)).Decisions.Single().Sequence==4&&start.Hand.Count==2,
+            "review should separate a verified payment and actual effect from a deterministic alternative");
+        Require(Ok(timeline.Review(4,Array.Empty<RecordObservation>())).Decisions.Count==0,"review guessed a physical card");
+        var partial=copy[4];
+        copy[4]=new RecordCheckpoint(partial.RecordId,partial.BattleId,4,partial.PresentationMilliseconds,partial.Digest,
+            partial.Units,start,new[]{RecordGapKind.Rules});
+        var covered=Ok(timeline.Review(4,observations));
+        Require(covered.Decisions.Count==1&&covered.Partial==1,"a local rule gap hid independently verified steps");
+        Attach(7,start);
+        Require(Ok(timeline.Review(4,observations)).Decisions.Count==0,"review accepted a mismatched closing state");
     }
 
     private static void CheckSameTimeEndpoints(RecordBook book, Dictionary<long, RecordCheckpoint> frames)

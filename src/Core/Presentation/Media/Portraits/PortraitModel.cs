@@ -32,6 +32,8 @@ internal sealed class PortraitModel : IDisposable
     private CubismRenderer left = null!, right = null!;
     private CubismParameter horizontal = null!, vertical = null!;
     private int rendered;
+    private CubismParameter? attentionX,attentionY,offer;
+    private float offeredAt=-10;
     internal RenderTexture Surface { get; private set; } = null!;
     internal bool Ready => rendered >= 2;
 
@@ -115,6 +117,12 @@ internal sealed class PortraitModel : IDisposable
             return (target, c.Curve);
         }).ToArray();
 
+        if(spec.Career.Contains(".MarketHost."))
+        {
+            parameters.TryGetValue("ParamAttentionX",out attentionX);
+            parameters.TryGetValue("ParamAttentionY",out attentionY);
+            parameters.TryGetValue("ParamOffer",out offer);
+        }
         gaze = spec.CreateGaze?.Invoke();
         if (gaze != null)
         {
@@ -235,7 +243,7 @@ internal sealed class PortraitModel : IDisposable
         }
     }
 
-    private void SampleIdle()
+    internal void SampleIdle()
     {
         float time = clock.Sample(Time.unscaledTimeAsDouble);
         foreach (var track in tracks) track.Target.Value = track.Curve.Evaluate(time);
@@ -244,13 +252,24 @@ internal sealed class PortraitModel : IDisposable
     internal void Advance(RectTransform rect, Canvas canvas, float dt)
     {
         SampleIdle();
-        if (gaze == null) return;
+        if (gaze == null && attentionX == null) return;
         var mouse = Mouse.current;
         var ui = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera ?? Camera.main;
         Vector2 local = default;
         bool tracking = Application.isFocused && mouse != null &&
             RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, mouse.position.ReadValue(), ui, out local)
             && rect.rect.Contains(local);
+        if (gaze == null)
+        {
+            if(attentionX==null||attentionY==null||offer==null)return;
+            var uv=Rect.PointToNormalized(rect.rect,local);
+            float gain=1-Mathf.Exp(-9*Mathf.Max(dt,0));
+            attentionX.Value=Mathf.Lerp(attentionX.Value,tracking?uv.x*2-1:0,gain);
+            attentionY.Value=Mathf.Lerp(attentionY.Value,tracking?uv.y*2-1:0,gain);
+            if(tracking&&mouse!.leftButton.wasPressedThisFrame&&uv.x<.83f&&uv.y>.18f)offeredAt=Time.unscaledTime;
+            offer.Value=Mathf.Sin(Mathf.PI*Mathf.Clamp01((Time.unscaledTime-offeredAt)/.6f));
+            return;
+        }
         Vector3 Eye(CubismRenderer r) => r.transform.TransformPoint(r.Mesh.bounds.center);
         var center = camera.WorldToViewportPoint((Eye(left) + Eye(right)) * .5f);
         var cursor = Rect.PointToNormalized(rect.rect, local);

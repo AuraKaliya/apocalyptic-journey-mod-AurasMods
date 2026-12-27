@@ -34,6 +34,10 @@ internal sealed partial class NativeModes
     private readonly Dictionary<string,DataConfig> previousPhysical=new(StringComparer.Ordinal);
     private bool readingAffixes,affixDirty;
     private string observedSave="";
+    // Native inventory identity is independent from the optional affix rules.
+    // With no affixes we record only cards already marked by a deferred delivery.
+    internal static bool TracksExpeditionCards(ModeExpedition? expedition)=>
+        expedition?.CardRules!=null||expedition?.Choices!=null;
 
     private void AttachCardRules()
     {
@@ -55,8 +59,23 @@ internal sealed partial class NativeModes
     }
     private string OwnerIdentity(RoleTable role)=>AtomicFileStore.Key(World.CurrentSave+"\n"+installedPlan!.ModeId+"\n"+role.Id);
     private static string Stamp(string identity,DataConfig c)=>identity+"/"+c.InstanceID;
+    internal static void MarkPreparedCard(RoleTable role,OpeningOrder order,DataConfig card)
+    {
+        var h=ActiveExpedition();
+        if(h?.installedPlan?.Expedition?.CardRules==null||h.installedPlan.ModeId!=order.Mode||
+            order.Save!=h.World.CurrentSave||order.Player!=role.Id)return;
+        // Stamp before ObservableCollection reports the insertion, including resumed partial replacements.
+        card.Vars[StarterCard]=Stamp(h.OwnerIdentity(role),card);
+        role.SpecialVarMap[StarterSet]=role.SpecialVarMap.TryGetValue(Signature,out var start)?start:order.Signature;
+    }
     private void MarkStarterCards(RoleTable role,PreparedStart p)
     {
+        if(p.Plan.Expedition?.MinimumOriginCap is >0 and var limit)
+        {
+            role.MainVarUpperBound=Math.Max(role.MainVarUpperBound,limit);
+            role.SecondaryVarUpperBound=Math.Max(role.SecondaryVarUpperBound,limit);
+            role.OtherVarUpperBound=Math.Max(role.OtherVarUpperBound,limit);
+        }
         if(p.Plan.Expedition?.CardRules==null||role.SpecialVarMap.TryGetValue(StarterSet,out var done)&&done==p.Identity)return;
         var identity=AtomicFileStore.Key(World.CurrentSave+"\n"+p.Plan.ModeId+"\n"+role.Id);
         foreach(var card in ExpeditionGrant.PhysicalCards(role))card.Vars[StarterCard]=Stamp(identity,card);
@@ -72,7 +91,7 @@ internal sealed partial class NativeModes
     }
     private void ObserveCardCollections(RoleTable role)
     {
-        if(readingAffixes||ActiveExpedition()!=this||installedPlan?.Expedition?.CardRules==null||!role.IsStarted||
+        if(readingAffixes||ActiveExpedition()!=this||!TracksExpeditionCards(installedPlan?.Expedition)||!role.IsStarted||
             !ReferenceEquals(Singleton<GameRuntimeData>.Instance?.roleTable,role))return;
         readingAffixes=true;
         try
@@ -90,21 +109,27 @@ internal sealed partial class NativeModes
     private void OwnedCardChanged(object? sender,NotifyCollectionChangedEventArgs change)
     {
         var role=affixOwner;var rule=installedPlan?.Expedition?.CardRules;
-        if(readingAffixes||role==null||rule==null||ActiveExpedition()!=this||!ReferenceEquals(role,Singleton<GameRuntimeData>.Instance?.roleTable)||
+        if(readingAffixes||role==null||ActiveExpedition()!=this||!ReferenceEquals(role,Singleton<GameRuntimeData>.Instance?.roleTable)||
             !ReferenceEquals(ownedDeck,role.cardList)||!ReferenceEquals(ownedReserve,role.UnCardList)||World.CurrentSave!=observedSave||
             nativeOpening!=null||change.Action==NotifyCollectionChangedAction.Move)return;
         var live=ExpeditionGrant.PhysicalCards(role).ToDictionary(c=>c.InstanceID,StringComparer.Ordinal);
         foreach(var old in previousPhysical.Where(p=>!live.ContainsKey(p.Key)).ToArray())
         {
-            if(!role.cardList.Concat(role.UnCardList).Any(c=>c!=null&&c.InstanceID==old.Key))ObserveCardLife(role,old.Value,rule,true);
+            if(!role.cardList.Concat(role.UnCardList).Any(c=>c!=null&&c.InstanceID==old.Key)&&(rule!=null||Life(role,old.Key)!=null))
+                ObserveCardLife(role,old.Value,rule,true);
             previousPhysical.Remove(old.Key);
         }
         foreach(var card in live.Values)
         {
             if(previousPhysical.TryGetValue(card.InstanceID,out var same)&&ReferenceEquals(same,card))continue;
             previousPhysical[card.InstanceID]=card;
+            if(rule==null)
+            {
+                if(Life(role,card.InstanceID)!=null)ObserveCardLife(role,card,null,false);
+                continue;
+            }
             bool fresh=observedOwned.Add(card.InstanceID);var identity=OwnerIdentity(role);
-            if(fresh&&!Matches(card,StarterCard,Stamp(identity,card))&&!Purified(rule,card))WriteAcquiredTag(role,card,rule,identity);
+            if(fresh&&!Matches(card,StarterCard,Stamp(identity,card))&&!Matches(card,OwnedCard,Stamp(identity,card))&&!Purified(rule,card))WriteAcquiredTag(role,card,rule,identity);
             ObserveCardLife(role,card,rule,false);
         }
     }

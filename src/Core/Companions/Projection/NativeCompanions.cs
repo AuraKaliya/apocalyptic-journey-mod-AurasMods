@@ -30,6 +30,8 @@ namespace Aura.Core.Companions
             Hook(typeof(Fight_Loss),"Init",nameof(GrowthOutcome));
             Hook(typeof(EnemyManager),"AddEnemy",post:nameof(GrowthEnemyAdded),args:new[]{typeof(string)});
             Hook(typeof(PatternManager),"RegisterPartnerOwner",nameof(BeforeOwner),nameof(OwnerRegistered));
+            Hook(typeof(PatternManager),"GetFriendlyUnitCount",post:nameof(FormationCount));
+            Hook(typeof(PatternManager),"SetFriendlyPosition",nameof(FormationIndex));
             Hook(typeof(PatternManager),"AddPartner",nameof(OpeningPartner),final:nameof(PartnerFinished),args:new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
             Hook(typeof(StatusManager),"Init",nameof(InitializingStatus),args:new[]{typeof(FightObject)});
             Hook(typeof(Partner),"AddCardList",nameof(InitialCards));
@@ -73,7 +75,10 @@ namespace Aura.Core.Companions
         private static void OwnerRegistered(Partner __0,string __1)
         {
             if(__0?.Status!=null&&__0.dataConfig?.data!=null&&__0.dataConfig.data.TryGetValue("Id",out string def))
+            {
+                active?.world.AttachOnRegistration(__0,__1);
                 observe?.Invoke(__0.Status.InstanceId,def,__1);
+            }
         }
         private bool AllowCarry(CommonCardItem item)
         {
@@ -88,7 +93,7 @@ namespace Aura.Core.Companions
         }
         internal static bool CarryCardAllowed(CommonCardItem item)=>active==null||active.world.GateCarryCard(item)==null;
         public void Dispose(){CommonCardItem.UseChecker.Remove(AllowCarry);if(ReferenceEquals(active,this)){active=null;observe=null;}hooks.UnpatchAll(PatchId);EndBattle();}
-        internal void EndBattle(){skins.Clear();captureDecks.Clear();foreach(var icon in intentImages.ToArray())icon.Release();}
+        internal void EndBattle(){ClearAttachments();skins.Clear();captureDecks.Clear();foreach(var icon in intentImages.ToArray())icon.Release();}
         public IReadOnlyDictionary<string,string> Active()
         {
             var ids=new Dictionary<string,string>(StringComparer.Ordinal);
@@ -98,17 +103,25 @@ namespace Aura.Core.Companions
                     ids[partner.Status.InstanceId]=id;
             return ids;
         }
-        public Result<Unit> CanAdd(OwnerRef player,string definition)
+        public Result<Unit> CanAdd(OwnerRef player,string definition)=>CheckPartner(player,definition,false);
+        internal Result<Unit> CanAttach(OwnerRef player,string definition)=>CheckPartner(player,definition,true);
+        private Result<Unit> CheckPartner(OwnerRef player,string definition,bool attached)
         {
             var battle=FightManager.Instance;
             if(battle?.patternManager==null||!battle.isServer)return Result<Unit>.Failure(CoreErrorCode.NotAuthorized,"Only the native battle host can add a partner.");
             if(battle.TempRoleList==null||!battle.TempRoleList.ContainsKey(player.Id))return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Owner is not an active player.");
             if(Singleton<GameConfigManager>.Instance.GetOne(DataType.FightParent,definition)==null)return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"Unknown native FightParent definition.");
-            return battle.patternManager.CanAddPartner()?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.Conflict,"All native friendly slots are occupied.");
+            if(!attached)return battle.patternManager.CanAddPartner()?Result<Unit>.Success(Unit.Value):Result<Unit>.Failure(CoreErrorCode.Conflict,"All native friendly slots are occupied.");
+            if(!Mirror.NetworkServer.active||!battle.statuses.TryGetValue(player.Id,out var owner)||owner==null||
+                owner.fatherObject is not (FightPlayer or OtherPlayer)||owner.state==IStatusManager.State.Dead)
+                return Result<Unit>.Failure(CoreErrorCode.SourceUnavailable,"随行伙伴的原玩家已离场。");
+            if(battle.patternManager.PatternList.Any(p=>p!=null&&attachments.TryGetValue(p,out var view)&&view.OwnerId==player.Id))
+                return Result<Unit>.Failure(CoreErrorCode.Conflict,"本人已有随行伙伴出战。");
+            return Result<Unit>.Success(Unit.Value);
         }
         public string Add(OwnerRef player,string definition)=>FightManager.Instance.patternManager.AddPartnerOnServer(definition,player.Id);
         private static readonly MethodInfo AddAtRoleSeat=AccessTools.Method(typeof(PatternManager),"AddPartner",new[]{typeof(string),typeof(string),typeof(bool),typeof(bool)});
-        internal string AddRole(OwnerRef player,string definition)=>(string)AddAtRoleSeat.Invoke(FightManager.Instance.patternManager,new object[]{definition,player.Id,true,false});
+        internal string AddOutsideFormation(OwnerRef player,string definition)=>(string)AddAtRoleSeat.Invoke(FightManager.Instance.patternManager,new object[]{definition,player.Id,true,false});
         internal string NextId()=>"p"+((int)AccessTools.Field(typeof(PatternManager),"indexCount").GetValue(FightManager.Instance.patternManager)).ToString(System.Globalization.CultureInfo.InvariantCulture);
         internal bool TryUnit(string id,out OtherObj unit)
         {
@@ -157,18 +170,50 @@ namespace Aura.Core.Companions
             p.Attack=absolute?add.Attack:checked(p.Attack+add.Attack);p.Defend=absolute?add.Defense:checked(p.Defend+add.Defense);
             p.ActionCount=p.MaxActionCount=checked(p.MaxActionCount+add.Actions);
             if(species==null)return;
+            PrepareSpecies(p,species);
+        }
+        private void PrepareSpecies(Partner p,string species)
+        {
             var row=Singleton<GameConfigManager>.Instance.GetOne(DataType.Enemy,species)??throw new InvalidOperationException("Missing captured form: "+species);
             skins[p]=row.TryGetValue("Animation",out string animation)&&animation.Length>0?animation:"AnimationLib/无形象敌人";
             captureDecks[p]=Cards(row["CardList"]);
+            ApplyPartnerName(p,row);
         }
         internal void RoleAppearance(Partner p,string career,string animation)
         {
             if(animation.Length!=0)skins[p]=animation;
             var role=GameConfigManager.Instance?.AllowedRow(DataType.Career,career);
-            if(role==null||p.dataConfig?.data==null)return;
-            var row=new Dictionary<string,string>(p.dataConfig.data,StringComparer.Ordinal);
-            foreach(var entry in role.Where(x=>x.Key=="Name"||x.Key.StartsWith("Name_",StringComparison.Ordinal)))row[entry.Key]=entry.Value;
-            p.dataConfig.data=row;
+            if(role!=null)ApplyPartnerName(p,role,captured:false);
+        }
+        internal static void BindPartnerName(Partner partner,IDictionary<string,string> source,bool captured=true)
+        {
+            // OtherObj.Init caches the original dictionary before StatusManager.Init.
+            // The game reads OtherObj.data for Name and dataConfig.data for scripts.
+            var labels=CompanionNames.Labels(source,captured);
+            if(labels.Count==0)return;
+            var row=new Dictionary<string,string>(partner.dataConfig.data,StringComparer.Ordinal);
+            foreach(string key in row.Keys.Where(CompanionNames.IsName).ToArray())row.Remove(key);
+            foreach(var label in labels)row[label.Key]=label.Value;
+            partner.dataConfig.data=row;
+            partner.data=partner.dataConfig.data;
+        }
+        private static void ApplyPartnerName(Partner partner,IDictionary<string,string> source,bool captured=true)
+        {
+            BindPartnerName(partner,source,captured);
+            // A client can receive the projection after the native bar has already
+            // rendered. Keep its existing language listeners and refresh both states.
+            if(partner.Status is not StatusManager body)return;
+            if(body.statusBarUI!=null)
+            {
+                string name=Witch.UI.Window.StatusBarUI.GetDisplayName(body);
+                foreach(string path in new[]{"Name/Selected/Name","Name/UnSelected/Name"})
+                    if(body.statusBarUI.transform.Find(path)?.GetComponent<TMPro.TMP_Text>() is {} label)label.text=name;
+            }
+            if(body.GetComponent<Witch.UI.KeywordDisplay>() is {} tip)
+            {
+                body.UpdateDisplay();
+                Presentation.NativeTooltip.RefreshOpen(tip);
+            }
         }
         private static bool InitialCards(Partner __instance)
         {
@@ -237,6 +282,7 @@ namespace Aura.Core.Companions
         private static void AfterRemove(PatternManager __instance,Partner __0,bool __state)
         {
             if(!__state||__instance.PatternList.Contains(__0)||active==null)return;
+            active.Detach(__0);
             if(!intentional.HasValue)active.world.NativeRetired(__0,ReferenceEquals(death,__0.Status)?CompanionExit.Defeated:CompanionExit.NativeRemoval);
             active.captureDecks.Remove(__0);active.skins.Remove(__0);
         }

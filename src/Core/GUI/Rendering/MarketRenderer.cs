@@ -15,8 +15,7 @@ internal sealed partial class UnityViewHost
     private MarketSurface? openMarket;
     private MarketSurface? ActiveMarket=>openMarket!=null&&overlayFocus!=null&&openMarket.isActiveAndEnabled&&
         openMarket.transform.IsChildOf(overlayFocus.transform)?openMarket:null;
-    private bool MarketReader(Transform t)=>ActiveMarket is {CanBrowse:true} market&&t.IsChildOf(market.ToolHost)&&
-        t.GetComponentInParent<FloatingToolbar>()!=null&&views.Gui.Detail?.Entry is Api.GUI.GuiMapTool {Browsing:true};
+    private bool MarketReader(Transform t)=>MarketTools(t)&&views.Gui.Detail?.Browsing==true;
 
     private bool DrawMarket(Widget widget)
     {
@@ -65,7 +64,15 @@ internal sealed partial class UnityViewHost
             }
             catch(Exception error){Unavailable("UI/ShopUI",error);}
             Surface=MarketSurface.Create(widget.Object.transform,this,()=>host.Live(widget),
-                key=>host.Result(host.views.Input(widget.Binding,key)),()=>host.navigationRoot=null);
+                key=>host.Result(host.views.Input(widget.Binding,key)),InvalidateMarketTools);
+            Surface.OwnsToolFocus=t=>t.GetComponentInParent<FloatingToolbar>() is {} bar&&bar.Source==Surface.ToolHost;
+        }
+        private void InvalidateMarketTools()
+        {
+            host.navigationRoot=null;
+            host.nativeChanged=true;
+            if(Surface!=null&&!Surface.Browsing&&host.toolbox!=null&&host.toolbox.Source==Surface.ToolHost)
+                host.toolbox.gameObject.SetActive(false);
         }
         private void Unavailable(string key,Exception error)=>Diag.For(host.log,"gui.market.art-unavailable")?
             .Write(("asset",key),("reason",error.GetBaseException()));
@@ -87,6 +94,7 @@ internal sealed partial class UnityViewHost
         {
             revision=host.resourceRevision();
             Surface.Bind(page);
+            host.appearances.ObserveMarket(page.MarketKey,Surface.ToolHost.Find("Merchant")?.GetComponent<Image>());
         }
     }
 }

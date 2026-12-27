@@ -22,7 +22,7 @@ internal sealed partial class FamiliarSelectionService
     private long programRevision;
     private Result<Revision> RegisterProgram(SessionAccess owner,FamiliarStatusProgramRule spec,Revision? expected)
     {
-        var permitted=owner.CheckControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
+        var permitted=owner.CheckContentControl();if(!permitted.IsSuccess)return Result<Revision>.Failure(permitted.Error);
         if(spec==null||!PlanId(spec.Plan)||!spec.Plan.StartsWith(owner.Provider.Value+"/",StringComparison.Ordinal)||!Key(spec.EffectKind)||!Key(spec.Version)||
             !Enum.IsDefined(typeof(FamiliarStatusProgram),spec.Program)||spec.OriginalBlessing==null||
             spec.Program!=FamiliarStatusProgram.OwnerRoundCountsEnemyDebuffs&&!Key(spec.OriginalBlessing)||spec.ExcludedStatuses.Any(x=>!Key(x)))

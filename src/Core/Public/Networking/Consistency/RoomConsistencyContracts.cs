@@ -116,6 +116,12 @@ namespace Aura.Core.Api.Networking.Consistency
         internal PackageSyncJob(string id,PackageSyncState state,IEnumerable<PackageSyncItem> items)
         { Id=id;State=state;Items=Array.AsReadOnly(items.ToArray()); }
     }
+    /// <summary>Optional lobby button. Bind an existing Boolean field of the calling tool session.</summary>
+    public interface ILobbyStatusControl
+    {
+        Result<Unit> BindLobbyStatus(string localSetting);
+    }
+
     public interface IRoomConsistencyApi
     {
         Result<RoomConfiguration> GetSessionConfiguration(ScopeRef lobby);

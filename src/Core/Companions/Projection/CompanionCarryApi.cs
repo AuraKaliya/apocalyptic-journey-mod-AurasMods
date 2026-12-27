@@ -39,7 +39,7 @@ namespace Aura.Core.Companions
         private long nextRosterCheck;
         internal void PinAdventureTeams(bool opening=false)
         {
-            long now=DateTime.UtcNow.Ticks;
+            long now=RuntimeClock.Elapsed.Ticks;
             if((!opening&&now<nextRosterCheck)||!scopes.ProfileReady)return;
             nextRosterCheck=now+TimeSpan.TicksPerSecond;
             foreach(var scope in scopes.OfKind(ScopeKind.Adventure))

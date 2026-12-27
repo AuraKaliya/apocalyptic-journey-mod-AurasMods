@@ -15,7 +15,7 @@ namespace Aura.Gui.Editor
     {
         sealed partial class Showcase : IDisposable
         {
-            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗","蓝图编辑器","卡牌创作","作品库","交换与发布","试算与检查","表现资源","场景小窗","物品交易"};
+            public static readonly string[] Chapters={"基础控件","功能卡片","弹窗与选择","表单与列表","详情大窗","蓝图编辑器","卡牌创作","作品库","交换与发布","试算与检查","表现资源","场景小窗","物品交易","场地徽章"};
             static readonly string[] Native={"音画","游戏","反馈","键位","妙妙工具"};
             const string Art="Resources/icon/ui_icons/native/";
             const string PanelArt=Art+"设置菜单栏ui/大设置/";
@@ -79,6 +79,8 @@ namespace Aura.Gui.Editor
             void EndPage()
             {
                 diagramView=null;pendingStudio=false;
+                foreach(var field in fields)field.Dispose();
+                fields.Clear();
                 cancelPending=null;confirmation=null;
                 if(content)
                 {
@@ -129,6 +131,7 @@ namespace Aura.Gui.Editor
                     if(market.Back())return;
                     if(game&&fullView){fullView=false;Draw();return;}
                 }
+                if(game&&examplePage==8&&fullView){fullView=false;Draw();return;}
                 if(game&&examplePage>=3&&sceneOpen){SceneAct("Close");return;}
                 if(game){if(drawerOpen){drawerOpen=false;gameApplied=worn;Draw();}else Show(false);return;}
                 if(cancelPending!=null){cancelPending();return;}

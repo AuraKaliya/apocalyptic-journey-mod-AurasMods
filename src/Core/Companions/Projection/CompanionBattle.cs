@@ -46,6 +46,7 @@ namespace Aura.Core.Companions
         {
             internal CombatUnitRef Unit=null!;internal WireUnit Data=null!;
             internal OtherPlayer? Seat;
+            internal bool Admitting;
             internal OtherObj? Model;internal bool VerifiedReplica,LocalRetired;
             internal NativeCompanions.Form? Borrowed;
             internal IBuffItem? ControlMarker;
@@ -62,6 +63,7 @@ namespace Aura.Core.Companions
             public string Borrowed="",BorrowDefinition="",ExitId="",Detail="",ControlLease="";
             public string ControlOrigin="",FormOrigin="";
             public SortedDictionary<string,int> RoleSkillClock=new(StringComparer.Ordinal);
+            public SortedDictionary<string,int>? SeatBuffs;
             public string RoleCareer="",RoleSource="",RoleModel="",RoleName="",RoleDeck="",RoleWriter="";
             public string CarryId="";
             public long Revision,Sequence;
@@ -70,7 +72,7 @@ namespace Aura.Core.Companions
             public CombatTeam Team,Side;
             public CompanionTargetPolicy TargetPolicy;
             public BorrowedTraits Traits;
-            public bool CapturedForm,Retired,Preparing,Uncertain;
+            public bool CapturedForm,AttachedToOwner,Retired,Preparing,Uncertain;
             public bool AbsoluteGrowth;
             public int IntentEnergy,Initiative=100;
             public SortedDictionary<string,int> OpeningEffects=new(StringComparer.Ordinal);
@@ -134,7 +136,8 @@ namespace Aura.Core.Companions
             scopes.Changed+=ScopeChanged;network.Ticked+=BattleTick;network.MembershipChanged+=MembershipChanged;
             cards.ValidateUse=ValidateRolePlay;
             cards.PlayerRequestedEnd+=StopMySeat;
-            cards.CaptureCompanionSource=CaptureCompanion;cards.TargetedEffectResolved+=CardResolved;MembershipChanged(network.CurrentMembership);
+            cards.CaptureCompanionSource=CaptureCompanion;cards.CaptureCompanionGrant=CaptureGrantStep;
+            cards.TargetedEffectResolved+=CardResolved;MembershipChanged(network.CurrentMembership);
         }
         private void RegisterCommand<T>(string name,Func<NetworkActionContext<T>,Result<Unit>> check,Func<IStagingContext,NetworkActionContext<T>,Result<string>> execute)
             =>Require(sender!.RegisterNetworkAction(new NetworkActionSpec(name,1,ScopeKind.Battle,NetworkInitiator.RoomMember,"Companions."+name+".Validate.v1","Companions."+name+".Apply.v1","Companions.Battle.v1"),check,execute));
@@ -143,7 +146,7 @@ namespace Aura.Core.Companions
         {
             (native as NativeCompanions)?.ResetSeatWait();pendingStops.Clear();replicaRetries.Clear();
             closed=true;scopes.Changed-=ScopeChanged;
-            if(cards!=null){cards.PlayerRequestedEnd-=StopMySeat;cards.ValidateUse=null;cards.TargetedEffectResolved-=CardResolved;cards.CaptureCompanionSource=null;}
+            if(cards!=null){cards.PlayerRequestedEnd-=StopMySeat;cards.ValidateUse=null;cards.TargetedEffectResolved-=CardResolved;cards.CaptureCompanionSource=null;cards.CaptureCompanionGrant=null;}
             if(network!=null){network.Ticked-=BattleTick;network.MembershipChanged-=MembershipChanged;}
             networkProjection?.Dispose();
             foreach(var row in actors.Values){ClearControlMarker(row);row.Borrowed?.Restore(false);}
@@ -153,7 +156,7 @@ namespace Aura.Core.Companions
             parties.Clear();writtenParties.Clear();readParties.Clear();failedPartyReads.Clear();paidParties.Clear();
             foreach(var a in actors.Values)ReleaseSeat(a);
             setStates.Clear();actors.Clear();actions.Clear();pendingUnits.Clear();replicas.Clear();retiredUnits.Clear();cardEffects.Clear();exits.Clear();
-            localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();stoppedSeats.Clear();ownedSeats.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
+            paidGrants.Clear();localRoleInputs.Clear();roleOffers.Clear();roleDecks.Clear();stoppedSeats.Clear();ownedSeats.Clear();observedRoleTurns.Clear();roleCompletions.Clear();
             localCarries.Clear();carrySeats.Clear();carryPayments.Clear();
             baselines.Clear();entryUnavailable.Clear();saves.Clear();previousDeployment.Clear();developmentRules.Clear();cardRules.Clear();replies.Clear();issued.Clear();
             originalTargets.Clear();pendingReports.Clear();reports.Clear();reportTickets.Clear();usedCards.Clear();expectedReports.Clear();witnesses.Clear();reportExpiry.Clear();

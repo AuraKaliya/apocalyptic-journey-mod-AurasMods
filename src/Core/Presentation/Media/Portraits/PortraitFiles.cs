@@ -97,10 +97,11 @@ internal sealed partial class MediaService
         internal bool Animated { get; }
         internal const string ModelPath = "Portrait/Model.model3.json";
 
-        internal PortraitFiles(ResourceCatalog catalog, MediaResourcePool resources, CareerPortraitDefinition spec, Action<Exception> warn)
+        internal PortraitFiles(ResourceCatalog catalog, MediaResourcePool resources, CareerPortraitDefinition spec, Action<Exception> warn,
+            Aura.Core.Api.Content.ResourceUse posterUse=Aura.Core.Api.Content.ResourceUse.CareerPortrait)
         {
             Resources=resources;
-            var source = SourceFor(catalog, spec);
+            var source = SourceFor(catalog, spec,posterUse);
             if (source == PortraitSource.Missing) throw new InvalidDataException("此职业的备战海报不可用。");
             Layout = new PortraitLayout();
             if (spec.Layout is {} layout)

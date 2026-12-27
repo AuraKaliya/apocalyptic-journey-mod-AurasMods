@@ -213,6 +213,7 @@ async function render(){
   const boards=[]
   for(const provider of ['AuraTools','Terrias']){
     const base=path.join(root,'src/resource',provider,'GUI/Masters/SkillCinematics')
+    if(!fs.existsSync(base))continue
     for(const entry of fs.readdirSync(base)){
       const dir=path.join(base,entry,'Direction')
       if(fs.existsSync(path.join(dir,'Board.json')))boards.push(await board(dir))

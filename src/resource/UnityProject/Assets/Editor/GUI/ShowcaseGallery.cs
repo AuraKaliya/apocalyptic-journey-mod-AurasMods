@@ -66,15 +66,20 @@ namespace Aura.Gui.Editor
                 {
                     int n=i;
                     var r=Action(trim,"Page"+i,Chapters[i],()=>Choose(n),n==page);
-                    float width=Chapters[i].Length*19+10;
+                    float width=Chapters[i].Length*18+10;
                     r.sizeDelta=new Vector2(width,52);r.anchoredPosition=new Vector2(left+width/2,0);
-                    foreach(var label in r.GetComponentsInChildren<Text>())label.fontSize=19;
+                    foreach(var label in r.GetComponentsInChildren<Text>())label.fontSize=18;
                     left+=width+5;
                 }
                 var jump=Action(trim,"Settings","查看设置  ›",()=>Show(false));
                 jump.anchoredPosition=new Vector2(756,0);jump.sizeDelta=new Vector2(224,52);
                 string note;
-                if(page==12)
+                if(page==13)
+                {
+                    DrawFieldGallery();
+                    note="悬停或用方向键聚焦徽章查看说明。切换层数或点选月反应可查看对应表现。";
+                }
+                else if(page==12)
                 {
                     DrawMarketGallery();
                     note="点选实物、比较附魔，右键打开快捷操作。示例交易只影响本页，切换示例后重置。";

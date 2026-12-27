@@ -16,6 +16,7 @@ public sealed class AuraToolsModule : ICoreModule
     private WorkshopPanel? workshop;
     private AdventurePanel? adventure;
     private BattlePreviewPanel? battlePreview;
+    private TacticalAdvisor? tactics;
     private RecordsPanel? records;
     public Result<Unit> Activate(ICoreSession session)
     {
@@ -25,6 +26,7 @@ public sealed class AuraToolsModule : ICoreModule
         if(!registered.IsSuccess)return registered;
         var preferences=new ToolPreferences(session);
         var preferencesReady=preferences.Register();if(!preferencesReady.IsSuccess)return preferencesReady;
+        var scenes=SceneTools.Register(session,preferences);if(!scenes.IsSuccess)return scenes;
         diagnostics=new DiagnosticPanel(session,preferences);
         var observed=diagnostics.Register();if(!observed.IsSuccess)return observed;
         if(session.GetService<IOrdinaryStartApi>().Value is IStartSelectionApi selector)
@@ -51,9 +53,12 @@ public sealed class AuraToolsModule : ICoreModule
         battlePreview = new BattlePreviewPanel(session);
         var preview=battlePreview.Register();
         if(!preview.IsSuccess)return preview;
+        tactics=new TacticalAdvisor(session);
+        var advisor=tactics.Register();
+        if(!advisor.IsSuccess)return advisor;
         records=new RecordsPanel(session,preferences);
         return records.Register();
     }
 
-    public void Deactivate(ModuleStopReason reason) { diagnostics?.Dispose();ordinary?.Dispose(); records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); mediaPanel?.Dispose(); panel?.Dispose(); }
+    public void Deactivate(ModuleStopReason reason) { tactics?.Dispose();diagnostics?.Dispose();ordinary?.Dispose(); records?.Dispose(); workshop?.Dispose(); battlePreview?.Dispose(); adventure?.Dispose(); mediaPanel?.Dispose(); panel?.Dispose(); }
 }

@@ -40,7 +40,6 @@ public sealed class GuiMapTool : GuiEntry
         if(DetailView==null)throw new System.InvalidOperationException("Browsing requires a detail view.");
         var copy=(GuiMapTool)MemberwiseClone();copy.Browsing=true;return copy;
     }
-    public const string DefaultToolbar="Core/MapToolbox";
     public GuiMapTool(string id,string title,int order,string icon,Func<GuiContext,GuiEntryState>? state=null,string toolbar=DefaultToolbar)
         :base(id,title,GuiArea.Toolbox,ScopeKind.Adventure,order)
     {Icon=icon;Toolbar=toolbar;State=state;}

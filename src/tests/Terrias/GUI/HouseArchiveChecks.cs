@@ -22,6 +22,12 @@ internal static class HouseArchiveChecks
         {
             string key="Terrias/"+id;
             var page=selected[key];var book=page.Book!;var entry=book.Entrance!;
+            if(id=="Spirits"&&(book.Prefab!="Assets/Terrias/GUI/SpiritWarehouse/SpiritWarehouse.prefab"||
+                book.Bundle!="spiritwarehouse.bundle"))
+                throw new InvalidDataException("Expected the spirit warehouse panel.");
+            if(id=="Familiars"&&(book.Prefab!="Assets/Terrias/GUI/FamiliarHouse/FamiliarHouse.prefab"||
+                book.Bundle!="familiarhouse.bundle"))
+                throw new InvalidDataException("Expected the personal familiar house panel.");
             if(page.Title!=title||entry.Anchor!=anchor||entry.Frames!=frames||book.Chapters[0]!=initial||
                 !catalog.Owner(key).IsActive||catalog.Owner(key).Provider.Value!="Terrias")
                 throw new InvalidDataException("Unexpected destination "+key);

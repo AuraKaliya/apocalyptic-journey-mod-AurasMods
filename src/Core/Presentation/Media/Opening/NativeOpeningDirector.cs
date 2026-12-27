@@ -50,6 +50,9 @@ internal sealed partial class NativeMediaSignals
         var service=current;
         if(service!=null)
         {
+            // Start the other tracks whether the optional director is enabled or not. Readiness
+            // must never depend on a decoder or on the success of this visual refresh.
+            if(ReferenceEquals(fight,FightManager.Instance))Guard(h=>h.RefreshBattleSkins(true));
             try {if(service.TryHoldOpening(fight))return;}
             catch(Exception ex){Diag.For(service.log, "presentation.battle-opening-failed")?.Write(("reason", ex.GetBaseException()));}
         }

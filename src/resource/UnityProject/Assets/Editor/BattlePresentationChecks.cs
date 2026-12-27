@@ -44,8 +44,12 @@ namespace Aura.Gui.Editor
                 var step=(Action)Delegate.CreateDelegate(typeof(Action),view,type.GetMethod("LateUpdate",Instance));
                 Benchmark(step,mesh,camera,scene.transform);
                 VerifyCard(core);
+                VerifyFamiliar(core);
                 if(Array.IndexOf(Environment.GetCommandLineArgs(),"-auraBattlePreview")>=0)
+                {
                     RenderFields(core,camera);
+                    Canopy(core,camera);
+                }
             }
             finally
             {

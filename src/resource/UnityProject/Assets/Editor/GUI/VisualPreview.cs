@@ -73,9 +73,43 @@ namespace Aura.Gui.Editor
                 data.Ms??new[]{150},data.Repeat,data.Hover,data.Limit);
             size.minHeight=80;size.preferredHeight=180;
         }
+        static void CheckPortraitLayers(Camera camera,Canvas canvas,RectTransform screen,
+            Dictionary<string,RectTransform> nodes,List<Object> assets)
+        {
+            var stage=nodes["Stage"];
+            var dial=stage.Find("StarChart");
+            var preview=nodes["PreviewImage"];
+            const string original="Terrias/Resources/Characters/Wuna/StatusPortrait.png";
+            const string saint="Terrias/Resources/Characters/Wuna/Skins/WhiteSun/Status.png";
+            // The stage survives a selection. Replace the image and revisit the existing siblings
+            // in the same order as a retained refresh, including a second round trip.
+            foreach(var path in new[]{original,saint,original,saint})
+            {
+                var next=Object.Instantiate(preview,stage,false);
+                Object.DestroyImmediate(preview.gameObject);
+                preview=next;
+                for(int i=preview.childCount-1;i>=0;i--)Object.DestroyImmediate(preview.GetChild(i).gameObject);
+                ExamplePicture(preview,path,assets);
+                int slot=StudioLayout.FirstContentIndex(stage);
+                nodes["Views"].SetSiblingIndex(slot++);
+                preview.SetSiblingIndex(slot++);
+                nodes["Poses"].SetSiblingIndex(slot);
+                Canvas.ForceUpdateCanvases();
+                if(!dial||dial.GetSiblingIndex()!=0||preview.GetSiblingIndex()!=2||stage.childCount!=4)
+                    throw new InvalidDataException("Portrait backdrop moved during selection of "+path);
+            }
+            // Show only the live stage. The surrounding catalog is the editor's generic test data.
+            stage.SetParent(canvas.transform,false);
+            screen.gameObject.SetActive(false);
+            nodes["Views"].gameObject.SetActive(false);
+            nodes["Poses"].gameObject.SetActive(false);
+            Anchor(stage,0,0,1,1);
+            Render(camera,canvas,"Wuna-WhiteSun-Layers",1140,900);
+        }
+
         static string SourceFile(string relative)=>Path.GetFullPath(Path.Combine(Application.dataPath,"../../",relative));
         static Sprite ProjectImage(string relative,List<Object> assets)=>ExampleSprite(relative,SourceFile(relative),assets);
-        const string Costume="AuraTools/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/";
+        const string Costume="Terrias/Resources/Media/Skins/Terrias_wuna_wuna/summer_cool/";
         static void MotionExample(RectTransform parent,string pose,List<Object> assets)
         {
             var slot=Rect("Pose",parent);Anchor(slot,0,0,1,1);
@@ -104,12 +138,12 @@ namespace Aura.Gui.Editor
         static void StyleExample(RectTransform face,ProofSample card,List<Object> assets)
         {
             InventoryLayout.Illustrate(face,CardExampleArt(card.Subject,assets));
-            const string basePath="AuraTools/Resources/Media/Cards/Frames/";
-            string theme=card.Theme switch{"AuraTools/Moon"=>"radiant-moon","AuraTools/Star"=>"morning-star",_=>"solar"};
+            const string basePath="Terrias/Resources/Media/Cards/Frames/";
+            string theme=card.Theme switch{"PaletteLab/Moon"=>"radiant-moon","PaletteLab/Star"=>"morning-star",_=>"solar"};
             var frame=ProjectImage(basePath+theme+"/frame.png",assets);
             face.GetComponent<CardDisplay>().SetFrame(frame,theme!="solar"?null:ProjectImage(basePath+"solar/background.png",assets));
-            if(card.Effect!="AuraTools/Foil")return;
-            var path=SourceFile("AuraTools/Resources/Media/Cards/Effects/auratools_visuals");
+            if(card.Effect!="PaletteLab/Foil")return;
+            var path=SourceFile("Terrias/Resources/Media/Cards/Effects/auratools_visuals");
             var bundle=AssetBundle.GetAllLoadedAssetBundles().FirstOrDefault(b=>b.name=="auratools_visuals");
             bool opened=!bundle;if(opened)bundle=AssetBundle.LoadFromFile(path);
             if(!bundle)return;
@@ -118,7 +152,7 @@ namespace Aura.Gui.Editor
                 var origin=bundle.LoadAsset<Material>("assets/auratoolsexp/visuals/materials/cardframeeffectui.mat");
                 if(!origin||!origin.shader||!origin.shader.isSupported){Debug.LogWarning("[Visual] Unsupported UI shader");return;}
                 var paint=new Material(origin){hideFlags=HideFlags.HideAndDontSave};assets.Add(paint);
-                paint.mainTexture=frame.texture;paint.SetTexture("_FoilTex",ProjectImage("AuraTools/Resources/Media/Cards/Effects/foil-holo/foil.png",assets).texture);
+                paint.mainTexture=frame.texture;paint.SetTexture("_FoilTex",ProjectImage("Terrias/Resources/Media/Cards/Effects/foil-holo/foil.png",assets).texture);
                 paint.SetFloat("_TerriasOverlayMode",0);paint.SetFloat("_TerriasFrameOnlyOverlay",0);
                 paint.SetFloat("_TerriasEffectMode",.23f);paint.SetFloat("_TerriasFoilMode",1.603f);paint.SetFloat("_TerriasFlowScale",1.603f);
                 paint.SetColor("_TerriasHoloColorA",new Color32(255,240,166,255));paint.SetColor("_TerriasHoloColorB",new Color32(166,242,255,255));

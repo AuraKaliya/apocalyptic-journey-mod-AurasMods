@@ -11,45 +11,33 @@ namespace AuraTools.Presentation;
 
 internal sealed partial class RecordsPanel
 {
-    private ViewRegistration battlePanel=null!;
-    private GuiRegistration combatDpt=null!,combatJourney=null!;
     private IDisposable? activity;
     private bool history,extended,pinned,liveDirty;
     private AdventureJournalEntry? focusEvent;
     private string range="",roundKey="",notice="";
-    private int memberPage;
+    private int memberPage,summaryPage;
+    private (string Record,string Battle,string Range,string Round,int Members,int Summary)? liveReturn;
 
-    private Result<Unit> RegisterBattleRecords(IGuiApi gui)
+    private void ReturnToLive(ScopeRef scope)
     {
-        var detail=views.RegisterView(new ViewDefinition("BattleRecordDetail","1",ScopeKind.Battle,
-            new MountSpec(ViewSurface.FloatingDetail,ViewRect.Fill)),SceneReader,(ctx,action)=>
+        history=false;liveDirty=false;
+        RefreshLive(scope);
+        if(liveReturn is {} saved&&run!=null&&saved.Record==run.Id&&saved.Battle==run.CurrentBattle)
         {
-            if(!room.Equals(ctx.Scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer)||
-                !lobbyActions.TryGetValue(action.Key,out var work))return Result<Unit>.Failure(CoreErrorCode.StaleRevision,"本场记录已改变。");
-            work();return views.Refresh(battlePanel);
-        });
-        if(!detail.IsSuccess)return Result<Unit>.Failure(detail.Error);
-        battlePanel=detail.Value;handles.Add(battlePanel);
-        foreach(bool journey in new[]{false,true})
-        {
-            var entry=gui.Register(new GuiEntry(journey?"BattleJourney":"BattleDpt",journey?"冒险历程":"DPT 统计",
-                journey?20:10,journey?"Book":"Dpt","BattleRecordDetail",LeaveLobbyRecords,"Core/BattleToolbox",ScopeKind.Battle),
-                c=>OpenMapRecords(c.Scope,journey),_=>scopes.HasLocalPlayer);
-            if(!entry.IsSuccess)return Result<Unit>.Failure(entry.Error);
-            if(journey)combatJourney=entry.Value;else combatDpt=entry.Value;
+            range=saved.Range;roundKey=saved.Round;memberPage=saved.Members;summaryPage=saved.Summary;
         }
-        return Result<Unit>.Success(Unit.Value);
+        liveReturn=null;
     }
 
     private Result<Unit> StartLive(ScopeRef scope)
     {
-        var handle=scope.Kind==ScopeKind.Battle?battlePanel:mapPanel;
+        var handle=readerPanel;
         range=scope.Kind==ScopeKind.Battle?"Fight":"Run";liveDirty=true;
         if(records is IRecordActivityApi source)
         {
             var watch=source.ObserveActivity(scope,scopes.LocalPlayer,journeyView,()=>
             {
-                if(!room.Equals(scope)||history||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer))return;
+                if(!readerScope.Equals(scope)||history||!scopes.HasLocalPlayer||!readerPlayer.Equals(scopes.LocalPlayer))return;
                 liveDirty=true;views.Refresh(handle);
             });
             if(watch.IsSuccess)activity=watch.Value;
@@ -60,15 +48,15 @@ internal sealed partial class RecordsPanel
     private ViewComponent SceneReader(ViewContext ctx)
     {
         var scope=ctx.Scope;
-        if(!room.Equals(scope)||!scopes.HasLocalPlayer||!lobbyPlayer.Equals(scopes.LocalPlayer))
+        if(!readerScope.Equals(scope)||!scopes.HasLocalPlayer||!readerPlayer.Equals(scopes.LocalPlayer))
             return new ViewComponent("Hidden",ComponentKind.Hidden);
-        if(extended&&scope.Kind==ScopeKind.Lobby&&run!=null)return LobbyRender(ctx);
+        if(extended&&scope.Kind==ScopeKind.Lobby&&run!=null)return RenderFullRecord(run,scope);
         bool combat=scope.Kind==ScopeKind.Battle,live=combat||scope.Kind==ScopeKind.Adventure;
         if(live&&!history&&liveDirty){RefreshLive(scope);liveDirty=false;}
-        lobbyActions.Clear();
-        var tool=combat?(journeyView?combatJourney:combatDpt):live?(journeyView?mapJourney:mapDpt):(journeyView?journeyTool:dptTool);
-        lobbyActions["Close"]=()=>floating.CloseDetail(tool,scope);
-        lobbyActions["Back"]=()=>
+        readerActions.Clear();
+        var tool=journeyView?journeyTool:dptTool;
+        readerActions["Close"]=()=>floating.CloseDetail(tool,scope);
+        readerActions["Back"]=()=>
         {
             notice="";
             if(member!=""){member="";return;}
@@ -76,25 +64,26 @@ internal sealed partial class RecordsPanel
             if(focusEvent!=null){focusEvent=null;return;}
             if(history||!live)
             {
-                if(run!=null){run=null;detailPage=0;return;}
-                history=false;liveDirty=true;return;
+                if(run!=null){ReturnToHistory();return;}
+                ReturnToLive(scope);return;
             }
             floating.CloseDetail(tool,scope);
         };
-        lobbyActions["History"]=()=>
+        readerActions["History"]=()=>
         {
-            history=true;run=null;pinned=false;listPage=detailPage=0;notice="";member=lobbyBattle="";
-            focusEvent=null;ReloadLibrary();
+            if(run!=null)liveReturn=(run.Id,run.CurrentBattle,range,roundKey,memberPage,summaryPage);
+            history=true;pinned=false;listPage=0;notice="";
+            ReturnToHistory();ReloadLibrary();
         };
-        lobbyActions["Refresh"]=()=>{if(live&&!history)liveDirty=true;else RefreshLobbyView(scope,false);};
-        lobbyActions["Details"]=()=>{extended=true;member=lobbyBattle="";};
-        lobbyActions["StartTemp"]=()=>
+        readerActions["Refresh"]=()=>{participants.Clear();if(live&&!history)liveDirty=true;else RefreshHistory();};
+        readerActions["Details"]=()=>{extended=true;member=lobbyBattle="";};
+        readerActions["StartTemp"]=()=>
         {
             var start=records.BeginTemporaryDpt(scope,scopes.LocalPlayer);
             notice=start.IsSuccess?"":start.Error.Message;
             liveDirty=true;range="Fight";
         };
-        lobbyActions["StopTemp"]=()=>
+        readerActions["StopTemp"]=()=>
         {
             var stop=records.EndTemporaryDpt(scope,scopes.LocalPlayer);
             notice=stop.IsSuccess?"":stop.Error.Message;
@@ -113,7 +102,7 @@ internal sealed partial class RecordsPanel
         bool invite=combat&&!journeyView;
         var s=new SceneSheet(468,296,journeyView?"冒险历程":"DPT 统计",journeyView?"Book":"Dpt");
         s.Label(invite?"本场尚未开启统计":"本局暂无可读取的记录",20,80,428,48,24,SceneInk.Gold,0);
-        s.Label(notice!=""?notice:invite?"从现在起记录，收起后继续。战斗结束后自动清除。":
+        s.Label(notice!=""?notice:invite?TempNotice:
             journeyView?"需要个人历程记录，临时统计不包含历程。":"记录未开启或还没有可读数据。",32,129,404,77,20,SceneInk.Soft,0);
         s.Button("History","查看历史",20,232,194,44);
         s.Button(invite?"StartTemp":"Refresh",invite?"开启本场统计":"重新读取",225,232,223,44,SceneStyle.Primary);
@@ -125,7 +114,7 @@ internal sealed partial class RecordsPanel
         var s=new SceneSheet(594,460,journeyView?"历史冒险历程":"历史 DPT",journeyView?"Book":"Dpt",back:back);
         listPage=Math.Min(listPage,Math.Max(0,(library.Count-1)/5));
         s.Label(listPage==0?"最近 5 局":"更早的冒险",24,65,204,36,19,SceneInk.Soft);
-        bool battleHistory=room?.Kind==ScopeKind.Battle;
+        bool battleHistory=readerScope?.Kind==ScopeKind.Battle;
         s.Label(journeyView?"关卡    ·    历时":battleHistory?"最高一击   ·   队伍 DPT":"最高一击   ·   队伍 DPT   ·   MVP",235,65,333,36,18,SceneInk.Gold,1);
         if(library.Count==0)s.Label(libraryError.Length==0?"还没有历史记录":libraryError,25,136,544,130,22,SceneInk.Soft,0);
         int i=0;
@@ -133,7 +122,7 @@ internal sealed partial class RecordsPanel
         {
             string key="Run"+i;int y=105+i++*57;
             s.Row(y,52,record.Readable?key:"");
-            if(record.Readable)lobbyActions[key]=()=>{SelectLibraryRecord(record);range="Run";memberPage=0;};
+            if(record.Readable)readerActions[key]=()=>SelectLibraryRecord(record);
             s.Label(SafeText(record.Role,SafeText(record.Name,"冒险记录")),31,y,200,29,20);
             s.Label(TimeLabel(record.UpdatedUtc),31,y+26,200,23,16,SceneInk.Soft);
             string value="无法读取";
@@ -163,8 +152,8 @@ internal sealed partial class RecordsPanel
         sheet.Button("Previous","‹",20,y,50,40,enabled:page>0,size:28);
         sheet.Label("第 "+(page+1)+" 页",76,y,w-152,40,19,SceneInk.Soft,0);
         sheet.Button("Next","›",w-70,y,50,40,enabled:more,size:28);
-        lobbyActions["Previous"]=()=>change(Math.Max(0,page-1));
-        lobbyActions["Next"]=()=>change(page+1);
+        readerActions["Previous"]=()=>change(Math.Max(0,page-1));
+        readerActions["Next"]=()=>change(page+1);
     }
 
     private SceneSheet JourneySheet(RecordInfo record,ScopeRef scope,bool live)
@@ -175,17 +164,17 @@ internal sealed partial class RecordsPanel
             detail.Label(Known(item.Title),24,70,418,44,24,SceneInk.Gold);
             detail.Label(TimeLabel(item.TimeUtc),24,114,418,32,18,SceneInk.Soft);
             var lines=new List<string>();
-            if(!string.IsNullOrWhiteSpace(item.Choice))lines.Add(item.Choice.StartsWith("目标 ",StringComparison.Ordinal)?"已为目标卡牌附魔":item.Choice);
+            if(!string.IsNullOrWhiteSpace(item.Choice))lines.Add(JourneyChoice(item));
             if(item.WalletBefore.HasValue&&item.WalletAfter.HasValue)lines.Add($"金币   {item.WalletBefore} → {item.WalletAfter}");
             foreach(var v in item.Changes)lines.Add(AssetTitle(v.Container,v.Definition,scope)+"   "+v.Before+" → "+v.After);
             detail.Label(lines.Count==0?"未记录更多变动":string.Join("\n",lines),24,154,418,150,20);
             if(item.BattleId.Length>0)
             {
-                lobbyActions["Score"]=()=>{lobbyBattle=item.BattleId;memberPage=0;};
+                readerActions["Score"]=()=>{lobbyBattle=item.BattleId;memberPage=0;};
                 detail.Footer("Score","查看战斗统计");
             }
             else detail.Footer("BackToList","返回历程");
-            lobbyActions["BackToList"]=lobbyActions["Back"];
+            readerActions["BackToList"]=readerActions["Back"];
             return detail;
         }
         bool fight=live&&scope.Kind==ScopeKind.Battle;
@@ -194,7 +183,7 @@ internal sealed partial class RecordsPanel
         bool more=false;
         if(records is IAdventureOverviewApi journal)
         {
-            var data=journal.ReadTimeline(record.Id,detailPage*rows,rows);
+            var data=journal.ReadTimeline(record.Id,summaryPage*rows,rows);
             if(data.IsSuccess)
             {
                 more=data.Value.HasMore;
@@ -209,19 +198,19 @@ internal sealed partial class RecordsPanel
                     s.Label(Known(evt.Title),59,y,267,53,21);
                     var stamp=TimeLabel(evt.TimeUtc);
                     s.Label((stamp.Length>=16?stamp.Substring(11,5):stamp)+"   ›",330,y,131,53,19,SceneInk.Soft,1);
-                    lobbyActions[key]=()=>focusEvent=evt;
+                    readerActions[key]=()=>focusEvent=evt;
                 }
                 if(i==0)s.Label("本局尚未采集个人历程",22,130,452,88,21,SceneInk.Soft,0);
             }
             else s.Label("个人历程暂不可用",22,130,452,88,21,SceneInk.Soft,0);
         }
-        Pages(s,s.Height-59,detailPage,more,n=>detailPage=n);
+        Pages(s,s.Height-59,summaryPage,more,n=>summaryPage=n);
         if(!live&&scope.Kind==ScopeKind.Lobby)s.Button("Details","完整记录",87,s.Height-59,109,40,size:17);
         if(live)s.Button("History","历史",87,s.Height-59,100,40,size:18);
         if(fight&&record.CurrentBattle!="")
         {
             s.Button("Combat","本场统计",300,s.Height-59,108,40,size:18);
-            lobbyActions["Combat"]=()=>{lobbyBattle=record.CurrentBattle;memberPage=0;};
+            readerActions["Combat"]=()=>{lobbyBattle=record.CurrentBattle;memberPage=0;};
         }
         return s;
     }

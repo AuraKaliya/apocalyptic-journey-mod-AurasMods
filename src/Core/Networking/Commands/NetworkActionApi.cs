@@ -24,7 +24,11 @@ namespace Aura.Core.Networking.Commands
                 owner.OnClose(()=>{
                     foreach(var item in service.actions.ToArray())
                     {item.Value.Holders.Remove(owner);if(item.Value.Holders.Count==0)service.actions.Remove(item.Key);}
-                    foreach(var key in service.requests.Where(p=>p.Value.Owner==owner).Select(p=>p.Key).ToArray())service.requests.Remove(key);
+                    foreach(var item in service.requests.Values.Where(p=>p.Owner==owner).ToArray())
+                    {
+                        service.RetireWire(item);
+                        service.requests.Remove(item.Ticket.Value);
+                    }
                 });
             }
             public Result<NetworkActionRegistration> RegisterNetworkAction<T>(NetworkActionSpec spec,Func<NetworkActionContext<T>,Result<Unit>> validate,
@@ -53,9 +57,11 @@ namespace Aura.Core.Networking.Commands
                     old=new Definition(spec,typeof(T),new NetworkActionRegistration(key,new Revision(++service.revision)));
                     service.actions[key]=old;
                 }
-                var callback=new Callback((payload,scope,player,intent,target,seq,submittedBy)=>{
-                    var typed=payload.ToObject<T>(Serializer());
-                    if(typed==null)throw new FormatException("Network action payload is null or incompatible.");
+                var callback=new Callback((command,scope,player,intent,target,seq,submittedBy,fragmented)=>{
+                    var typed=command["payload"]!.ToObject<T>(Serializer());
+                    if(typed==null||fragmented&&typed is not IFragmentedCommand {AllowFragments:true}||
+                        typed is IFragmentedCommand {RetryDelivery:true}&&command["generation"]==null)
+                        throw new FormatException("Network action payload is null or incompatible.");
                     return new NetworkActionContext<T>(key,scope,new OwnerRef(OwnerKind.Player,player.Player),player.IsHost,intent,target,typed,seq,submittedBy);
                 },c=>validate((NetworkActionContext<T>)c),(s,c)=>execute(s,(NetworkActionContext<T>)c));
                 old.Holders.TryAdd(owner,callback);
@@ -96,26 +102,33 @@ namespace Aura.Core.Networking.Commands
                     {
                         if(previous.Owner!=owner)return Result<NetworkTicket>.Failure(CoreErrorCode.NotAuthorized,"Ticket belongs to another module session.");
                         if(previous.Hash!=hash)return Result<NetworkTicket>.Failure(CoreErrorCode.Conflict,"The intent already has a different payload.");
-                        if(previous.Receipt.Status==OperationStatus.Accepted&&previous.Wire!=null)
+                        if(service.outgoingUploads.Contains(previous))service.RetryUpload(owner,previous.Ticket);
+                        else if(previous.Receipt.Status==OperationStatus.Accepted&&previous.Wire!=null)
                             try
                             {
                                 Diag.For(service.log,"network.transfer.retried")?.Write(("intent",request.IntentId),("ticket",id),("action",request.Action));
-                                service.outbound(previous.Wire);
+                                previous.Send(service.outbound);
                             }catch(Exception ex){return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,ex.GetBaseException().Message);}
                         return Result<NetworkTicket>.Success(previous.Ticket);
                     }
                     if(!service.actions.TryGetValue(request.Action,out var definition))return Result<NetworkTicket>.Failure(CoreErrorCode.CapabilityUnavailable,"Unregistered network action.");
                     if(definition.Payload!=typeof(T)||definition.Spec.PayloadVersion!=request.PayloadVersion)return Result<NetworkTicket>.Failure(CoreErrorCode.UnsupportedVersion,"Incompatible network payload/version.");
                     if(definition.Spec.Scope!=request.Scope.Kind)return Result<NetworkTicket>.Failure(CoreErrorCode.InvalidInput,"Wrong scope for registered action.");
-                    string wire=NetworkCommandWire.Encode(packet);
-                    var ticket=new NetworkTicket(id);service.requests.Add(id,new Pending(ticket,owner,request.Scope,wire,hash,service.peerRoom,binding.Token,request.IntentId,request.Action));
+                    var wire=service.EncodeCommand(packet,request.Payload);
+                    if(wire.Length>1&&!service.UploadCapacity())
+                        return Result<NetworkTicket>.Failure(CoreErrorCode.SourceUnavailable,"等待原有快照传输完成。");
+                    var ticket=new NetworkTicket(id);
+                    var pending=new Pending(ticket,owner,request.Scope,wire,hash,service.peerRoom,binding.Token,request.IntentId,request.Action,
+                        service.projectionClock(),service.CurrentMembership.Generation);
+                    service.requests.Add(id,pending);
+                    if(wire.Length>1||request.Payload is IFragmentedCommand {RetryDelivery:true})service.TrackUpload(pending);
                     Diag.For(service.log,"network.command.submitted")?.Write(("provider",owner.Provider),("module",owner.Module),
                         ("scope",request.Scope.InstanceId),("intent",request.IntentId),("action",request.Action),("ticket",id),("originTrace",Diag.Owner(service.log)?.CurrentTrace));
                     Diag.For(service.log,"network.payload.encoded")?.Write(("ticket",id),("intent",request.IntentId),
-                        ("version",request.PayloadVersion),("bytes",System.Text.Encoding.UTF8.GetByteCount(wire)));
+                        ("version",request.PayloadVersion),("bytes",wire.Sum(frame=>System.Text.Encoding.UTF8.GetByteCount(frame))),("frames",wire.Length));
                     try
                     {
-                        service.outbound(wire);
+                        pending.Send(service.outbound);
                         Diag.For(service.log,"network.command.sent")?.Write(("ticket",id),("intent",request.IntentId),("action",request.Action));
                     }
                     catch(Exception ex)
@@ -174,7 +187,7 @@ namespace Aura.Core.Networking.Commands
             }
         }
 
-        private JObject? Decide(Sender sender,JObject request,bool query)
+        private JObject? Decide(Sender sender,JObject request,bool query,bool fragmented)
         {
             string hostRoom=serverRoom!, clientRoom=NetworkCommandWire.Text(request,"room");
             string token=NetworkCommandWire.Text(request,"scope"),intent=NetworkCommandWire.Text(request,"intent");
@@ -207,6 +220,10 @@ namespace Aura.Core.Networking.Commands
             if(!local.HasValue || ScopeToken(hostRoom,local.Value)!=token)
                 return Reject(new CoreError(CoreErrorCode.ScopeClosed,"The original host room or scope has ended."));
             if(query)return null; // A query can precede admission; it must never create or reject an otherwise valid intent.
+            // A surviving connection may still deliver a complete old command after a roster change.
+            // Prior decisions above remain readable. A stale first delivery cannot take an admission number.
+            if(request["generation"] is {} generation&&
+                (generation.Type!=JTokenType.Integer||(long)generation!=CurrentMembership.Generation))return null;
             var scope=local.Value;
             using var correlation=Diag.Owner(log)?.Correlate(ticket);
             long order=++sequence;response["seq"]=order;
@@ -247,8 +264,8 @@ namespace Aura.Core.Networking.Commands
                 object context;
                 using(ExecutionGuard.Restrict(executor.Key))
                 {
-                    context=executor.Value.Decode(request["payload"]!,scope,sender,intent,(string?)request["target"],order,
-                        (provider,module)=>CallerTicket(provider,module,id)==ticket);
+                    context=executor.Value.Decode(request,scope,sender,intent,(string?)request["target"],order,
+                        (provider,module)=>CallerTicket(provider,module,id)==ticket,fragmented);
                     var valid=executor.Value.Validate(context);
                     if(valid==null)return Deny(CoreErrorCode.InvalidInput,"Validator returned no result.");
                     if(!valid.IsSuccess)return Remember(Reject(valid.Error));

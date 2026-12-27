@@ -21,13 +21,15 @@ internal sealed partial class SettingsPanel
     private string lastPreset="",presetDraft="",presetFocus="";
     private ScopeRef? presetChoice;
     private IDisposable? presetLifetime;
+    private string presetQuery="";
+    private int presetIndex;
     private bool NamingPreset=>presetPage is PresetPage.Save or PresetPage.Rename or PresetPage.Copy;
     private string NameInput=>presetPage+"Name";
 
     private void LeavePresets()
     {
         presetChoice=null;presetLifetime?.Dispose();presetLifetime=null;
-        presetPage=PresetPage.Library;presetTarget=null;presetDraft=lastPreset=presetFocus="";
+        presetQuery="";presetIndex=0;presetPage=PresetPage.Library;presetTarget=null;presetDraft=lastPreset=presetFocus="";
         presetEntries=Array.Empty<SystemFileEntry>();listError=null;
     }
 
@@ -67,7 +69,7 @@ internal sealed partial class SettingsPanel
             return ShowPresetPage(PresetPage.Selected,"PresetLoad");
         }
         if(presetPage is PresetPage.Rename or PresetPage.Copy)
-            return ShowPresetPage(PresetPage.Selected,"Preset"+presetPage);
+            return ShowPresetPage(PresetPage.Selected,"PresetManage");
         return ShowPresetPage(PresetPage.Library,presetPage==PresetPage.Save?"PresetActions":"");
     }
 
@@ -93,17 +95,24 @@ internal sealed partial class SettingsPanel
         }
         if(presetPage==PresetPage.Selected&&presetTarget is {} entry)
         {
-            items.Add(GuiControls.Section("SelectedTitle",T("所选预设","所選預設","Selected preset","選択中のプリセット")));
-            items.Add(Label("SelectedName",entry.Document));
+            DrawPresetList(items);
+            var details=new List<ViewComponent>{GuiControls.Section("SelectedName",entry.Document)};
+            var delete=GuiControls.Danger("PresetDelete",T("删除预设","刪除預設","Delete preset","プリセットを削除"));
             if(entry.IsReadable)
             {
-                items.Add(GuiControls.Primary("PresetLoad",T("载入并预览","載入並預覽","Load preview","変更点を確認"),sharedTicket==null));
-                // 返回时由设置滚动列表按直接子项恢复焦点。
-                items.Add(Button("PresetRename",T("改名","改名","Rename","名前を変更")));
-                items.Add(Button("PresetCopy",T("另存为","另存為","Save a copy","別名で保存")));
+                details.Add(Label("SelectedHint",T("先核对差异，再按个人和共享设置分别应用。","先核對差異，再按個人與共用設定分別套用。",
+                    "Review changes before applying personal and shared settings separately.","個人設定と共有設定の差分を確認してから適用します。")));
+                details.Add(GuiControls.Primary("PresetLoad",T("载入并预览","載入並預覽","Load preview","変更点を確認"),sharedTicket==null));
+                details.Add(fields.Menu("PresetManage",T("管理预设","管理預設","Manage preset","管理"),()=>new[]{
+                    Button("PresetRename",T("改名","改名","Rename","名前を変更")),
+                    Button("PresetCopy",T("另存为","另存為","Save a copy","別名で保存")),delete},language:language));
             }
-            else items.Add(Label("Unreadable",UnreadableReason(entry.Reason)));
-            items.Add(GuiControls.Danger("PresetDelete",T("删除预设","刪除預設","Delete preset","プリセットを削除")));
+            else
+            {
+                details.Add(Label("Unreadable",UnreadableReason(entry.Reason)));
+                details.Add(delete);
+            }
+            items.Add(new ViewComponent("Detail/page:presets/Selected",ComponentKind.Scroll,children:details,resource:presetFocus));
             return;
         }
 
@@ -132,16 +141,47 @@ internal sealed partial class SettingsPanel
             }
             return;
         }
+        DrawPresetList(items);
+    }
+
+    private void DrawPresetList(List<ViewComponent> items)
+    {
         if(presetEntries.Count==0)items.Add(Label("PresetLibraryEmpty",T("还没有保存的预设。","還沒有儲存的預設。","No saved presets yet.","保存したプリセットはありません。")));
-        foreach(var item in presetEntries)
+        var matches=GuiDirectory.Filter(presetEntries,presetQuery,item=>item.Document);
+        const int capacity=12;
+        presetIndex=Math.Min(presetIndex,Math.Max(0,matches.Length-1)/capacity);
+        if(presetFocus.Length==0&&lastPreset.Length>0)
+        {
+            int at=Array.FindIndex(matches,x=>x.Document==lastPreset);
+            if(at>=0)presetIndex=at/capacity;
+        }
+        if(matches.Length==0&&presetEntries.Count>0)items.Add(Label("PresetNoMatch",T("没有匹配的预设","沒有相符的預設","No matching presets","該当なし")));
+        foreach(var item in matches.Skip(presetIndex*capacity).Take(capacity))
         {
             string key="PresetSelect/"+item.Digest;
             bool selected=item.Document==lastPreset;
-            items.Add(GuiControls.Choice(key,item.Document+(item.IsReadable?"":" · "+UnreadableText),selected));
+            items.Add(GuiControls.DataRow(key,item.Document,item.IsReadable?
+                T("个人预设","個人預設","Personal preset","個人プリセット"):UnreadableReason(item.Reason),
+                item.IsReadable?"":UnreadableText,selected));
             if(selected&&presetFocus.Length==0)presetFocus=key;
         }
+        if(matches.Length>capacity)items.Add(GuiDirectory.Pages("PresetPage",presetIndex,matches.Length,capacity));
         if(presetFocus=="ResumePreview"&&(previewPlan==null||retiredPreview))presetFocus="";
         if(presetFocus.Length==0||presetFocus=="PresetActions")presetFocus="LibraryHeader";
+    }
+
+    private ViewComponent PresetBrowser(List<ViewComponent> content)
+    {
+        var right=content.FirstOrDefault(x=>x.Key=="Detail/page:presets/Selected");
+        if(right!=null)content.Remove(right);
+        else right=GuiControls.List("PresetInfo",new[]{GuiControls.ResultPanel("PresetHelp",
+            T("预设详情","預設詳情","Preset details","プリセット詳細"),presetEntries.Count==0?
+            T("保存当前设置或选择文件导入。","儲存目前設定或選擇檔案匯入。","Save current settings or import a file.","設定を保存するかファイルを選択してください。"):
+            T("从左侧选择预设以查看差异或管理文件。","從左側選擇預設以檢視差異或管理檔案。",
+                "Select a preset to review changes or manage the file.","左側でプリセットを選び、差分の確認や管理ができます。"))});
+        string focus=presetPage==PresetPage.Selected&&presetTarget!=null?"PresetSelect/"+presetTarget.Digest:presetFocus;
+        return GuiControls.DetailSplit("PresetBrowser",
+            new ViewComponent("Detail/page:presets/Library",ComponentKind.Scroll,children:content,resource:focus),right,.48f);
     }
 
     private string UnreadableReason(string reason)
@@ -163,6 +203,12 @@ internal sealed partial class SettingsPanel
         if(!scopes.HasLocalPlayer)return PresetFailure(CoreErrorCode.NotAuthorized,MissingProfile);
         if(!tools.On(context,"Presets"))return PresetFailure(CoreErrorCode.SourceUnavailable,DisabledPresets);
         if(fileChoice!=null)return PresetFailure(CoreErrorCode.Conflict,T("请选择文件或取消。","請選擇檔案或取消。","Choose a file or cancel.","ファイルを選ぶか、キャンセルしてください。"));
+        if((presetPage is PresetPage.Library or PresetPage.Selected)&&key is "PresetQuery" or "PresetPage/Prev" or "PresetPage/Next")
+        {
+            if(key=="PresetQuery"){presetQuery=value??"";presetIndex=0;}
+            else presetIndex+=key=="PresetPage/Prev"?-1:1;
+            presetTarget=null;presetPage=PresetPage.Library;presetFocus="LibraryHeader";return Refresh();
+        }
         if(key=="PresetName"||NamingPreset&&key==NameInput)
         {
             // 输入结束时只更新草稿。立即重绑会让同一次鼠标按下后的确认或取消失效。
@@ -230,6 +276,7 @@ internal sealed partial class SettingsPanel
             presets.Rename(context,entry.Document,entry.Revision,entry.Digest,name);
         if(!result.IsSuccess)return PresetFailure(result.Error.Code);
         if(!copy&&previewSource?.Document==entry.Document)RetirePreview();
+        if(GuiDirectory.Filter(new[]{name},presetQuery,x=>x).Length==0){presetQuery="";searchSession++;}
         lastPreset=name;
         return ShowPresetPage(PresetPage.Library,notice:(copy?T("已另存","已另存","Copy saved","コピーを保存しました"):
             T("已改名","已改名","Renamed","名前を変更しました"))+" · "+name);
@@ -239,11 +286,12 @@ internal sealed partial class SettingsPanel
     {
         var list=settings.ListSettings(context);
         if(!list.IsSuccess)return PresetFailure(list.Error.Code);
-        var data=settings.ExportPreset(list.Value.Where(s=>s.DeclarationAvailable).Select(s=>s.Key),context);
+        var data=settings.ExportPreset(list.Value.Where(s=>s.DeclarationAvailable&&!SceneTools.IsLayout(s)).Select(s=>s.Key),context);
         if(!data.IsSuccess)return PresetFailure(data.Error.Code);
         var result=presets.Save(name,data.Value,context,existing);
         if(!result.IsSuccess)return PresetFailure(result.Error.Code);
         if(previewSource?.Document==name)RetirePreview();
+        if(GuiDirectory.Filter(new[]{name},presetQuery,x=>x).Length==0){presetQuery="";searchSession++;}
         lastPreset=name;
         return ShowPresetPage(PresetPage.Library,notice:T("已保存","已儲存","Saved","保存しました")+" · "+name);
     }
@@ -282,6 +330,6 @@ internal sealed partial class SettingsPanel
         var lease=((IChoiceViewLifetime)choices).TrackChoice(requested.Value);
         if(!lease.IsSuccess){choices.Cancel(requested.Value);return PresetFailure(lease.Error.Code);}
         presetChoice=requested.Value;presetLifetime=lease.Value;
-        return Result<Unit>.Success(Unit.Value);
+        return Refresh();
     }
 }

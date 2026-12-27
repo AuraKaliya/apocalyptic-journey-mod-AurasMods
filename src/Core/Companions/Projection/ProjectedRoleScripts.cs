@@ -46,7 +46,8 @@ internal sealed partial class CompanionProjectionService
         {
             var current=ProjectedCards(frame.Deck,frame.Actor).ToDictionary(c=>c.InstanceId,StringComparer.Ordinal);
             var choices=cards.Where(c=>remaining.ContainsKey(c.InstanceId)&&current.TryGetValue(c.InstanceId,out var live)&&live.Zone==c.Zone)
-                .Select(c=>new AutoCandidate(c.InstanceId,AutoActionKind.CardChoice,c.NativeId,current[c.InstanceId].CurrentCost??0)).ToList();
+                .Select(c=>new AutoCandidate(c.InstanceId,AutoActionKind.CardChoice,c.NativeId,
+                    c.Zone==CardZone.Hand&&frame.Quote!=null?frame.Quote(c.InstanceId).Debit:current[c.InstanceId].CurrentCost??0)).ToList();
             if(choices.Count==0)yield break;
             if(picked>=minimum)choices.Add(new AutoCandidate("finish",AutoActionKind.FinishSelection,""));
             var selected=frame.Decide(choices);
